@@ -133,10 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           stem="onnxruntime-linux-x64-$ORT_VERSION"
-          scripts/ci/fetch.sh onnxruntime-linux-x64 onnxruntime.tgz
-          tar -xzf onnxruntime.tgz
-          test -f "$stem/lib/libonnxruntime.so.$ORT_VERSION"
-          ln -sf "libonnxruntime.so.$ORT_VERSION" "$stem/lib/libonnxruntime.so"
+          scripts/ci/fetch.sh --ort onnxruntime-linux-x64 "$stem"
           {
             echo "ORT_LIB_LOCATION=$PWD/$stem/lib"
             echo "ORT_PREFER_DYNAMIC_LINK=1"
@@ -323,11 +320,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/ci/fetch.sh onnxruntime-win-x64 onnxruntime.zip
-          if ($LASTEXITCODE -ne 0) { throw "the ONNX Runtime download failed" }
-          Expand-Archive onnxruntime.zip -DestinationPath .
+          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/ci/fetch.sh --ort onnxruntime-win-x64 "onnxruntime-win-x64-$env:ORT_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "the ONNX Runtime wheel staging failed" }
           $lib = "$PWD\onnxruntime-win-x64-$env:ORT_VERSION\lib"
-          if (-not (Test-Path "$lib\onnxruntime.lib")) { throw "$lib\onnxruntime.lib is not there" }
+          & scripts/ci/ort-import-lib.ps1 $lib x64
           "ORT_LIB_LOCATION=$lib" | Out-File -FilePath $env:GITHUB_ENV -Append
           "ORT_PREFER_DYNAMIC_LINK=1" | Out-File -FilePath $env:GITHUB_ENV -Append
           $lib | Out-File -FilePath $env:GITHUB_PATH -Append

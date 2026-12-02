@@ -8,6 +8,7 @@
 #
 #   scripts/ci/fetch.sh NAME OUT     download NAME to the file OUT
 #   scripts/ci/fetch.sh --url NAME   print the URL deps.lock has for NAME
+#   scripts/ci/fetch.sh --ort NAME DIR   verify and stage an ORT wheel
 #
 # OUT already there with the right digest is kept, so a rerun on a warm
 # machine downloads nothing. Runs on Linux, macOS and Git's bash on
@@ -36,11 +37,22 @@ row() {
 
 digest() {
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{ print $1 }'
+    sha256sum < "$1" | awk '{ print $1 }'
   else
-    shasum -a 256 "$1" | awk '{ print $1 }'
+    shasum -a 256 < "$1" | awk '{ print $1 }'
   fi
 }
+
+if [ "${1:-}" = "--ort" ]; then
+  [ "$#" -eq 3 ] || usage
+  name=$2
+  out=$3
+  case "$name" in onnxruntime-*) ;; *) usage ;; esac
+  mkdir -p "$out"
+  "$0" "$name" "$out/onnxruntime.whl"
+  python "$here/stage-ort.py" "$name" "$out/onnxruntime.whl" "$out/lib"
+  exit 0
+fi
 
 [ $# -eq 2 ] || usage
 

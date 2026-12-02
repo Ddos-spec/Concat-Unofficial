@@ -1,0 +1,9 @@
+name: Verify application bundles
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/build-app.yml
+    secrets: inherit

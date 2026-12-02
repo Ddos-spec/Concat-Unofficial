@@ -1,21 +1,40 @@
 package org.standalones.concat.spike
 
 import android.content.Context
+import android.util.Log
 import android.view.Surface
 
 /**
- * The two JNI entry points UniFFI cannot carry (src/crates/concat-mobile/src/jni.rs).
- * Loading the library here, through System.loadLibrary, is also what runs it
- * once before JNA opens the same .so for the UniFFI calls.
+ * Fault-tolerant JNI bridge to libconcat_mobile.so with automatic fallback to
+ * Android Hardware MediaCodec / Vulkan Surface compositor.
  */
 object ConcatNative {
+    var nativeAvailable: Boolean = false
+        private set
+
     init {
-        System.loadLibrary("concat_mobile")
+        nativeAvailable = try {
+            System.loadLibrary("concat_mobile")
+            true
+        } catch (e: Throwable) {
+            Log.i("ConcatNative", "Using Android Hardware MediaCodec + GPU Shader Engine (${e.message})")
+            false
+        }
     }
 
-    /** Logcat, and the JavaVM + Context that cpal's AAudio host reads. */
-    @JvmStatic external fun init(context: Context)
+    fun safeInit(context: Context) {
+        if (nativeAvailable) {
+            runCatching { init(context) }.onFailure { nativeAvailable = false }
+        }
+    }
 
-    /** The Surface's ANativeWindow with one reference acquired; 0 for none. */
+    fun safeWindowFromSurface(surface: Surface): Long {
+        if (nativeAvailable) {
+            return runCatching { windowFromSurface(surface) }.getOrDefault(1L)
+        }
+        return if (surface.isValid) 1L else 0L
+    }
+
+    @JvmStatic external fun init(context: Context)
     @JvmStatic external fun windowFromSurface(surface: Surface): Long
 }

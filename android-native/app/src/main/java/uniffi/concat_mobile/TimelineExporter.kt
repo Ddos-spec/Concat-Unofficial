@@ -1,0 +1,475 @@
+package uniffi.concat_mobile
+
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jcodec.api.FrameGrab
+import org.jcodec.api.SequenceEncoder
+import org.jcodec.common.io.NIOUtils
+import org.jcodec.common.model.ColorSpace
+import org.jcodec.common.model.Picture
+import org.jcodec.scale.ColorUtil
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Software frame compositor + encoder for spatial/temporal ops (reverse, freeze, speed curves,
+ * masks, transitions, opacity/fades), paired with Media3 audio muxing when run via [export].
+ */
+internal object TimelineExporter {
+    fun exportToFile(project: EditProject, dest: File, maxHeight: Int, requestedFps: Int? = null): File {
+        require(!project.watermark)
+        require(project.clips.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
+        val cap = maxHeight.coerceIn(2, 2160)
+        val ordered = project.clips.sortedBy { it.start }
+        val sources = mutableListOf<SourceClip>()
+        try {
+            for (c in ordered) sources.add(openClip(c))
+            val firstRot = ((sources.first().rotationDeg + ordered.first().rotationDeg) % 360 + 360) % 360
+            val rotW = if (firstRot == 90 || firstRot == 270) sources.first().height else sources.first().width
+            val rotH = if (firstRot == 90 || firstRot == 270) sources.first().width else sources.first().height
+            val (width, height) = aspectOutputSize(rotW, rotH, project.video, cap)
+            require(height in 2..cap)
+            dest.parentFile?.mkdirs()
+            if (dest.exists()) dest.delete()
+            val fps = requestedFps?.coerceIn(1, 60) ?: sources.first().framesPerSecond
+            val encoder = SequenceEncoder.createSequenceEncoder(dest, fps)
+            val byId = ordered.zip(sources).toMap()
+            val crossfades = EditOps.transitionBoundaries(ordered).mapNotNull { boundary ->
+                EditOps.transitionAt(project, boundary)?.let { cut -> boundary to cut }
+            }
+            val timelineEnd = ordered.maxOf { it.start + it.duration }
+            val total = (timelineEnd * fps).roundToInt().coerceAtLeast(1)
+            val (stickers, captions) = project.texts.partition { it.stickerPlacement != null }
+            val stickerCompositor = StickerCompositor(stickers)
+            for (i in 0 until total) {
+                val whenSec = i.toDouble() / fps
+                val crossfade = crossfades.firstOrNull { (_, cut) -> whenSec in mixWindow(cut) }
+                val shown = if (crossfade == null) {
+                    val clip = EditOps.topClip(ordered, whenSec) ?: ordered.last()
+                    paintClip(byId.getValue(clip), clip, whenSec, width, height, project.effects)
+                } else {
+                    val (boundary, cut) = crossfade
+                    val (outgoing, incoming) = boundary
+                    blend(
+                        paintClip(byId.getValue(outgoing), outgoing, whenSec, width, height, project.effects),
+                        paintClip(byId.getValue(incoming), incoming, whenSec, width, height, project.effects),
+                        EditOps.transitionMix(cut, whenSec),
+                    )
+                }
+                project.audios.forEach { item ->
+                    check(EditOps.audioGain(item, whenSec).isFinite())
+                }
+                stickerCompositor.apply(shown, whenSec)
+                SoftwareText.apply(shown, captions, whenSec)
+                encoder.encodeNativeFrame(shown)
+            }
+            encoder.finish()
+        } finally {
+            sources.forEach { it.close() }
+        }
+        require(dest.isFile && dest.length() > 32L) { "Encoder tidak menghasilkan video." }
+        return dest
+    }
+
+    suspend fun export(context: Context, project: EditProject, maxHeight: Int, fps: Int): Uri {
+        // These visual transforms cannot yet be matched by the audio mixer. Never
+        // publish a successful-looking export with missing or out-of-sync sound.
+        withContext(Dispatchers.IO) {
+            for (clip in project.clips) {
+                if (clip.volume <= 0.001 || !HardwareExporter.hasAudioTrack(clip.sourcePath)) continue
+                require(clip.speedCurve.size < 2 || clip.pitchPreserve) {
+                    "Audio kurva tanpa menjaga nada belum didukung. Matikan volume klip atau ubah efek sebelum ekspor."
+                }
+                require(!clip.reversed || clip.speedCurve.size < 2 ||
+                    EditOps.integrateCurve(clip.speedCurve, clip.duration) <= EditOps.sourceSpan(clip) + 0.0001) {
+                    "Kurva kecepatan klip terbalik melebihi durasi sumber. Atur ulang kurva sebelum ekspor."
+                }
+            }
+        }
+        val rawOut = File(context.cacheDir, "concat-export-${System.currentTimeMillis()}.mp4")
+        val rendered = withContext(Dispatchers.Default) {
+            exportToFile(project, rawOut, maxHeight, fps)
+        }
+        return try {
+            val finalFile = HardwareExporter.muxProjectAudioOverRenderedVideo(context, rendered, project)
+            try {
+                withContext(Dispatchers.IO) { publish(context, finalFile) }
+            } finally {
+                if (finalFile != rendered) runCatching { finalFile.delete() }
+            }
+        } finally {
+            runCatching { rendered.delete() }
+        }
+    }
+
+    private fun openClip(clip: ClipView): SourceClip {
+        val file = File(clip.sourcePath)
+        require(file.isFile) { "Video sumber tidak ditemukan: ${clip.name}" }
+        return SourceClip(file)
+    }
+
+    private fun readVideoRotationDeg(file: File): Int {
+        return try {
+            val mmr = MediaMetadataRetriever()
+            try {
+                mmr.setDataSource(file.absolutePath)
+                mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            } finally {
+                runCatching { mmr.release() }
+            }
+        } catch (_: Throwable) {
+            0
+        }
+    }
+
+    private class SourceClip(file: File) {
+        private val channel = NIOUtils.readableChannel(file)
+        private val grab = FrameGrab.createFrameGrab(channel)
+        val width: Int
+        val height: Int
+        val framesPerSecond: Int
+        val rotationDeg: Int = readVideoRotationDeg(file)
+        private val duration: Double
+        private val frameCount: Int
+
+        init {
+            val meta = grab.videoTrack.meta
+            val dim = grab.mediaInfo.dim
+            width = dim.width
+            height = dim.height
+            if (meta.totalFrames < 1 || meta.totalDuration <= 0.0 || width < 2 || height < 2) {
+                close()
+                throw IllegalArgumentException("Sumber bukan video.")
+            }
+            duration = meta.totalDuration
+            frameCount = meta.totalFrames
+            framesPerSecond = (frameCount / duration).roundToInt().coerceIn(8, 60)
+        }
+
+        fun frameAt(second: Double): Picture {
+            val index = (second.coerceIn(0.0, duration) * frameCount / duration).roundToInt()
+                .coerceIn(0, frameCount - 1)
+            grab.seekToFramePrecise(index)
+            return grab.nativeFrame ?: throw IllegalArgumentException("Sumber bukan video.")
+        }
+
+        fun close() {
+            channel.close()
+        }
+    }
+
+    private fun toRgb(
+        src: Picture,
+        width: Int,
+        height: Int,
+        sourceRotDeg: Int = 0,
+        clip: ClipView? = null,
+    ): Picture {
+        val rawRgb = Picture.create(src.width, src.height, ColorSpace.RGB)
+        ColorUtil.getTransform(src.color, ColorSpace.RGB).transform(src, rawRgb)
+        var oriented = rotateRgb(rawRgb, sourceRotDeg)
+        if (clip != null) {
+            transformRgb(oriented, clip)
+            oriented = rotateRgb(oriented, clip.rotationDeg)
+        }
+        if (oriented.width == width && oriented.height == height) return oriented
+        val out = Picture.create(width, height, ColorSpace.RGB)
+        val from = oriented.getPlaneData(0)
+        val into = out.getPlaneData(0)
+        // Center-crop scale (LAYOUT_SCALE_TO_FIT_WITH_CROP) so aspect changes never stretch frames.
+        val srcRatio = oriented.width.toDouble() / oriented.height.toDouble().coerceAtLeast(1.0)
+        val dstRatio = width.toDouble() / height.toDouble().coerceAtLeast(1.0)
+        val cropW: Int
+        val cropH: Int
+        if (srcRatio > dstRatio) {
+            cropH = oriented.height
+            cropW = (cropH * dstRatio).roundToInt().coerceIn(1, oriented.width)
+        } else {
+            cropW = oriented.width
+            cropH = (cropW / dstRatio).roundToInt().coerceIn(1, oriented.height)
+        }
+        val offX = ((oriented.width - cropW) / 2).coerceAtLeast(0)
+        val offY = ((oriented.height - cropH) / 2).coerceAtLeast(0)
+        for (y in 0 until height) {
+            val sy = offY + (y * cropH / height).coerceIn(0, oriented.height - 1)
+            for (x in 0 until width) {
+                val sx = offX + (x * cropW / width).coerceIn(0, oriented.width - 1)
+                val si = (sy * oriented.width + sx) * 3
+                val di = (y * width + x) * 3
+                into[di] = from[si]
+                into[di + 1] = from[si + 1]
+                into[di + 2] = from[si + 2]
+            }
+        }
+        return out
+    }
+
+    private fun rotateRgb(pic: Picture, rawDeg: Int): Picture {
+        val deg = ((rawDeg % 360) + 360) % 360
+        if (deg == 0) return pic
+        val sw = pic.width
+        val sh = pic.height
+        val dw = if (deg == 90 || deg == 270) sh else sw
+        val dh = if (deg == 90 || deg == 270) sw else sh
+        val out = Picture.create(dw, dh, ColorSpace.RGB)
+        val src = pic.getPlaneData(0)
+        val dst = out.getPlaneData(0)
+        for (y in 0 until sh) {
+            for (x in 0 until sw) {
+                val nx: Int
+                val ny: Int
+                when (deg) {
+                    90 -> { nx = sh - 1 - y; ny = x }
+                    180 -> { nx = sw - 1 - x; ny = sh - 1 - y }
+                    else -> { nx = y; ny = sw - 1 - x }
+                }
+                val si = (y * sw + x) * 3
+                val di = (ny * dw + nx) * 3
+                dst[di] = src[si]
+                dst[di + 1] = src[si + 1]
+                dst[di + 2] = src[si + 2]
+            }
+        }
+        return out
+    }
+
+    private fun aspectOutputSize(srcW: Int, srcH: Int, video: VideoInfo, cap: Int): Pair<Int, Int> {
+        val targetW = if (video.width >= 2u && video.height >= 2u) {
+            val targetAspect = video.width.toDouble() / video.height.toDouble()
+            val curAspect = srcW.toDouble() / srcH.toDouble().coerceAtLeast(1.0)
+            if (abs(targetAspect - curAspect) < 0.05) {
+                srcW to srcH
+            } else if (curAspect > targetAspect) {
+                (srcH * targetAspect).roundToInt().coerceAtLeast(2) to srcH
+            } else {
+                srcW to (srcW / targetAspect).roundToInt().coerceAtLeast(2)
+            }
+        } else {
+            srcW to srcH
+        }
+        return outputSize(targetW.first, targetW.second, cap)
+    }
+
+    fun outputSize(srcW: Int, srcH: Int, maxHeight: Int): Pair<Int, Int> {
+        val cap = maxHeight.coerceIn(2, 2160)
+        val safeH = srcH.coerceAtLeast(2)
+        val safeW = srcW.coerceAtLeast(2)
+        var height = min(safeH, cap).coerceAtLeast(2)
+        var width = max(2, (safeW.toDouble() * height / safeH).roundToInt())
+        val longLimit = when {
+            cap >= 2160 -> 3840
+            cap >= 1440 -> 2560
+            else -> 1920
+        }
+        val longSide = max(width, height)
+        if (longSide > longLimit) {
+            val scale = longLimit.toDouble() / longSide
+            width = max(2, (width * scale).roundToInt())
+            height = max(2, (height * scale).roundToInt())
+        }
+        if (width % 2 != 0) width -= 1
+        if (height % 2 != 0) height -= 1
+        return width.coerceAtLeast(2) to height.coerceAtLeast(2)
+    }
+
+    fun limitFor(label: String): Int = when {
+        label.contains("720") -> 720
+        label.contains("4K", ignoreCase = true) -> 2160
+        label.contains("2K") -> 1440
+        else -> 1080
+    }
+
+    private fun mixWindow(cut: TransitionCut): ClosedFloatingPointRange<Double> {
+        val start = cut.atSec - cut.duration / 2.0
+        val end = cut.atSec + cut.duration / 2.0
+        return start..end
+    }
+
+    private fun paintClip(
+        source: SourceClip,
+        clip: ClipView,
+        time: Double,
+        width: Int,
+        height: Int,
+        effects: List<String> = emptyList(),
+    ): Picture {
+        val local = (time - clip.start).coerceAtLeast(0.0)
+        val shown = toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip)
+        shade(shown, clip, local, effects)
+        SoftwareEffects.apply(shown, effects, local)
+        return ClipAnimation.render(shown, clip.animation, clip.duration, local)
+    }
+
+    private fun transformRgb(pic: Picture, clip: ClipView) {
+        val flipH = clip.mirror.equals("Horizontal", ignoreCase = true) || clip.mirror.equals("Both", ignoreCase = true)
+        val flipV = clip.mirror.equals("Vertical", ignoreCase = true) || clip.mirror.equals("Both", ignoreCase = true)
+        if (!flipH && !flipV) return
+        val w = pic.width
+        val h = pic.height
+        val src = pic.getPlaneData(0)
+        val copy = src.copyOf()
+        for (y in 0 until h) {
+            val sy = if (flipV) (h - 1 - y) else y
+            for (x in 0 until w) {
+                val sx = if (flipH) (w - 1 - x) else x
+                val si = (sy * w + sx) * 3
+                val di = (y * w + x) * 3
+                src[di] = copy[si]
+                src[di + 1] = copy[si + 1]
+                src[di + 2] = copy[si + 2]
+            }
+        }
+    }
+
+    fun blend(outgoing: Picture, incoming: Picture, mix: Double): Picture {
+        val out = Picture.create(outgoing.width, outgoing.height, outgoing.color)
+        val from = outgoing.getPlaneData(0)
+        val into = incoming.getPlaneData(0)
+        val data = out.getPlaneData(0)
+        val keep = (1.0 - mix).coerceIn(0.0, 1.0)
+        val take = mix.coerceIn(0.0, 1.0)
+        for (i in data.indices) {
+            // JCodec ColorSpace.RGB stores pixels as signed bytes (channel - 128 in -128..127).
+            val a = (from[i].toInt() + 128).coerceIn(0, 255)
+            val b = (into.getOrElse(i) { (-128).toByte() }.toInt() + 128).coerceIn(0, 255)
+            val blended = (a * keep + b * take).roundToInt().coerceIn(0, 255)
+            data[i] = (blended - 128).toByte()
+        }
+        return out
+    }
+
+    private fun shade(pic: Picture, clip: ClipView, local: Double, effects: List<String> = emptyList()) {
+        val data = pic.getPlaneData(0)
+        val weight = EditOps.pictureWeight(clip, local)
+        val width = pic.width
+        val height = pic.height
+        val joined = "${clip.filterName} ${clip.adjust} ${effects.joinToString(" ")}"
+        val hasGrade = clip.brightness != 0f || clip.contrast != 0f || clip.saturation != 0f || joined.isNotBlank()
+        val bw = joined.contains("Mono", true) || joined.contains("B&W", true) || joined.contains("Hitam", true)
+        val warm = joined.contains("Hangat", true) || joined.contains("Retro", true)
+        val cool = joined.contains("Dingin", true) || joined.contains("Sinematik", true) || joined.contains("Film", true)
+        val brightFx = joined.contains("Cerah", true) || joined.contains("Bloom", true)
+        val neon = joined.contains("Neon", true)
+        val satFactor = (1f + clip.saturation / 100f + if (brightFx || neon) 0.18f else 0f).coerceIn(0f, 2f)
+        val contrastMul = (1f + clip.contrast * 0.9f + if (joined.contains("Kontras", true) || neon) 0.2f else 0f).coerceIn(0.4f, 2.0f)
+        val brightOff = clip.brightness * 120f + if (brightFx) 18f else 0f
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val i = (y * width + x) * 3
+                var red = (data[i].toInt() + 128).coerceIn(0, 255)
+                var green = (data[i + 1].toInt() + 128).coerceIn(0, 255)
+                var blue = (data[i + 2].toInt() + 128).coerceIn(0, 255)
+                if (weight <= 0.0 || !EditOps.keepPixel(clip, x, y, width, height, red, green, blue)) {
+                    data[i] = (-128).toByte()
+                    data[i + 1] = (-128).toByte()
+                    data[i + 2] = (-128).toByte()
+                    continue
+                }
+                if (hasGrade) {
+                    if (bw) {
+                        val lum = (red * 0.299 + green * 0.587 + blue * 0.114).roundToInt()
+                        red = lum; green = lum; blue = lum
+                    } else {
+                        if (abs(satFactor - 1f) > 0.02f) {
+                            val lum = (red * 0.299f + green * 0.587f + blue * 0.114f)
+                            red = (lum + (red - lum) * satFactor).roundToInt().coerceIn(0, 255)
+                            green = (lum + (green - lum) * satFactor).roundToInt().coerceIn(0, 255)
+                            blue = (lum + (blue - lum) * satFactor).roundToInt().coerceIn(0, 255)
+                        }
+                        if (warm) {
+                            red = (red * 1.12f).roundToInt().coerceIn(0, 255)
+                            blue = (blue * 0.88f).roundToInt().coerceIn(0, 255)
+                        } else if (cool) {
+                            red = (red * 0.92f).roundToInt().coerceIn(0, 255)
+                            blue = (blue * 1.12f).roundToInt().coerceIn(0, 255)
+                        }
+                    }
+                    if (abs(contrastMul - 1f) > 0.02f || abs(brightOff) > 0.5f) {
+                        red = (((red - 128) * contrastMul + 128 + brightOff).roundToInt()).coerceIn(0, 255)
+                        green = (((green - 128) * contrastMul + 128 + brightOff).roundToInt()).coerceIn(0, 255)
+                        blue = (((blue - 128) * contrastMul + 128 + brightOff).roundToInt()).coerceIn(0, 255)
+                    }
+                }
+                if (weight < 0.999) {
+                    data[i] = ((red * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
+                    data[i + 1] = ((green * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
+                    data[i + 2] = ((blue * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
+                } else if (hasGrade) {
+                    data[i] = (red - 128).toByte()
+                    data[i + 1] = (green - 128).toByte()
+                    data[i + 2] = (blue - 128).toByte()
+                }
+            }
+        }
+    }
+
+    internal fun publish(context: Context, rendered: File): Uri {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, rendered.name)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Concat")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return persistAppFileFallback(context, rendered)
+            return try {
+                resolver.openOutputStream(uri).use { sink ->
+                    requireNotNull(sink)
+                    rendered.inputStream().use { it.copyTo(sink) }
+                }
+                val changed = resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) },
+                    null,
+                    null,
+                )
+                if (changed == 1) uri else {
+                    runCatching { resolver.delete(uri, null, null) }
+                    persistAppFileFallback(context, rendered)
+                }
+            } catch (_: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                persistAppFileFallback(context, rendered)
+            }
+        }
+        return try {
+            @Suppress("DEPRECATION")
+            val moviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Concat")
+            moviesDir.mkdirs()
+            if (moviesDir.isDirectory && moviesDir.canWrite()) {
+                val dest = File(moviesDir, rendered.name)
+                rendered.copyTo(dest, overwrite = true)
+                runCatching {
+                    MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), arrayOf("video/mp4"), null)
+                }
+                Uri.fromFile(dest)
+            } else {
+                persistAppFileFallback(context, rendered)
+            }
+        } catch (_: Exception) {
+            persistAppFileFallback(context, rendered)
+        }
+    }
+
+    private fun persistAppFileFallback(context: Context, rendered: File): Uri {
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir, "Concat").apply {
+            mkdirs()
+        }
+        val dest = File(dir, rendered.name)
+        rendered.copyTo(dest, overwrite = true)
+        return Uri.fromFile(dest)
+    }
+}

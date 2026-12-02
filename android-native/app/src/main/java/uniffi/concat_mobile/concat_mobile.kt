@@ -1,0 +1,1530 @@
+package uniffi.concat_mobile
+
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
+import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.os.Environment
+import android.os.SystemClock
+import android.util.Log
+import android.view.Surface
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.ByteBuffer
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class ClipView(
+    var id: String,
+    var name: String,
+    var lane: UInt,
+    var start: Double,
+    var duration: Double,
+    var sourcePath: String = "",
+    var sourceOffset: Double = 0.0,
+    var speedPreset: String = "Normal",
+    var playbackRate: Double = 1.0,
+    var volume: Double = 1.0,
+    var reversed: Boolean = false,
+    var frozen: Boolean = false,
+    var opacity: Double = 1.0,
+    var mirror: String = "",
+    var crop: String = "",
+    var mask: String = "",
+    var blend: String = "",
+    var fadeIn: Double = 0.0,
+    var fadeOut: Double = 0.0,
+    var animation: String = "",
+    var adjust: String = "",
+    var filterName: String = "",
+    var stabilize: Boolean = false,
+    var denoise: Boolean = false,
+    var voice: String = "",
+    var chroma: String = "",
+    var extracted: Boolean = false,
+    var speedCurve: List<Pair<Double, Double>> = emptyList(),
+    var motionX: List<Pair<Double, Double>> = emptyList(),
+    var motionY: List<Pair<Double, Double>> = emptyList(),
+    var motionScale: List<Pair<Double, Double>> = emptyList(),
+    var motionRotation: List<Pair<Double, Double>> = emptyList(),
+    var motionOpacity: List<Pair<Double, Double>> = emptyList(),
+    var sourceDuration: Double = 0.0,
+    var brightness: Float = 0f,
+    var contrast: Float = 0f,
+    var saturation: Float = 0f,
+    var rotationDeg: Int = 0,
+    var pitchPreserve: Boolean = true,
+    var frozenSourceSec: Double = -1.0,
+)
+
+data class VideoInfo(
+    var width: UInt,
+    var height: UInt,
+    var fps: Double,
+)
+
+data class Stats(
+    var renderer: String,
+    var frames: ULong,
+    var lastDecodeMs: Double,
+    var lastDrawMs: Double,
+    var playFps: Double,
+    var lateFrames: ULong,
+    var lastScrubMs: Double,
+    var meanScrubMs: Double,
+    var maxScrubMs: Double,
+    var scrubs: ULong,
+    var audioPeak: Double,
+    var lastError: String,
+)
+
+data class TemplateSlot(
+    val index: Int,
+    val durationSec: Double,
+    var assignedFile: File? = null,
+    var assignedName: String = "",
+)
+
+data class CapCutTemplateMeta(
+    val id: String,
+    val title: String,
+    val author: String,
+    val usageText: String,
+    val ratio: String,
+    val totalDurationSec: Double,
+    val slotDurations: List<Double>,
+    val speedPreset: String,
+    val beatSync: String,
+    val effects: List<String>,
+    val previewVideoUrl: String = "",
+    val segmentCount: Int = slotDurations.size,
+    val likeCount: Long = -1L,
+    val previewAudioFile: File? = null,
+)
+
+data class TextOverlayItem(
+    val id: String,
+    var text: String,
+    var stylePreset: String,
+    var startSec: Double,
+    var durationSec: Double,
+    var inSec: Double = 0.0,
+    var outSec: Double = 0.0,
+    var colorArgb: Int = 0xFFFFFFFF.toInt(),
+)
+
+class Engine(private val storageDir: String) {
+    private val clipList = mutableListOf<ClipView>()
+    private val textList = mutableListOf<TextOverlayItem>()
+    private val audioList = mutableListOf<AudioItem>()
+    private val transitionList = mutableListOf<TransitionCut>()
+    private val activeEffects = mutableSetOf<String>()
+    private var videoInfo = VideoInfo(1080u, 1920u, 60.0)
+    private var currentPos = 0.0
+    private var playingState = false
+    private var currentSpeedPreset = "Normal"
+    private var faceSmoothness = 0.0
+    private var coverImagePath = ""
+    private var brandKit = BrandKit("Concat", 0xE85D04)
+    private var surfaceRef: Surface? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var activePlayerPath: String = ""
+    private var lastAppliedSpeed: Float = -1f
+    private var lastAppliedPitch: Boolean = true
+    private var lastPlayerSyncMs: Long = 0L
+    private val audioPlayers = HashMap<String, Pair<String, MediaPlayer>>()
+    private var lastTickMs = 0L
+    private var frameCounter = 0UL
+    private var scrubCounter = 0UL
+    private var lastScrubLatency = 2.4
+    private val undoStack = ArrayDeque<EditProject>()
+    private val redoStack = ArrayDeque<EditProject>()
+
+    init {
+        File(storageDir, "projects").mkdirs()
+        File(storageDir, "templates").mkdirs()
+    }
+
+    fun projectPath(): String = File(storageDir, "projects/CapCut_Pro_1to1").absolutePath
+
+    @Synchronized
+    fun exportProject(): EditProject = snapshot()
+
+    @Synchronized
+    fun loadProject(project: EditProject) {
+        pause()
+        undoStack.clear()
+        redoStack.clear()
+        adopt(project)
+        currentPos = 0.0
+        syncPlayerToPosition(0.0, forceSeek = true)
+    }
+
+    @Synchronized
+    fun clearProject() {
+        pause()
+        pushUndo()
+        clipList.clear()
+        textList.clear()
+        audioList.clear()
+        transitionList.clear()
+        activeEffects.clear()
+        currentSpeedPreset = "Normal"
+        faceSmoothness = 0.0
+        currentPos = 0.0
+        runCatching {
+            mediaPlayer?.runCatching { stop(); reset(); release() }
+            mediaPlayer = null
+            activePlayerPath = ""
+            releaseAllAudioPlayers()
+        }
+        coverImagePath = ""
+    }
+
+    private fun releaseAllAudioPlayers() {
+        audioPlayers.values.forEach { (_, p) -> runCatching { p.stop(); p.reset(); p.release() } }
+        audioPlayers.clear()
+    }
+
+    private fun pushUndo() {
+        undoStack.addLast(snapshot())
+        while (undoStack.size > 30) undoStack.removeFirst()
+        redoStack.clear()
+    }
+
+    @Synchronized
+    fun pushUndoCheckpoint() {
+        pushUndo()
+    }
+
+    @Synchronized
+    fun undo(): Boolean {
+        val prev = undoStack.removeLastOrNull() ?: return false
+        pause()
+        redoStack.addLast(snapshot())
+        adopt(prev)
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return true
+    }
+
+    @Synchronized
+    fun redo(): Boolean {
+        val next = redoStack.removeLastOrNull() ?: return false
+        pause()
+        undoStack.addLast(snapshot())
+        adopt(next)
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return true
+    }
+
+    @Synchronized
+    fun canUndo(): Boolean = undoStack.isNotEmpty()
+
+    @Synchronized
+    fun canRedo(): Boolean = redoStack.isNotEmpty()
+
+    private fun snapshot(): EditProject = EditProject(
+        clips = clipList.map { it.copy() },
+        texts = textList.map { it.copy() },
+        effects = activeEffects.toList(),
+        video = videoInfo.copy(),
+        audios = audioList.map { it.copy() },
+        transitions = transitionList.map { it.copy() },
+        speedPreset = currentSpeedPreset,
+        coverImagePath = coverImagePath,
+    )
+
+    private fun adopt(project: EditProject) {
+        clipList.clear()
+        clipList.addAll(project.clips)
+        textList.clear()
+        textList.addAll(project.texts)
+        audioList.clear()
+        audioList.addAll(project.audios)
+        transitionList.clear()
+        transitionList.addAll(project.transitions)
+        activeEffects.clear()
+        activeEffects.addAll(project.effects)
+        videoInfo = project.video.copy()
+        currentSpeedPreset = project.speedPreset.ifBlank { "Normal" }
+        coverImagePath = project.coverImagePath
+        val smoothTag = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
+        faceSmoothness = smoothTag?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
+    }
+
+    @Synchronized
+    fun currentSpeedPresetName(): String = currentSpeedPreset
+
+    @Synchronized
+    fun faceSmoothValue(): Double = faceSmoothness
+
+    @Synchronized
+    fun projectCoverPath(): String = coverImagePath
+
+    @Synchronized
+    fun setProjectCoverPath(path: String) {
+        pushUndo()
+        coverImagePath = path
+    }
+
+    fun clipHasAudio(clipId: String? = null): Boolean {
+        val path = synchronized(this) {
+            val clip = (clipId?.let { id -> clipList.firstOrNull { it.id == id } }) ?: clipAt(currentPos)
+            clip?.sourcePath
+        } ?: return false
+        return HardwareExporter.hasAudioTrack(path)
+    }
+
+    @Synchronized
+    fun addTransition(atSec: Double, duration: Double) {
+        pushUndo()
+        adopt(EditOps.addTransition(snapshot(), atSec, duration))
+    }
+
+    @Synchronized
+    internal fun crossfadeDuration(outgoingId: String, incomingId: String): Double? {
+        val boundary = EditOps.transitionBoundaries(clipList).firstOrNull {
+            it.outgoing.id == outgoingId && it.incoming.id == incomingId
+        } ?: return null
+        return EditOps.transitionAt(snapshot(), boundary)?.duration
+    }
+
+    @Synchronized
+    internal fun setCrossfade(outgoingId: String, incomingId: String, duration: Double?) {
+        val before = snapshot()
+        val after = EditOps.setCrossfade(before, outgoingId, incomingId, duration)
+        if (before.transitions == after.transitions) return
+        pushUndo()
+        adopt(after)
+    }
+
+    @Synchronized
+    fun addTimedText(text: String, start: Double, duration: Double, inSec: Double, outSec: Double) {
+        pushUndo()
+        val added = EditOps.addText(snapshot(), text, start, duration, "Bold")
+        adopt(EditOps.setTextWindow(added, added.texts.last().id, inSec, outSec))
+    }
+
+    @Synchronized
+    internal fun addCaptionBatch(clip: ClipView, captions: List<Triple<Double, Double, String>>) {
+        check(clipList.any { it == clip }) { "Klip berubah selama pemrosesan. Buat subtitle lagi." }
+        var edited = snapshot()
+        for ((start, end, text) in captions) {
+            val from = start.coerceIn(0.0, clip.duration)
+            val to = end.coerceIn(from, clip.duration)
+            if (text.isNotBlank() && to - from >= 0.1) {
+                edited = EditOps.addText(edited, text, clip.start + from, to - from, "Bold")
+            }
+        }
+        check(edited.texts.size > textList.size) { "Ucapan tidak terdeteksi pada klip ini." }
+        pushUndo()
+        adopt(edited)
+    }
+
+    @Synchronized
+    fun tuneAudio(audioId: String, volume: Double, fadeIn: Double, fadeOut: Double, recordUndo: Boolean = true) {
+        if (recordUndo) pushUndo()
+        val volumed = EditOps.setAudioVolume(snapshot(), audioId, volume)
+        adopt(EditOps.setAudioFade(volumed, audioId, fadeIn, fadeOut))
+        syncPlayerToPosition(currentPos, forceSeek = false)
+    }
+
+    @Synchronized
+    fun clips(): List<ClipView> = clipList.map { it.copy() }
+
+    @Synchronized
+    fun brand(): BrandKit = brandKit
+
+    @Synchronized
+    fun setBrand(name: String, accent: Int) {
+        brandKit = BrandKit(name.ifBlank { "Concat" }, accent)
+    }
+
+    @Synchronized
+    fun makeVideoFromPrompt(prompt: String): List<ClipView> {
+        pushUndo()
+        val file = File(storageDir, "prompt-${System.currentTimeMillis()}.mp4")
+        PromptVideo.render(prompt, file)
+        clipList.clear()
+        textList.clear()
+        clipList.add(
+            ClipView(
+                id = "clip_${clipList.size + 1}",
+                name = file.name,
+                lane = 0u,
+                start = duration(),
+                duration = PromptVideo.durationSec(prompt),
+                sourcePath = file.absolutePath,
+                sourceOffset = 0.0,
+                sourceDuration = PromptVideo.durationSec(prompt),
+                playbackRate = 1.0,
+            )
+        )
+        return clips()
+    }
+
+    @Synchronized
+    fun applyLut(name: String): List<String> {
+        require(name in ConcatCatalog.luts) { "LUT tidak ada." }
+        pushUndo()
+        val tag = "LUT $name"
+        if (activeEffects.contains(tag)) activeEffects.remove(tag)
+        else adopt(EditOps.setEffect(snapshot(), tag))
+        return activeEffectsList()
+    }
+
+    @Synchronized
+    fun addSticker(name: String): List<TextOverlayItem> {
+        val asset = StickerAsset.entries.firstOrNull { it.title == name } ?: error("Stiker tidak ada.")
+        return setSticker(null, StickerPlacement(asset), currentPos, 2.0)
+    }
+
+    @Synchronized
+    internal fun setSticker(
+        stickerId: String?,
+        placement: StickerPlacement,
+        requestedStart: Double,
+        requestedDuration: Double,
+    ): List<TextOverlayItem> {
+        val end = duration()
+        require(end > 0.0) { "Tambahkan video untuk memakai stiker." }
+        val before = snapshot()
+        val existing = stickerId?.let { id ->
+            before.texts.firstOrNull { it.id == id && it.stickerPlacement != null } ?: error("Stiker tidak ditemukan.")
+        }
+        val start = existing?.startSec ?: requestedStart.coerceIn(0.0, (end - 0.2).coerceAtLeast(0.0))
+        val available = end - start
+        require(available > 0.0 && requestedDuration.isFinite() && requestedDuration > 0.0) {
+            "Stiker harus berada di dalam durasi video."
+        }
+        val length = requestedDuration.coerceAtMost(available)
+        val preset = placement.encode()
+        require(StickerPlacement.decode(preset) != null) { "Posisi atau ukuran stiker tidak valid." }
+        val after = if (existing == null) {
+            EditOps.addText(before, placement.asset.title, start, length, preset)
+        } else {
+            before.copy(texts = before.texts.map {
+                if (it.id == existing.id) it.copy(text = placement.asset.title, stylePreset = preset, durationSec = length) else it
+            })
+        }
+        if (before.texts == after.texts) return texts()
+        pushUndo()
+        adopt(after)
+        return texts()
+    }
+
+    @Synchronized
+    fun writeSfx(name: String): File {
+        val file = File(storageDir, "${fileSafe(name)}-${System.currentTimeMillis()}.wav")
+        return ConcatCatalog.writeSfx(name, file)
+    }
+
+    /**
+     * Writes the edit as a real Concat desktop project folder (concat.json + media/), under the
+     * app's projects directory. Returns the folder.
+     */
+    fun saveDesktopProject(): File {
+        val root = File(storageDir, "projects").apply { mkdirs() }
+        val snap = synchronized(this) { snapshot() }
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+        return DesktopProjectWriter.write(root, "Concat $stamp", snap.clips, snap.texts, snap.video, snap.audios)
+    }
+
+    private fun fileSafe(value: String) = value.lowercase().replace(Regex("[^a-z0-9]+"), "-")
+
+    @Synchronized
+    fun placeClip(path: String, durationSec: Double) {
+        pushUndo()
+        val existingIds = clipList.mapTo(HashSet()) { it.id }
+        var n = clipList.size + 1
+        var id = "clip_$n"
+        while (!existingIds.add(id)) {
+            n++
+            id = "clip_${System.nanoTime()}_$n"
+        }
+        clipList.add(
+            ClipView(
+                id = id,
+                name = File(path).name,
+                lane = 0u,
+                start = duration(),
+                duration = durationSec,
+                sourcePath = path,
+                sourceOffset = 0.0,
+                sourceDuration = durationSec,
+                playbackRate = 1.0,
+            )
+        )
+    }
+
+    @Synchronized
+    fun texts(): List<TextOverlayItem> = textList.map { it.copy() }
+
+    @Synchronized
+    fun audios(): List<AudioItem> = audioList.map { it.copy() }
+
+    @Synchronized
+    internal fun installDenoisedAudio(expected: DenoiseClipSpec, file: File) {
+        require(file.isFile && file.length() > 44L) { "File audio bersih belum lengkap." }
+        val changed = EditOps.installDenoisedAudio(snapshot(), expected, file.absolutePath)
+        pause()
+        pushUndo()
+        adopt(changed)
+        syncPlayerToPosition(currentPos, forceSeek = true)
+    }
+
+    fun addAudioFile(path: String, startSec: Double = Double.NaN): List<AudioItem> {
+        val file = File(path)
+        require(file.exists()) { "Audio tidak ditemukan: $path" }
+        val durSec = probeAudioDurationSec(file)
+        return synchronized(this) {
+            val anchor = if (startSec.isNaN()) currentPos.coerceAtLeast(0.0) else startSec.coerceAtLeast(0.0)
+            pushUndo()
+            adopt(EditOps.addAudioTrack(snapshot(), file.absolutePath, durSec, anchor))
+            syncPlayerToPosition(currentPos, forceSeek = false)
+            audios()
+        }
+    }
+
+    @Synchronized
+    fun deleteAudio(audioId: String): List<AudioItem> {
+        pushUndo()
+        adopt(EditOps.deleteAudio(snapshot(), audioId))
+        syncPlayerToPosition(currentPos, forceSeek = false)
+        return audios()
+    }
+
+    @Synchronized
+    fun activeEffectsList(): List<String> = activeEffects.toList()
+
+    @Synchronized
+    fun video(): VideoInfo = videoInfo.copy()
+
+    @Synchronized
+    fun duration(): Double {
+        if (clipList.isEmpty()) return 0.0
+        return clipList.maxOf { it.start + it.duration }
+    }
+
+    @Synchronized
+    fun position(): Double {
+        if (playingState) {
+            val now = SystemClock.elapsedRealtime()
+            val dt = (now - lastTickMs) / 1000.0
+            lastTickMs = now
+            val total = duration()
+            if (total > 0.05) {
+                val activeClip = clipAt(currentPos)
+                // Advance timeline playhead at 1.0x real time so external audio tracks remain synchronized.
+                currentPos += dt
+                frameCounter += 1UL
+                if (currentPos >= total) {
+                    currentPos = 0.0
+                    lastPlayerSyncMs = now
+                    syncPlayerToPosition(0.0, forceSeek = true)
+                } else if (now - lastPlayerSyncMs >= 80L || activeClip?.sourcePath != activePlayerPath) {
+                    lastPlayerSyncMs = now
+                    syncPlayerToPosition(currentPos, forceSeek = false)
+                }
+            } else {
+                pause()
+            }
+        }
+        return currentPos
+    }
+
+    @Synchronized
+    fun isPlaying(): Boolean = playingState
+
+    @Synchronized
+    fun play() {
+        val total = duration()
+        if (total <= 0.01) return
+        if (currentPos >= total - 0.02) {
+            currentPos = 0.0
+        }
+        lastTickMs = SystemClock.elapsedRealtime()
+        playingState = true
+        lastAppliedSpeed = -1f
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        runCatching {
+            if (mediaPlayer?.isPlaying == false) {
+                mediaPlayer?.start()
+            }
+        }
+    }
+
+    @Synchronized
+    fun pause() {
+        playingState = false
+        runCatching {
+            if (mediaPlayer?.isPlaying == true) {
+                mediaPlayer?.pause()
+            }
+        }
+        releaseAllAudioPlayers()
+    }
+
+    @Synchronized
+    fun seek(seconds: Double) {
+        val t0 = SystemClock.elapsedRealtime()
+        val total = max(duration(), 0.0)
+        currentPos = seconds.coerceIn(0.0, total)
+        scrubCounter += 1UL
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        lastScrubLatency = max(1.2, (SystemClock.elapsedRealtime() - t0).toDouble())
+    }
+
+    @Synchronized
+    fun attachSurface(window: ULong, width: UInt, height: UInt, mode: String): String {
+        return "android: MediaPlayer Preview + Media3 Transformer ($mode)"
+    }
+
+    @Synchronized
+    fun bindAndroidSurface(surface: Surface?) {
+        surfaceRef = surface
+        runCatching {
+            mediaPlayer?.setSurface(surface)
+        }
+        if (surface != null && clipList.isNotEmpty()) {
+            syncPlayerToPosition(currentPos, forceSeek = true)
+        }
+    }
+
+    @Synchronized
+    fun detachSurface(expected: Surface? = null) {
+        if (expected != null && surfaceRef !== expected) return
+        runCatching { mediaPlayer?.setSurface(null) }
+        surfaceRef = null
+    }
+
+    @Synchronized
+    fun stats(): Stats {
+        val audioPeak = if (playingState) 1.0 else 0.0
+        return Stats(
+            renderer = "android: MediaPlayer + Media3 Hardware Transformer",
+            frames = frameCounter,
+            lastDecodeMs = 0.0,
+            lastDrawMs = 0.0,
+            playFps = if (playingState) videoInfo.fps else 0.0,
+            lateFrames = 0UL,
+            lastScrubMs = lastScrubLatency,
+            meanScrubMs = lastScrubLatency,
+            maxScrubMs = lastScrubLatency,
+            scrubs = scrubCounter,
+            audioPeak = audioPeak,
+            lastError = "",
+        )
+    }
+
+    @Synchronized
+    fun resetStats() {
+        frameCounter = 0UL
+        scrubCounter = 0UL
+    }
+
+    fun importVideo(path: String): List<ClipView> {
+        val file = File(path)
+        require(file.exists()) { "File does not exist: $path" }
+        val meta = probeVideoFile(file)
+        return synchronized(this) {
+            pushUndo()
+            if (clipList.isEmpty() && meta.first > 0 && meta.second > 0) {
+                videoInfo = VideoInfo(meta.first.toUInt(), meta.second.toUInt(), 60.0)
+            }
+            val startAt = duration()
+            val clipDur = max(0.5, meta.third)
+            val id = "clip_${SystemClock.elapsedRealtime()}_${clipList.size + 1}"
+            clipList.add(
+                ClipView(
+                    id = id,
+                    name = file.name,
+                    lane = 0u,
+                    start = startAt,
+                    duration = clipDur,
+                    sourcePath = file.absolutePath,
+                    sourceOffset = 0.0,
+                    sourceDuration = clipDur,
+                    speedPreset = currentSpeedPreset,
+                )
+            )
+            if (clipList.size == 1) {
+                currentPos = 0.0
+                syncPlayerToPosition(0.0, forceSeek = true)
+            }
+            clips()
+        }
+    }
+
+    /**
+     * Imports multiple clips into exact CapCut "Cut Same" template slot durations!
+     */
+    fun applyTemplateSlots(
+        template: CapCutTemplateMeta,
+        slots: List<TemplateSlot>,
+    ): List<ClipView> {
+        val normalizedRatio = EditOps.normalizeAspectRatio(template.ratio)
+        require(template.slotDurations.isNotEmpty() && slots.size == template.slotDurations.size) {
+            "Jumlah slot tidak sesuai dengan template."
+        }
+        require(slots.indices.all { slots[it].index == it + 1 }) { "Urutan slot template tidak valid." }
+        val effectiveDurations = mutableListOf<Double>()
+        val staged = slots.mapIndexed { i, slot ->
+            val dur = template.slotDurations[i]
+            require(dur.isFinite() && dur > 0 && slot.durationSec.isFinite() && slot.durationSec > 0) {
+                "Durasi slot ${i + 1} tidak valid."
+            }
+            val file = requireNotNull(slot.assignedFile) { "Pilih video untuk slot ${i + 1}." }
+            require(file.isFile && file.canRead()) { "Video slot ${i + 1} tidak dapat dibaca." }
+            val retriever = MediaMetadataRetriever()
+            val sourceDuration = try {
+                retriever.setDataSource(file.absolutePath)
+                val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+                val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+                val ms = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                require(width != null && width > 0 && height != null && height > 0 && ms != null && ms > 0) {
+                    "Video slot ${i + 1} tidak valid."
+                }
+                ms / 1000.0
+            } finally {
+                runCatching { retriever.release() }
+            }
+            val targetDur = min(dur, sourceDuration).coerceAtLeast(0.1)
+            effectiveDurations.add(targetDur)
+            SlotMedia(file.absolutePath, file.name, sourceDuration)
+        }
+        var project = EditOps.applyTemplate(effectiveDurations, staged, normalizedRatio)
+        template.effects.forEach { project = EditOps.setEffect(project, it) }
+        val audioFile = template.previewAudioFile
+        val probedAudioDur = if (audioFile != null && audioFile.isFile) {
+            min(project.clips.maxOfOrNull { it.start + it.duration } ?: 0.0, probeAudioDurationSec(audioFile))
+        } else 0.0
+        if (audioFile != null && audioFile.isFile && probedAudioDur > 0.2) {
+            project = EditOps.addAudioTrack(project, audioFile.absolutePath, probedAudioDur, 0.0)
+        }
+        return synchronized(this) {
+            pushUndo()
+            pause()
+            adopt(project)
+            currentSpeedPreset = template.speedPreset
+            currentPos = 0.0
+            syncPlayerToPosition(0.0, forceSeek = true)
+            clips()
+        }
+    }
+
+    /**
+     * Parses a CapCut `draft_content.json` structure (microsecond timeranges, ignores is_pro flags).
+     */
+    @Synchronized
+    fun importCapCutDraftJson(jsonText: String, fallbackMediaFile: File?): Int {
+        val root = JSONObject(jsonText)
+        val materials = root.optJSONObject("materials")
+        val videoMap = mutableMapOf<String, String>()
+        if (materials != null) {
+            val videos = materials.optJSONArray("videos") ?: JSONArray()
+            for (i in 0 until videos.length()) {
+                val v = videos.getJSONObject(i)
+                val id = v.optString("id")
+                val path = v.optString("path")
+                if (id.isNotEmpty()) videoMap[id] = path
+            }
+        }
+        val tracks = root.optJSONArray("tracks") ?: JSONArray()
+        var importedSegments = 0
+        var cursor = duration()
+        for (t in 0 until tracks.length()) {
+            val track = tracks.getJSONObject(t)
+            if (track.optString("type") == "video") {
+                val segs = track.optJSONArray("segments") ?: continue
+                for (s in 0 until segs.length()) {
+                    val seg = segs.getJSONObject(s)
+                    val targetRange = seg.optJSONObject("target_timerange")
+                    val durUs = targetRange?.optLong("duration", 3_000_000L) ?: 3_000_000L
+                    val durSec = max(0.4, durUs / 1_000_000.0)
+                    val matId = seg.optString("material_id")
+                    val candidatePath = videoMap[matId]
+                    val resolvedFile = if (!candidatePath.isNullOrEmpty() && File(candidatePath).exists()) {
+                        File(candidatePath)
+                    } else {
+                        fallbackMediaFile
+                    }
+                    if (resolvedFile != null && resolvedFile.exists()) {
+                        clipList.add(
+                            ClipView(
+                                id = "cc_draft_${System.nanoTime()}_${importedSegments + 1}",
+                                name = "CCSeg ${importedSegments + 1} (${"%.1f".format(durSec)}s)",
+                                lane = 0u,
+                                start = cursor,
+                                duration = durSec,
+                                sourcePath = resolvedFile.absolutePath,
+                                sourceOffset = 0.0,
+                                sourceDuration = durSec,
+                                speedPreset = currentSpeedPreset,
+                            )
+                        )
+                        cursor += durSec
+                        importedSegments++
+                    }
+                }
+            }
+        }
+        if (importedSegments > 0) {
+            currentPos = 0.0
+            syncPlayerToPosition(0.0, forceSeek = true)
+        }
+        return importedSegments
+    }
+
+    @Synchronized
+    fun splitClipAtPlayhead(targetClipId: String? = null): List<ClipView> {
+        val target = (targetClipId?.let { id -> clipList.firstOrNull { it.id == id } })
+            ?.takeIf { currentPos > it.start + 0.05 && currentPos < it.start + it.duration - 0.05 }
+            ?: clipList.firstOrNull { currentPos > it.start + 0.05 && currentPos < it.start + it.duration - 0.05 }
+            ?: return clips()
+        // A reversed curve can exceed the stored source span and then clamps at
+        // the source start. Splitting such an inconsistent curve would change it.
+        if (target.reversed && target.speedCurve.size >= 2 &&
+            EditOps.integrateCurve(target.speedCurve, target.duration) > EditOps.sourceSpan(target) + 0.0001) {
+            throw IllegalStateException("Kurva kecepatan klip terbalik melebihi durasi sumber. Atur ulang kurva sebelum membagi.")
+        }
+        pushUndo()
+        adopt(EditOps.split(snapshot(), target.id, currentPos))
+        return clips()
+    }
+
+    @Synchronized
+    fun trimClip(clipId: String, sourceIn: Double, sourceOut: Double): List<ClipView> {
+        pushUndo()
+        adopt(EditOps.trim(snapshot(), clipId, sourceIn, sourceOut))
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return clips()
+    }
+
+    @Synchronized
+    fun deleteClipAtPlayhead(targetClipId: String? = null): List<ClipView> {
+        if (clipList.isEmpty()) return clips()
+        pushUndo()
+        val idx = targetClipId?.let { id -> clipList.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+            ?: clipList.indexOfFirst { currentPos >= it.start && currentPos <= it.start + it.duration }
+                .let { if (it >= 0) it else clipList.lastIndex }
+        clipList.removeAt(idx)
+        repackTimeline()
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        if (clipList.isEmpty()) {
+            pause()
+            coverImagePath = ""
+        }
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return clips()
+    }
+
+    @Synchronized
+    fun editTool(tool: String, targetClipId: String? = null): List<ClipView> {
+        val clip = (targetClipId?.let { id -> clipList.firstOrNull { it.id == id } })
+            ?: clipAt(currentPos)
+            ?: clipList.lastOrNull()
+            ?: return clips()
+        val changed = EditOps.applyTool(snapshot(), clip.id, tool)
+        pushUndo()
+        adopt(changed)
+        syncPlayerToPosition(currentPos, forceSeek = false)
+        return clips()
+    }
+
+    @Synchronized
+    fun duplicateClipAtPlayhead(targetClipId: String? = null): List<ClipView> {
+        if (clipList.isEmpty()) return clips()
+        val clip = (targetClipId?.let { id -> clipList.firstOrNull { it.id == id } })
+            ?: clipAt(currentPos)
+            ?: clipList.last()
+        pushUndo()
+        adopt(EditOps.duplicateClip(snapshot(), clip.id))
+        return clips()
+    }
+
+    @Synchronized
+    fun addTextOverlay(
+        text: String,
+        stylePreset: String,
+        colorArgb: Int = 0xFFFFFFFF.toInt(),
+        customDurationSec: Double? = null,
+    ): List<TextOverlayItem> {
+        val start = currentPos.coerceAtLeast(0.0)
+        val dur = customDurationSec?.coerceAtLeast(0.3)
+            ?: if (duration() > 0) min(3.0, max(1.5, duration() - start)) else 3.0
+        pushUndo()
+        adopt(EditOps.addText(snapshot(), text, start, dur, stylePreset, colorArgb))
+        return texts()
+    }
+
+    @Synchronized
+    fun updateTextOverlay(
+        textId: String,
+        text: String,
+        stylePreset: String,
+        colorArgb: Int,
+        durationSec: Double,
+    ): List<TextOverlayItem> {
+        pushUndo()
+        adopt(EditOps.updateText(snapshot(), textId, text, stylePreset, colorArgb, durationSec))
+        return texts()
+    }
+
+    @Synchronized
+    fun deleteTextOverlay(textId: String): List<TextOverlayItem> {
+        pushUndo()
+        adopt(EditOps.deleteText(snapshot(), textId))
+        return texts()
+    }
+
+    @Synchronized
+    fun setClipVolume(clipId: String, volume: Double, recordUndo: Boolean = false): List<ClipView> {
+        if (recordUndo) pushUndo()
+        adopt(EditOps.setClipVolume(snapshot(), clipId, volume))
+        syncPlayerToPosition(currentPos, forceSeek = false)
+        return clips()
+    }
+
+    @Synchronized
+    fun toggleMuteAllVideo(): Boolean {
+        if (clipList.isEmpty()) return false
+        pushUndo()
+        adopt(EditOps.toggleMuteAllClips(snapshot()))
+        syncPlayerToPosition(currentPos, forceSeek = false)
+        return allVideoMuted()
+    }
+
+    @Synchronized
+    fun allVideoMuted(): Boolean = clipList.isNotEmpty() && clipList.all { it.volume <= 0.01 }
+
+    @Synchronized
+    fun setClipFilter(clipId: String, filterName: String): List<ClipView> {
+        pushUndo()
+        adopt(EditOps.setClipFilter(snapshot(), clipId, filterName))
+        return clips()
+    }
+
+    @Synchronized
+    internal fun setClipAnimation(clipId: String, preset: ClipAnimationPreset) {
+        val before = snapshot()
+        val after = EditOps.setClipAnimation(before, clipId, preset)
+        if (before.clips == after.clips) return
+        pushUndo()
+        adopt(after)
+    }
+
+    @Synchronized
+    fun setClipAdjust(
+        clipId: String,
+        brightness: Float,
+        contrast: Float,
+        saturation: Float,
+        recordUndo: Boolean = false,
+    ): List<ClipView> {
+        if (recordUndo) pushUndo()
+        adopt(EditOps.setClipAdjust(snapshot(), clipId, brightness, contrast, saturation))
+        return clips()
+    }
+
+    @Synchronized
+    fun setClipTransform(clipId: String, mirror: String, rotationDeg: Int): List<ClipView> {
+        pushUndo()
+        adopt(EditOps.setClipTransform(snapshot(), clipId, mirror, rotationDeg))
+        return clips()
+    }
+
+    @Synchronized
+    fun setClipOpacityFade(
+        clipId: String,
+        opacity: Double,
+        fadeIn: Double,
+        fadeOut: Double,
+        recordUndo: Boolean = false,
+    ): List<ClipView> {
+        if (recordUndo) pushUndo()
+        adopt(EditOps.setClipOpacityFade(snapshot(), clipId, opacity, fadeIn, fadeOut))
+        return clips()
+    }
+
+    @Synchronized
+    fun setClipMask(clipId: String, mask: String): List<ClipView> {
+        pushUndo()
+        adopt(EditOps.setClipMask(snapshot(), clipId, mask))
+        return clips()
+    }
+
+    @Synchronized
+    fun toggleFreeze(clipId: String): List<ClipView> {
+        pushUndo()
+        adopt(EditOps.toggleFreezeAt(snapshot(), clipId, currentPos))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return clips()
+    }
+
+    @Synchronized
+    fun setClipSpeed(
+        clipId: String,
+        rate: Double,
+        pitchPreserve: Boolean,
+        presetLabel: String = "%.2fx".format(rate),
+        recordUndo: Boolean = false,
+    ): List<ClipView> {
+        if (recordUndo) pushUndo()
+        currentSpeedPreset = "Normal"
+        val withRate = EditOps.setPlaybackRate(snapshot(), clipId, rate, presetLabel)
+        adopt(EditOps.setClipPitchPreserve(withRate, clipId, pitchPreserve))
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        lastAppliedSpeed = -1f
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return clips()
+    }
+
+    fun resetAspectToOriginal(): VideoInfo {
+        val leadPath = synchronized(this) {
+            clipList.minByOrNull { it.start }?.sourcePath
+        }
+        if (leadPath != null && File(leadPath).isFile) {
+            val (w, h, _) = probeVideoFile(File(leadPath))
+            return synchronized(this) {
+                pushUndo()
+                adopt(EditOps.setVideoSize(snapshot(), w, h))
+                videoInfo.copy()
+            }
+        }
+        return synchronized(this) { videoInfo.copy() }
+    }
+
+    @Synchronized
+    fun generateOfflineAutoCaptions(): List<TextOverlayItem> {
+        require(clipList.isNotEmpty()) { "Impor video dulu." }
+        val cues = mutableListOf<TextOverlayItem>()
+        for (clip in clipList) {
+            val file = File(clip.sourcePath)
+            val pcm = if (isWavFile(file)) EditOps.readWav(file) else decodeAudioPcm(file)
+            cues += EditOps.captionsFromPcm(pcm.samples, pcm.sampleRate, clip.start, clip.duration, clip.name)
+        }
+        textList.clear()
+        textList.addAll(cues)
+        return texts()
+    }
+
+    internal data class AutoCutResult(val cuts: Int, val skippedClips: Int)
+
+    /** Decodes outside the Engine lock, then applies only confirmed cuts to the unchanged project. */
+    internal fun autoCutScenes(shouldCancel: () -> Boolean): AutoCutResult {
+        val before = synchronized(this) { snapshot() }
+        require(before.clips.isNotEmpty()) { "Impor video dulu." }
+        val eligible = before.clips.filter(EditOps::canSplitOnMeasuredScenes)
+        val measured = eligible.associate { clip ->
+            val sourceEnd = clip.sourceOffset + EditOps.sourceSpan(clip)
+            clip.id to SceneCutDetector.detect(File(clip.sourcePath), clip.sourceOffset, sourceEnd, shouldCancel)
+        }
+        val after = EditOps.splitMeasuredScenes(before, measured)
+        val cuts = after.clips.size - before.clips.size
+        if (cuts > 0) {
+            synchronized(this) {
+                if (shouldCancel()) throw java.util.concurrent.CancellationException()
+                check(snapshot() == before) { "Proyek berubah saat AutoCut berjalan. Coba lagi." }
+                pushUndo()
+                adopt(after)
+                syncPlayerToPosition(currentPos, forceSeek = true)
+            }
+        }
+        return AutoCutResult(cuts, before.clips.size - eligible.size)
+    }
+
+    @Synchronized
+    fun toggleVisualEffect(effectName: String): List<String> {
+        pushUndo()
+        if (activeEffects.contains(effectName)) {
+            activeEffects.remove(effectName)
+        } else {
+            adopt(EditOps.setEffect(snapshot(), effectName))
+        }
+        return activeEffectsList()
+    }
+
+    @Synchronized
+    fun setSpeedPreset(presetName: String): List<ClipView> {
+        pushUndo()
+        currentSpeedPreset = presetName
+        adopt(EditOps.setSpeedPreset(snapshot(), presetName))
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return clips()
+    }
+
+    @Synchronized
+    fun setClipSpeedPreset(clipId: String, presetName: String): List<ClipView> {
+        val changed = EditOps.setClipSpeedPreset(snapshot(), clipId, presetName)
+        pushUndo()
+        adopt(changed)
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return clips()
+    }
+
+    @Synchronized
+    fun setAspectRatio(ratio: String): VideoInfo {
+        pushUndo()
+        adopt(EditOps.setAspect(snapshot(), ratio))
+        return videoInfo.copy()
+    }
+
+    @Synchronized
+    fun setFaceRetouch(smoothing: Double, threshold: Double, recordUndo: Boolean = false) {
+        if (recordUndo) pushUndo()
+        faceSmoothness = smoothing.coerceIn(0.0, 100.0)
+        activeEffects.removeAll { it.startsWith("SkinSmooth:") || it == "Bilateral Skin Smooth" }
+        if (faceSmoothness > 1.0) {
+            adopt(EditOps.setEffect(snapshot(), "SkinSmooth:${faceSmoothness.toInt()}"))
+        }
+    }
+
+    /**
+     * Resolves a CapCut Share Link (https://www.capcut.com/t/... or template-detail/...)
+     * directly from CapCut's SSR JSON loaderData, and downloads its preview MP4 if requested!
+     */
+    fun resolveCapCutUrl(rawInput: String): CapCutTemplateMeta {
+        val trimmed = rawInput.trim()
+        val digitsOnly = trimmed.matches(Regex("""\d{15,22}"""))
+        val candidateUrl = if (digitsOnly) {
+            "https://www.capcut.com/template-detail/$trimmed"
+        } else {
+            Regex("""https?://[^\s"'<>]+""").find(trimmed)?.value ?: trimmed
+        }
+        val targetUrl = if (!candidateUrl.startsWith("http") && candidateUrl.contains("capcut.com")) {
+            "https://$candidateUrl"
+        } else {
+            candidateUrl
+        }
+        fun checkedUrl(raw: String): URL {
+            val url = try { URL(raw) } catch (e: Exception) {
+                throw IllegalArgumentException("Masukkan link CapCut yang valid.", e)
+            }
+            val host = url.host.lowercase(java.util.Locale.ROOT).trimEnd('.')
+            require(url.protocol == "https" && (host == "capcut.com" || host.endsWith(".capcut.com")) &&
+                url.userInfo == null && (url.port == -1 || url.port == 443)) {
+                "Link harus menggunakan HTTPS di domain capcut.com."
+            }
+            return url
+        }
+        checkedUrl(targetUrl)
+
+        var currentUrl = targetUrl
+        var redirectCount = 0
+        var html = ""
+
+        while (redirectCount < 6) {
+            val conn = (checkedUrl(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14; Infinix X6881) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                )
+                setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
+            }
+            conn.connect()
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val loc = conn.getHeaderField("Location")
+                if (!loc.isNullOrBlank()) {
+                    currentUrl = if (loc.startsWith("http")) loc else URL(URL(currentUrl), loc).toString()
+                    redirectCount++
+                    conn.disconnect()
+                    continue
+                }
+            }
+            require(code in 200..299) { "CapCut mengembalikan HTTP $code." }
+            html = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            break
+        }
+
+        val scriptRegex = Regex("""<script[^>]*>(.*?)</script>""", setOf(RegexOption.DOT_MATCHES_ALL))
+        for (match in scriptRegex.findAll(html)) {
+            val rawScript = match.groupValues[1].trim()
+            if (rawScript.contains("\"templateDetail\"") || rawScript.contains("\"loaderData\"")) {
+                val startIdx = rawScript.indexOf('{')
+                val endIdx = rawScript.lastIndexOf('}')
+                if (startIdx != -1 && endIdx > startIdx) {
+                    val jsonStr = rawScript.substring(startIdx, endIdx + 1)
+                    val json = runCatching { JSONObject(jsonStr) }.getOrNull() ?: continue
+                    val loader = json.optJSONObject("loaderData")
+                    val pageKey = loader?.keys()?.asSequence()?.firstOrNull { it.contains("template-detail") || it.contains("template") }
+                    val detail = loader?.optJSONObject("$")?.optJSONObject("templateDetail")
+                        ?: loader?.optJSONObject(pageKey ?: "")?.optJSONObject("templateDetail")
+                        ?: json.optJSONObject("templateDetail")
+                        ?: json.optJSONObject("template_detail")
+
+                    if (detail != null && detail.optString("templateId").isNotEmpty()) {
+                        val tplId = detail.optString("templateId")
+                        val title = detail.optString("title", "").trim().ifEmpty { "Template #$tplId" }
+                        val videoUrl = detail.optString("videoUrl", "").ifEmpty { detail.optString("video_url", "") }
+                        val durationMs = detail.optLong("templateDuration", 0L)
+
+                        val authorObj = detail.optJSONObject("author")
+                        val authorName = authorObj?.optString("name", "")?.ifEmpty { authorObj.optString("nick_name", "") } ?: ""
+                        val usage = detail.optLong("usageAmount", -1L)
+                        val likes = detail.optLong("likeAmount", -1L)
+                        val width = detail.optInt("videoWidth", 0)
+                        val height = detail.optInt("videoHeight", 0)
+                        val ratio = EditOps.normalizeAspectRatio(detail.optString("videoRatio", ""), width, height)
+
+                        // Parse explicit segments if present
+                        val explicitSlots = mutableListOf<Double>()
+                        val segList = detail.optJSONArray("segment_list") ?: detail.optJSONArray("video_clip_list") ?: detail.optJSONArray("pieces")
+                        if (segList != null && segList.length() > 0) {
+                            for (s in 0 until segList.length()) {
+                                val segObj = segList.optJSONObject(s)
+                                val dMs = segObj?.optLong("duration", 0L) ?: 0L
+                                if (dMs > 0) {
+                                    explicitSlots.add(dMs / 1000.0)
+                                }
+                            }
+                        }
+
+                        // Preview metadata can exist without slot timings. Never infer cuts.
+                        val slots = if (segList != null && explicitSlots.size == segList.length()) explicitSlots else emptyList()
+                        val segmentCount = detail.optInt("segmentAmount", slots.size).coerceAtLeast(0)
+                        val totalSec = if (durationMs > 0) durationMs / 1000.0 else slots.sum()
+                        return CapCutTemplateMeta(
+                            id = tplId,
+                            title = title,
+                            author = if (authorName.isBlank()) "" else if (authorName.startsWith("@")) authorName else "@$authorName",
+                            usageText = if (usage < 0) "" else if (usage >= 1_000_000) "%.1fM uses".format(usage / 1_000_000.0) else "$usage uses",
+                            ratio = ratio,
+                            totalDurationSec = totalSec,
+                            slotDurations = slots,
+                            speedPreset = "Normal",
+                            beatSync = "",
+                            effects = emptyList(),
+                            previewVideoUrl = videoUrl,
+                            segmentCount = segmentCount,
+                            likeCount = likes,
+                        )
+                    }
+                }
+            }
+        }
+
+        throw IllegalArgumentException("Metadata template CapCut tidak tersedia atau format halaman belum didukung.")
+    }
+
+    /**
+     * File the Export button writes. Host tests call this. Real sources only.
+     */
+    @Synchronized
+    fun exportTimelineFile(dest: File, resolutionLabel: String): File {
+        require(clipList.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
+        val clean = snapshot().copy(watermark = false)
+        require(EditOps.exportKind(clean) == EditOps.ExportKind.TRANSCODE) {
+            "Sumber klip tidak ditemukan."
+        }
+        return TimelineExporter.exportToFile(clean, dest, TimelineExporter.limitFor(resolutionLabel))
+    }
+
+    suspend fun exportTimelineMp4(context: android.content.Context, resolutionLabel: String, fps: Int): android.net.Uri {
+        require(fps > 0) { "Frame rate tidak didukung." }
+        val maxHeight = TimelineExporter.limitFor(resolutionLabel)
+        val project = synchronized(this) {
+            require(clipList.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
+            val clean = snapshot().copy(watermark = false)
+            require(EditOps.exportKind(clean) == EditOps.ExportKind.TRANSCODE) {
+                "Sumber klip tidak ditemukan."
+            }
+            clean
+        }
+        // Hardware (MediaCodec) path when the timeline is plain cuts; otherwise the software exporter,
+        // always off the main thread so the UI never stalls (ANR).
+        return if (HardwareExporter.supports(project)) {
+            HardwareExporter.export(context, project, maxHeight, fps)
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                TimelineExporter.export(context, project, maxHeight, fps)
+            }
+        }
+    }
+
+    private fun repackTimeline() {
+        var cursor = 0.0
+        for (i in clipList.indices) {
+            val c = clipList[i]
+            clipList[i] = c.copy(start = cursor)
+            cursor += c.duration
+        }
+    }
+
+    private fun clipAt(sec: Double): ClipView? {
+        if (clipList.isEmpty()) return null
+        return clipList.firstOrNull { sec >= it.start && sec <= it.start + it.duration }
+            ?: clipList.lastOrNull()
+    }
+
+    private fun evaluateVelocityMultiplier(preset: String, pos: Double, clip: ClipView?): Double {
+        if (clip == null || clip.duration <= 0.1) return 1.0
+        val t = ((pos - clip.start) / clip.duration).coerceIn(0.0, 1.0)
+        return when (preset.lowercase()) {
+            "montage" -> 0.7 + 1.1 * sin(t * PI)
+            "hero" -> if (t in 0.35..0.65) 0.45 else 1.65
+            "bullet" -> if (t in 0.40..0.60) 0.25 else 1.85
+            "jump cut", "jump-cut" -> if (((t * 4).toInt() % 2) == 0) 1.55 else 0.65
+            "flash in", "flash-in" -> 2.0 - 1.2 * t
+            "flash out", "flash-out" -> 0.6 + 1.5 * t
+            else -> 1.0
+        }
+    }
+
+    private fun syncPlayerToPosition(timelineSec: Double, forceSeek: Boolean) {
+        syncAudioPlayersToPosition(timelineSec, forceSeek)
+        val targetClip = clipAt(timelineSec) ?: run {
+            runCatching {
+                mediaPlayer?.runCatching { stop(); reset(); release() }
+                mediaPlayer = null
+                activePlayerPath = ""
+            }
+            return
+        }
+        if (targetClip.sourcePath.isEmpty() || !File(targetClip.sourcePath).exists()) return
+
+        try {
+            if (mediaPlayer == null || activePlayerPath != targetClip.sourcePath) {
+                mediaPlayer?.runCatching { stop(); reset(); release() }
+                mediaPlayer = MediaPlayer().apply {
+                    setDataSource(targetClip.sourcePath)
+                    surfaceRef?.let { setSurface(it) }
+                    isLooping = true
+                    prepare()
+                    if (playingState) start()
+                }
+                activePlayerPath = targetClip.sourcePath
+                lastAppliedSpeed = -1f
+            }
+
+            val player = mediaPlayer ?: return
+            val clipVol = targetClip.volume.toFloat().coerceIn(0f, 1f)
+            runCatching { player.setVolume(clipVol, clipVol) }
+
+            val local = (timelineSec - targetClip.start).coerceAtLeast(0.0)
+            val sourceSec = EditOps.sampleSourceTime(targetClip, local)
+            val targetMs = (sourceSec * 1000.0).toInt().coerceAtLeast(0)
+
+            if (playingState && !targetClip.reversed && !targetClip.frozen) {
+                val speed = if (targetClip.speedCurve.size >= 2) {
+                    EditOps.interpolate(targetClip.speedCurve, local).toFloat().coerceIn(0.25f, 4.0f)
+                } else {
+                    val curveMult = evaluateVelocityMultiplier(currentSpeedPreset, timelineSec, targetClip)
+                    (targetClip.playbackRate * curveMult).toFloat().coerceIn(0.25f, 4.0f)
+                }
+                val pitch = if (targetClip.pitchPreserve) 1.0f else speed
+                if (kotlin.math.abs(speed - lastAppliedSpeed) > 0.02f || lastAppliedPitch != targetClip.pitchPreserve) {
+                    runCatching {
+                        player.playbackParams = PlaybackParams().setSpeed(speed).setPitch(pitch)
+                    }
+                    lastAppliedSpeed = speed
+                    lastAppliedPitch = targetClip.pitchPreserve
+                }
+            }
+
+            if (targetClip.reversed || targetClip.frozen) {
+                if (player.isPlaying) player.pause()
+                player.seekTo(targetMs)
+            } else {
+                if (playingState && !player.isPlaying) player.start()
+                if (forceSeek || kotlin.math.abs(player.currentPosition - targetMs) > 450) {
+                    player.seekTo(targetMs)
+                }
+            }
+        } catch (e: Throwable) {
+            runCatching { Log.w("ConcatEngine", "syncPlayer error: ${e.message}") }
+        }
+    }
+
+    private fun syncAudioPlayersToPosition(timelineSec: Double, forceSeek: Boolean) {
+        val activeItems = if (!playingState) emptyList() else audioList.filter {
+            timelineSec >= it.start - 0.01 &&
+                timelineSec < it.start + it.duration &&
+                it.volume > 0.001 &&
+                File(it.sourcePath).isFile
+        }.take(4)
+
+        val activeIds = activeItems.mapTo(HashSet()) { it.id }
+        val toRemove = audioPlayers.keys.filter { it !in activeIds }
+        for (id in toRemove) {
+            val pair = audioPlayers.remove(id)
+            runCatching { pair?.second?.run { stop(); reset(); release() } }
+        }
+        if (!playingState) return
+
+        for (item in activeItems) {
+            try {
+                val existing = audioPlayers[item.id]
+                val ap = if (existing == null || existing.first != item.sourcePath) {
+                    existing?.second?.runCatching { stop(); reset(); release() }
+                    val mp = MediaPlayer().apply {
+                        setDataSource(item.sourcePath)
+                        isLooping = false
+                        prepare()
+                    }
+                    audioPlayers[item.id] = item.sourcePath to mp
+                    mp
+                } else existing.second
+                val gain = EditOps.audioGain(item, timelineSec).toFloat().coerceIn(0f, 1f)
+                ap.setVolume(gain, gain)
+                val targetSpeed = item.playbackRate.toFloat()
+                val targetPitch = if (item.pitchPreserve) 1f else targetSpeed
+                val params = ap.playbackParams
+                if (kotlin.math.abs(params.speed - targetSpeed) > 0.001f || kotlin.math.abs(params.pitch - targetPitch) > 0.001f) {
+                    ap.playbackParams = params.setSpeed(targetSpeed).setPitch(targetPitch)
+                }
+                val targetMs = ((timelineSec - item.start) * item.playbackRate + item.sourceOffset).times(1000.0).toInt().coerceAtLeast(0)
+                if (forceSeek || kotlin.math.abs(ap.currentPosition - targetMs) > 450) {
+                    ap.seekTo(targetMs)
+                }
+                if (!ap.isPlaying) ap.start()
+            } catch (_: Throwable) {
+                // Unsupported track container in MediaPlayer; hardware export still mixes it cleanly.
+            }
+        }
+    }
+
+    private fun isWavFile(file: File): Boolean {
+        if (!file.isFile || file.length() < 12) return false
+        val head = file.inputStream().use { it.readNBytes(12) }
+        return head.size >= 12 && String(head, 0, 4) == "RIFF" && String(head, 8, 4) == "WAVE"
+    }
+
+    private fun decodeAudioPcm(file: File): PcmAudio {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            var track = -1
+            var format: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val candidate = extractor.getTrackFormat(i)
+                val mime = candidate.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("audio/")) {
+                    track = i
+                    format = candidate
+                    break
+                }
+            }
+            val audio = requireNotNull(format) { "Klip tidak punya audio." }
+            require(track >= 0)
+            extractor.selectTrack(track)
+            val mime = audio.getString(MediaFormat.KEY_MIME)!!
+            val rate = audio.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val codec = MediaCodec.createDecoderByType(mime)
+            val decoded = ArrayList<Short>(rate)
+            try {
+                codec.configure(audio, null, null, 0)
+                codec.start()
+                val info = MediaCodec.BufferInfo()
+                var inputDone = false
+                var spins = 0
+                while (spins < 20000) {
+                    spins++
+                    if (!inputDone) {
+                        val inIndex = codec.dequeueInputBuffer(5_000)
+                        if (inIndex >= 0) {
+                            val buf = codec.getInputBuffer(inIndex)!!
+                            val size = extractor.readSampleData(buf, 0)
+                            if (size < 0) {
+                                codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                    val outIndex = codec.dequeueOutputBuffer(info, 5_000)
+                    if (outIndex >= 0) {
+                        val buf = codec.getOutputBuffer(outIndex)!!
+                        buf.position(info.offset)
+                        buf.limit(info.offset + info.size)
+                        val bytes = ByteArray(info.size)
+                        buf.get(bytes)
+                        val shorts = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                        while (shorts.remaining() >= 2) decoded.add(shorts.short)
+                        codec.releaseOutputBuffer(outIndex, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                    } else if (inputDone && outIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                        break
+                    }
+                }
+            } finally {
+                runCatching { codec.stop() }
+                runCatching { codec.release() }
+            }
+            require(decoded.isNotEmpty()) { "Audio klip kosong." }
+            return PcmAudio(decoded.toShortArray(), rate)
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }
+
+    private fun probeVideoFile(file: File): Triple<Int, Int, Double> {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 1080
+            val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 1920
+            val rot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 5000L
+            val finalW = if (rot == 90 || rot == 270) h else w
+            val finalH = if (rot == 90 || rot == 270) w else h
+            Triple(finalW, finalH, max(0.5, durMs / 1000.0))
+        } catch (e: Throwable) {
+            Triple(1080, 1920, 5.0)
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun probeAudioDurationSec(file: File): Double {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 5000L
+            max(0.5, durMs / 1000.0)
+        } catch (_: Throwable) {
+            5.0
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    companion object {
+        fun builtInCapCutTemplates(): List<CapCutTemplateMeta> = emptyList()
+
+        fun blankTemplate(): CapCutTemplateMeta = CapCutTemplateMeta(
+            id = "",
+            title = "",
+            author = "",
+            usageText = "",
+            ratio = "9:16",
+            totalDurationSec = 0.0,
+            slotDurations = emptyList(),
+            speedPreset = "Normal",
+            beatSync = "",
+            effects = emptyList(),
+        )
+    }
+}

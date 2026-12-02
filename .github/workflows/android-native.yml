@@ -1,0 +1,95 @@
+name: Android native
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android-native/**'
+      - 'assets/icons/concat_logo_512.png'
+      - 'generate_concat_icons.py'
+      - 'scripts/ci/check-16k-pages.py'
+      - '.github/workflows/android-native.yml'
+  push:
+    branches: [main, verify/capcut-parity]
+    paths:
+      - 'android-native/**'
+      - 'assets/icons/concat_logo_512.png'
+      - 'generate_concat_icons.py'
+      - 'scripts/ci/check-16k-pages.py'
+      - '.github/workflows/android-native.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GRADLE_USER_HOME: ${{ runner.temp }}/concat-gradle
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate launcher icons
+        run: |
+          python3 -m pip install --disable-pip-version-check 'Pillow==12.2.0' 'numpy==2.4.4'
+          python3 generate_concat_icons.py
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.GRADLE_USER_HOME }}/caches
+            ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: android-native-gradle-${{ runner.os }}-${{ hashFiles('android-native/**/*.gradle.kts', 'android-native/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Build local speech and denoise libraries
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/rnnoise.tar.gz"
+          curl --fail --location --retry 3 --output "$archive" https://codeload.github.com/xiph/rnnoise/tar.gz/6cbfd53eb348a8d394e0757b4025c6ded34eb2b6
+          echo "5900832175a507e1ee5d4d596ff2c2b3a4eb66c59d2a12d33095c79e673e953d  $archive" | sha256sum --check --strict
+          export RNNOISE_SOURCE_DIR="$RUNNER_TEMP/rnnoise-source"
+          mkdir -p "$RNNOISE_SOURCE_DIR" android-native/app/src/main/assets/licenses
+          tar -xzf "$archive" --strip-components=1 -C "$RNNOISE_SOURCE_DIR"
+          cp "$RNNOISE_SOURCE_DIR/COPYING" android-native/app/src/main/assets/licenses/rnnoise.txt
+          sdkmanager 'ndk;27.3.13750724'
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+          bash android-native/build-local-models.sh arm64-v8a x86_64
+          for abi in arm64-v8a x86_64; do
+            for lib in concat_whisper concat_rnnoise; do
+              test -s "android-native/app/src/main/jniLibs/$abi/lib$lib.so"
+            done
+          done
+      - name: Unit and screenshot tests
+        working-directory: android-native
+        run: ./gradlew testDebugUnitTest -Pconcat.abis=arm64-v8a,x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g
+      - name: Assemble debug APK
+        working-directory: android-native
+        run: ./gradlew assembleDebug -Pconcat.abis=arm64-v8a,x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g
+      - name: Check APK and ELF alignment
+        run: |
+          set -euo pipefail
+          test -s android-native/app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 android-native/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/concat-apk-files.txt"
+          grep -Fx 'assets/licenses/rnnoise.txt' "$RUNNER_TEMP/concat-apk-files.txt"
+          for abi in arm64-v8a x86_64; do
+            for lib in concat_whisper concat_rnnoise; do
+              grep -Fx "lib/$abi/lib$lib.so" "$RUNNER_TEMP/concat-apk-files.txt"
+            done
+          done
+          python3 scripts/ci/check-16k-pages.py android-native/app/build/outputs/apk/debug/app-debug.apk
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$build_tools/zipalign" -c -P 16 -v 4 android-native/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-native-results
+          path: |
+            android-native/app/build/reports/tests/
+            android-native/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn

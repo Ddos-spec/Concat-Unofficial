@@ -544,3 +544,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Verify and stage wheel
         run: scripts/ci/fetch.sh --ort "${{ matrix.runtime }}" "$RUNNER_TEMP/ort"
+
+  android-native:
+    uses: ./.github/workflows/android-native.yml

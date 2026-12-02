@@ -2,28 +2,41 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
 }
 
 android {
     namespace = "org.standalones.concat.spike"
     compileSdk = 35
-    // The NDK the engine is built with; AGP strips the .so's symbols with it.
-    ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        // Never org.standalones.concat: this installs beside the shipping app.
         applicationId = "org.standalones.concat.spike"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.0.1-spike"
-        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 10
+        versionName = "1.0.8-qc-verified"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            val requestedAbis = providers.gradleProperty("concat.abis").orNull
+                ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+            require(requestedAbis == null || requestedAbis.isNotEmpty()) {
+                "concat.abis must contain at least one ABI"
+            }
+            abiFilters += requestedAbis ?: listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // The debug key, so the spike's release build installs as-is.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -34,12 +47,13 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 
     packaging {
-        // Compressed in the APK, as cargo-apk packs the Slint app's, so the
-        // two sizes compare like for like. (AGP's default stores them
-        // uncompressed for mmap, which is a bigger download.)
-        jniLibs.useLegacyPackaging = true
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/*.so"
+        }
     }
 }
 
@@ -51,6 +65,23 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.core:core-ktx:1.15.0")
-    // UniFFI's Kotlin calls the engine through JNA.
-    implementation("net.java.dev.jna:jna:5.15.0@aar")
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("org.jcodec:jcodec:0.2.5")
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    testImplementation("junit:junit:4.13.2")
+    // JVM screenshot harness (no device): Robolectric native graphics + Roborazzi
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.43.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

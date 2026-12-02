@@ -1,6 +1,15 @@
 name: Verify application bundles
 on:
   workflow_dispatch:
+  push:
+    branches: [verify/capcut-parity]
+    paths:
+      - '.github/workflows/verify-app-bundles.yml'
+      - '.github/workflows/build-app.yml'
+      - 'scripts/ci/deps.lock'
+      - 'scripts/ci/fetch.sh'
+      - 'scripts/ci/stage-ort.py'
+      - 'scripts/ci/ort-import-lib.ps1'
 permissions:
   contents: read
 jobs:

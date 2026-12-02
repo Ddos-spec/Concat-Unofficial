@@ -8,6 +8,11 @@ name: Verify desktop
 
 on:
   workflow_dispatch:
+    inputs:
+      android_only:
+        type: boolean
+        default: false
+        description: Run only Android verification
   push:
     branches: [verify/capcut-parity]
 
@@ -20,6 +25,7 @@ env:
 
 jobs:
   verify:
+    if: ${{ inputs.android_only != true }}
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
@@ -320,6 +326,7 @@ jobs:
           if-no-files-found: ignore
 
   verify-windows:
+    if: ${{ inputs.android_only != true }}
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -531,10 +538,12 @@ jobs:
           if-no-files-found: ignore
 
   bundles:
+    if: ${{ inputs.android_only != true }}
     uses: ./.github/workflows/build-app.yml
     secrets: inherit
 
   ort-wheel-staging:
+    if: ${{ inputs.android_only != true }}
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false

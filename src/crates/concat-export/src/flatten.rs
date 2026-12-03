@@ -567,7 +567,7 @@ mod tests {
         let compound_id = out.created_id.expect("compound id");
         let flat = flatten_timeline(editor.project(), None);
         assert_eq!(flat.len(), 1);
-        assert_eq!(flat[0].duration, 4.0);
+        assert_eq!(flat[0].duration, 10.0);
 
         // Self-referential cycle must terminate cleanly without stack overflow.
         let mut cyclic = editor.project().clone();

@@ -415,7 +415,8 @@ pub fn fetch_catalogue(dirs: &AppDirs) -> Result<Option<Catalogue>, String> {
 /// Where `sound` is kept once downloaded: its digest's head in the name,
 /// so new bytes under the same name are a new file.
 pub fn cached_file(dirs: &AppDirs, sound: &Listed) -> PathBuf {
-    cache_dir(dirs).join(format!("{}-{}", &sound.sha256[..12], sound.file))
+    let prefix = sound.sha256.get(..12).unwrap_or(&sound.sha256);
+    cache_dir(dirs).join(format!("{prefix}-{}", sound.file))
 }
 
 /// Downloads `sound` into the cache from the mirror, then the repository,

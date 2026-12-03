@@ -692,6 +692,7 @@ mod tests {
                         name: "Fast Air Whoosh".into(),
                         category: "Whoosh".into(),
                         file: "whoosh.wav".into(),
+                        sha256: "aaaaaaaaaaaaaaaa".into(),
                         license: "CC0-1.0".into(),
                         author: "Studio A".into(),
                         ..Listed::default()
@@ -701,6 +702,7 @@ mod tests {
                         name: "Lo-Fi Chill Beat".into(),
                         category: "Music".into(),
                         file: "lofi.mp3".into(),
+                        sha256: "bbbbbbbbbbbbbbbb".into(),
                         license: "CC0".into(),
                         author: "Composer B".into(),
                         ..Listed::default()
@@ -710,6 +712,7 @@ mod tests {
                         name: "Proprietary Track".into(),
                         category: "Music".into(),
                         file: "prop.mp3".into(),
+                        sha256: "cccccccccccccccc".into(),
                         license: "ALL-RIGHTS-RESERVED".into(),
                         ..Listed::default()
                     },

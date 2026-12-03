@@ -1,0 +1,93 @@
+package uniffi.concat_mobile
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.Surface
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
+import kotlin.math.abs
+
+/** Single video decoder, with all player calls on its application looper.
+ * The editor remains the timeline clock and the external audio mixer. */
+@OptIn(UnstableApi::class)
+internal class VideoPreviewPlayer(context: Context) {
+    private val app=context.applicationContext
+    private val main=Handler(Looper.getMainLooper())
+    private val lock=Any()
+    private var pending: Request?=null
+    private var posted=false
+    private var closed=false
+    private var player:ExoPlayer?=null
+    private var path=""
+    private var surface:Surface?=null
+    private var effectKey:List<Any>?=null
+    @Volatile var error:String=""
+        private set
+    @Volatile var ready:Boolean=false
+        private set
+    private data class Request(val clip:ClipView?,val effects:List<String>,val milliseconds:Long,val speed:Float,
+        val pitch:Float,val playing:Boolean,val forceSeek:Boolean)
+
+    fun update(clip:ClipView?,effects:List<String>,milliseconds:Long,speed:Float,pitch:Float,playing:Boolean,forceSeek:Boolean){
+        synchronized(lock){
+            if(closed)return
+            pending=Request(clip?.copy(),effects.toList(),milliseconds,speed,pitch,playing,forceSeek || pending?.forceSeek==true)
+            if(!posted){posted=true;main.post(drain)}
+        }
+    }
+    private val drain=Runnable{
+        val request=synchronized(lock){posted=false;val value=pending;pending=null;if(closed)null else value}
+        if(request!=null)try{apply(request)}catch(e:Exception){error="Media3 preview failed";ready=false;player?.release();player=null;path="";effectKey=null}
+    }
+    private fun onMain(action:()->Unit){if(Looper.myLooper()==main.looper)action()else main.post{action()}}
+    fun bind(value:Surface?){onMain{
+        if(!synchronized(lock){closed}){
+            surface=value?.takeIf{it.isValid};player?.setVideoSurface(surface)
+        }
+    }}
+    private fun player():ExoPlayer=player ?: ExoPlayer.Builder(app).build().also{p->
+        p.repeatMode=Player.REPEAT_MODE_OFF
+        p.addListener(object:Player.Listener{
+            override fun onRenderedFirstFrame(){ready=true;error=""}
+            override fun onPlayerError(error:PlaybackException){this@VideoPreviewPlayer.error="Media3 preview error ${error.errorCode}";ready=false}
+        })
+        p.setVideoSurface(surface);player=p
+    }
+    private fun apply(request:Request){
+        val clip=request.clip
+        if(clip==null || !File(clip.sourcePath).isFile){
+            player?.stop();player?.clearMediaItems();path="";ready=false;effectKey=null;return
+        }
+        val p=player()
+        val changed=path!=clip.sourcePath
+        if(changed){
+            ready=false;error="";path=clip.sourcePath;effectKey=null
+            p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))),request.milliseconds)
+        }
+        val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.mask,clip.chroma,clip.opacity,request.effects)
+        if(key!=effectKey){
+            p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));effectKey=key
+            if(!changed && !request.playing)p.seekTo(request.milliseconds)
+        }
+        if(changed)p.prepare()
+        p.volume=clip.volume.toFloat().coerceIn(0f,1f)
+        val play=request.playing && !clip.reversed && !clip.frozen
+        if(abs(p.playbackParameters.speed-request.speed)>0.02f || abs(p.playbackParameters.pitch-request.pitch)>0.02f){
+            p.playbackParameters=PlaybackParameters(request.speed,request.pitch)
+        }
+        if(!changed && (request.forceSeek || abs(p.currentPosition-request.milliseconds)>(if(play)450L else 25L)))p.seekTo(request.milliseconds)
+        p.playWhenReady=play
+    }
+    fun close(){
+        synchronized(lock){if(closed)return;closed=true;pending=null;main.removeCallbacks(drain)}
+        onMain{player?.release();player=null;surface=null;ready=false}
+    }
+}

@@ -951,5 +951,19 @@
   "voices.styles": "स्टाइल",
   "voices.stylesHint": "स्टाइल यानी इफ़ेक्ट वाली आवाज़। उसमें लिखने के लिए कोई एक चुनें: इफ़ेक्ट स्पीच क्लिप पर लगते हैं, जहाँ आप उन्हें बदल सकते हैं।",
   "voices.voices": "आवाज़ें",
-  "voices.yours": "आपकी आवाज़ें"
+  "voices.yours": "आपकी आवाज़ें",
+  "settings.cyan": "Cyan",
+  "studio.splitScenes": "Split by scenes",
+  "studio.karaoke": "Karaoke highlight",
+  "studio.karaokeShort": "This caption is too short or too fast to light word by word.",
+  "studio.matchColour": "Match colour to previous clip",
+  "studio.matchNone": "There is no clip before this one on its track to match.",
+  "studio.matchDone": "Colour matched. Fine-tune it in the Adjust panel.",
+  "studio.trackFollow": "Follow a point on the picture",
+  "studio.trackNone": "Put this clip over a video clip to follow its picture.",
+  "studio.trackLost": "The point could not be followed here; the picture has too little detail.",
+  "studio.trackDone": "Position keyed to the followed point.",
+  "studio.scenesNone": "No shot changes found in this clip.",
+  "studio.scenesSplit": "Split into {0} shots.",
+  "studio.scenesBusy": "Looking for shot changes..."
 }

@@ -951,5 +951,19 @@
   "voices.styles": "Estilos",
   "voices.stylesHint": "Um estilo é uma voz com efeitos. Escolha um para escrever com ele: os efeitos vão para o clipe de fala, onde você pode mudá-los.",
   "voices.voices": "Vozes",
-  "voices.yours": "Suas vozes"
+  "voices.yours": "Suas vozes",
+  "settings.cyan": "Cyan",
+  "studio.splitScenes": "Split by scenes",
+  "studio.karaoke": "Karaoke highlight",
+  "studio.karaokeShort": "This caption is too short or too fast to light word by word.",
+  "studio.matchColour": "Match colour to previous clip",
+  "studio.matchNone": "There is no clip before this one on its track to match.",
+  "studio.matchDone": "Colour matched. Fine-tune it in the Adjust panel.",
+  "studio.trackFollow": "Follow a point on the picture",
+  "studio.trackNone": "Put this clip over a video clip to follow its picture.",
+  "studio.trackLost": "The point could not be followed here; the picture has too little detail.",
+  "studio.trackDone": "Position keyed to the followed point.",
+  "studio.scenesNone": "No shot changes found in this clip.",
+  "studio.scenesSplit": "Split into {0} shots.",
+  "studio.scenesBusy": "Looking for shot changes..."
 }

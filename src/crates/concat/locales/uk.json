@@ -951,5 +951,19 @@
   "voices.styles": "Стилі",
   "voices.stylesHint": "Стиль — це голос з ефектами. Виберіть стиль, щоб писати ним: ефекти ляжуть на мовний кліп, де їх можна змінити.",
   "voices.voices": "Голоси",
-  "voices.yours": "Ваші голоси"
+  "voices.yours": "Ваші голоси",
+  "settings.cyan": "Cyan",
+  "studio.splitScenes": "Split by scenes",
+  "studio.karaoke": "Karaoke highlight",
+  "studio.karaokeShort": "This caption is too short or too fast to light word by word.",
+  "studio.matchColour": "Match colour to previous clip",
+  "studio.matchNone": "There is no clip before this one on its track to match.",
+  "studio.matchDone": "Colour matched. Fine-tune it in the Adjust panel.",
+  "studio.trackFollow": "Follow a point on the picture",
+  "studio.trackNone": "Put this clip over a video clip to follow its picture.",
+  "studio.trackLost": "The point could not be followed here; the picture has too little detail.",
+  "studio.trackDone": "Position keyed to the followed point.",
+  "studio.scenesNone": "No shot changes found in this clip.",
+  "studio.scenesSplit": "Split into {0} shots.",
+  "studio.scenesBusy": "Looking for shot changes..."
 }

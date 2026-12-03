@@ -288,6 +288,13 @@ fn session(path: &Path, accelerated: bool) -> Result<Session, String> {
     concat_vision::runtime::ready()?;
     let mut builder = Session::builder()
         .map_err(|error| format!("onnx runtime: {error}"))?
+        // Environment-level providers are appended at session commit by
+        // ort. Do not let a caller's DirectML setting leak into any of
+        // Chatterbox's four graphs (Windows crash #399).
+        .with_no_environment_execution_providers()
+        .map_err(|error| format!("onnx runtime: isolate providers: {error}"))?
+        .with_auto_device(ort::session::builder::AutoDevicePolicy::PreferCPU)
+        .map_err(|error| format!("onnx runtime: prefer CPU: {error}"))?
         .with_intra_threads(threads)
         .map_err(|error| format!("onnx runtime: {error}"))?;
     #[cfg(target_os = "macos")]

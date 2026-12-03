@@ -1605,3 +1605,61 @@ mod real_voice {
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }
+
+#[cfg(all(test, feature = "chatterbox"))]
+mod real_additional_voices {
+    use super::*;
+    use crate::transcribe::{TranscribeRequest, Transcriber};
+
+    fn verify_voice(model: &str, voice: i32, label: &str) {
+        // Set by the CI job to a dedicated cache, never a user's data folder.
+        let root = std::path::PathBuf::from(std::env::var_os("CONCAT_MODEL_PROBE_CACHE")
+            .expect("CONCAT_MODEL_PROBE_CACHE must name the CI model cache"));
+        let dirs = AppDirs::under(&root);
+        let project = root.join("probe-project").join(label);
+        std::fs::create_dir_all(&project).expect("create probe project");
+        std::fs::write(project.join("concat.json"), b"{}").expect("write project");
+        let speech = Speech::new();
+        // Pocket's bundled recording is also the reference for Chatterbox.
+        speech.download_model(&dirs, POCKET_ID, |_| {}).expect("Pocket model verifies");
+        if model != POCKET_ID {
+            speech.download_model(&dirs, model, |_| {}).expect("voice model verifies");
+        }
+        let said = "Hello world. This is a test of the local voice.";
+        let spoken = speech.speak(&dirs, &SpeakRequest {
+            model_id: model.into(), voice, reference: None, text: said.into(), speed: 1.0,
+            pauses: None, steps: None, project: project.display().to_string(),
+        }, |_| {}).expect("model synthesizes voice");
+        assert!(spoken.duration > 0.5 && spoken.duration < 60.0, "invalid speech duration {}", spoken.duration);
+        assert!(std::fs::metadata(&spoken.path).expect("speech WAV").len() > 1024);
+        let whisper = Transcriber::new();
+        whisper.download_model(&dirs, "tiny.en", |_| {}).expect("Whisper model verifies");
+        let heard = whisper.transcribe(&dirs, &TranscribeRequest {
+            path: spoken.path, audio_stream: None, source_start: 0.0,
+            window: spoken.duration + 1.0, model_id: "tiny.en".into(),
+        }, |_| {}).expect("Whisper transcribes speech").iter()
+            .map(|segment| segment.text.to_lowercase()).collect::<Vec<_>>().join(" ");
+        let matches = ["hello", "world", "test", "local", "voice"].iter()
+            .filter(|word| heard.contains(**word)).count();
+        eprintln!("{label}: duration {:.2}s, recognized {matches}/5 keywords: {heard:?}", spoken.duration);
+        assert!(matches >= 2, "speech was not intelligible: {heard:?}");
+    }
+
+    #[test]
+    #[ignore = "downloads verified Pocket and Whisper models"]
+    fn pocket_voice_roundtrip_real() { verify_voice(POCKET_ID, 1000, "pocket"); }
+
+    #[test]
+    #[ignore = "downloads verified Chatterbox, Pocket and Whisper models"]
+    fn chatterbox_voice_roundtrip_real() {
+        // Reproduce the dangerous Windows process configuration: even when
+        // DirectML is requested globally, every Chatterbox session must keep
+        // that provider out. This exercises isolation on the CI runtime; a
+        // CPU-only runner does not prove behavior on a physical DirectML GPU.
+        #[cfg(target_os = "windows")]
+        assert!(ort::init().with_execution_providers([
+            ort::ep::DirectML::default().build()
+        ]).commit(), "ONNX environment must be set before this isolated test");
+        verify_voice(crate::chatterbox::BUNDLE_ID, 2000, "chatterbox");
+    }
+}

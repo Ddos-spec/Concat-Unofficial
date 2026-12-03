@@ -113,7 +113,7 @@ jobs:
         run: |
           mkdir -p ../out
           set +e
-          cargo test --profile quick -p concat-vision -p concat-text -p concat-effects -p concat-project -p concat-host -p concat-export -p concat-server --lib > ../out/test.log 2>&1
+          cargo test --profile quick -p concat-speech -p concat -p concat-vision -p concat-text -p concat-effects -p concat-project -p concat-host -p concat-export -p concat-server --lib > ../out/test.log 2>&1
           code=$?
           grep -E '^test result|^error' ../out/test.log
           if [ $code -ne 0 ]; then

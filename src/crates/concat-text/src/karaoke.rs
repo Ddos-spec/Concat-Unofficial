@@ -127,23 +127,58 @@ pub fn align(text: &str, heard: &[(f64, f64, &str)]) -> Vec<TimedWord> {
     }
 
     // Words that were not heard sit in the gap between the ones around them.
+    // A run of consecutive unheard words shares that gap by word weight so
+    // every word gets a slice rather than only the first taking the whole gap.
     let mut out = Vec::with_capacity(words.len());
     let mut clock = times.iter().flatten().next().map_or(0.0, |t| t.0);
-    for (k, (first, last, _)) in words.iter().enumerate() {
-        let (start, end) = match times[k] {
-            Some(t) => t,
-            None => {
-                let after = times[k + 1..].iter().flatten().next().map_or(clock, |t| t.0);
-                (clock, after.max(clock))
-            }
-        };
-        clock = end;
-        out.push(TimedWord {
-            start,
-            end,
-            first: *first,
-            last: *last,
-        });
+    let mut k = 0;
+    while k < words.len() {
+        if let Some((start, end)) = times[k] {
+            let (first, last, _) = words[k];
+            clock = end;
+            out.push(TimedWord {
+                start,
+                end,
+                first,
+                last,
+            });
+            k += 1;
+            continue;
+        }
+        let mut run_end = k + 1;
+        while run_end < words.len() && times[run_end].is_none() {
+            run_end += 1;
+        }
+        let after = times[run_end..]
+            .iter()
+            .flatten()
+            .next()
+            .map_or(clock, |t| t.0)
+            .max(clock);
+        let weights: Vec<f64> = (k..run_end)
+            .map(|j| weight(&chars[words[j].0..words[j].1]))
+            .collect();
+        let total: f64 = weights.iter().sum::<f64>().max(1.0);
+        let span = after - clock;
+        let mut cursor = clock;
+        for (idx, w) in weights.iter().enumerate() {
+            let j = k + idx;
+            let (first, last, _) = words[j];
+            let end = if j + 1 == run_end {
+                after
+            } else {
+                cursor + span * (w / total)
+            };
+            out.push(TimedWord {
+                start: cursor,
+                end,
+                first,
+                last,
+            });
+            cursor = end;
+        }
+        clock = after;
+        k = run_end;
     }
     out
 }
@@ -252,14 +287,29 @@ mod tests {
         assert_eq!(words.len(), 6);
         assert_eq!((words[0].start, words[0].end), (0.0, 0.4));
         assert_eq!((words[1].start, words[1].end), (0.5, 0.9));
-        assert!((words[2].start - 0.9).abs() < 1e-9 && (words[2].end - 1.6).abs() < 1e-9);
-        assert!((words[4].start - 1.6).abs() < 1e-9);
+        // The unheard run ["This", "is", "a"] shares [0.9, 1.6] proportionally by weight.
+        assert!((words[2].start - 0.9).abs() < 1e-9);
+        assert!((words[2].end - words[3].start).abs() < 1e-9);
+        assert!((words[3].end - words[4].start).abs() < 1e-9);
+        assert!((words[4].end - 1.6).abs() < 1e-9);
+        assert!(words[2].end > words[2].start && words[3].end > words[3].start && words[4].end > words[4].start);
         assert_eq!((words[5].start, words[5].end), (1.6, 2.0));
         assert_eq!((words[0].first, words[0].last), (0, 6));
         // Lit as it is said, in the text's order.
         let runs = runs_at(&words, 0.6, Mode::Filled, "#ffd60a");
         assert_eq!(runs.len(), 1);
         assert_eq!((runs[0].start, runs[0].end), (0, words[1].last));
+    }
+
+    #[test]
+    fn align_splits_gap_across_consecutive_unheard_words() {
+        let heard = [(0.0, 0.5, "start"), (2.5, 3.0, "end")];
+        let words = align("start middle phrase end", &heard);
+        assert_eq!(words.len(), 4);
+        assert!((words[1].start - 0.5).abs() < 1e-9);
+        assert!((words[1].end - 1.5).abs() < 1e-9);
+        assert!((words[2].start - 1.5).abs() < 1e-9);
+        assert!((words[2].end - 2.5).abs() < 1e-9);
     }
 
     #[test]

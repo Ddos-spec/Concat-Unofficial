@@ -2693,6 +2693,7 @@ export component AdjustPanel inherits VerticalLayout {
     /// A curve's point moved, or put down when `point` is -1, or taken off.
     callback curve-point(key: string, point: int, x: float, y: float);
     callback curve-remove(key: string, point: int);
+    callback open-hsl();
     callback commit();
 
     Section {
@@ -2793,6 +2794,19 @@ export component AdjustPanel inherits VerticalLayout {
                         root.curve-remove(key, point);
                         root.commit();
                     }
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: Theme.pad;
+                padding-right: Theme.pad;
+                padding-top: 4px;
+
+                Button {
+                    block: true;
+                    glyph: Glyph.sliders;
+                    label: "HSL (8-Band Color)";
+                    clicked => { root.open-hsl(); }
                 }
             }
 

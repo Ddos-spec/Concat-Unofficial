@@ -106,6 +106,7 @@ impl Session {
         // A link to a retired effect opens as a link to the one that stands
         // in for it, its knobs carried over (`[[replaces]]`).
         let mut editor = editor;
+        editor.resolve_relative_paths(std::path::Path::new(path));
         let catalogue = concat_effects::Catalogue::builtin();
         let mut upgraded: Vec<(String, String)> = Vec::new();
         editor.upgrade_links(|link| {
@@ -417,6 +418,39 @@ mod tests {
         .expect("writes");
         let opened = Session::open(&scratch.to_string_lossy(), settings());
         assert!(opened.is_err(), "a half document is not an empty project");
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
+    fn mobile_project_resolves_relative_media_paths_on_open() {
+        let scratch =
+            std::env::temp_dir().join(format!("concat-mobile-rel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        let media_dir = scratch.join("media");
+        std::fs::create_dir_all(&media_dir).expect("media dir");
+        std::fs::write(media_dir.join("clip.mp4"), b"dummy mp4").expect("dummy media");
+        let doc = serde_json::json!({
+            "version": 1,
+            "name": "Phone Cut",
+            "video": { "width": 1080, "height": 1920, "rateNum": 30, "rateDen": 1 },
+            "media": [{ "id": "m1", "path": "media/clip.mp4", "name": "clip.mp4", "kind": "video", "hasAudio": true }],
+            "tracks": [{ "id": "v1", "visible": true, "muted": false }],
+            "clips": [{ "id": "c1", "trackId": "v1", "mediaId": "m1", "kind": "video", "start": 0.0, "duration": 2.0 }]
+        });
+        std::fs::write(
+            scratch.join("concat.json"),
+            serde_json::to_vec_pretty(&doc).expect("json"),
+        )
+        .expect("writes concat.json");
+
+        let info = projects::open(&scratch.to_string_lossy()).expect("projects::open succeeds");
+        let session = Session::open_info(&info).expect("Session::open_info succeeds");
+        assert!(
+            session.project().missing_media().is_empty(),
+            "relative media/clip.mp4 must resolve against project directory"
+        );
+        assert!(std::path::Path::new(&session.project().media[0].path).is_absolute());
+        assert!(std::path::Path::new(&session.project().media[0].path).exists());
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }

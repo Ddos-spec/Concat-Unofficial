@@ -88,6 +88,10 @@ jobs:
           key: verify-quick
           env-vars: CARGO CC CFLAGS CXX CMAKE RUST GGML ORT
 
+      - name: Check workspace
+        working-directory: src
+        run: cargo check --workspace --profile quick
+
       - name: Build
         shell: bash
         working-directory: src

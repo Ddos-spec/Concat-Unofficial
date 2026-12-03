@@ -378,6 +378,7 @@ fn open_pairing(
             forward_to,
             token: server.token().to_owned(),
             inbox: inbox.clone(),
+            on_push: None,
         },
     )?;
     let host = pair::lan_address().ok_or("no network address to pair over")?;

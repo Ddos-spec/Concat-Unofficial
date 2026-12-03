@@ -106,8 +106,17 @@ pub fn flatten_timeline_in(
                 | ModelClipKind::SoundLayer
                 | ModelClipKind::Shape => return None,
             };
+            let resolved_path = if let Some(dir) = project_dir
+                && !media.path.is_empty()
+                && !Path::new(&media.path).is_absolute()
+            {
+                dir.join(&media.path).to_string_lossy().into_owned()
+            } else {
+                media.path.clone()
+            };
+
             Some(ExportClip {
-                path: media.path.clone(),
+                path: resolved_path,
                 audio_stream: clip.audio_stream,
                 color_range: media.color_range,
                 source_start: clip.source_start,
@@ -468,5 +477,29 @@ mod tests {
         // by asking for a timeline that does not exist.
         assert!(flatten_timeline(editor.project(), None).is_empty());
         assert!(flatten_timeline(editor.project(), Some("nope")).len() <= 1);
+    }
+
+    #[test]
+    fn relative_media_paths_resolve_against_project_dir() {
+        let (mut editor, _, _) = project_with_clip();
+        let doc = serde_json::json!({
+            "version": 1,
+            "name": "Mobile",
+            "video": { "width": 1080, "height": 1920, "rateNum": 30, "rateDen": 1 },
+            "media": [
+                { "id": "m1", "path": "media/clip.mp4", "name": "clip.mp4", "kind": "video", "hasAudio": true }
+            ],
+            "tracks": [{ "id": "v1", "visible": true, "muted": false }],
+            "clips": [{ "id": "c1", "trackId": "v1", "mediaId": "m1", "kind": "video", "start": 0.0, "duration": 2.0 }]
+        });
+        let mobile_editor = concat_project::Editor::from_document(&doc).expect("reads mobile doc");
+        let base = std::path::PathBuf::from("mobile_proj");
+        let flat = flatten_timeline_in(mobile_editor.project(), None, Some(&base));
+        assert_eq!(flat.len(), 1);
+        assert_eq!(
+            std::path::PathBuf::from(&flat[0].path),
+            base.join("media/clip.mp4")
+        );
+        let _ = &mut editor;
     }
 }

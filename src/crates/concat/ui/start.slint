@@ -1615,6 +1615,7 @@ component WideHome inherits Rectangle {
 
     callback compose();
     callback open();
+    callback phone-pair();
     callback open-recent(path: string);
     callback forget-recent(path: string);
     callback reveal-recent(path: string);
@@ -1637,8 +1638,8 @@ component WideHome inherits Rectangle {
     /// The create row shares its width by weight - New a third again as
     /// wide as the others - and not by what its words would like, so a
     /// longer line on one tile does not shoulder the others aside.
-    property <length> tile-unit: (root.main-w - (root.drop-tile ? 2 : 1) * 14px)
-        / (root.drop-tile ? 3.3 : 2.3);
+    property <length> tile-unit: (root.main-w - (root.drop-tile ? 3 : 2) * 14px)
+        / (root.drop-tile ? 4.3 : 3.3);
     property <bool> searchable: root.recents-total > 8;
 
     flick := Flickable {
@@ -1710,6 +1711,15 @@ component WideHome inherits Rectangle {
                         note: I18n.t("start.openProjectNote");
                         enabled: !root.busy;
                         clicked => { root.open(); }
+                    }
+
+                    CreateTile {
+                        width: root.tile-unit;
+                        glyph: Glyph.import;
+                        title: "From phone (QR)";
+                        note: "Receive over Wi-Fi";
+                        enabled: !root.busy;
+                        clicked => { root.phone-pair(); }
                     }
 
                     if root.drop-tile: DropTile {
@@ -2079,6 +2089,7 @@ export component StartScreen inherits Rectangle {
     callback compose();
     /// Open a project that already exists, picked from disk.
     callback open();
+    callback phone-pair();
     callback open-recent(path: string);
     callback forget-recent(path: string);
     callback reveal-recent(path: string);
@@ -2105,6 +2116,7 @@ export component StartScreen inherits Rectangle {
         can-drop: root.can-drop;
         compose => { root.compose(); }
         open => { root.open(); }
+        phone-pair => { root.phone-pair(); }
         open-recent(path) => { root.open-recent(path); }
         forget-recent(path) => { root.forget-recent(path); }
         reveal-recent(path) => { root.reveal-recent(path); }

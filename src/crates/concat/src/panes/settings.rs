@@ -844,6 +844,14 @@ impl SettingsPane {
                 return;
             }
             self.pairing_error.clear();
+            if studio.prefs.server.token.is_empty() {
+                studio.prefs.server.token = new_token();
+                studio.prefs.save(&studio.host.dirs);
+                if studio.host.server.is_some() {
+                    self.pairing_active = false;
+                    self.apply_server(studio);
+                }
+            }
             if studio.host.server.is_none() {
                 studio.prefs.server.enabled = true;
                 studio.prefs.save(&studio.host.dirs);
@@ -895,15 +903,19 @@ impl SettingsPane {
         let identity = pair::Identity::load_or_create(&home.join(".concat"))?;
         let inbox = home.join("Concat").join("Inbox");
         let _ = std::fs::create_dir_all(&inbox);
-        let door = pair::Pairing::start(
-            &identity,
-            pair::Config {
-                listen: std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
-                forward_to,
-                token: server.token().to_owned(),
-                inbox: inbox.clone(),
-            },
-        )?;
+        let make_config = |port: u16| pair::Config {
+            listen: std::net::SocketAddr::from(([0, 0, 0, 0], port)),
+            forward_to,
+            token: server.token().to_owned(),
+            inbox: inbox.clone(),
+            on_push: Some(std::sync::Arc::new(|folder| {
+                crate::host::on_ui(move |studio, _, _| {
+                    studio.on_phone_project_received(folder);
+                });
+            })),
+        };
+        let door = pair::Pairing::start(&identity, make_config(crate::prefs::DEFAULT_PAIR_PORT))
+            .or_else(|_| pair::Pairing::start(&identity, make_config(0)))?;
         let host = pair::lan_address()
             .ok_or_else(|| "No LAN Wi-Fi address found; connect both PC and phone to the same Wi-Fi.".to_owned())?;
         let url = pair::pairing_url(host, door.addr().port(), server.token(), identity.fingerprint());

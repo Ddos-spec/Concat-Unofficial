@@ -136,6 +136,8 @@ pub struct Config {
     pub token: String,
     /// Where pushed projects land.
     pub inbox: PathBuf,
+    /// Invoked after a phone finishes pushing a project folder into `inbox`.
+    pub on_push: Option<Arc<dyn Fn(PathBuf) + Send + Sync>>,
 }
 
 /// The pairing door, running.
@@ -160,6 +162,7 @@ impl Pairing {
             forward_to: config.forward_to,
             token: config.token,
             inbox: config.inbox,
+            on_push: config.on_push,
             throttle: Throttle::default(),
             seats: AtomicUsize::new(0),
             stop: Arc::clone(&stop),
@@ -201,6 +204,7 @@ struct Context {
     forward_to: SocketAddr,
     token: String,
     inbox: PathBuf,
+    on_push: Option<Arc<dyn Fn(PathBuf) + Send + Sync>>,
     throttle: Throttle,
     seats: AtomicUsize,
     stop: Arc<AtomicBool>,
@@ -402,6 +406,9 @@ fn push(tls: &mut Tls, line: &[u8], context: &Context, peer: Peer) -> Result<Val
         }
         let mut out = std::fs::File::create(&target).map_err(|error| format!("inbox: {error}"))?;
         receive(tls, &mut out, *size).map_err(|error| format!("transfer: {error}"))?;
+    }
+    if let Some(on_push) = &context.on_push {
+        on_push(folder.clone());
     }
     Ok(json!({
         "ok": true,

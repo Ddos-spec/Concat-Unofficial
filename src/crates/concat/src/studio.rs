@@ -725,6 +725,8 @@ pub struct Models {
     pub recents: Rc<VecModel<RecentProjectData>>,
     /// The Text page's presets, published once from the loaded list.
     pub text_presets: Rc<VecModel<TextPresetData>>,
+    /// The library's saved Templates shelf.
+    pub templates: Rc<VecModel<TemplateCardData>>,
     /// The Latin ones, for the Text page's Styles shelf.
     pub style_presets: Rc<VecModel<TextPresetData>>,
     /// The rest, by the writing they are for, for its Languages shelf.
@@ -801,6 +803,7 @@ impl Models {
             dividers: Rc::new(VecModel::default()),
             recents: Rc::new(VecModel::default()),
             text_presets: Rc::new(VecModel::default()),
+            templates: Rc::new(VecModel::default()),
             style_presets: Rc::new(VecModel::default()),
             language_presets: Rc::new(VecModel::default()),
             font_families: Rc::new(VecModel::default()),
@@ -930,6 +933,7 @@ pub struct Studio {
     pub on_start: bool,
     pub start: crate::panes::start::StartPane,
     pub recents: Vec<projects::Recent>,
+    pub templates: Vec<(templates::TemplateInfo, slint::Image)>,
     pub posters: HashMap<String, slint::Image>,
     posters_pending: HashSet<String>,
     /// How long each recent project's timeline runs, in seconds, read on
@@ -2416,6 +2420,7 @@ impl Studio {
             on_start: true,
             start,
             recents,
+            templates: Vec::new(),
             posters: HashMap::new(),
             posters_pending: HashSet::new(),
             lengths: HashMap::new(),
@@ -2488,6 +2493,7 @@ impl Studio {
         // would leave it on.
         studio.library[1].category = "All".to_owned();
         studio.library[1].group = -1;
+        studio.refresh_templates();
         studio
     }
 
@@ -4266,6 +4272,27 @@ impl Studio {
             self.apply_catalogue(id, true);
         } else {
             self.place_filter_layer(id, label);
+        }
+    }
+
+    /// Opens or adds the 8-band HSL grading package (`concat.hsl`) directly
+    /// from the Adjust panel so users do not need to hunt under Filters.
+    pub fn open_hsl_on_selected(&mut self) {
+        let Some(clip_id) = self.sole_selection() else {
+            self.notify(&t("studio.selectClipTimelineFirst"), true);
+            return;
+        };
+        let Some(clip) = self.clip(&clip_id) else {
+            return;
+        };
+        if !graded(clip.kind) && !matches!(clip.kind, model::ClipKind::Text | model::ClipKind::Shape) {
+            self.notify(&t("studio.selectVideoImageText"), true);
+            return;
+        }
+        if clip.video_effects.iter().any(|fx| fx.id == "concat.hsl") {
+            self.inspector_jump = (self.inspector_jump.0 + 1, "Effects", "Effects");
+        } else {
+            self.apply_catalogue("concat.hsl", true);
         }
     }
 
@@ -8282,12 +8309,15 @@ impl Studio {
                         return;
                     }
                     studio.flush_commit();
-                    for time in times.iter().rev() {
-                        studio.apply(Command::SplitClips {
+                    let commands: Vec<Command> = times
+                        .iter()
+                        .rev()
+                        .map(|time| Command::SplitClips {
                             clip_ids: vec![id.clone()],
                             time: *time,
-                        });
-                    }
+                        })
+                        .collect();
+                    studio.apply(Command::Batch { commands });
                     studio.notify(&tf("studio.scenesSplit", &[&(times.len() + 1)]), false);
                 }
             },
@@ -8357,12 +8387,15 @@ impl Studio {
             }
         };
         self.flush_commit();
-        for time in cuts.iter().rev() {
-            self.apply(Command::SplitClips {
+        let split_commands: Vec<Command> = cuts
+            .iter()
+            .rev()
+            .map(|time| Command::SplitClips {
                 clip_ids: vec![id.to_owned()],
                 time: *time,
-            });
-        }
+            })
+            .collect();
+        self.apply_within("karaoke", Command::Batch { commands: split_commands });
         let end = clip.start + clip.duration - edge;
         let mut pieces: Vec<(f64, String)> = self
             .project()
@@ -8378,8 +8411,10 @@ impl Studio {
             .map(|piece| (piece.start, piece.id.clone()))
             .collect();
         pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for ((_, piece), word) in pieces.iter().zip(&words) {
-            self.apply(Command::StyleTextRange {
+        let style_commands: Vec<Command> = pieces
+            .iter()
+            .zip(&words)
+            .map(|((_, piece), word)| Command::StyleTextRange {
                 clip_id: piece.clone(),
                 start: 0,
                 end: word.last,
@@ -8387,7 +8422,11 @@ impl Studio {
                     color: Some("#ffd60a".to_owned()),
                     ..model::RunStyle::default()
                 },
-            });
+            })
+            .collect();
+        self.apply_within("karaoke", Command::Batch { commands: style_commands });
+        if let Some(session) = self.session.as_mut() {
+            session.end_gesture();
         }
     }
 
@@ -8536,8 +8575,9 @@ impl Studio {
                 Ok(fixes) if fixes.len() < 2 => studio.notify(&t("studio.trackLost"), true),
                 Ok(fixes) => {
                     studio.flush_commit();
+                    let mut commands = Vec::new();
                     for property in [model::KeyProperty::OffsetX, model::KeyProperty::OffsetY] {
-                        studio.apply(Command::ClearClipKeys {
+                        commands.push(Command::ClearClipKeys {
                             clip_id: id.clone(),
                             property,
                         });
@@ -8560,7 +8600,7 @@ impl Studio {
                                 clip.offset_y + f64::from(fix.y - start.1),
                             ),
                         ] {
-                            studio.apply(Command::SetClipKey {
+                            commands.push(Command::SetClipKey {
                                 clip_id: id.clone(),
                                 property,
                                 at,
@@ -8569,6 +8609,7 @@ impl Studio {
                             });
                         }
                     }
+                    studio.apply(Command::Batch { commands });
                     studio.notify(&t("studio.trackDone"), false);
                 }
             },
@@ -9764,10 +9805,173 @@ impl Studio {
         spawn(
             move || templates::save(&config, &document, &settings, &path, &name),
             |studio, _, _, result| match result {
-                Ok(info) => studio.notify(&tf("studio.savedTemplate", &[&info.name]), false),
+                Ok(info) => {
+                    studio.refresh_templates();
+                    studio.notify(&tf("studio.savedTemplate", &[&info.name]), false);
+                }
                 Err(error) => studio.notify(&error, true),
             },
         );
+    }
+
+    /// Reloads the Templates shelf from disk and caches their poster images.
+    pub fn refresh_templates(&mut self) {
+        self.templates = templates::list(&self.host.dirs.config)
+            .into_iter()
+            .map(|info| {
+                let poster = if info.has_poster {
+                    crate::host::image_at(&std::path::Path::new(&info.path).join("poster.jpg"))
+                        .unwrap_or_default()
+                } else {
+                    slint::Image::default()
+                };
+                (info, poster)
+            })
+            .collect();
+    }
+
+    fn unique_template_project_name(location: &str, base: &str) -> String {
+        let clean = projects::folder_name(base);
+        let stem = if clean.is_empty() {
+            "Template Project".to_owned()
+        } else {
+            clean
+        };
+        if !std::path::Path::new(location).join(&stem).exists() {
+            return stem;
+        }
+        for n in 2..=999 {
+            let candidate = format!("{stem} {n}");
+            if !std::path::Path::new(location).join(&candidate).exists() {
+                return candidate;
+            }
+        }
+        format!("{stem} {}", std::process::id())
+    }
+
+    /// Instantiates a saved template into a new project and opens it.
+    pub fn use_template(path: String) {
+        let mut selected = None;
+        crate::host::Shell::with(|shell, _| {
+            let mut studio = shell.studio.borrow_mut();
+            let config = studio.host.dirs.config.clone();
+            let location = studio
+                .prefs
+                .project_location()
+                .map(str::to_owned)
+                .unwrap_or_else(crate::panes::start::default_location);
+            let Some(info) = templates::list(&config)
+                .into_iter()
+                .find(|tpl| tpl.path == path)
+            else {
+                studio.refresh_templates();
+                studio.notify("Template not found.", true);
+                return;
+            };
+            selected = Some((location, info));
+        });
+        let Some((location, info)) = selected else {
+            return;
+        };
+        let needed = info.slots.len();
+        let proj_name = Self::unique_template_project_name(&location, &info.name);
+        if needed == 0 {
+            crate::host::spawn(
+                move || templates::instantiate(&info.path, &location, &proj_name, Vec::new()),
+                |studio, _, _, result| match result {
+                    Ok(proj) => {
+                        if let Err(err) = studio.open_project(proj) {
+                            studio.notify(&err, true);
+                        }
+                    }
+                    Err(err) => studio.notify(&err, true),
+                },
+            );
+            return;
+        }
+        crate::host::pick_files_then(
+            format!("Pick {needed} media file(s) for \"{}\"", info.name),
+            None,
+            move |studio, _, _, picked| {
+                if picked.is_empty() {
+                    return;
+                }
+                if picked.len() < needed {
+                    studio.notify(
+                        &format!(
+                            "Template \"{}\" requires {needed} file(s), but only {} selected.",
+                            info.name,
+                            picked.len()
+                        ),
+                        true,
+                    );
+                    return;
+                }
+                let slots = info.slots.clone();
+                let tpl_path = info.path.clone();
+                let loc = location.clone();
+                let name = proj_name.clone();
+                crate::host::spawn(
+                    move || {
+                        let mut fills = Vec::with_capacity(slots.len());
+                        for (slot, file_path) in slots.iter().zip(picked.iter()) {
+                            let probed = media::probe(&file_path.to_string_lossy())?;
+                            fills.push(templates::SlotFill {
+                                media_id: slot.media_id.clone(),
+                                item: probed.to_new_media(),
+                            });
+                        }
+                        templates::instantiate(&tpl_path, &loc, &name, fills)
+                    },
+                    |studio, _, _, result| match result {
+                        Ok(proj) => {
+                            if let Err(err) = studio.open_project(proj) {
+                                studio.notify(&err, true);
+                            }
+                        }
+                        Err(err) => studio.notify(&err, true),
+                    },
+                );
+            },
+        );
+    }
+
+    /// Removes one saved template bundle and refreshes the shelf.
+    pub fn delete_template(&mut self, path: &str) {
+        match templates::delete(&self.host.dirs.config, path) {
+            Ok(()) => {
+                self.refresh_templates();
+                self.notify("Template removed.", false);
+            }
+            Err(error) => self.notify(&error, true),
+        }
+    }
+
+    /// Handles a completed Wi-Fi project push from mobile by indexing it into Recents and notifying.
+    pub fn on_phone_project_received(&mut self, folder: std::path::PathBuf) {
+        let path_str = folder.to_string_lossy().into_owned();
+        match projects::open(&path_str) {
+            Ok(info) => {
+                if let Err(error) = projects::remember(&self.host.dirs.config, &info) {
+                    log::warn!("{error}");
+                }
+                self.recents = projects::recents(&self.host.dirs.config);
+                self.settings.pairing_error.clear();
+                self.notify(
+                    &format!("Received project \"{}\" from phone — added to Recents.", info.name),
+                    false,
+                );
+            }
+            Err(error) => {
+                self.notify(
+                    &format!(
+                        "Received project in {}, but could not index it: {error}",
+                        folder.display()
+                    ),
+                    true,
+                );
+            }
+        }
     }
 
     /// Whether a sheet covers the editor - Export, Settings, the project
@@ -11994,11 +12198,31 @@ impl Studio {
             &models.style_presets,
             cards.iter().filter(|card| latin(card)).cloned().collect(),
         );
-        sync(
-            &models.language_presets,
-            cards.iter().filter(|card| !latin(card)).cloned().collect(),
-        );
+        sync(&models.language_presets, cards.iter().filter(|card| !latin(card)).cloned().collect());
         sync(&models.text_presets, cards);
+        sync(
+            &models.templates,
+            self.templates
+                .iter()
+                .map(|(tpl, poster)| {
+                    let rate = rate_label(tpl.rate_num, tpl.rate_den);
+                    let slots = tpl.slots.len();
+                    let slot_note = if slots == 1 {
+                        "1 slot".to_owned()
+                    } else {
+                        format!("{slots} slots")
+                    };
+                    TemplateCardData {
+                        path: tpl.path.as_str().into(),
+                        name: tpl.name.as_str().into(),
+                        detail: format!("{} × {} · {rate} · {slot_note}", tpl.width, tpl.height)
+                            .into(),
+                        slots: slots as i32,
+                        poster: poster.clone(),
+                    }
+                })
+                .collect(),
+        );
 
         // The bin.
         // The Media shelves count the imports; what the editor made is

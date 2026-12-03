@@ -86,7 +86,7 @@ pub struct ProjectInfo {
 struct Manifest {
     /// The version of the app that wrote the file, under whichever name the
     /// app had at the time. Informational: nothing reads it back.
-    #[serde(alias = "wolfcut")]
+    #[serde(default, alias = "wolfcut")]
     concat: String,
     name: String,
     video: Video,
@@ -944,6 +944,28 @@ mod tests {
         assert_eq!(temporaries(&root), 0, "no temporary is left behind");
 
         let _ = std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o755));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mobile_project_without_concat_header_opens() {
+        let root = scratch("mobile-open");
+        let doc = serde_json::json!({
+            "version": 1,
+            "name": "Mobile Edit",
+            "video": { "width": 1080, "height": 1920, "rateNum": 30, "rateDen": 1 },
+            "media": [{ "id": "m1", "path": "media/clip.mp4", "name": "clip.mp4", "kind": "video", "hasAudio": true }],
+            "tracks": [{ "id": "v1", "visible": true, "muted": false }],
+            "clips": [{ "id": "c1", "trackId": "v1", "mediaId": "m1", "kind": "video", "start": 0.0, "duration": 2.0 }]
+        });
+        std::fs::write(
+            Path::new(&root).join(MANIFEST),
+            serde_json::to_vec_pretty(&doc).expect("json"),
+        )
+        .expect("writes");
+        let info = open(&root).expect("opens mobile concat.json without concat header");
+        assert_eq!(info.name, "Mobile Edit");
+        assert_eq!((info.width, info.height, info.rate_num, info.rate_den), (1080, 1920, 30, 1));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

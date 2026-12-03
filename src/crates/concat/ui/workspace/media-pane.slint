@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
 
 import { I18n } from "../i18n.slint";
-import { Theme, Fmt, Glyph, Icon, Payload, Tip } from "../primitives/primitives.slint";
+import { Button, Theme, Fmt, Glyph, Icon, Payload, Tip } from "../primitives/primitives.slint";
 import { Pane, PaneScroll } from "pane.slint";
 import { HairlineSplitter } from "splitter.slint";
 import { PaneKind, PaneSwitcher } from "pane-switcher.slint";
@@ -31,6 +31,15 @@ export enum MediaKind { video, audio, image }
 /// value here and not the absence of one. `speech` is the Generated group's
 /// shelf: what the editor read aloud, which the Media rows leave out.
 export enum MediaFilter { all, video, audio, images, speech, processed }
+
+/// One saved template bundle in the library's Templates tab.
+export struct TemplateCardData {
+    path: string,
+    name: string,
+    detail: string,
+    slots: int,
+    poster: image,
+}
 
 /// One look a title can be given, as the Text page's Presets shelf shows
 /// it: enough of the style to draw the name in it. Published by Rust from
@@ -145,20 +154,10 @@ component LibraryTab inherits Rectangle {
         }
     }
 
-    drag := DragArea {
-        // The one style there is, so the payload names no preset — only what
-        // the drop should build.
-        data: Payload.of("text:default:Title");
-        drag-image: Payload.preview("text:default:Title");
-        drag-image-offset-x: -8;
-        drag-image-offset-y: -4;
-        allow-copy: true;
-
-        touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                root.clicked();
-            }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
         }
     }
 }
@@ -1800,6 +1799,9 @@ export component MediaPane inherits Rectangle {
     callback apply-audio(effect-id: string);
     /// Templates page: open the save-as-template flow for this project.
     callback save-template();
+    in property <[TemplateCardData]> templates;
+    callback use-template(path: string);
+    callback delete-template(path: string);
     /// Adjustments page: bring in `.cube` tables as looks of the user's own.
     callback import-lut();
     /// Adjustments page: lay an adjustment layer at the playhead, called
@@ -2788,19 +2790,97 @@ export component MediaPane inherits Rectangle {
 
                 // Templates: the save affordance, then the gallery of saved
                 // templates, which shows its empty state until one is saved.
-                if root.tab == 6: HorizontalLayout {
+                if root.tab == 6: VerticalLayout {
                     padding: 8px;
+                    spacing: 8px;
 
                     ImportButton {
                         label: I18n.t("mediaPane.saveProjectTemplate");
                         glyph: Glyph.slot;
                         clicked => { root.save-template(); }
                     }
-                }
 
-                if root.tab == 6: Empty {
-                    glyph: Glyph.slot;
-                    text: I18n.t("mediaPane.noTemplatesYetMark");
+                    for tpl in root.templates: Rectangle {
+                        height: 60px;
+                        border-radius: Theme.r;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        background: Theme.raised;
+
+                        HorizontalLayout {
+                            padding: 8px;
+                            spacing: 10px;
+
+                            Rectangle {
+                                width: 64px;
+                                height: 42px;
+                                border-radius: Theme.r-sm;
+                                background: Theme.panel;
+                                clip: true;
+
+                                if tpl.poster.width > 0: Image {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    source: tpl.poster;
+                                    image-fit: cover;
+                                }
+
+                                if tpl.poster.width == 0: Icon {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    glyph: Glyph.slot;
+                                    size: 16px;
+                                    tint: Theme.fg-muted;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+
+                                Text {
+                                    text: tpl.name;
+                                    color: Theme.fg;
+                                    font-size: Theme.fs;
+                                    font-weight: Theme.weight-title;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: tpl.detail;
+                                    color: Theme.fg-muted;
+                                    font-size: Theme.fs-xs;
+                                    overflow: elide;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Button {
+                                    label: "Use";
+                                    glyph: Glyph.plus;
+                                    clicked => { root.use-template(tpl.path); }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                Button {
+                                    square: true;
+                                    danger: true;
+                                    label: I18n.t("common.delete");
+                                    glyph: Glyph.trash;
+                                    clicked => { root.delete-template(tpl.path); }
+                                }
+                            }
+                        }
+                    }
+
+                    if root.templates.length == 0: Empty {
+                        glyph: Glyph.slot;
+                        text: I18n.t("mediaPane.noTemplatesYetMark");
+                    }
                 }
             }
         }

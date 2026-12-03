@@ -101,11 +101,15 @@ impl Default for ExportPane {
             // An iPhone's sandbox has no Movies the app may make, as it has
             // no Desktop (#299); Documents is the folder Files shows, and a
             // finished export goes on to Photos from there.
-            folder: home_folder(if cfg!(target_os = "ios") {
-                "Documents/Exports"
+            folder: if cfg!(target_os = "ios") {
+                home_folder("Documents/Exports")
+            } else if cfg!(target_os = "windows") {
+                dirs::video_dir()
+                    .map(|dir| dir.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| home_folder("Videos"))
             } else {
-                "Movies"
-            }),
+                home_folder("Movies")
+            },
             resolution: 2,
             rate: 0,
             custom: false,
@@ -454,11 +458,10 @@ impl ExportPane {
             self.message = t("export.nameNeedsToBeAFileName");
             return;
         };
-        let output = format!(
-            "{}/{name}.{}",
-            self.folder.trim_end_matches('/'),
-            self.codec(studio).container()
-        );
+        let output = std::path::PathBuf::from(&self.folder)
+            .join(format!("{name}.{}", self.codec(studio).container()))
+            .to_string_lossy()
+            .into_owned();
         // A file already there is replaced once the person has said so:
         // the confirmation sheet asks, and its answer comes back as
         // `Overwrite`. Nothing is written until then; the engine renders
@@ -581,12 +584,14 @@ impl ExportPane {
             // shows, not the app's own that the export writes into.
             // The name as it will be written: trimmed, as `begin` trims it.
             path: match platform::published_folder() {
-                Some(folder) => format!("{folder}/{}.{container}", self.name.trim()),
-                None => format!(
-                    "{}/{}.{container}",
-                    self.folder.trim_end_matches('/'),
-                    self.name.trim()
-                ),
+                Some(folder) => std::path::PathBuf::from(folder)
+                    .join(format!("{}.{container}", self.name.trim()))
+                    .to_string_lossy()
+                    .into_owned(),
+                None => std::path::PathBuf::from(&self.folder)
+                    .join(format!("{}.{container}", self.name.trim()))
+                    .to_string_lossy()
+                    .into_owned(),
             }
             .into(),
             format: format!("{width} × {height} · {rate:.2} fps").into(),

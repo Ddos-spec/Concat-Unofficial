@@ -691,6 +691,8 @@ export component Field inherits Rectangle {
     /// shown on a screen other people can see. What is typed and what
     /// `edited` reports are the real characters either way.
     in property <bool> secret;
+    /// Prevents typing/editing while still allowing text selection & copy.
+    in property <bool> read-only;
     /// The corners, a side at a time, so two fields can be joined into
     /// one control with a square seam between them.
     in property <length> radius-left: Theme.r;
@@ -773,6 +775,7 @@ export component Field inherits Rectangle {
             // same reason, as SearchField in the inspector.
             height: self.preferred-height;
             text <=> root.draft;
+            read-only: root.read-only;
             input-type: root.secret ? InputType.password : InputType.text;
             color: Theme.fg;
             font-family: root.technical ? Theme.font-technical : Theme.font;

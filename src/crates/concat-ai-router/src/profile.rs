@@ -1,0 +1,119 @@
+/// Facts provided by the host platform. Unknown metrics are represented by
+/// None, rather than invented hardware readings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HardwareProfile {
+    pub os: String,
+    pub arch: String,
+    pub total_ram_mb: u64,
+    pub free_ram_mb: u64,
+    pub vram_mb: Option<u64>,
+    pub gpu_vendor: Option<String>,
+    pub npu_available: Option<bool>,
+    pub thermal_headroom: Option<f32>,
+    pub thermal_state: ThermalState,
+    pub battery_pct: Option<u8>,
+    pub metered_network: Option<bool>,
+    pub disk_free_mb: Option<u64>,
+    pub low_memory: bool,
+    /// The last local attempt failed due to memory exhaustion.
+    pub local_oom: bool,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThermalState { Unknown, Normal, Moderate, Severe, Critical }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComputeTier { LocalHeavy, LocalLight, CloudOffload }
+impl HardwareProfile {
+    pub fn tier(&self) -> ComputeTier {
+        if self.low_memory || self.local_oom || self.free_ram_mb < 512 || self.disk_free_mb.is_some_and(|v| v < 512) || matches!(self.thermal_state, ThermalState::Severe | ThermalState::Critical) {
+            return ComputeTier::CloudOffload;
+        }
+        let mobile = matches!(self.os.to_ascii_lowercase().as_str(), "android" | "ios");
+        if self.thermal_state != ThermalState::Moderate && ((mobile && self.total_ram_mb >= 6144) || (!mobile && (self.free_ram_mb >= 8192 || self.vram_mb.is_some_and(|v| v >= 4096)))) {
+            ComputeTier::LocalHeavy
+        } else { ComputeTier::LocalLight }
+    }
+    pub fn has_accelerator(&self) -> bool { self.npu_available == Some(true) || self.gpu_vendor.as_ref().is_some_and(|v| !v.trim().is_empty()) }
+}
+
+impl HardwareProfile {
+    /// Collect CPU memory and free space for the data directory. GPU, power,
+    /// and network telemetry must be supplied by their platform integrations.
+    pub fn collect(data_dir: &std::path::Path) -> std::io::Result<Self> {
+        let mut sys = sysinfo::System::new();
+        sys.refresh_memory();
+        let dir = data_dir.canonicalize()?;
+        let disks = sysinfo::Disks::new_with_refreshed_list();
+        let disk_free_mb = disks.list().iter().filter(|disk| dir.starts_with(disk.mount_point()))
+            .max_by_key(|disk| disk.mount_point().as_os_str().len())
+            .map(|disk| disk.available_space() / (1024 * 1024));
+        Ok(Self {
+            os: std::env::consts::OS.into(), arch: std::env::consts::ARCH.into(),
+            total_ram_mb: sys.total_memory() / (1024 * 1024),
+            free_ram_mb: sys.available_memory() / (1024 * 1024),
+            vram_mb: None, gpu_vendor: None, npu_available: None,
+            thermal_headroom: None, thermal_state: ThermalState::Unknown,
+            battery_pct: platform_battery_pct(), metered_network: None, disk_free_mb,
+            low_memory: false, local_oom: false,
+        })
+    }
+}
+
+/// Probe actual adapters; software adapters are not treated as accelerators.
+/// WGPU exposes no portable VRAM figure, so it remains unknown except where
+/// platform-specific telemetry can reliably identify the same PCI device.
+#[cfg(feature = "gpu-telemetry")]
+impl HardwareProfile {
+    pub async fn collect_with_gpu(data_dir: &std::path::Path) -> std::io::Result<Self> {
+        let mut profile = Self::collect(data_dir)?;
+        profile.probe_gpu().await;
+        Ok(profile)
+    }
+
+    pub async fn probe_gpu(&mut self) {
+        let instance = wgpu::Instance::default();
+        let adapters = instance.enumerate_adapters(wgpu::Backends::all()).await;
+        let selected = adapters.iter().map(|a| a.get_info())
+            .filter(|i| matches!(i.device_type, wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu))
+            .max_by_key(|i| i.device_type == wgpu::DeviceType::DiscreteGpu);
+        if let Some(info) = selected {
+            self.vram_mb = platform_vram_mb(&info.device_pci_bus_id);
+            self.gpu_vendor = Some(format!("{:04x}:{}", info.vendor, info.name));
+        }
+    }
+}
+
+#[cfg(feature = "gpu-telemetry")]
+fn platform_vram_mb(pci: &str) -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        if pci.is_empty() || !pci.bytes().all(|c| c.is_ascii_hexdigit() || c == b':' || c == b'.') { return None; }
+        let path = std::path::Path::new("/sys/bus/pci/devices").join(pci).join("mem_info_vram_total");
+        return std::fs::read_to_string(path).ok()?.trim().parse::<u64>().ok().map(|v| v / (1024 * 1024));
+    }
+    #[cfg(not(target_os = "linux"))]
+    { let _ = pci; None }
+}
+
+fn platform_battery_pct() -> Option<u8> {
+    #[cfg(target_os = "linux")]
+    {
+        let entries = std::fs::read_dir("/sys/class/power_supply").ok()?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if std::fs::read_to_string(path.join("type")).ok().as_deref().map(str::trim) != Some("Battery") { continue; }
+            if let Some(value) = std::fs::read_to_string(path.join("capacity")).ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|v| *v <= 100) { return Some(value); }
+        }
+        None
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut status = SYSTEM_POWER_STATUS::default();
+        // SAFETY: status points to a valid, initialized output buffer.
+        if unsafe { GetSystemPowerStatus(&mut status) } != 0 && status.BatteryFlag != 255 && status.BatteryFlag & 128 == 0 && status.BatteryLifePercent <= 100 {
+            Some(status.BatteryLifePercent)
+        } else { None }
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    { None }
+}

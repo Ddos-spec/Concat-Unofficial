@@ -1,0 +1,19 @@
+[package]
+name = "concat-ai-router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+sysinfo = { version = '=0.38.4', default-features = false, features = ['system', 'disk'] }
+
+[features]
+gpu-telemetry = ["dep:wgpu"]
+
+[dependencies.wgpu]
+workspace = true
+optional = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Power"] }

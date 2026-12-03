@@ -1452,7 +1452,6 @@ pub fn consolidation_clips(
 #[cfg(test)]
 mod compound_tests {
     use super::*;
-use crate::model::ranges;
 
     #[test]
     fn group_and_ungroup_compound_roundtrip_and_cycle_check() {
@@ -1466,7 +1465,7 @@ use crate::model::ranges;
             ..MediaItem::default()
         };
         project.media.push(media);
-        let mut mint = IdMint::new();
+        let mut mint = IdMint::default();
         let c1 = super::super::apply(
             &mut project,
             &mut mint,

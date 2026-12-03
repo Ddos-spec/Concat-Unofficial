@@ -1573,7 +1573,14 @@ mod listen_tests {
     #[test]
     fn byok_keys_are_never_serialized_into_concat_json() {
         let project = concat_project::model::Project::default();
-        let doc_settings = concat_project::doc::DocumentSettings::default();
+        let doc_settings = concat_project::doc::DocumentSettings {
+            name: "SecurityTest".to_owned(),
+            width: 1920,
+            height: 1080,
+            rate_num: 30,
+            rate_den: 1,
+            canvas: [0, 0, 0, 255],
+        };
         let json_text = serde_json::to_string(&concat_project::doc::to_document(
             &doc_settings,
             &project,

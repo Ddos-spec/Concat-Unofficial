@@ -674,11 +674,14 @@ mod tests {
 
     #[test]
     fn concat_rows_filters_cc0_sfx_and_music_by_category_and_search() {
-        let dir = tempfile::tempdir().expect("scratch");
+        let scratch = std::env::temp_dir().join("concat-sounds-w502-test");
+        let _ = std::fs::remove_dir_all(&scratch);
         let dirs = concat_host::AppDirs {
-            config: dir.path().join("config"),
-            data: dir.path().join("data"),
+            config: scratch.join("config"),
+            data: scratch.join("data"),
         };
+        std::fs::create_dir_all(&dirs.config).expect("config dir");
+        std::fs::create_dir_all(&dirs.data).expect("data dir");
         let mut pane = SoundsPane {
             dirs: Some(dirs),
             catalogue: Catalogue {

@@ -13,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowStatFs
 import org.standalones.concat.spike.ProjectDraftStore
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.EditProject
@@ -92,6 +93,7 @@ class DeviceCapabilityAndByokTest {
 
         val powerManager = context.getSystemService(PowerManager::class.java)
         Shadows.shadowOf(powerManager).setCurrentThermalStatus(PowerManager.THERMAL_STATUS_NONE)
+        ShadowStatFs.registerStats(context.cacheDir.absolutePath, 1_000_000, 500_000, 500_000)
 
         val profile = DeviceCapabilityProfiler.collect(context, acceleratorVerified = true)
         assertEquals(ComputeTier.LOCAL_HEAVY, profile.tier())

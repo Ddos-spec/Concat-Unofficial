@@ -17,6 +17,7 @@ crate-type = ["cdylib"]
 concat-core.workspace = true
 concat-host = { workspace = true, features = ["gpu"] }
 concat-project.workspace = true
+serde_json.workspace = true
 concat-export.workspace = true
 concat-media.workspace = true
 uniffi = "=0.32.2"

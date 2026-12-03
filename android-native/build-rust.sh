@@ -5,7 +5,7 @@
 #
 # libconcat_mobile.so goes into app/src/main/jniLibs/arm64-v8a beside the
 # runtime libraries the engine links (libc++_shared, ONNX Runtime), and
-# the UniFFI Kotlin into app/src/main/java/uniffi.
+# the UniFFI Kotlin into the isolated uniffi.concat_rust package.
 #
 # FFmpeg and sherpa-onnx come from the main checkout's vendor/ (built by
 # src/scripts/ffmpeg-mobile.sh and sherpa-mobile.sh) when this checkout
@@ -14,6 +14,7 @@
 set -euo pipefail
 
 profile=${1:-release}
+case "$profile" in release|debug) ;; *) echo "Invalid build profile" >&2; exit 2;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 workspace=$repo/src
@@ -49,13 +50,28 @@ if echo "$needed" | grep -q 'libc++_shared.so' && [ ! -f "$libs/libc++_shared.so
   cp "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so "$libs/"
 fi
 
-# The bindings, from the library's own metadata, by a bindgen built for
-# this machine from the same uniffi.
+# Stage bindings outside the source tree. Never let bindgen touch handwritten Kotlin.
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
 (
   unset RUSTFLAGS
   cd "$here/uniffi-bindgen"
   cargo run -q --release -- \
     generate --library "$so" --language kotlin --no-format \
-    --out-dir "$here/app/src/main/java"
+    --config "$workspace/crates/concat-mobile/uniffi.toml" --out-dir "$stage"
 )
+python3 - "$stage" "$here/app/src/main/java/uniffi/concat_rust" <<'PYTHON'
+from pathlib import Path
+import re, shutil, sys
+stage, dest = map(Path, sys.argv[1:])
+files = list(stage.rglob("*.kt"))
+if not files or len({f.name for f in files}) != len(files):
+    raise SystemExit("Invalid generated binding set")
+for f in files:
+    if not re.search(r"^package uniffi\.concat_rust\s*$", f.read_text(), re.M):
+        raise SystemExit("Refusing bindings outside isolated namespace")
+dest.mkdir(parents=True, exist_ok=True)
+for f in files:
+    shutil.copyfile(f, dest / f.name)
+PYTHON
 ls -la "$libs"

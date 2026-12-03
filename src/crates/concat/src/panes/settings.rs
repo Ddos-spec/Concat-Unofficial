@@ -1113,7 +1113,9 @@ impl SettingsPane {
 
     /// The sheet as Slint shows it.
     pub fn data(&self, studio: &Studio) -> SettingsData {
+        let (fal, router) = concat_host::ai_suite::configured_providers();
         SettingsData {
+            ai_provider_status: format!("fal.ai: {} · OpenRouter: {}", if fal { "configured" } else { "not configured" }, if router { "configured" } else { "not configured" }).into(),
             open: self.open,
             tab: self.tab,
             // The keymap's rows as the page draws them: the chord each

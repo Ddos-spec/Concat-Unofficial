@@ -21,6 +21,9 @@ pub(super) fn apply(
                 return Ok(Outcome::default());
             };
             let mut applied = false;
+            if let Some(quality) = patch.retiming_quality {
+                applied |= assign(&mut clip.retiming_quality, quality);
+            }
             if let Some(markers) = patch.beat_markers {
                 if markers.iter().any(|b| !b.source_seconds.is_finite() || b.source_seconds < 0.0 || !b.strength.is_finite()) {
                     return Err(CommandError::NotANumber);

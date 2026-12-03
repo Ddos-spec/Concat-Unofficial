@@ -37,6 +37,7 @@ import {
     CurveGroupData,
     WheelData,
     WheelGroupData,
+    HslBandSelector,
 } from "grading.slint";
 import {
     Backdrop,
@@ -326,6 +327,8 @@ export component PresetStack inherits VerticalLayout {
 
             for item[index] in root.applied: link := VerticalLayout {
                 property <bool> hidden: root.is-hidden(item.id);
+                property <int> hsl-band: 0;
+                property <string> hsl-group: self.hsl-band == 0 ? "Red" : self.hsl-band == 1 ? "Orange" : self.hsl-band == 2 ? "Yellow" : self.hsl-band == 3 ? "Green" : self.hsl-band == 4 ? "Cyan" : self.hsl-band == 5 ? "Blue" : self.hsl-band == 6 ? "Purple" : "Magenta";
                 /// Folded to its header: a long chain stays scannable, and
                 /// what is dialled in stays put.
                 property <bool> open: true;
@@ -432,6 +435,11 @@ export component PresetStack inherits VerticalLayout {
                             background: Theme.line;
                         }
 
+                        if link.open && item.id == "concat.hsl": HslBandSelector {
+                            selected <=> link.hsl-band;
+                            enabled: item.on;
+                        }
+
                         // One control per parameter the package declares. The
                     // knob writes to its own `value`, which drops a binding,
                     // so the row re-seeds it whenever Rust republishes the
@@ -440,14 +448,14 @@ export component PresetStack inherits VerticalLayout {
                     for p[i] in root.params: VerticalLayout {
                             spacing: Theme.gap;
 
-                            if link.open && p.entry == index && p.group != "" && (i == 0 || root.params[i - 1].entry != p.entry || root.params[i - 1].group != p.group): Subhead {
+                            if link.open && item.id != "concat.hsl" && p.entry == index && p.group != "" && (i == 0 || root.params[i - 1].entry != p.entry || root.params[i - 1].group != p.group): Subhead {
                                 title: p.group;
                             }
 
                             Rectangle {
                                 property <AppliedParamData> data: p;
-                                visible: link.open && p.entry == index;
-                                height: link.open && p.entry == index ? knob.preferred-height : 0;
+                                visible: link.open && p.entry == index && (item.id != "concat.hsl" || p.group == "" || p.group == link.hsl-group);
+                                height: self.visible ? knob.preferred-height : 0;
                                 opacity: item.on ? 1.0 : 0.5;
                                 changed data => { knob.value = self.data.value; }
 
@@ -2116,6 +2124,13 @@ component PreviewHalf inherits VerticalLayout {
 /// blends the model's answer back towards the original.
 export component EnhancePanel inherits VerticalLayout {
     in property <SelectedClipData> selected;
+    in property <[AppliedEntryData]> applied;
+    in property <[AppliedParamData]> params;
+    callback retouch-add();
+    callback retouch-toggle(index: int);
+    callback retouch-remove(index: int);
+    callback retouch-param(index: int, key: string, value: float);
+    callback retouch-commit();
 
     /// The tick: the section on or off, and the copy shown or not.
     callback enhance-set(on: bool);
@@ -2146,6 +2161,48 @@ export component EnhancePanel inherits VerticalLayout {
 
     Section {
         first: true;
+        SectionHeader {
+            title: "Face retouch";
+        }
+        SectionBody {
+            Button {
+                label: "Add skin smoothing";
+                block: true;
+                clicked => { root.retouch-add(); }
+            }
+            for fx[index] in root.applied: VerticalLayout {
+                if fx.id == "concat.face-retouch": SwitchRow {
+                    label: "Skin smoothing";
+                    checked: fx.on;
+                    toggled(value) => { root.retouch-toggle(index); }
+                }
+                for p in root.params: Rectangle {
+                    visible: fx.id == "concat.face-retouch" && p.entry == index;
+                    height: self.visible ? knob.preferred-height : 0;
+                    property <AppliedParamData> data: p;
+                    changed data => { knob.value = self.data.value; }
+                    knob := Param {
+                        rail: true;
+                        label: p.label;
+                        value: p.value;
+                        minimum: p.min;
+                        maximum: p.max;
+                        default-value: p.default-value;
+                        step: p.step;
+                        fmt: p.fmt;
+                        unit: p.unit;
+                        enabled: fx.on;
+                        changed(v) => { root.retouch-param(index, p.key, v); root.retouch-commit(); }
+                    }
+                }
+                if fx.id == "concat.face-retouch": Button {
+                    label: "Remove skin smoothing";
+                    clicked => { root.retouch-remove(index); }
+                }
+            }
+        }
+    }
+    Section {
         SectionHeader {
             title: I18n.t("common.enhance");
             switchable: true;
@@ -2609,6 +2666,17 @@ export component SpeedPanel inherits VerticalLayout {
                         SpeedRamp.curve(index == 1);
                         root.commit();
                     }
+                }
+            }
+
+            if SpeedRamp.retiming-available: Row {
+                label: "Slow-motion export";
+                Select {
+                    property <int> truth: SpeedRamp.retiming-quality;
+                    changed truth => { self.current = self.truth; }
+                    options: ["Frame hold", "Frame blend", "Optical flow"];
+                    current: SpeedRamp.retiming-quality;
+                    changed(index) => { SpeedRamp.retiming-changed(index); root.commit(); }
                 }
             }
 

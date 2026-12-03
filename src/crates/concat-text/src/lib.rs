@@ -39,6 +39,7 @@
 //! converts to pixels once, at the top.
 
 pub mod karaoke;
+pub mod kinetic;
 
 use std::collections::HashMap;
 use std::fmt;

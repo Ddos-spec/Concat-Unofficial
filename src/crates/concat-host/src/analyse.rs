@@ -250,6 +250,52 @@ pub fn follow(path: &str, from: f64, to: f64, start: (f32, f32)) -> Result<Vec<F
     Ok(path_out)
 }
 
+/// One observed pose of a tracked region, measured relative to its first frame.
+#[derive(Clone, Copy, Debug)]
+pub struct RegionFix {
+    /// Media time in seconds.
+    pub seconds: f64,
+    /// Normalized centre across the source.
+    pub x: f64,
+    /// Normalized centre down the source.
+    pub y: f64,
+    /// Relative uniform scale.
+    pub scale: f64,
+    /// Relative rotation in degrees (clockwise).
+    pub rotation: f64,
+}
+
+/// Track a region without manufacturing observations for occluded frames.
+/// Bound work to 3600 decoded frames and report an error instead of silently
+/// accepting a truncated track. Uses the same decoder clock as point tracking.
+pub fn follow_region(path: &str, from: f64, to: f64, start: (f32,f32)) -> Result<Vec<RegionFix>, String> {
+    use concat_vision::follow::RegionFollower;
+    if !from.is_finite() || !to.is_finite() || from < 0.0 || to <= from { return Err("Invalid tracking span".into()); }
+    let mut decoder=open(path,from)?;
+    let Some(first)=decoder.next_frame().map_err(|e|e.to_string())? else {return Err("No frame to track".into());};
+    let (w,h)=(first.width() as f64,first.height() as f64);
+    let centre=(f64::from(start.0)*w,f64::from(start.1)*h);
+    let mut follower=RegionFollower::start(&first,(centre.0 as f32,centre.1 as f32),(w.min(h)*0.12) as f32)
+        .ok_or_else(||"Tracking region has insufficient texture".to_owned())?;
+    let mut clock=at(&decoder,from);
+    let mut result=vec![RegionFix{seconds:clock,x:f64::from(start.0),y:f64::from(start.1),scale:1.0,rotation:0.0}];
+    for _ in 0..3600 {
+        if clock>=to || follower.exhausted() {return Ok(result);}
+        let Some(frame)=decoder.next_frame().map_err(|e|e.to_string())? else {return Ok(result);};
+        clock=at(&decoder,clock+1.0/30.0);
+        if clock>to {return Ok(result);}
+        if let Some(transform)=follower.advance(&frame) {
+            let (x,y)=transform.apply(centre);
+            let mut rotation=transform.angle().to_degrees();
+            let previous=result.last().map_or(0.0,|fix|fix.rotation);
+            while rotation-previous>180.0 {rotation-=360.0;}
+            while rotation-previous< -180.0 {rotation+=360.0;}
+            result.push(RegionFix{seconds:clock,x:x/w,y:y/h,scale:transform.scale(),rotation});
+        }
+    }
+    Err("Tracking exceeds the 3600 frame analysis limit; shorten the clip".into())
+}
+
 #[cfg(test)]
 mod beat_tests {
     use super::*;
@@ -361,4 +407,45 @@ mod reframe_tests {
         assert!(editor.undo());
         assert!(editor.project().active().clips[0].keys.is_empty());
     }
+}
+
+/// Find active audio intervals using 20 ms RMS windows on decoded mono PCM.
+/// This is an energy gate, not a speech classifier: callers must choose a
+/// dialogue source. Returned times are relative to the requested source span.
+pub fn rms_activity(path: &str, from: f64, duration: f64, stream: Option<u32>, threshold_db: f64) -> Result<Vec<(f64, f64)>, String> {
+    use concat_media::{AudioDecoder, AudioOptions, SampleFormat};
+    if !from.is_finite() || from < 0.0 || !duration.is_finite() || !(0.0..=1800.0).contains(&duration)
+        || duration == 0.0 || !threshold_db.is_finite() || !(-90.0..=0.0).contains(&threshold_db) {
+        return Err("Invalid dialogue analysis window".into());
+    }
+    let mut decoder = AudioDecoder::open(path, &AudioOptions {
+        start: Some(from), duration: Some(duration), filters: Vec::new(), rate: 16_000,
+        channels: 1, format: SampleFormat::F32, stream: stream.map(|v| v as usize),
+    }).map_err(|error| error.to_string())?;
+    let limit = (duration * 16_000.0).ceil() as usize;
+    let threshold = 10f64.powf(threshold_db / 10.0);
+    let mut intervals = Vec::new();
+    let mut n = 0usize;
+    let mut sum = 0.0;
+    let mut count = 0usize;
+    let mut active = None;
+    while n < limit {
+        let Some(samples) = decoder.next_f32().map_err(|e| e.to_string())? else { break; };
+        for sample in samples.into_iter().take(limit - n) {
+            if !sample.is_finite() { return Err("Non-finite dialogue audio".into()); }
+            sum += f64::from(sample).powi(2); count += 1; n += 1;
+            if count == 320 {
+                let start = (n - count) as f64 / 16_000.0;
+                if sum / count as f64 >= threshold {
+                    if active.is_none() { active = Some(start); }
+                } else if let Some(a) = active.take() {
+                    intervals.push((a, start));
+                }
+                sum = 0.0; count = 0;
+            }
+        }
+    }
+    if n == 0 { return Err("No dialogue audio decoded".into()); }
+    if let Some(a) = active { intervals.push((a, (n as f64 / 16_000.0).min(duration))); }
+    Ok(intervals)
 }

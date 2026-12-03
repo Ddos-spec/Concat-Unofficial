@@ -27,6 +27,8 @@ pub mod probe;
 pub mod samples;
 pub mod svg;
 pub mod treat;
+/// Bounded export-session temporal interpolation cache.
+pub mod retime;
 
 pub use decode::{ColorRange, ColorSignal, DecodeOptions, Decoder, FrameSource, SeekableSource};
 pub use encode::{EncodeOptions, Encoder, FrameSink, RateMode, VideoCodec, jpeg};

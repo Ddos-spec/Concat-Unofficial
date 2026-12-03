@@ -51,7 +51,7 @@ internal fun TimelineClipStrip(
 ) {
     val width = dpPerSec * clip.duration.toFloat()
     val tiles = kotlin.math.ceil(width.value / 40f).toInt().coerceIn(1, 14)
-    val thumbs by produceState(emptyList<ImageBitmap>(), clip.id, clip.sourcePath, clip.sourceOffset, clip.duration, tiles) {
+    val thumbs by produceState(emptyList<ImageBitmap>(), clip.id, clip.sourcePath, clip.sourceOffset, clip.duration, clip.playbackRate, tiles) {
         value = withContext(Dispatchers.IO) {
             extractClipThumbs(clip.sourcePath, clip.sourceOffset, clip.duration * clip.playbackRate, tiles)
         }
@@ -91,13 +91,14 @@ internal fun TimelineClipStrip(
                     Text("${"%.1f".format(clip.duration.coerceAtLeast(0.0))}s", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            if (showTrimHandles && width > 48.dp) {
+            if (showTrimHandles && width >= 16.dp) {
+                val handleWidth = minOf(18.dp, width / 3)
                 Box(
-                    Modifier.align(Alignment.CenterStart).width(18.dp).fillMaxHeight().background(Color.White).clickable { onTrimEdge(true) },
+                    Modifier.align(Alignment.CenterStart).width(handleWidth).fillMaxHeight().background(Color.White).clickable { onTrimEdge(true) },
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.width(2.dp).height(16.dp).background(StudioMuted)) }
                 Box(
-                    Modifier.align(Alignment.CenterEnd).width(18.dp).fillMaxHeight().background(Color.White).clickable { onTrimEdge(false) },
+                    Modifier.align(Alignment.CenterEnd).width(handleWidth).fillMaxHeight().background(Color.White).clickable { onTrimEdge(false) },
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.width(2.dp).height(16.dp).background(StudioMuted)) }
             }

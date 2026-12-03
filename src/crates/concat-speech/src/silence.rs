@@ -1,0 +1,107 @@
+//! Deterministic candidates for silence and filler removal, in source seconds.
+use crate::transcribe::Word;
+
+/// A nonempty source interval proposed for removal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CutRange {
+    /// Inclusive start in seconds.
+    pub start: f64,
+    /// Exclusive end in seconds.
+    pub end: f64,
+}
+
+/// Detect low-RMS runs in mono PCM with 10 ms windows.
+/// `padding` retains room tone on both sides of every candidate.
+/// Non-finite samples fail rather than being mistaken for silence.
+pub fn silence_ranges(pcm: &[f32], sample_rate: u32, threshold_db: f64, min_seconds: f64, padding: f64) -> Result<Vec<CutRange>, &'static str> {
+    if sample_rate == 0 || sample_rate > 384_000 || !threshold_db.is_finite() || !(-120.0..=0.0).contains(&threshold_db)
+        || !min_seconds.is_finite() || min_seconds <= 0.0 || !padding.is_finite() || padding < 0.0 {
+        return Err("invalid silence detection settings");
+    }
+    let rate = f64::from(sample_rate);
+    let window = (sample_rate as usize / 100).max(1);
+    let power = 10.0_f64.powf(threshold_db / 10.0);
+    let mut start = None;
+    let mut result = Vec::new();
+    let mut offset = 0usize;
+    let emit = |result: &mut Vec<CutRange>, a: usize, b: usize| {
+        let begin = a as f64 / rate;
+        let end = b as f64 / rate;
+        if end - begin >= min_seconds && end - begin > 2.0 * padding {
+            result.push(CutRange { start: begin + padding, end: end - padding });
+        }
+    };
+    for chunk in pcm.chunks(window) {
+        let mut sum = 0.0;
+        for &sample in chunk {
+            if !sample.is_finite() { return Err("non-finite PCM sample"); }
+            sum += f64::from(sample).powi(2);
+        }
+        if sum / chunk.len() as f64 <= power {
+            start.get_or_insert(offset);
+        } else if let Some(a) = start.take() {
+            emit(&mut result, a, offset);
+        }
+        offset += chunk.len();
+    }
+    if let Some(a) = start { emit(&mut result, a, offset); }
+    Ok(result)
+}
+
+/// Find explicit dictionary fillers and immediate repeated words.
+/// Repeated words are only candidates for review, not automatic deletions.
+pub fn filler_ranges(words: &[Word], dictionary: &[&str], repeated: bool, duration: f64) -> Result<Vec<CutRange>, &'static str> {
+    if !duration.is_finite() || duration < 0.0 { return Err("invalid source duration"); }
+    let normalize = |s: &str| s.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    let dictionary: std::collections::HashSet<_> = dictionary.iter().map(|s| normalize(s)).filter(|s| !s.is_empty()).collect();
+    let mut previous: Option<(String, f64, f64)> = None;
+    let mut cuts = Vec::new();
+    for word in words {
+        if !word.start.is_finite() || !word.end.is_finite() || word.start < 0.0 || word.end <= word.start || word.end > duration {
+            return Err("invalid word interval");
+        }
+        if previous.as_ref().is_some_and(|(_, start, _)| word.start < *start) { return Err("non-monotonic word timestamps"); }
+        let token = normalize(&word.text);
+        let repeat = repeated && !token.is_empty() && previous.as_ref().is_some_and(|(last, _, end)| *last == token && word.start - *end <= 0.35 && word.start >= *end);
+        if dictionary.contains(&token) || repeat {
+            cuts.push(CutRange { start: word.start, end: word.end });
+        }
+        previous = Some((token, word.start, word.end));
+    }
+    Ok(merge_ranges(cuts))
+}
+
+fn merge_ranges(mut ranges: Vec<CutRange>) -> Vec<CutRange> {
+    ranges.sort_by(|a,b| a.start.total_cmp(&b.start));
+    let mut merged: Vec<CutRange> = Vec::new();
+    for range in ranges {
+        if let Some(last) = merged.last_mut().filter(|last| range.start <= last.end) {
+            last.end = last.end.max(range.end);
+        } else {
+            merged.push(range);
+        }
+    }
+    merged
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn finds_two_seconds_and_retains_padding() {
+        let rate = 16_000;
+        let mut pcm = vec![0.5; rate as usize];
+        pcm.extend(vec![0.0; rate as usize * 2]);
+        pcm.extend(vec![0.5; rate as usize]);
+        let cuts = silence_ranges(&pcm, rate, -40.0, 0.5, 0.1).unwrap();
+        assert_eq!(cuts, vec![CutRange { start: 1.1, end: 2.9 }]);
+        assert!(silence_ranges(&[f32::NAN], rate, -40.0, 0.5, 0.1).is_err());
+    }
+    #[test]
+    fn filler_and_repeat_candidates() {
+        let words = [("hello",0.0,0.2),("Um,",0.3,0.5),("yes",0.6,0.8),("yes",0.9,1.1)]
+            .map(|(text,start,end)| Word { text: text.into(), start,end });
+        assert_eq!(filler_ranges(&words, &["um","anu"], true, 2.0).unwrap(),
+            vec![CutRange {start:0.3,end:0.5},CutRange {start:0.9,end:1.1}]);
+    }
+}

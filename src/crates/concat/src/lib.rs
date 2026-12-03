@@ -1288,6 +1288,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     // and the panel commits.
     {
         let ramp = app.global::<SpeedRamp>();
+        ramp.on_retiming_changed(on_lanes!(|state, index: i32| {
+            state.retiming_quality(index);
+        }));
         ramp.on_curve(on_lanes!(|state, on: bool| {
             state.speed_curve_set(on);
         }));

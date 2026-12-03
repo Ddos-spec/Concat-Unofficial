@@ -19,6 +19,10 @@ import { CurvePointData } from "grading.slint";
 export global SpeedRamp {
     /// The clip plays on a curve rather than at one rate.
     in property <bool> curved;
+    // Export quality is separate from the normal/curve source clock.
+    in property <bool> retiming-available;
+    in property <int> retiming-quality;
+    callback retiming-changed(index: int);
     /// The curve's points: `x` across the clip, `y` the speed on the
     /// graph's scale (0 is 1/16x, 0.5 is 1x, 1 is 16x).
     in property <[CurvePointData]> points;

@@ -12,6 +12,7 @@ description = "What the editor window needs that is not the edit itself: session
 gpu = ["concat-export/gpu", "concat-render/gpu"]
 
 [dependencies]
+concat-ai-router = { path = "../concat-ai-router" }
 concat-core.workspace = true
 concat-media.workspace = true
 concat-project.workspace = true

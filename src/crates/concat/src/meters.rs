@@ -27,7 +27,7 @@ const TICK: std::time::Duration = std::time::Duration::from_millis(33);
 
 /// A linear sample level as the meters' `0..1` decibel scale.
 pub fn scale(level: f32) -> f32 {
-    if level <= 0.0 {
+    if !level.is_finite() || level <= 0.0 {
         return 0.0;
     }
     let db = 20.0 * level.log10();
@@ -135,12 +135,14 @@ impl MeterFeed {
 
     fn publish(&self, app: &crate::ui::App) {
         let meters = app.global::<Meters>();
-        meters.set_left(self.left.shown);
-        meters.set_right(self.right.shown);
+        if meters.get_left() != self.left.shown { meters.set_left(self.left.shown); }
+        if meters.get_right() != self.right.shown { meters.set_right(self.right.shown); }
         let hold = |side: &Side| if side.held > 0.0 { side.held } else { -1.0 };
-        meters.set_hold_left(hold(&self.left));
-        meters.set_hold_right(hold(&self.right));
-        meters.set_clipped(self.clipped);
+        let left = hold(&self.left);
+        let right = hold(&self.right);
+        if meters.get_hold_left() != left { meters.set_hold_left(left); }
+        if meters.get_hold_right() != right { meters.set_hold_right(right); }
+        if meters.get_clipped() != self.clipped { meters.set_clipped(self.clipped); }
     }
 }
 

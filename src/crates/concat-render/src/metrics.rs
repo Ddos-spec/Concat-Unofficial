@@ -71,6 +71,79 @@ pub fn ssim(a: &Frame, b: &Frame) -> f64 {
     (total / windows).clamp(0.0, 1.0)
 }
 
+/// Display-space color scope counts, bounded independently of source dimensions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColorScopes {
+    /// RGB histograms, 256 bins per channel.
+    pub histogram: [[u32; 256]; 3],
+    /// 128 horizontal positions by 256 luma bins (low values at index 0).
+    pub waveform: Vec<u32>,
+    /// 128 x 128 chroma plane (Cb horizontal, Cr vertical).
+    pub vectorscope: Vec<u32>,
+    /// Number of sampled nontransparent pixels.
+    pub samples: u32,
+}
+
+impl ColorScopes {
+    /// Compute scopes from an SDR eight-bit composited frame.
+    /// Deep/HDR frames must first be mapped to the intended display signal.
+    pub fn from_frame(frame: &Frame) -> Option<Self> {
+        if frame.depth() != concat_core::frame::Depth::Eight || frame.width() == 0 || frame.height() == 0 {
+            return None;
+        }
+        let mut out = Self {
+            histogram: [[0; 256]; 3], waveform: vec![0; 128 * 256],
+            vectorscope: vec![0; 128 * 128], samples: 0,
+        };
+        let width = frame.width() as usize;
+        let height = frame.height() as usize;
+        let sx = width.div_ceil(512).max(1);
+        let sy = height.div_ceil(288).max(1);
+        let pixels = frame.pixels();
+        for y in (0..height).step_by(sy) {
+            for x in (0..width).step_by(sx) {
+                let p = (y * width + x) * BYTES_PER_PIXEL;
+                let pixel = pixels.get(p..p + 4)?;
+                if pixel[3] == 0 { continue; }
+                for (channel, &value) in pixel[..3].iter().enumerate() {
+                    out.histogram[channel][value as usize] += 1;
+                }
+                let [r,g,b] = [f64::from(pixel[0]), f64::from(pixel[1]), f64::from(pixel[2])];
+                let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                let x_bin = x * 128 / width;
+                let y_bin = luma.round().clamp(0.0,255.0) as usize;
+                out.waveform[y_bin * 128 + x_bin] += 1;
+                let cb = ((b - luma) / 1.8556 / 255.0 + 0.5) * 127.0;
+                let cr = ((r - luma) / 1.5748 / 255.0 + 0.5) * 127.0;
+                let u = cb.round().clamp(0.0,127.0) as usize;
+                let v = cr.round().clamp(0.0,127.0) as usize;
+                out.vectorscope[v * 128 + u] += 1;
+                out.samples += 1;
+            }
+        }
+        Some(out)
+    }
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::*;
+    #[test]
+    fn histogram_and_scopes_conserve_samples() {
+        let mut f = Frame::black(4, 2);
+        f.fill([255,0,0,255]);
+        f.set_pixel(0,0,[0,0,0,0]);
+        let scope = ColorScopes::from_frame(&f).unwrap();
+        assert_eq!(scope.samples,7);
+        assert_eq!(scope.histogram[0][255],7);
+        assert_eq!(scope.histogram[1][0],7);
+        assert_eq!(scope.waveform.iter().sum::<u32>(),7);
+        assert_eq!(scope.vectorscope.iter().sum::<u32>(),7);
+        let max = scope.vectorscope.iter().position(|&n| n == 7).unwrap();
+        assert!(max / 128 > 100 && max % 128 < 64);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

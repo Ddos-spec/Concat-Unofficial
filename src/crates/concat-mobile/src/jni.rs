@@ -53,3 +53,32 @@ pub unsafe extern "system" fn Java_org_standalones_concat_spike_ConcatNative_win
     let window = unsafe { ndk_sys::ANativeWindow_fromSurface(env.cast(), surface.cast()) };
     window as jlong
 }
+
+/// Check a bounded UTF-16 project document with the desktop parser. Never mutates disk.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_uniffi_concat_1rust_RustBridgeNative_validateDocument(
+    env: *mut JNIEnv,
+    _object: jobject,
+    document: jni_sys::jstring,
+) -> jni_sys::jboolean {
+    if env.is_null() || document.is_null() { return 0; }
+    // SAFETY: JVM supplies the valid thread-local environment and string.
+    let functions = unsafe { &**env };
+    let (Some(length), Some(get), Some(release)) = (functions.GetStringLength,
+        functions.GetStringChars, functions.ReleaseStringChars) else { return 0; };
+    let len = unsafe { length(env, document) };
+    if !(1..=8 * 1024 * 1024).contains(&len) { return 0; }
+    let ptr = unsafe { get(env, document, std::ptr::null_mut()) };
+    if ptr.is_null() { return 0; }
+    // Release the JVM-owned buffer before parsing or calling the model reader.
+    let decoded = std::panic::catch_unwind(|| String::from_utf16(unsafe {
+        std::slice::from_raw_parts(ptr, len as usize)
+    }));
+    unsafe { release(env, document, ptr) };
+    let Ok(Ok(text)) = decoded else { return 0; };
+    let accepted = std::panic::catch_unwind(|| {
+        serde_json::from_str::<serde_json::Value>(&text).ok()
+            .and_then(|value| concat_project::doc::from_document(&value)).is_some()
+    }).unwrap_or(false);
+    u8::from(accepted)
+}

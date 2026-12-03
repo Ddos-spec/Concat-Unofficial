@@ -68,6 +68,8 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
     var pairing by remember { mutableStateOf(PairedDesktop.load(context)) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var sharedProjects by remember { mutableStateOf<List<String>>(emptyList()) }
+    var chooseShared by remember { mutableStateOf(false) }
     BackHandler { onBack() }
 
     fun connectWith(found: DesktopPairing) {
@@ -140,6 +142,34 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
         }
     }
 
+    fun listShared(target:DesktopPairing){
+        busy=true
+        scope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{DesktopLink.listShared(target)}}
+            busy=false
+            result.onSuccess{sharedProjects=it;chooseShared=true}.onFailure{status="Gagal membaca proyek: ${it.message}"}
+        }
+    }
+    fun receiveShared(target:DesktopPairing,id:String){
+        chooseShared=false;busy=true;status="Mengunduh proyek..."
+        scope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{DesktopLink.pullShared(target,id,java.io.File(context.filesDir,"received-projects"))}}
+            busy=false
+            result.onSuccess{status="Proyek diterima dan checksum cocok: ${it.name}. Dokumen asli disimpan; buka kembali di desktop untuk fitur yang belum didukung Android."}
+                .onFailure{status="Gagal menerima proyek: ${it.message}"}
+        }
+    }
+    if(chooseShared){
+        androidx.compose.material3.AlertDialog(onDismissRequest={chooseShared=false},title={Text("Proyek yang dibagikan")},text={
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()){
+                if(sharedProjects.isEmpty())item{Text("Belum ada proyek di outbox desktop")}
+                items(sharedProjects.size){index->val id=sharedProjects[index]
+                    androidx.compose.material3.TextButton(onClick={pairing?.let{receiveShared(it,id)}}){Text(id)}
+                }
+            }
+        },confirmButton={androidx.compose.material3.TextButton(onClick={chooseShared=false}){Text("Tutup")}})
+    }
+
     fun shareZip() {
         if (engine.clips().isEmpty()) {
             Toast.makeText(context, "Belum ada klip untuk dikirim.", Toast.LENGTH_SHORT).show()
@@ -201,6 +231,7 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
             Text("Terhubung ke ${paired.host}:${paired.port}", color = InkBlack, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("Proyek dikirim lewat Wi-Fi, terenkripsi, ke komputer yang sidik jarinya sudah Anda pindai.", color = MutedGray, fontSize = 14.sp)
             DesktopButton("Kirim proyek ke desktop", enabled = !busy) { send(paired) }
+            DesktopButton("Terima proyek dari desktop", enabled = !busy) { listShared(paired) }
             DesktopButton("Pindai ulang QR", enabled = !busy, filled = false) { scan() }
             DesktopButton("Putuskan", enabled = !busy, filled = false) {
                 PairedDesktop.forget(context)

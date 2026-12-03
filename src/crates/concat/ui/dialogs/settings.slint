@@ -65,6 +65,7 @@ export struct ShortcutData {
 }
 
 export struct SettingsData {
+    ai-provider-status: string,
     open: bool,
     /// 0 General, 1 Appearance, 2 Transcriber, 3 Speech, 4 Remote, 5 About,
     /// 6 Version, 7 Shortcuts
@@ -1230,6 +1231,21 @@ export component SettingsDialog inherits Modal {
             }
 
             if root.data.tab == 2: VerticalLayout {
+                DialogSection {
+                    first: true;
+                    ruled: false;
+                    title: "Cloud credentials (environment)";
+                    Text {
+                        text: root.data.ai-provider-status;
+                        color: Theme.fg-muted;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Set FAL_KEY or OPENROUTER_API_KEY in your private launch environment. Keys are never stored in projects.";
+                        color: Theme.fg-muted;
+                        wrap: word-wrap;
+                    }
+                }
                 DialogSection {
                     ruled: false;
                     first: true;

@@ -87,9 +87,18 @@ pub fn viral_preset_plan(
     template_id: &str,
     clip_id: &str,
 ) -> Result<ViralPresetPlan, String> {
+    viral_preset_plan_for_project(editor.project(), template_id, clip_id)
+}
+
+/// Prepare the same preset using an immutable project snapshot.
+pub fn viral_preset_plan_for_project(
+    project: &concat_project::Project,
+    template_id: &str,
+    clip_id: &str,
+) -> Result<ViralPresetPlan, String> {
     let template = concat_effects::templates_capcut::find_template(template_id)
         .ok_or_else(|| format!("unknown template: {template_id}"))?;
-    let timeline = editor.project().active();
+    let timeline = project.active();
     let clip = timeline.clip(clip_id).ok_or_else(|| format!("clip not found: {clip_id}"))?;
     if clip.kind != concat_project::model::ClipKind::Video {
         return Err("a velocity template requires a video clip".to_owned());

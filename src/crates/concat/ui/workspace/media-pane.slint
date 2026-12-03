@@ -2864,7 +2864,7 @@ export component MediaPane inherits Rectangle {
                                 }
                             }
 
-                            VerticalLayout {
+                            if tpl.slots >= 0: VerticalLayout {
                                 alignment: center;
                                 Button {
                                     square: true;

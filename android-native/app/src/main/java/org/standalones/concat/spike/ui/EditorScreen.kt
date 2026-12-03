@@ -1,0 +1,1105 @@
+package org.standalones.concat.spike
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.graphics.SurfaceTexture
+import android.view.Surface as AndroidSurface
+import android.view.TextureView
+import android.widget.Toast
+import android.widget.VideoView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import java.io.File
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import uniffi.concat_mobile.AudioItem
+import uniffi.concat_mobile.CapCutTemplateMeta
+import uniffi.concat_mobile.ClipAnimation
+import uniffi.concat_mobile.ClipAnimationPreset
+import uniffi.concat_mobile.ClipView
+import uniffi.concat_mobile.ConcatCatalog
+import uniffi.concat_mobile.HardwareExporter
+import uniffi.concat_mobile.EditOps
+import uniffi.concat_mobile.Engine
+import uniffi.concat_mobile.TemplateSlot
+import uniffi.concat_mobile.TextOverlayItem
+import uniffi.concat_mobile.StickerPlacement
+import uniffi.concat_mobile.stickerPlacement
+
+/**
+ * 1:1 Replica of CapCut 20.0.0 Studio Matte Dark Video Editor Workspace
+ * (`CAPCUT_10_root_bottom_bar.png` through `CAPCUT_21_rasio_aspek.png`).
+ */
+@Composable
+internal fun CapCutStudioEditorScreen(
+    engine: Engine,
+    clips: List<ClipView>,
+    audios: List<AudioItem> = emptyList(),
+    texts: List<TextOverlayItem>,
+    activeEffects: List<String>,
+    selectedClipId: String? = null,
+    frames: List<ImageBitmap>,
+    coverThumbnail: ImageBitmap? = null,
+    duration: Double,
+    position: Double,
+    playing: Boolean,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    allVideoMuted: Boolean,
+    isFullscreenPreview: Boolean,
+    exportRes: String,
+    selectedAspect: String,
+    canvasAspect: Float,
+    selectedRatioOption: String = selectedAspect,
+    selectedSpeedPreset: String,
+    faceRetouchStrength: Float,
+    activeTab: String,
+    onBack: () -> Unit,
+    onOpenExport: () -> Unit,
+    onSelectAspect: (String) -> Unit,
+    onAddMedia: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onSeek: (Double) -> Unit,
+    onSelectTab: (String) -> Unit,
+    onChangeTransition: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onToggleMuteAll: () -> Unit,
+    onEditCover: () -> Unit,
+    onSplitClip: () -> Unit,
+    onDeleteClip: () -> Unit,
+    onDuplicateClip: () -> Unit,
+    onToggleBalik: () -> Unit,
+    onToggleFreeze: () -> Unit,
+    onChangeClipVolume: (Double, Boolean) -> Unit,
+    onSelectClipFilter: (String) -> Unit,
+    onAdjustClipColor: (Float, Float, Float, Boolean) -> Unit,
+    onTransformClip: (String, Int) -> Unit,
+    onSelectClipAnimation: (String, ClipAnimationPreset) -> Unit,
+    onOpacityFadeClip: (Double, Double, Double, Boolean) -> Unit,
+    onSelectClipMask: (String) -> Unit,
+    onSetClipSpeed: (Double, Boolean, Boolean) -> Unit,
+    onSelectSpeedPreset: (String) -> Unit,
+    onAddTextOverlay: (String, Int, Double) -> Unit,
+    onUpdateTextOverlay: (String, String, Int, Double) -> Unit,
+    onDeleteTextOverlay: (String) -> Unit,
+    onSetSticker: (String?, StickerPlacement, Double, Double) -> Boolean,
+    onInstallDenoisedAudio: (uniffi.concat_mobile.DenoiseClipSpec, File) -> Unit,
+    onTuneAudio: (String, Double, Double, Double, Boolean) -> Unit,
+    onDeleteAudio: (String) -> Unit,
+    onExtractAudio: () -> Unit,
+    onAttachAudioFile: (File) -> Unit,
+    onAddSfx: (String) -> Unit,
+    onToggleEffect: (String) -> Unit,
+    onChangeFaceSmooth: (Float, Boolean) -> Unit,
+    onSelectClip: (String) -> Unit = {},
+    onPickAudio: () -> Unit = {},
+    onTrimClip: (String, Double, Double) -> Unit,
+) {
+    val aspect = canvasAspect.coerceIn(0.1f, 10f)
+    var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
+    var showTextDialog by remember { mutableStateOf(false) }
+    var editingTextItem by remember { mutableStateOf<TextOverlayItem?>(null) }
+    var showStickerDialog by remember { mutableStateOf(false) }
+    var editingSticker by remember { mutableStateOf<TextOverlayItem?>(null) }
+    var stickerStart by remember { mutableStateOf(0.0) }
+    var inspectingAudioId by remember { mutableStateOf<String?>(null) }
+    val (stickers, captions) = remember(texts) { texts.partition { it.stickerPlacement != null } }
+
+    fun openSticker(item: TextOverlayItem? = null) {
+        engine.pause()
+        editingSticker = item
+        stickerStart = item?.startSec ?: position.coerceIn(0.0, (duration - 0.2).coerceAtLeast(0.0))
+        showStickerDialog = true
+    }
+
+    LaunchedEffect(activeTab) {
+        if (activeTab == "Stiker") {
+            openSticker()
+            onSelectTab("Root")
+        }
+    }
+
+    val sortedClips = remember(clips) { clips.sortedBy { it.start } }
+    val clipAtPlayhead = sortedClips.firstOrNull { position >= it.start && position < it.start + it.duration }
+    val previewClip = clipAtPlayhead
+        ?: if (sortedClips.isNotEmpty() && position >= (sortedClips.last().let { it.start + it.duration } - 0.02)) sortedClips.last() else sortedClips.firstOrNull()
+    val activeClip = sortedClips.firstOrNull { it.id == selectedClipId } ?: previewClip
+    var previewReady by remember { mutableStateOf(false) }
+    var previewError by remember { mutableStateOf("") }
+    LaunchedEffect(engine) {
+        while (true) {
+            previewReady = engine.previewReady()
+            previewError = engine.previewError()
+            delay(250)
+        }
+    }
+
+    if (showTextDialog) {
+        EditorTextDialog(
+            initial = editingTextItem,
+            onDismiss = { showTextDialog = false },
+            onSave = { label, colorArgb, durSec ->
+                val cur = editingTextItem
+                if (cur == null) onAddTextOverlay(label, colorArgb, durSec)
+                else onUpdateTextOverlay(cur.id, label, colorArgb, durSec)
+            },
+            onDelete = editingTextItem?.let { item ->
+                {
+                    showTextDialog = false
+                    onDeleteTextOverlay(item.id)
+                }
+            },
+        )
+    }
+    if (showStickerDialog) {
+        StickerEditorDialog(
+            initial = editingSticker,
+            canvasAspect = canvasAspect,
+            maxDuration = duration - stickerStart,
+            onDismiss = { showStickerDialog = false },
+            onSave = { placement, length ->
+                if (onSetSticker(editingSticker?.id, placement, stickerStart, length)) showStickerDialog = false
+            },
+            onDelete = editingSticker?.let { item ->
+                {
+                    showStickerDialog = false
+                    onDeleteTextOverlay(item.id)
+                }
+            },
+        )
+    }
+
+    Column(Modifier.fillMaxSize().background(StudioBlack)) {
+        // 1. Clean Top Bar (only when not fullscreen preview)
+        if (!isFullscreenPreview) {
+            Row(
+                Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "✕",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    modifier = Modifier.clickable { onBack() }.padding(4.dp),
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(StudioElevated)
+                            .clickable { onOpenExport() }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(exportRes, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("▾", color = Color.White, fontSize = 11.sp)
+                    }
+
+                    Box(
+                        Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(CapCutActionTeal)
+                            .clickable { onOpenExport() }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Ekspor", color = InkBlack, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 2. Single Media3 video preview; composition-only limitations remain visible.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            val activeMirror = previewClip?.mirror.orEmpty()
+            val mirrorX = if (activeMirror == "Horizontal" || activeMirror == "Both") -1f else 1f
+            val mirrorY = if (activeMirror == "Vertical" || activeMirror == "Both") -1f else 1f
+            val rotDeg = (previewClip?.rotationDeg ?: 0).toFloat()
+            val localSec = if (previewClip != null) (position - previewClip.start).coerceAtLeast(0.0) else 0.0
+            val animation = ClipAnimation.sample(previewClip?.animation.orEmpty(), previewClip?.duration ?: 0.0, localSec)
+            val previewAlpha = if (previewClip != null) {
+                EditOps.pictureWeight(previewClip, localSec).toFloat().coerceIn(0f, 1f)
+            } else 1f
+
+            Box(
+                Modifier
+                    .aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 1f)
+                    .clipToBounds(),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = mirrorX * animation.scale
+                            scaleY = mirrorY * animation.scale
+                            translationX = size.width * animation.translationX
+                            translationY = size.height * animation.translationY
+                            rotationZ = rotDeg
+                            alpha = previewAlpha * animation.opacity
+                        },
+                ) {
+                    key(aspect) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                TextureView(context).apply {
+                                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                        private var boundSurface: AndroidSurface? = null
+                                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                                            val s = AndroidSurface(st)
+                                            boundSurface = s
+                                            runCatching { engine.attachSurface(1UL, w.toUInt(), h.toUInt(), "hardware") }
+                                            engine.bindAndroidSurface(s)
+                                        }
+                                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
+                                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                                            engine.detachSurface(boundSurface)
+                                            boundSurface?.release()
+                                            boundSurface = null
+                                            return true
+                                        }
+                                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+
+
+                }
+
+                StickerPreviewLayer(stickers, position, Modifier.matchParentSize())
+                val visibleTexts = captions.filter { position >= it.startSec && position <= it.startSec + it.durationSec }
+                if (visibleTexts.isNotEmpty()) {
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 22.dp, start = 16.dp, end = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (t in visibleTexts) {
+                            val textAlpha = EditOps.textOpacity(t, position)
+                                .toFloat()
+                                .coerceIn(0f, 1f)
+                            Text(
+                                t.text,
+                                color = Color(t.colorArgb),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .graphicsLayer { alpha = textAlpha }
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0x66000000))
+                                    .clickable {
+                                        editingTextItem = t
+                                        showTextDialog = true
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!isFullscreenPreview && activeTab != "Root") {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 2.dp, vertical = 14.dp)
+                        .border(1.dp, CapCutActionTeal.copy(alpha = 0.7f)),
+                )
+            }
+
+            val hasExportOnlyPreview = (previewClip?.mask?.isNotBlank() == true && previewClip.mask != "Tidak Ada") ||
+                previewClip?.chroma?.isNotBlank() == true || sortedClips.any { it.lane != 0u } ||
+                activeEffects.any { it.contains("Halo Blur", true) || it.contains("Bloom Pulse", true) ||
+                    it.contains("Neon Glow", true) || it.contains("Retro DV", true) || it.contains("Skin Smooth", true) || it.startsWith("SkinSmooth:", true) }
+            val previewWarning = when {
+                previewError.isNotBlank() -> previewError
+                hasExportOnlyPreview -> "Topeng, efek komposisi, dan transisi perlu diperiksa pada hasil ekspor."
+                previewClip != null && !previewReady -> "Menyiapkan pratinjau Media3"
+                else -> ""
+            }
+            if (!isFullscreenPreview && previewWarning.isNotBlank()) {
+                Text(
+                    previewWarning,
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                        .clip(RoundedCornerShape(4.dp)).background(Color(0xCC000000))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+
+            // Active status badge for clip currently displayed at playhead
+            val badges = buildList {
+                if (previewClip?.reversed == true) add("Mundur")
+                if (previewClip?.frozen == true) add("Beku")
+                if (!previewClip?.filterName.isNullOrBlank()) add(previewClip!!.filterName)
+                addAll(activeEffects.take(2))
+            }
+            if (!isFullscreenPreview && badges.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (badge in badges) {
+                        Text(
+                            badge,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x99000000))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Transport Bar (real Play/Pause icon, working Undo/Redo, working Fullscreen toggle)
+        Row(
+            Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatTimecode(position), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(" / ${formatTimecode(duration)}", color = StudioMuted, fontSize = 13.sp)
+            }
+
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clickable { onTogglePlay() },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (playing) {
+                    CapCutIcons.PauseBars(size = 20.dp, color = Color.White)
+                } else {
+                    CapCutIcons.PlayTriangle(size = 20.dp, color = Color.White)
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (!isFullscreenPreview) {
+                    Box(Modifier.clickable(enabled = canUndo) { onUndo() }.padding(4.dp)) {
+                        CapCutIcons.UndoArrow(size = 19.dp, color = if (canUndo) Color.White else StudioMuted)
+                    }
+                    Box(Modifier.clickable(enabled = canRedo) { onRedo() }.padding(4.dp)) {
+                        CapCutIcons.RedoArrow(size = 19.dp, color = if (canRedo) Color.White else StudioMuted)
+                    }
+                }
+                Box(Modifier.clickable { onToggleFullscreen() }.padding(4.dp)) {
+                    if (isFullscreenPreview) {
+                        Text("Keluar", color = CapCutActionTeal, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        CapCutIcons.ExpandCorner(size = 18.dp, color = Color.White)
+                    }
+                }
+            }
+        }
+
+        if (isFullscreenPreview) {
+            return@Column
+        }
+
+        // 4. Multi-track timeline
+        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
+        if (!isLargeHalfSheet) {
+            val dpPerSec = 48.dp
+            val density = LocalDensity.current
+            val pxPerSec = with(density) { dpPerSec.toPx() }
+            val scroll = rememberScrollState()
+            val trackDur = maxOf(
+                duration,
+                sortedClips.maxOfOrNull { it.start + it.duration } ?: 0.0,
+                texts.maxOfOrNull { it.startSec + it.durationSec } ?: 0.0,
+                audios.maxOfOrNull { it.start + it.duration } ?: 0.0,
+            )
+            val playingNow by rememberUpdatedState(playing)
+            val trackDurNow by rememberUpdatedState(trackDur)
+            val seekNow by rememberUpdatedState(onSeek)
+            LaunchedEffect(position, pxPerSec, scroll.maxValue) {
+                if (!scroll.isScrollInProgress) scroll.scrollTo((position * pxPerSec).roundToInt().coerceAtLeast(0))
+            }
+            LaunchedEffect(scroll.isScrollInProgress) {
+                if (scroll.isScrollInProgress && playingNow) {
+                    withContext(Dispatchers.IO) { engine.pause() }
+                }
+            }
+            LaunchedEffect(scroll, pxPerSec) {
+                snapshotFlow { scroll.value }.collect { v ->
+                    if (scroll.isScrollInProgress) {
+                        seekNow((v / pxPerSec).toDouble().coerceIn(0.0, trackDurNow.coerceAtLeast(0.0)))
+                    }
+                }
+            }
+            val contentW = maxOf(dpPerSec * trackDur.toFloat(), 220.dp)
+            val clipSelected = activeTab != "Root"
+
+            Box(Modifier.fillMaxWidth().height(186.dp).background(StudioSurface)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val half = maxWidth / 2
+                    Row(Modifier.fillMaxSize().horizontalScroll(scroll)) {
+                        Spacer(Modifier.width(half))
+                        Column(Modifier.width(contentW)) {
+                            // Ruler
+                            Box(Modifier.fillMaxWidth().height(22.dp)) {
+                                val ticks = kotlin.math.ceil(trackDur).toInt().coerceAtLeast(1)
+                                for (s in 0 until ticks) {
+                                    Text(
+                                        "•",
+                                        color = StudioMuted,
+                                        fontSize = 8.sp,
+                                        modifier = Modifier.offset(x = dpPerSec * (s + 0.5f)).align(Alignment.CenterStart),
+                                    )
+                                    Text(
+                                        formatTimecode(s.toDouble()),
+                                        color = StudioMuted,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.offset(x = dpPerSec * s.toFloat()).align(Alignment.CenterStart),
+                                    )
+                                }
+                            }
+                            // Main video track
+                            Box(Modifier.fillMaxWidth().height(54.dp)) {
+                                for (clip in sortedClips) {
+                                    TimelineClipStrip(
+                                        clip = clip,
+                                        dpPerSec = dpPerSec,
+                                        selected = clipSelected && clip.id == activeClip?.id,
+                                        showTrimHandles = clip.id == activeClip?.id,
+                                        onSelect = {
+                                            onSelectClip(clip.id)
+                                            onSelectTab("ClipEdit")
+                                        },
+                                        onTrimEdge = {
+                                            onSelectClip(clip.id)
+                                            onSelectTab("Trim")
+                                        },
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            // Text and stickers remain separate so one cannot hide the other's edit control.
+                            for ((isSticker, items) in listOf(false to captions, true to stickers)) {
+                                if (items.isEmpty()) continue
+                                Box(Modifier.fillMaxWidth().height(28.dp)) {
+                                    for (t in items) {
+                                        Box(
+                                            Modifier
+                                                .offset(x = dpPerSec * t.startSec.toFloat())
+                                                .width((dpPerSec * t.durationSec.toFloat()).coerceAtLeast(52.dp))
+                                                .fillMaxHeight()
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(if (isSticker) Color(0xFF466287) else Color(0xFFA86434))
+                                                .clickable {
+                                                    if (isSticker) openSticker(t)
+                                                    else {
+                                                        editingTextItem = t
+                                                        showTextDialog = true
+                                                    }
+                                                }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(t.text, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            // Tappable audio track
+                            if (audios.isNotEmpty()) {
+                                Box(Modifier.fillMaxWidth().height(26.dp)) {
+                                    for (a in audios) {
+                                        val audioTitle = File(a.sourcePath).name.substringAfter("_", File(a.sourcePath).name)
+                                        Box(
+                                            Modifier
+                                                .offset(x = dpPerSec * a.start.toFloat())
+                                                .width((dpPerSec * a.duration.toFloat()).coerceAtLeast(56.dp))
+                                                .fillMaxHeight()
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(Color(0xFF0E7490))
+                                                .clickable {
+                                                    inspectingAudioId = a.id
+                                                    onSelectTab("AudioInspector")
+                                                }
+                                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(audioTitle, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(StudioElevated)
+                                    .clickable { onPickAudio() }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("+", color = Color.White, fontSize = 14.sp)
+                                Text("Tambahkan audio", color = Color(0xFFD0D2D8), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                        Box(Modifier.width(half).padding(start = 10.dp, top = 22.dp), contentAlignment = Alignment.TopStart) {
+                            Box(
+                                Modifier
+                                    .height(54.dp)
+                                    .width(54.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(StudioElevated)
+                                    .clickable { onAddMedia() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)).background(Color.White),
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("+", color = InkBlack, fontSize = 20.sp, fontWeight = FontWeight.Medium) }
+                            }
+                        }
+                    }
+
+                    // Pinned left controls: real [Bisukan/Suara] toggle + real [Sampul] cover editor trigger
+                    Row(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(top = 22.dp)
+                            .background(StudioSurface)
+                            .padding(start = 16.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(
+                            Modifier.clickable { onToggleMuteAll() }.padding(2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CapCutIcons.SpeakerMuteIcon(
+                                size = 20.dp,
+                                color = if (allVideoMuted) CapCutActionTeal else Color(0xFFD0D2D8),
+                            )
+                            Text(
+                                if (allVideoMuted) "Suara\nmati" else "Bisukan\naudio",
+                                color = if (allVideoMuted) CapCutActionTeal else StudioMuted,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(StudioElevated)
+                                .clickable { onEditCover() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val coverBmp = coverThumbnail ?: frames.firstOrNull()
+                            if (coverBmp != null) {
+                                Image(bitmap = coverBmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                Box(Modifier.fillMaxSize().background(Color(0x55000000)))
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                CapCutIcons.PencilCoverIcon(size = 16.dp)
+                                Text("Sampul", color = Color.White, fontSize = 9.sp)
+                            }
+                        }
+                    }
+
+                    // Playhead
+                    Box(Modifier.align(Alignment.Center).width(2.dp).fillMaxHeight().background(Color.White))
+                }
+            }
+        }
+
+        // 5. Contextual Sub-Panels & Bottom Action Bars (100% Genuine End-to-End Controls)
+        when (activeTab) {
+            "Volume" -> ClipVolumePanel(
+                clip = activeClip,
+                onChangeVolume = onChangeClipVolume,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "NoiseReduction" -> DenoisePanel(
+                clip = activeClip,
+                onApply = onInstallDenoisedAudio,
+                onDone = { onSelectTab("Audio") },
+            )
+            "Filter" -> ClipFilterPanel(
+                clip = activeClip,
+                onSelectFilter = onSelectClipFilter,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "Sesuaikan" -> ClipAdjustPanel(
+                clip = activeClip,
+                onAdjust = onAdjustClipColor,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "Transform" -> ClipTransformPanel(
+                clip = activeClip,
+                onTransform = onTransformClip,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "Animasi" -> ClipAnimationPanel(
+                clip = activeClip,
+                onSelect = { preset ->
+                    activeClip?.let { clip ->
+                        onSelectClipAnimation(clip.id, preset)
+                        if (!playing && preset != ClipAnimationPreset.NONE) {
+                            val offset = minOf(0.18, clip.duration / 4.0)
+                            val local = when (preset) {
+                                ClipAnimationPreset.FADE_OUT, ClipAnimationPreset.SLIDE_OUT, ClipAnimationPreset.ZOOM_OUT ->
+                                    clip.duration - offset
+                                else -> offset
+                            }
+                            onSeek(clip.start + local)
+                        }
+                    }
+                },
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "Trim" -> ClipTrimPanel(
+                clip = activeClip,
+                onTrim = { newIn, newOut ->
+                    activeClip?.let { onTrimClip(it.id, newIn, newOut) }
+                },
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "OpacityFade" -> ClipOpacityFadePanel(
+                clip = activeClip,
+                onUpdate = onOpacityFadeClip,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "Topeng" -> ClipMaskPanel(
+                clip = activeClip,
+                onSelectMask = onSelectClipMask,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "KecepatanNormal" -> ClipSpeedNormalPanel(
+                clip = activeClip,
+                onSetClipSpeed = onSetClipSpeed,
+                onDone = { onSelectTab("KecepatanMenu") },
+            )
+            "KecepatanKurva" -> {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(StudioSurface)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    val curvePresets = listOf(
+                        "Tidak Ada" to "Normal",
+                        "Flash In" to "Flash In",
+                        "Montase" to "Montage",
+                        "Pahlawan" to "Hero",
+                        "Peluru" to "Bullet",
+                        "Potongan Lompat" to "Jump Cut",
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        for ((idLabel, enginePreset) in curvePresets) {
+                            val selected = selectedSpeedPreset == enginePreset
+                            Column(
+                                Modifier.clickable { onSelectSpeedPreset(enginePreset) },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(64.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(StudioElevated)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.dp,
+                                            color = if (selected) Color.White else Color.Transparent,
+                                            shape = RoundedCornerShape(10.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CapCutIcons.SpeedCurvePresetCardIcon(presetName = idLabel, size = 54.dp)
+                                }
+                                Text(idLabel, color = if (selected) Color.White else StudioMuted, fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                    EditorPanelHeader("Efek Kecepatan", onDone = { onSelectTab("KecepatanMenu") })
+                }
+            }
+            "Transisi" -> ClipTransitionPanel(
+                engine = engine,
+                clips = clips,
+                position = position,
+                onChanged = onChangeTransition,
+                onDone = { onSelectTab("Root") },
+            )
+            "SubtitleLokal" -> LocalCaptionPanel(
+                clip = activeClip,
+                engine = engine,
+                onChanged = onChangeTransition,
+                onDone = { onSelectTab("Teks") },
+            )
+            "EfekGrid" -> HonestEffectGridPanel(
+                frames = frames,
+                activeEffects = activeEffects,
+                onToggleEffect = onToggleEffect,
+                onDone = { onSelectTab("Root") },
+            )
+            "RetouchWajah" -> HonestRetouchPanel(
+                faceRetouchStrength = faceRetouchStrength,
+                onChangeFaceSmooth = onChangeFaceSmooth,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "RekamAudio" -> RecordAudioPanel(
+                onPausePlayback = { engine.pause() },
+                onAttachRecording = onAttachAudioFile,
+                onDone = { onSelectTab("Audio") },
+            )
+            "SfxPanel" -> InlineSfxPanel(
+                onAddSfx = onAddSfx,
+                onDone = { onSelectTab("Audio") },
+            )
+            "AudioInspector" -> {
+                val targetAudio = audios.firstOrNull { it.id == inspectingAudioId }
+                if (targetAudio != null) {
+                    AudioTrackInspectorPanel(
+                        audio = targetAudio,
+                        onTune = { v, fIn, fOut, recordUndo -> onTuneAudio(targetAudio.id, v, fIn, fOut, recordUndo) },
+                        onDelete = {
+                            onDeleteAudio(targetAudio.id)
+                            inspectingAudioId = null
+                            onSelectTab("Audio")
+                        },
+                        onDone = { onSelectTab("Audio") },
+                    )
+                } else {
+                    LaunchedEffect(inspectingAudioId, audios.size) { onSelectTab("Audio") }
+                    Column(
+                        Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Track audio tidak lagi tersedia.", color = StudioMuted, fontSize = 12.sp)
+                        EditorPanelHeader("Audio", onDone = { onSelectTab("Audio") })
+                    }
+                }
+            }
+            "Rasio" -> {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(StudioSurface)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    val ratios = listOf(
+                        Triple("Asli", "Asli", 48.dp to 48.dp),
+                        Triple("9:16", "9:16", 38.dp to 60.dp),
+                        Triple("16:9", "16:9", 64.dp to 36.dp),
+                        Triple("1:1", "1:1", 46.dp to 46.dp),
+                        Triple("4:3", "4:3", 54.dp to 40.dp),
+                        Triple("3:4", "3:4", 42.dp to 54.dp),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        for ((label, ratioArg, dims) in ratios) {
+                            val active = ratioChoiceLabel == label
+                            Column(
+                                Modifier.clickable {
+                                    ratioChoiceLabel = label
+                                    onSelectAspect(ratioArg)
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(width = dims.first, height = dims.second)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(StudioElevated)
+                                        .border(
+                                            width = if (active) 1.5.dp else 0.dp,
+                                            color = if (active) Color.White else Color.Transparent,
+                                            shape = RoundedCornerShape(8.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    when (label) {
+                                        "Asli" -> CapCutIcons.AspectRatioBoxIcon(size = 18.dp, color = Color.White)
+                                        else -> Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Text(label, color = if (active) Color.White else StudioMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    EditorPanelHeader("Rasio Kanvas", onDone = { onSelectTab("Root") })
+                }
+            }
+            else -> {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(68.dp)
+                        .background(StudioBlack)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (activeTab != "Root") {
+                        val parentTab = when (activeTab) {
+                            "KecepatanMenu" -> "ClipEdit"
+                            else -> "Root"
+                        }
+                        Box(
+                            Modifier
+                                .width(38.dp)
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(StudioElevated)
+                                .clickable { onSelectTab(parentTab) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (activeTab == "KecepatanMenu") {
+                                CapCutIcons.DoubleChevronLeftIcon(size = 18.dp, color = Color.White)
+                            } else {
+                                Text("‹", color = Color.White, fontSize = 24.sp)
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                    }
+
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = if (activeTab == "KecepatanMenu") Arrangement.SpaceAround else Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        when (activeTab) {
+                            "ClipEdit" -> {
+                                EditorBarIconItem("Bagi", { CapCutIcons.SplitClipIcon() }) { onSplitClip() }
+                                EditorBarIconItem("Pangkas", { CapCutIcons.ScissorsNav(color = Color.White) }) { onSelectTab("Trim") }
+                                EditorBarIconItem("Kecepatan", { CapCutIcons.SpeedometerIcon() }) { onSelectTab("KecepatanMenu") }
+                                EditorBarIconItem("Volume", { CapCutIcons.EditorActionIcon("volume") }) { onSelectTab("Volume") }
+                                EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
+                                EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
+                                EditorBarIconItem("Putar/Cermin", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Transform") }
+                                EditorBarIconItem("Animasi", { ClipAnimationIcon() }) { onSelectTab("Animasi") }
+                                EditorBarIconItem("Opasitas", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("OpacityFade") }
+                                EditorBarIconItem("Balik", { CapCutIcons.EditorActionIcon("reverse") }) { onToggleBalik() }
+                                EditorBarIconItem("Bekukan", { CapCutIcons.EditorActionIcon("freeze") }) { onToggleFreeze() }
+                                EditorBarIconItem("Topeng", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Topeng") }
+                                EditorBarIconItem("Retouch", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("RetouchWajah") }
+                                EditorBarIconItem("Duplikat", { CapCutIcons.EditorActionIcon("duplicate") }) { onDuplicateClip() }
+                                EditorBarIconItem("Hapus", { CapCutIcons.TrashBinIcon() }) { onDeleteClip() }
+                            }
+                            "KecepatanMenu" -> {
+                                EditorBarIconItem("Normal", { CapCutIcons.SpeedNormalGraphIcon() }) { onSelectTab("KecepatanNormal") }
+                                EditorBarIconItem("Efek\nkecepatan", { CapCutIcons.SpeedometerIcon() }) { onSelectTab("KecepatanKurva") }
+                            }
+                            "Teks" -> {
+                                EditorBarIconItem("Tambahkan\nteks", { CapCutIcons.TextAddAIcon() }) {
+                                    editingTextItem = null
+                                    showTextDialog = true
+                                }
+                                if (LocalWhisper.available) {
+                                    EditorBarIconItem("Subtitle\notomatis", { CapCutIcons.CaptionsCc() }) {
+                                        onSelectTab("SubtitleLokal")
+                                    }
+                                }
+                                Text(
+                                    if (texts.isEmpty()) "Ketuk Tambahkan teks untuk menulis" else "${texts.size} teks aktif (ketuk di timeline untuk edit)",
+                                    color = StudioMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            "Audio" -> {
+                                EditorBarIconItem("Suara", { CapCutIcons.AudioNote() }) { onPickAudio() }
+                                EditorBarIconItem("Rekam", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("RekamAudio") }
+                                EditorBarIconItem("Ekstrak", { CapCutIcons.EditorActionIcon("extract") }) { onExtractAudio() }
+                                if (RnnoiseDenoiser.isAvailable) {
+                                    EditorBarIconItem("Kurangi noise", { AudioDenoiseIcon() }) { onSelectTab("NoiseReduction") }
+                                }
+                                EditorBarIconItem("SFX", { CapCutIcons.MagicStar() }) { onSelectTab("SfxPanel") }
+                            }
+                            else -> {
+                                EditorBarIconItem("Edit", { CapCutIcons.ScissorsNav(color = Color.White) }) { onSelectTab("ClipEdit") }
+                                EditorBarIconItem("Audio", { CapCutIcons.AudioNote() }) { onSelectTab("Audio") }
+                                EditorBarIconItem("Teks", { CapCutIcons.TextT() }) { onSelectTab("Teks") }
+                                EditorBarIconItem("Stiker", { CapCutIcons.PeeledStickerIcon() }) { openSticker() }
+                                EditorBarIconItem("Efek", { CapCutIcons.MagicStar() }) { onSelectTab("EfekGrid") }
+                                EditorBarIconItem("Transisi", { ClipTransitionIcon() }) { onSelectTab("Transisi") }
+                                EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
+                                EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
+                                EditorBarIconItem("Rasio aspek", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Rasio") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorBarIconItem(
+    label: String,
+    icon: @Composable () -> Unit,
+    showNewBadge: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Box(Modifier.padding(top = 2.dp, end = if (showNewBadge) 8.dp else 0.dp)) {
+                icon()
+            }
+            if (showNewBadge) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF00C2D1))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                ) {
+                    Text("New", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Text(
+            label,
+            color = Color.White,
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 12.sp,
+            maxLines = 2,
+        )
+    }
+}
+

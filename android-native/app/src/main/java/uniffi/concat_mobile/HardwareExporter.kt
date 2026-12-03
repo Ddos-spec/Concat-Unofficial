@@ -66,21 +66,15 @@ import kotlinx.coroutines.withContext
 internal object HardwareExporter {
     fun supports(p: EditProject): Boolean {
         if (p.clips.isEmpty() || p.transitions.isNotEmpty()) return false
-        if (p.effects.any {
-                it.contains("Halo Blur", true) || it.contains("Bloom Pulse", true) ||
-                    it.contains("Neon Glow", true) || it.contains("Retro DV", true) ||
-                    it.contains("Skin Smooth", true) || it.startsWith("SkinSmooth:", true)
-            }) return false
         val ordered = p.clips.sortedBy { it.start }
         var cursor = 0.0
         for (c in ordered) {
             if (c.lane != 0u) return false
             if (abs(c.start - cursor) > 0.03) return false // gaps/overlaps need a compositor
             cursor = c.start + c.duration
-            val plain = c.speedCurve.size < 2 && !c.reversed && !c.frozen && c.mask.isBlank() &&
-                c.chroma.isBlank() &&
+            val plain = c.speedCurve.size < 2 && !c.reversed && !c.frozen && GlShaderEffects.supportsMatte(c) &&
                 ClipAnimationPreset.fromKey(c.animation) == ClipAnimationPreset.NONE &&
-                c.opacity >= 0.999 && c.motionOpacity.size < 2 && c.fadeIn <= 0.0 && c.fadeOut <= 0.0 &&
+                c.motionOpacity.size < 2 && c.fadeIn <= 0.0 && c.fadeOut <= 0.0 &&
                 c.playbackRate in 0.25..4.0 && c.duration > 0.0 && File(c.sourcePath).isFile
             if (!plain) return false
         }
@@ -193,18 +187,8 @@ internal object HardwareExporter {
     private fun effectForName(raw: String): List<Effect> {
         val name = raw.trim()
         if (name.isBlank()) return emptyList()
+        GlShaderEffects.named(name)?.let { return listOf(it) }
         return when {
-            name.startsWith("SkinSmooth:", ignoreCase = true) -> {
-                val strength = (name.substringAfter(":").toFloatOrNull() ?: 30f).coerceIn(0f, 100f)
-                if (strength <= 2f) emptyList() else listOf(
-                    GaussianBlur((0.4f + strength * 0.036f).coerceIn(0.4f, 4.0f)),
-                    Brightness((strength * 0.0007f).coerceIn(0f, 0.08f)),
-                )
-            }
-            name.contains("Skin Smooth", ignoreCase = true) -> listOf(
-                GaussianBlur(1.5f),
-                Brightness(0.04f),
-            )
             name.contains("Mono", ignoreCase = true) ||
                 name.contains("B&W", ignoreCase = true) ||
                 name.contains("Hitam Putih", ignoreCase = true) -> listOf(
@@ -259,6 +243,11 @@ internal object HardwareExporter {
         if (clip.filterName.isNotBlank()) addAll(effectForName(clip.filterName))
     }
 
+    /** Color-only effects common to a clip preview and the hardware pipeline.
+     * Timeline overlays, masks and transitions require a composition renderer. */
+    internal fun sharedColorEffects(clip: ClipView, effects: List<String>): List<Effect> =
+        clipColorEffects(clip) + GlShaderEffects.matte(clip) + effects.distinct().flatMap(::effectForName)
+
     suspend fun export(context: Context, project: EditProject, maxHeight: Int, fps: Int): Uri {
         val ordered = project.clips.sortedBy { it.start }
         val (w, h) = withContext(Dispatchers.IO) { targetSize(project, ordered.first(), maxHeight) }
@@ -308,6 +297,7 @@ internal object HardwareExporter {
                 }
                 video.addAll(clipColorEffects(c))
                 video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                video.addAll(GlShaderEffects.matte(c))
                 EditedMediaItem.Builder(media)
                     .setRemoveAudio(!clipHasAudio)
                     .setEffects(Effects(audio, video))

@@ -19,6 +19,8 @@
 //! Nothing here knows about a window. Long work reports through callbacks
 //! and cancels through flags, and the caller decides which thread it runs on.
 
+/// Budgeted structured creator tasks.
+pub mod ai_suite;
 pub mod analyse;
 pub mod brush;
 pub mod cards;

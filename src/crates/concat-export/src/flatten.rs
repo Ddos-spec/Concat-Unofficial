@@ -127,6 +127,7 @@ pub fn flatten_timeline_in(
                 fade_out: clip.fade_out,
                 filter_chain: audio_filter_chain(&clip.filters),
                 speed: clip.speed,
+                retiming_quality: clip.retiming_quality,
                 preserve_pitch: clip.preserve_pitch,
                 speed_curve: clip
                     .speed_curve

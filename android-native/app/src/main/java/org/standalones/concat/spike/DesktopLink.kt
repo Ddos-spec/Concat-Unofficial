@@ -131,4 +131,73 @@ internal object DesktopLink {
             PushResult(reply.optString("path"), reply.optInt("files"), reply.optLong("bytes"))
         }
     }
+
+    private fun readLineBounded(input: java.io.InputStream): JSONObject {
+        val output=java.io.ByteArrayOutputStream()
+        while(true){val byte=input.read();if(byte<0)throw java.io.EOFException("Desktop connection ended")
+            if(byte==10)break
+            require(output.size()<256*1024){"Desktop header too large"};output.write(byte)
+        }
+        return JSONObject(output.toString("UTF-8"))
+    }
+    private fun sendRequest(socket:SSLSocket,method:String,token:String,project:String?=null){
+        val params=JSONObject().put("token",token);if(project!=null)params.put("project",project)
+        socket.outputStream.apply{write((JSONObject().put("method",method).put("params",params).toString()+"\n").toByteArray(Charsets.UTF_8));flush()}
+    }
+    private fun validId(id:String)=id.matches(Regex("[A-Za-z0-9_-]{1,64}"))
+    fun listShared(pairing:DesktopPairing):List<String> = open(pairing).use { socket ->
+        sendRequest(socket,"list_shared",pairing.token)
+        val response=readLineBounded(socket.inputStream)
+        check(response.optBoolean("ok")){response.optString("error","Desktop rejected request")}
+        val projects=response.getJSONArray("projects");require(projects.length()<=1000)
+        (0 until projects.length()).map{projects.getString(it).also{id->require(validId(id))}}.distinct()
+    }
+    private fun safeRelative(path:String):Boolean = path.length in 1..400 && path.split('/').all{part->
+        part.isNotEmpty() && part!="." && part!=".." && !part.endsWith('.') && !part.endsWith(' ') &&
+            part.none{it.code<32 || it in "\\:<>\"|?*"} &&
+            !part.substringBefore('.').uppercase(java.util.Locale.ROOT).matches(Regex("CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|COM[0-9]|LPT[0-9]"))
+    }
+    /** Receive only an explicitly shared bundle. SHA-256 after each file and
+     * final acknowledgement are required before the private directory is committed. */
+    fun pullShared(pairing:DesktopPairing,id:String,root:File,onProgress:(Long,Long)->Unit={_,_->}):File {
+        require(validId(id));check(root.mkdirs() || root.isDirectory)
+        val staging=java.nio.file.Files.createTempDirectory(root.toPath(),".incoming-").toFile()
+        var committed=false
+        try {
+            open(pairing).use{socket->
+                sendRequest(socket,"pull_shared",pairing.token,id)
+                val input=BufferedInputStream(socket.inputStream)
+                val header=readLineBounded(input);check(header.optBoolean("ok")){header.optString("error","Desktop rejected request")}
+                require(header.getString("hash")=="sha256-after-file")
+                val files=header.getJSONArray("files");require(files.length() in 1..5000)
+                val seen=HashSet<String>();var total=0L
+                val plan=(0 until files.length()).map{i->
+                    val entry=files.getJSONObject(i);val path=entry.getString("path");val size=entry.getLong("size")
+                    require(safeRelative(path) && (path=="concat.json" || path.startsWith("media/") || path.startsWith("fonts/")))
+                    require(seen.add(path.lowercase(java.util.Locale.ROOT)) && size>=0 && size<=16L*1024*1024*1024-total)
+                    total+=size;path to size
+                }
+                require(plan.any{it.first=="concat.json"});require(staging.usableSpace>total+16L*1024*1024){"Not enough storage"}
+                val buffer=ByteArray(256*1024);var received=0L
+                for((path,size) in plan){
+                    val dest=File(staging,path).canonicalFile;require(dest.toPath().startsWith(staging.canonicalFile.toPath()))
+                    check(dest.parentFile?.mkdirs()==true || dest.parentFile?.isDirectory==true)
+                    val hash=MessageDigest.getInstance("SHA-256");var left=size
+                    dest.outputStream().use{out->while(left>0){
+                        val n=input.read(buffer,0,minOf(buffer.size.toLong(),left).toInt());if(n<0)throw java.io.EOFException("File truncated")
+                        out.write(buffer,0,n);hash.update(buffer,0,n);left-=n;received+=n;onProgress(received,total)
+                    };out.fd.sync()}
+                    val expected=ByteArray(32);java.io.DataInputStream(input).readFully(expected)
+                    require(MessageDigest.isEqual(hash.digest(),expected)){"File checksum mismatch"}
+                }
+                val complete=readLineBounded(input);check(complete.optBoolean("ok") && complete.optBoolean("complete"))
+                val document=File(staging,"concat.json");require(document.length() in 1..16L*1024*1024)
+                val parsed=JSONObject(document.readText());require(parsed.optJSONArray("timelines")!=null || parsed.optJSONArray("tracks")!=null)
+            }
+            val target=File(root,"$id-${java.util.UUID.randomUUID()}")
+            java.nio.file.Files.move(staging.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            committed=true;return target
+        }finally{if(!committed)staging.deleteRecursively()}
+    }
+
 }

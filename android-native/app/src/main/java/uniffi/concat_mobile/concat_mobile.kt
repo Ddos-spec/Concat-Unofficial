@@ -122,7 +122,7 @@ data class TextOverlayItem(
     var colorArgb: Int = 0xFFFFFFFF.toInt(),
 )
 
-class Engine(private val storageDir: String) {
+class Engine(private val storageDir: String, context: android.content.Context? = null) {
     private val clipList = mutableListOf<ClipView>()
     private val textList = mutableListOf<TextOverlayItem>()
     private val audioList = mutableListOf<AudioItem>()
@@ -136,10 +136,8 @@ class Engine(private val storageDir: String) {
     private var coverImagePath = ""
     private var brandKit = BrandKit("Concat", 0xE85D04)
     private var surfaceRef: Surface? = null
-    private var mediaPlayer: MediaPlayer? = null
+    private val videoPreview = context?.let { VideoPreviewPlayer(it) }
     private var activePlayerPath: String = ""
-    private var lastAppliedSpeed: Float = -1f
-    private var lastAppliedPitch: Boolean = true
     private var lastPlayerSyncMs: Long = 0L
     private val audioPlayers = HashMap<String, Pair<String, MediaPlayer>>()
     private var lastTickMs = 0L
@@ -182,8 +180,7 @@ class Engine(private val storageDir: String) {
         faceSmoothness = 0.0
         currentPos = 0.0
         runCatching {
-            mediaPlayer?.runCatching { stop(); reset(); release() }
-            mediaPlayer = null
+            videoPreview?.update(null, emptyList(), 0L, 1f, 1f, false, true)
             activePlayerPath = ""
             releaseAllAudioPlayers()
         }
@@ -381,6 +378,7 @@ class Engine(private val storageDir: String) {
         val tag = "LUT $name"
         if (activeEffects.contains(tag)) activeEffects.remove(tag)
         else adopt(EditOps.setEffect(snapshot(), tag))
+        syncPlayerToPosition(currentPos, forceSeek = false)
         return activeEffectsList()
     }
 
@@ -556,23 +554,14 @@ class Engine(private val storageDir: String) {
         }
         lastTickMs = SystemClock.elapsedRealtime()
         playingState = true
-        lastAppliedSpeed = -1f
         syncPlayerToPosition(currentPos, forceSeek = true)
-        runCatching {
-            if (mediaPlayer?.isPlaying == false) {
-                mediaPlayer?.start()
-            }
-        }
+
     }
 
     @Synchronized
     fun pause() {
         playingState = false
-        runCatching {
-            if (mediaPlayer?.isPlaying == true) {
-                mediaPlayer?.pause()
-            }
-        }
+        syncPlayerToPosition(currentPos, forceSeek = false)
         releaseAllAudioPlayers()
     }
 
@@ -588,15 +577,13 @@ class Engine(private val storageDir: String) {
 
     @Synchronized
     fun attachSurface(window: ULong, width: UInt, height: UInt, mode: String): String {
-        return "android: MediaPlayer Preview + Media3 Transformer ($mode)"
+        return "android: Media3 video preview + Transformer ($mode)"
     }
 
     @Synchronized
     fun bindAndroidSurface(surface: Surface?) {
         surfaceRef = surface
-        runCatching {
-            mediaPlayer?.setSurface(surface)
-        }
+        videoPreview?.bind(surface)
         if (surface != null && clipList.isNotEmpty()) {
             syncPlayerToPosition(currentPos, forceSeek = true)
         }
@@ -605,7 +592,7 @@ class Engine(private val storageDir: String) {
     @Synchronized
     fun detachSurface(expected: Surface? = null) {
         if (expected != null && surfaceRef !== expected) return
-        runCatching { mediaPlayer?.setSurface(null) }
+        videoPreview?.bind(null)
         surfaceRef = null
     }
 
@@ -613,7 +600,7 @@ class Engine(private val storageDir: String) {
     fun stats(): Stats {
         val audioPeak = if (playingState) 1.0 else 0.0
         return Stats(
-            renderer = "android: MediaPlayer + Media3 Hardware Transformer",
+            renderer = "android: Media3 video preview + Hardware Transformer",
             frames = frameCounter,
             lastDecodeMs = 0.0,
             lastDrawMs = 0.0,
@@ -624,7 +611,7 @@ class Engine(private val storageDir: String) {
             maxScrubMs = lastScrubLatency,
             scrubs = scrubCounter,
             audioPeak = audioPeak,
-            lastError = "",
+            lastError = videoPreview?.error.orEmpty(),
         )
     }
 
@@ -914,6 +901,7 @@ class Engine(private val storageDir: String) {
     fun setClipFilter(clipId: String, filterName: String): List<ClipView> {
         pushUndo()
         adopt(EditOps.setClipFilter(snapshot(), clipId, filterName))
+        syncPlayerToPosition(currentPos, forceSeek = false)
         return clips()
     }
 
@@ -936,6 +924,7 @@ class Engine(private val storageDir: String) {
     ): List<ClipView> {
         if (recordUndo) pushUndo()
         adopt(EditOps.setClipAdjust(snapshot(), clipId, brightness, contrast, saturation))
+        syncPlayerToPosition(currentPos, forceSeek = false)
         return clips()
     }
 
@@ -987,7 +976,6 @@ class Engine(private val storageDir: String) {
         val withRate = EditOps.setPlaybackRate(snapshot(), clipId, rate, presetLabel)
         adopt(EditOps.setClipPitchPreserve(withRate, clipId, pitchPreserve))
         currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
-        lastAppliedSpeed = -1f
         syncPlayerToPosition(currentPos, forceSeek = true)
         return clips()
     }
@@ -1054,6 +1042,7 @@ class Engine(private val storageDir: String) {
         } else {
             adopt(EditOps.setEffect(snapshot(), effectName))
         }
+        syncPlayerToPosition(currentPos, forceSeek = false)
         return activeEffectsList()
     }
 
@@ -1092,6 +1081,7 @@ class Engine(private val storageDir: String) {
         if (faceSmoothness > 1.0) {
             adopt(EditOps.setEffect(snapshot(), "SkinSmooth:${faceSmoothness.toInt()}"))
         }
+        syncPlayerToPosition(currentPos, forceSeek = false)
     }
 
     /**
@@ -1291,69 +1281,36 @@ class Engine(private val storageDir: String) {
         }
     }
 
+    @Synchronized
+    fun closePreview() {
+        playingState = false
+        releaseAllAudioPlayers()
+        videoPreview?.close()
+        surfaceRef = null
+    }
+
+    fun previewReady(): Boolean = videoPreview?.ready == true
+    fun previewError(): String = videoPreview?.error.orEmpty()
+
     private fun syncPlayerToPosition(timelineSec: Double, forceSeek: Boolean) {
         syncAudioPlayersToPosition(timelineSec, forceSeek)
-        val targetClip = clipAt(timelineSec) ?: run {
-            runCatching {
-                mediaPlayer?.runCatching { stop(); reset(); release() }
-                mediaPlayer = null
-                activePlayerPath = ""
-            }
+        val clip = clipAt(timelineSec)
+        if (clip == null || !File(clip.sourcePath).isFile) {
+            activePlayerPath = ""
+            videoPreview?.update(null, emptyList(), 0L, 1f, 1f, false, true)
             return
         }
-        if (targetClip.sourcePath.isEmpty() || !File(targetClip.sourcePath).exists()) return
-
-        try {
-            if (mediaPlayer == null || activePlayerPath != targetClip.sourcePath) {
-                mediaPlayer?.runCatching { stop(); reset(); release() }
-                mediaPlayer = MediaPlayer().apply {
-                    setDataSource(targetClip.sourcePath)
-                    surfaceRef?.let { setSurface(it) }
-                    isLooping = true
-                    prepare()
-                    if (playingState) start()
-                }
-                activePlayerPath = targetClip.sourcePath
-                lastAppliedSpeed = -1f
-            }
-
-            val player = mediaPlayer ?: return
-            val clipVol = targetClip.volume.toFloat().coerceIn(0f, 1f)
-            runCatching { player.setVolume(clipVol, clipVol) }
-
-            val local = (timelineSec - targetClip.start).coerceAtLeast(0.0)
-            val sourceSec = EditOps.sampleSourceTime(targetClip, local)
-            val targetMs = (sourceSec * 1000.0).toInt().coerceAtLeast(0)
-
-            if (playingState && !targetClip.reversed && !targetClip.frozen) {
-                val speed = if (targetClip.speedCurve.size >= 2) {
-                    EditOps.interpolate(targetClip.speedCurve, local).toFloat().coerceIn(0.25f, 4.0f)
-                } else {
-                    val curveMult = evaluateVelocityMultiplier(currentSpeedPreset, timelineSec, targetClip)
-                    (targetClip.playbackRate * curveMult).toFloat().coerceIn(0.25f, 4.0f)
-                }
-                val pitch = if (targetClip.pitchPreserve) 1.0f else speed
-                if (kotlin.math.abs(speed - lastAppliedSpeed) > 0.02f || lastAppliedPitch != targetClip.pitchPreserve) {
-                    runCatching {
-                        player.playbackParams = PlaybackParams().setSpeed(speed).setPitch(pitch)
-                    }
-                    lastAppliedSpeed = speed
-                    lastAppliedPitch = targetClip.pitchPreserve
-                }
-            }
-
-            if (targetClip.reversed || targetClip.frozen) {
-                if (player.isPlaying) player.pause()
-                player.seekTo(targetMs)
-            } else {
-                if (playingState && !player.isPlaying) player.start()
-                if (forceSeek || kotlin.math.abs(player.currentPosition - targetMs) > 450) {
-                    player.seekTo(targetMs)
-                }
-            }
-        } catch (e: Throwable) {
-            runCatching { Log.w("ConcatEngine", "syncPlayer error: ${e.message}") }
+        activePlayerPath = clip.sourcePath
+        val local = (timelineSec - clip.start).coerceAtLeast(0.0)
+        val sourceSec = EditOps.sampleSourceTime(clip, local)
+        val targetMs = (sourceSec * 1000.0).toLong().coerceAtLeast(0L)
+        val speed = if (clip.speedCurve.size >= 2) {
+            EditOps.interpolate(clip.speedCurve, local).toFloat().coerceIn(0.25f, 4f)
+        } else {
+            (clip.playbackRate * evaluateVelocityMultiplier(currentSpeedPreset, timelineSec, clip)).toFloat().coerceIn(0.25f,4f)
         }
+        videoPreview?.update(clip, activeEffects.toList(), targetMs, speed,
+            if (clip.pitchPreserve) 1f else speed, playingState, forceSeek)
     }
 
     private fun syncAudioPlayersToPosition(timelineSec: Double, forceSeek: Boolean) {

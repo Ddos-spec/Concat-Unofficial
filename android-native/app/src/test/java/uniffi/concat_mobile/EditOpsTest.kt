@@ -651,7 +651,7 @@ class EditOpsTest {
         assertTrue(HardwareExporter.supports(withAudio))
         assertTrue(HardwareExporter.supports(EditOps.setEffect(withAudio, "Hangat")))
         for (effect in listOf("Bilateral Skin Smooth", "SkinSmooth:50", "Halo Blur", "Bloom Pulse", "Neon Glow", "Retro DV")) {
-            assertFalse("$effect should use the software compositor", HardwareExporter.supports(EditOps.setEffect(withAudio, effect)))
+            assertTrue("$effect should use the hardware GL shader compositor", HardwareExporter.supports(EditOps.setEffect(withAudio, effect)))
         }
 
         val withTransition = EditOps.addTransition(withAudio, atSec = 0.5, duration = 0.25)

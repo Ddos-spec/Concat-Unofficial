@@ -71,3 +71,200 @@ name = "blue hue turned, an orange"
 params = { blue_hue = 100 }
 input = [0.4, 0.2, 0.1, 1]
 expect = [0.4, 0.2, 0.1, 1]
+
+# Exercise each uniform independently at a fully weighted band centre.
+# Working-space colours have chroma 0.6; the opposite hue is outside
+# the 60-degree mask. Expected values use the documented YIQ coefficients,
+# luminance weights and lightness multiplier, with alpha unchanged.
+
+[[probe]]
+name = "red hue isolated at band centre"
+params = { red_hue = 50 }
+input = [0.8, 0.2, 0.2, 0.75]
+expect = [0.81170762, 0.15535817, 0.39948302, 0.75]
+
+[[probe]]
+name = "red sat isolated at band centre"
+params = { red_sat = -100 }
+input = [0.8, 0.2, 0.2, 0.75]
+expect = [0.32756, 0.32756, 0.32756, 0.75]
+
+[[probe]]
+name = "red lum isolated at band centre"
+params = { red_lum = -40 }
+input = [0.8, 0.2, 0.2, 0.75]
+expect = [0.64, 0.16, 0.16, 0.75]
+
+[[probe]]
+name = "red controls leave opposite hue alone"
+params = { red_hue = 50, red_sat = -100, red_lum = -40 }
+input = [0.2, 0.8, 0.8, 0.75]
+expect = [0.2, 0.8, 0.8, 0.75]
+
+[[probe]]
+name = "orange hue isolated at band centre"
+params = { orange_hue = 50 }
+input = [0.8, 0.5, 0.2, 0.75]
+expect = [0.84339739, 0.45382932, 0.32415794, 0.75]
+
+[[probe]]
+name = "orange sat isolated at band centre"
+params = { orange_sat = -100 }
+input = [0.8, 0.5, 0.2, 0.75]
+expect = [0.54212, 0.54212, 0.54212, 0.75]
+
+[[probe]]
+name = "orange lum isolated at band centre"
+params = { orange_lum = -40 }
+input = [0.8, 0.5, 0.2, 0.75]
+expect = [0.64, 0.4, 0.16, 0.75]
+
+[[probe]]
+name = "orange controls leave opposite hue alone"
+params = { orange_hue = 50, orange_sat = -100, orange_lum = -40 }
+input = [0.2, 0.5, 0.8, 0.75]
+expect = [0.2, 0.5, 0.8, 0.75]
+
+[[probe]]
+name = "yellow hue isolated at band centre"
+params = { yellow_hue = 50 }
+input = [0.8, 0.8, 0.2, 0.75]
+expect = [0.87508716, 0.75230047, 0.24883286, 0.75]
+
+[[probe]]
+name = "yellow sat isolated at band centre"
+params = { yellow_sat = -100 }
+input = [0.8, 0.8, 0.2, 0.75]
+expect = [0.75668, 0.75668, 0.75668, 0.75]
+
+[[probe]]
+name = "yellow lum isolated at band centre"
+params = { yellow_lum = -40 }
+input = [0.8, 0.8, 0.2, 0.75]
+expect = [0.64, 0.64, 0.16, 0.75]
+
+[[probe]]
+name = "yellow controls leave opposite hue alone"
+params = { yellow_hue = 50, yellow_sat = -100, yellow_lum = -40 }
+input = [0.2, 0.2, 0.8, 0.75]
+expect = [0.2, 0.2, 0.8, 0.75]
+
+[[probe]]
+name = "green hue isolated at band centre"
+params = { green_hue = 50 }
+input = [0.2, 0.8, 0.2, 0.75]
+expect = [0.26337954, 0.7969423, 0.04934984, 0.75]
+
+[[probe]]
+name = "green sat isolated at band centre"
+params = { green_sat = -100 }
+input = [0.2, 0.8, 0.2, 0.75]
+expect = [0.62912, 0.62912, 0.62912, 0.75]
+
+[[probe]]
+name = "green lum isolated at band centre"
+params = { green_lum = -40 }
+input = [0.2, 0.8, 0.2, 0.75]
+expect = [0.16, 0.64, 0.16, 0.75]
+
+[[probe]]
+name = "green controls leave opposite hue alone"
+params = { green_hue = 50, green_sat = -100, green_lum = -40 }
+input = [0.8, 0.2, 0.8, 0.75]
+expect = [0.8, 0.2, 0.8, 0.75]
+
+[[probe]]
+name = "cyan hue isolated at band centre"
+params = { cyan_hue = 50 }
+input = [0.2, 0.8, 0.8, 0.75]
+expect = [0.18829238, 0.84464183, 0.60051698, 0.75]
+
+[[probe]]
+name = "cyan sat isolated at band centre"
+params = { cyan_sat = -100 }
+input = [0.2, 0.8, 0.8, 0.75]
+expect = [0.67244, 0.67244, 0.67244, 0.75]
+
+[[probe]]
+name = "cyan lum isolated at band centre"
+params = { cyan_lum = -40 }
+input = [0.2, 0.8, 0.8, 0.75]
+expect = [0.16, 0.64, 0.64, 0.75]
+
+[[probe]]
+name = "cyan controls leave opposite hue alone"
+params = { cyan_hue = 50, cyan_sat = -100, cyan_lum = -40 }
+input = [0.8, 0.2, 0.2, 0.75]
+expect = [0.8, 0.2, 0.2, 0.75]
+
+[[probe]]
+name = "blue hue isolated at band centre"
+params = { blue_hue = 50 }
+input = [0.2, 0.2, 0.8, 0.75]
+expect = [0.12491284, 0.24769953, 0.75116714, 0.75]
+
+[[probe]]
+name = "blue sat isolated at band centre"
+params = { blue_sat = -100 }
+input = [0.2, 0.2, 0.8, 0.75]
+expect = [0.24332, 0.24332, 0.24332, 0.75]
+
+[[probe]]
+name = "blue lum isolated at band centre"
+params = { blue_lum = -40 }
+input = [0.2, 0.2, 0.8, 0.75]
+expect = [0.16, 0.16, 0.64, 0.75]
+
+[[probe]]
+name = "blue controls leave opposite hue alone"
+params = { blue_hue = 50, blue_sat = -100, blue_lum = -40 }
+input = [0.8, 0.8, 0.2, 0.75]
+expect = [0.8, 0.8, 0.2, 0.75]
+
+[[probe]]
+name = "purple hue isolated at band centre"
+params = { purple_hue = 50 }
+input = [0.55, 0.2, 0.8, 0.75]
+expect = [0.48174229, 0.22165847, 0.86753223, 0.75]
+
+[[probe]]
+name = "purple sat isolated at band centre"
+params = { purple_sat = -100 }
+input = [0.55, 0.2, 0.8, 0.75]
+expect = [0.31773, 0.31773, 0.31773, 0.75]
+
+[[probe]]
+name = "purple lum isolated at band centre"
+params = { purple_lum = -40 }
+input = [0.55, 0.2, 0.8, 0.75]
+expect = [0.44, 0.16, 0.64, 0.75]
+
+[[probe]]
+name = "purple controls leave opposite hue alone"
+params = { purple_hue = 50, purple_sat = -100, purple_lum = -40 }
+input = [0.45, 0.8, 0.2, 0.75]
+expect = [0.45, 0.8, 0.2, 0.75]
+
+[[probe]]
+name = "magenta hue isolated at band centre"
+params = { magenta_hue = 50 }
+input = [0.8, 0.2, 0.6, 0.75]
+expect = [0.76164952, 0.18715786, 0.76692778, 0.75]
+
+[[probe]]
+name = "magenta sat isolated at band centre"
+params = { magenta_sat = -100 }
+input = [0.8, 0.2, 0.6, 0.75]
+expect = [0.35644, 0.35644, 0.35644, 0.75]
+
+[[probe]]
+name = "magenta lum isolated at band centre"
+params = { magenta_lum = -40 }
+input = [0.8, 0.2, 0.6, 0.75]
+expect = [0.64, 0.16, 0.48, 0.75]
+
+[[probe]]
+name = "magenta controls leave opposite hue alone"
+params = { magenta_hue = 50, magenta_sat = -100, magenta_lum = -40 }
+input = [0.2, 0.8, 0.4, 0.75]
+expect = [0.2, 0.8, 0.4, 0.75]

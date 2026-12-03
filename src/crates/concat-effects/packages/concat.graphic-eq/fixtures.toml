@@ -1,0 +1,15 @@
+[[case]]
+name = "flat"
+at = "default"
+chain = "equalizer=f=31:t=o:w=1:g=0.0,equalizer=f=63:t=o:w=1:g=0.0,equalizer=f=125:t=o:w=1:g=0.0,equalizer=f=250:t=o:w=1:g=0.0,equalizer=f=500:t=o:w=1:g=0.0,equalizer=f=1000:t=o:w=1:g=0.0,equalizer=f=2000:t=o:w=1:g=0.0,equalizer=f=4000:t=o:w=1:g=0.0,equalizer=f=8000:t=o:w=1:g=0.0,equalizer=f=16000:t=o:w=1:g=0.0"
+
+[[case]]
+name = "minimum"
+at = "min"
+chain = "equalizer=f=31:t=o:w=1:g=-12.0,equalizer=f=63:t=o:w=1:g=-12.0,equalizer=f=125:t=o:w=1:g=-12.0,equalizer=f=250:t=o:w=1:g=-12.0,equalizer=f=500:t=o:w=1:g=-12.0,equalizer=f=1000:t=o:w=1:g=-12.0,equalizer=f=2000:t=o:w=1:g=-12.0,equalizer=f=4000:t=o:w=1:g=-12.0,equalizer=f=8000:t=o:w=1:g=-12.0,equalizer=f=16000:t=o:w=1:g=-12.0"
+
+[[case]]
+name = "maximum"
+at = "max"
+chain = "equalizer=f=31:t=o:w=1:g=12.0,equalizer=f=63:t=o:w=1:g=12.0,equalizer=f=125:t=o:w=1:g=12.0,equalizer=f=250:t=o:w=1:g=12.0,equalizer=f=500:t=o:w=1:g=12.0,equalizer=f=1000:t=o:w=1:g=12.0,equalizer=f=2000:t=o:w=1:g=12.0,equalizer=f=4000:t=o:w=1:g=12.0,equalizer=f=8000:t=o:w=1:g=12.0,equalizer=f=16000:t=o:w=1:g=12.0"
+

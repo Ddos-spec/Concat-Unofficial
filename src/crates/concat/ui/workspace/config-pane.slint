@@ -743,6 +743,13 @@ export component ConfigPane inherits Rectangle {
 
                 if root.showing == "Enhance": EnhancePanel {
                     selected: root.selected;
+                    applied: root.applied-visual;
+                    params: root.visual-params;
+                    retouch-add => { root.chain-add(false, "concat.face-retouch"); }
+                    retouch-toggle(index) => { root.chain-toggle(false, index); }
+                    retouch-remove(index) => { root.chain-remove(false, index); }
+                    retouch-param(index, key, value) => { root.chain-set-param(false, index, key, value); }
+                    retouch-commit => { root.clip-commit(); }
                     enhance-set(on) => { root.clip-enhance-set(on); }
                     enhance-size(index) => { root.clip-enhance-size(index); }
                     enhance-strength(strength) => { root.clip-enhance-strength(strength); }

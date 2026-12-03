@@ -1585,6 +1585,13 @@ export component PhoneEditor inherits Rectangle {
 
         if root.sheet == "clip-enhance": EnhancePanel {
             selected: Editor.selected-clip;
+            applied: Editor.applied-visual;
+            params: Editor.visual-params;
+            retouch-add => { Editor.chain-add(false, "concat.face-retouch"); }
+            retouch-toggle(index) => { Editor.chain-toggle(false, index); }
+            retouch-remove(index) => { Editor.chain-remove(false, index); }
+            retouch-param(index, key, value) => { Editor.chain-set-param(false, index, key, value); }
+            retouch-commit => { Editor.clip-commit(); }
             enhance-set(on) => { Editor.clip-enhance-set(on); }
             enhance-size(index) => { Editor.clip-enhance-size(index); }
             enhance-strength(strength) => { Editor.clip-enhance-strength(strength); }

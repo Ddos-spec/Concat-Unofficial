@@ -1,0 +1,100 @@
+[effect]
+id = "concat.graphic-eq"
+name = "10-band EQ"
+kind = "audio"
+category = "Clean"
+order = 43
+description = "Independent octave-spaced peaking bands from 31 Hz to 16 kHz."
+
+[[param]]
+key = "band_31"
+label = "31 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_63"
+label = "63 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_125"
+label = "125 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_250"
+label = "250 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_500"
+label = "500 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_1000"
+label = "1000 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_2000"
+label = "2000 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_4000"
+label = "4000 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_8000"
+label = "8000 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "band_16000"
+label = "16000 Hz"
+min = -12
+max = 12
+default = 0
+step = 0.5
+unit = "dB"
+
+[ffmpeg]
+chain = "equalizer=f=31:t=o:w=1:g={fixed(band_31, 1)},equalizer=f=63:t=o:w=1:g={fixed(band_63, 1)},equalizer=f=125:t=o:w=1:g={fixed(band_125, 1)},equalizer=f=250:t=o:w=1:g={fixed(band_250, 1)},equalizer=f=500:t=o:w=1:g={fixed(band_500, 1)},equalizer=f=1000:t=o:w=1:g={fixed(band_1000, 1)},equalizer=f=2000:t=o:w=1:g={fixed(band_2000, 1)},equalizer=f=4000:t=o:w=1:g={fixed(band_4000, 1)},equalizer=f=8000:t=o:w=1:g={fixed(band_8000, 1)},equalizer=f=16000:t=o:w=1:g={fixed(band_16000, 1)}"

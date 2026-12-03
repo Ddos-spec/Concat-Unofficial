@@ -1939,6 +1939,24 @@ pub struct BeatMarker {
     pub primary: bool,
 }
 
+/// How source pictures are sampled between their original timestamps.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RetimingQuality {
+    /// Keep the existing frame-hold sampler.
+    #[default]
+    Nearest,
+    /// Blend adjacent pictures at intermediate instants.
+    FrameBlend,
+    /// Estimate motion between pictures before interpolation.
+    OpticalFlow,
+}
+impl RetimingQuality {
+    /// Whether no additional interpolation is requested.
+    pub fn is_nearest(&self) -> bool { *self == Self::Nearest }
+}
+
 /// One placed piece of a timeline: a stretch of media (or a title) with its
 /// timing, mix, transform, and effects. Everything an edit decision touches
 /// lives here, which is why most commands are clip commands.
@@ -1998,6 +2016,9 @@ pub struct Clip {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(deserialize_with = "wire::maybe_list")]
     pub speed_curve: Option<Vec<SpeedPoint>>,
+    /// Export sampling quality; old projects retain frame hold.
+    #[serde(default, skip_serializing_if = "RetimingQuality::is_nearest")]
+    pub retiming_quality: RetimingQuality,
     /// The user's own keys, sorted by property and then by `at`. Empty is a
     /// clip whose properties are the constants above. A keyed property's
     /// keys travel absolutely: they replace the constant rather than ride
@@ -2171,6 +2192,7 @@ impl Clip {
             speed: 1.0,
             preserve_pitch: true,
             speed_curve: None,
+            retiming_quality: RetimingQuality::Nearest,
             keys: Vec::new(),
             flip_h: false,
             flip_v: false,

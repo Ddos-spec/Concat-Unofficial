@@ -105,6 +105,9 @@ pub struct ClipPatch {
     pub opacity: Option<f64>,
     /// New pitch-preservation setting, taken as sent.
     pub preserve_pitch: Option<bool>,
+    /// Optional sampling-quality edit, independent of the source clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retiming_quality: Option<crate::model::RetimingQuality>,
     /// Whether the clip's own sound is silenced: true mutes it, false lets
     /// it play again. A detach sets this on the video it took the sound
     /// from, so this is also how a video whose detached sound was later

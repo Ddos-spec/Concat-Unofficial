@@ -105,6 +105,64 @@ fn linear_ease() -> [f64; 4] {
     [0.0, 0.0, 1.0, 1.0]
 }
 
+/// Plan gain automation from sorted or overlapping speech intervals on the
+/// music clip's local clock. Input intervals are clipped to its duration.
+/// Ramps are linear in amplitude, attack before speech and release after it.
+pub fn ducking_keys(duration: f64, speech: &[(f64,f64)], base: f64, duck_db: f64,
+    attack: f64, release: f64) -> Result<Vec<GainKey>, String> {
+    if !duration.is_finite() || duration <= 0.0 || !base.is_finite() || base < 0.0
+        || !duck_db.is_finite() || !(-60.0..=0.0).contains(&duck_db)
+        || !attack.is_finite() || !release.is_finite() || attack <= 0.0 || release <= 0.0
+        || speech.len() > 100_000 { return Err("Invalid ducking settings".into()); }
+    let mut intervals=Vec::new();
+    for &(a,b) in speech {
+        if !a.is_finite() || !b.is_finite() || b<=a {return Err("Invalid speech interval".into());}
+        let (a,b)=(a.clamp(0.0,duration),b.clamp(0.0,duration));
+        if b>a {intervals.push((a,b));}
+    }
+    intervals.sort_by(|a,b|a.0.total_cmp(&b.0));
+    // Bridge gaps shorter than a full release and attack. This prevents pumping.
+    let mut merged:Vec<(f64,f64)>=Vec::new();
+    for (a,b) in intervals {
+        if let Some(last)=merged.last_mut() {
+            if a-last.1<=attack+release {last.1=last.1.max(b);continue;}
+        }
+        merged.push((a,b));
+    }
+    let low=base*10f64.powf(duck_db/20.0);
+    let mut keys:Vec<GainKey>=Vec::new();
+    let mut push=|seconds:f64,gain:f64| {
+        let at=(seconds/duration).clamp(0.0,1.0);
+        if let Some(last)=keys.last_mut() {if last.at==at {last.gain=gain;return;}}
+        keys.push(GainKey{at,gain,ease:linear_ease()});
+    };
+    push(0.0,base);
+    let mut final_gain=base;
+    for (a,b) in merged {
+        let start=(a-attack).max(0.0);
+        let initial=base+(low-base)*((start-(a-attack))/attack).clamp(0.0,1.0);
+        push(start,initial);push(a,low);push(b,low);
+        let end=(b+release).min(duration);
+        final_gain=low+(base-low)*((end-b)/release).clamp(0.0,1.0);
+        push(end,final_gain);
+    }
+    push(duration,final_gain);
+    Ok(keys)
+}
+
+#[cfg(test)]
+mod ducking_tests {
+    use super::*;
+    #[test]
+    fn ramps_are_ordered_and_overlap_is_merged() {
+        let keys=ducking_keys(10.0,&[(3.0,4.0),(2.0,3.2),(7.0,8.0)],1.0,-20.0,0.2,0.3).unwrap();
+        assert!(keys.windows(2).all(|k|k[0].at<k[1].at));
+        assert!(keys.iter().any(|k|(k.at-0.2).abs()<1e-8 && (k.gain-0.1).abs()<1e-8));
+        assert_eq!(keys.last().unwrap().gain,1.0);
+        assert!(ducking_keys(1.0,&[(f64::NAN,0.2)],1.0,-20.0,0.1,0.1).is_err());
+    }
+}
+
 /// One audible clip, as the window describes it.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

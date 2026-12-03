@@ -264,6 +264,19 @@ fn connection(stream: TcpStream, context: &Context) -> io::Result<()> {
     let mut tls: Tls = StreamOwned::new(session, stream);
 
     let line = read_line(&mut tls, FIRST_LINE_PATIENCE)?;
+    let request = serde_json::from_slice::<Value>(&line).ok();
+    let method = request.as_ref().and_then(|value| value.get("method")).and_then(Value::as_str);
+    if matches!(method, Some("list_shared" | "pull_shared")) {
+        let result = shared(&mut tls, request.as_ref().expect("parsed request"), context, peer);
+        if let Err(why) = result {
+            // A partial payload is never committed by the receiver; a closed
+            // socket or an error trailer both invalidate its staging folder.
+            let _ = send_json(&mut tls, &json!({"ok":false,"error":why}));
+        }
+        tls.conn.send_close_notify();
+        let _ = tls.flush();
+        return Ok(());
+    }
     let is_push = serde_json::from_slice::<Value>(&line)
         .ok()
         .is_some_and(|value| value.get("method").and_then(Value::as_str) == Some("push"));
@@ -376,6 +389,7 @@ fn push(tls: &mut Tls, line: &[u8], context: &Context, peer: Peer) -> Result<Val
         return Err(format!("between 1 and {MAX_FILES} files"));
     }
     let mut plan = Vec::with_capacity(files.len());
+    let mut seen=std::collections::HashSet::new();
     let mut total = 0_u64;
     for file in files {
         let path = file
@@ -387,6 +401,7 @@ fn push(tls: &mut Tls, line: &[u8], context: &Context, peer: Peer) -> Result<Val
             .get("size")
             .and_then(Value::as_u64)
             .ok_or("a file has no size")?;
+        if !seen.insert(path.to_string_lossy().to_lowercase()) {return Err("Duplicate file path".into());}
         total = total.saturating_add(size);
         plan.push((path, size));
     }
@@ -394,19 +409,24 @@ fn push(tls: &mut Tls, line: &[u8], context: &Context, peer: Peer) -> Result<Val
         return Err("the project is larger than this machine takes".to_owned());
     }
 
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    let folder = context.inbox.join(format!("{name}-{stamp}"));
-    std::fs::create_dir_all(&folder).map_err(|error| format!("inbox: {error}"))?;
-    for (path, size) in &plan {
-        let target = folder.join(path);
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| format!("inbox: {error}"))?;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos());
+    std::fs::create_dir_all(&context.inbox).map_err(|error|format!("inbox: {error}"))?;
+    let folder=context.inbox.join(format!("{name}-{stamp}"));
+    let staging=context.inbox.join(format!(".incoming-{stamp}"));
+    std::fs::create_dir(&staging).map_err(|error|format!("inbox: {error}"))?;
+    let received=(|| -> Result<(),String>{
+        for (path,size) in &plan {
+            let target=staging.join(path);
+            if let Some(parent)=target.parent(){std::fs::create_dir_all(parent).map_err(|e|format!("inbox: {e}"))?;}
+            let mut out=std::fs::OpenOptions::new().write(true).create_new(true).open(&target).map_err(|e|format!("inbox: {e}"))?;
+            receive(tls,&mut out,*size).map_err(|e|format!("transfer: {e}"))?;
+            out.sync_all().map_err(|e|format!("inbox: {e}"))?;
         }
-        let mut out = std::fs::File::create(&target).map_err(|error| format!("inbox: {error}"))?;
-        receive(tls, &mut out, *size).map_err(|error| format!("transfer: {error}"))?;
-    }
+        if !staging.join("concat.json").is_file(){return Err("Missing concat.json".into());}
+        std::fs::rename(&staging,&folder).map_err(|e|format!("inbox: {e}"))?;
+        Ok(())
+    })();
+    if let Err(error)=received {let _=std::fs::remove_dir_all(&staging);return Err(error);}
     if let Some(on_push) = &context.on_push {
         on_push(folder.clone());
     }
@@ -416,6 +436,108 @@ fn push(tls: &mut Tls, line: &[u8], context: &Context, peer: Peer) -> Result<Val
         "files": plan.len(),
         "bytes": total,
     }))
+}
+
+/// Send one bounded JSON line, with no buffered reader on the binary stream.
+fn send_json(tls: &mut Tls, value: &Value) -> io::Result<()> {
+    let mut bytes=serde_json::to_vec(value).map_err(io::Error::other)?;
+    if bytes.len()>MAX_HEADER {return Err(io::Error::other("shared header too large"));}
+    bytes.push(b'\n');tls.write_all(&bytes)?;tls.flush()
+}
+
+/// Only folders explicitly copied by the owner into inbox/.outbox are
+/// available to paired phones. Never enumerate general project directories.
+fn shared_root(inbox: &Path) -> Result<PathBuf,String> {
+    let root=inbox.join(".outbox");
+    let meta=std::fs::symlink_metadata(&root).map_err(|_|"No shared outbox; create .outbox under the pairing inbox")?;
+    if !meta.is_dir() || meta.file_type().is_symlink() {return Err("Invalid outbox directory".into());}
+    root.canonicalize().map_err(|_|"Cannot resolve outbox".into())
+}
+
+fn shared_id(id:&str)->bool {
+    !id.is_empty() && id.len()<=64 && id.bytes().all(|b|b.is_ascii_alphanumeric() || b==b'-' || b==b'_')
+}
+
+fn shared_folders(root:&Path)->Result<Vec<String>,String> {
+    let mut names=Vec::new();
+    for entry in std::fs::read_dir(root).map_err(|_|"Cannot read outbox")? {
+        let entry=entry.map_err(|_|"Cannot read outbox entry")?;
+        let ty=entry.file_type().map_err(|_|"Cannot read outbox type")?;
+        let name=entry.file_name();let Some(name)=name.to_str() else {continue;};
+        if ty.is_dir() && !ty.is_symlink() && shared_id(name) {
+            let manifest=entry.path().join("concat.json");
+            if std::fs::symlink_metadata(manifest).is_ok_and(|m|m.is_file() && !m.file_type().is_symlink()) {
+                names.push(name.to_owned());
+                if names.len()>1000 {return Err("Too many shared projects".into());}
+            }
+        }
+    }
+    names.sort();Ok(names)
+}
+
+fn shared_plan(root:&Path)->Result<Vec<(String,u64)>,String> {
+    let mut stack=vec![(root.to_path_buf(),0usize)];let mut files=Vec::new();let mut total=0u64;let mut visited=0usize;
+    while let Some((dir,depth))=stack.pop(){
+        if depth>24 {return Err("Shared tree too deep".into());}
+        for entry in std::fs::read_dir(&dir).map_err(|_|"Cannot read shared project")? {
+            let entry=entry.map_err(|_|"Cannot read shared file")?;
+            visited+=1;if visited>MAX_FILES*2 {return Err("Too many shared entries".into());}
+            let path=entry.path();let meta=std::fs::symlink_metadata(&path).map_err(|_|"Cannot inspect shared file")?;
+            if meta.file_type().is_symlink(){return Err("Symlinks are not shared".into());}
+            if meta.is_dir(){stack.push((path,depth+1));continue;}
+            if !meta.is_file(){return Err("Special files are not shared".into());}
+            let relative=path.strip_prefix(root).map_err(|_|"Invalid shared path")?.to_str().ok_or("Non-UTF8 path")?.replace('\\',"/");
+            if safe_path(&relative).is_none(){return Err("Unsafe shared path".into());}
+            // Export bundles contain the document and explicitly collected media/fonts only.
+            if relative!="concat.json" && !relative.starts_with("media/") && !relative.starts_with("fonts/"){continue;}
+            total=total.checked_add(meta.len()).ok_or("Shared size overflow")?;
+            if files.len()>=MAX_FILES || total>MAX_TOTAL {return Err("Shared project exceeds size limit".into());}
+            files.push((relative,meta.len()));
+        }
+    }
+    if !files.iter().any(|(p,_)|p=="concat.json"){return Err("Missing project document".into());}
+    files.sort_by(|a,b|a.0.cmp(&b.0));Ok(files)
+}
+
+fn shared(tls:&mut Tls,request:&Value,context:&Context,peer:Peer)->Result<(),String>{
+    if let Some(wait)=context.throttle.wait(peer){return Err(format!("wrong tokens lately; wait {}s",wait.as_secs()+1));}
+    let params=request.get("params").unwrap_or(request);
+    let presented=params.get("token").and_then(Value::as_str).unwrap_or("");
+    if !token::matches(presented.as_bytes(),context.token.as_bytes()){
+        context.throttle.failed(peer);return Err("wrong token".into());
+    }
+    context.throttle.succeeded(peer);
+    let root=shared_root(&context.inbox)?;
+    if request.get("method").and_then(Value::as_str)==Some("list_shared") {
+        return send_json(tls,&json!({"ok":true,"projects":shared_folders(&root)?})).map_err(|_|"Cannot send project list".into());
+    }
+    let id=params.get("project").and_then(Value::as_str).filter(|id|shared_id(id)).ok_or("Invalid shared project ID")?;
+    let folder=root.join(id);
+    let meta=std::fs::symlink_metadata(&folder).map_err(|_|"Shared project unavailable")?;
+    if !meta.is_dir() || meta.file_type().is_symlink(){return Err("Invalid shared folder".into());}
+    let folder=folder.canonicalize().map_err(|_|"Cannot resolve shared folder")?;
+    if folder.parent()!=Some(root.as_path()){return Err("Invalid shared folder".into());}
+    let plan=shared_plan(&folder)?;
+    let files:Vec<Value>=plan.iter().map(|(p,n)|json!({"path":p,"size":n})).collect();
+    send_json(tls,&json!({"ok":true,"files":files,"hash":"sha256-after-file"})).map_err(|_|"Cannot send shared header")?;
+    let mut buffer=vec![0u8;256*1024];
+    for (relative,size) in plan {
+        let path=folder.join(&relative);
+        let resolved=path.canonicalize().map_err(|_|"Shared source changed")?;
+        if !resolved.starts_with(&folder) || resolved!=path {return Err("Shared source changed".into());}
+        let mut input=std::fs::File::open(&resolved).map_err(|_|"Shared source missing")?;
+        if input.metadata().map_err(|_|"Shared source missing")?.len()!=size{return Err("Shared source changed".into());}
+        let mut hash=Sha256::new();let mut left=size;
+        while left>0 {
+            if context.stop.load(Ordering::SeqCst){return Err("Pairing stopped".into());}
+            let want=buffer.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+            let n=input.read(&mut buffer[..want]).map_err(|_|"Shared read failed")?;
+            if n==0{return Err("Shared source truncated".into());}
+            hash.update(&buffer[..n]);tls.write_all(&buffer[..n]).map_err(|_|"Shared transfer failed")?;left-=n as u64;
+        }
+        tls.write_all(&hash.finalize()).map_err(|_|"Shared checksum transfer failed")?;
+    }
+    send_json(tls,&json!({"ok":true,"complete":true})).map_err(|_|"Shared transfer failed".into())
 }
 
 /// Exactly `size` bytes from the stream into `out`.
@@ -477,6 +599,11 @@ fn safe_path(text: &str) -> Option<PathBuf> {
         {
             return None;
         }
+        let stem=part.split('.').next()?.to_ascii_uppercase();
+        if matches!(stem.as_str(),"CON"|"PRN"|"AUX"|"NUL"|"CONIN$"|"CONOUT$")
+            || (stem.len()==4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit()) {
+            return None;
+        }
         clean.push(part);
     }
     (!clean.as_os_str().is_empty()).then_some(clean)
@@ -521,4 +648,11 @@ mod tests {
         assert_eq!(first.fingerprint(), again.fingerprint());
         assert_eq!(first.fingerprint().len(), 64);
     }
+    #[test]
+    fn shared_ids_and_windows_device_paths_are_restricted(){
+        for value in ["../private","a/b","a.b","","C:foo"]{assert!(!shared_id(value));}
+        assert!(shared_id("project-42"));
+        for value in ["media/CON.mp4","NUL","media/LPT1.txt","media/COM9"]{assert!(safe_path(value).is_none());}
+    }
+
 }

@@ -132,6 +132,9 @@ pub struct ExportClip {
     /// clip's length; empty for the constant `speed`. See `SpeedCurve`.
     #[serde(default)]
     pub speed_curve: Vec<(f64, f64)>,
+    /// Source sampling quality requested by the project.
+    #[serde(default)]
+    pub retiming_quality: concat_project::model::RetimingQuality,
     /// A slope for each of `speed_curve`'s points when the curve bends
     /// smoothly between them; empty for straight lines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -336,6 +339,7 @@ impl ExportClip {
             speed: 1.0,
             preserve_pitch: true,
             speed_curve: Vec::new(),
+            retiming_quality: Default::default(),
             speed_slopes: Vec::new(),
             animation: Vec::new(),
             flip_h: false,
@@ -1289,12 +1293,45 @@ pub fn render_on(
     // that failed - the disk full, a read error - left a truncated file
     // where the previous export had been (audit 2026-10-09, finding 4).
     let result = (|| -> Result<(), String> {
+        // Interpolated pictures are temporary, deduplicated within this export.
+        // Audio, original clip times, and source-relative masks keep their clocks.
+        let mut temporal = None;
+        let mut pictures: Vec<ExportClip> = visible.iter().map(|clip| (**clip).clone()).collect();
+        for clip in &mut pictures {
+            use concat_project::model::RetimingQuality;
+            if clip.kind != ClipKind::Video || clip.hold || clip.retiming_quality.is_nearest() {
+                continue;
+            }
+            let slowest = clip.speed_curve.iter().map(|(_, speed)| *speed)
+                .fold(clip.speed, f64::min);
+            if slowest >= 1.0 { continue; }
+            reporter.cancelled()?;
+            reporter.emit(0, total_frames, "interpolating source frames");
+            let quality = match clip.retiming_quality {
+                RetimingQuality::Nearest => continue,
+                RetimingQuality::FrameBlend => concat_media::retime::Interpolation::Blend,
+                RetimingQuality::OpticalFlow => concat_media::retime::Interpolation::Motion,
+            };
+            if clip.color_range.is_some() {
+                return Err("interpolation with manually overridden color range is not supported".into());
+            }
+            if temporal.is_none() {
+                temporal = Some(concat_media::retime::TemporalCache::new(directory)
+                    .map_err(|error| error.to_string())?);
+            }
+            let cache = temporal.as_mut().ok_or("missing interpolation cache")?;
+            if let Some(path) = cache.prepare(Path::new(&clip.path), rate.fps().as_f64(), slowest,
+                quality, reporter.cancel)? {
+                clip.path = path.to_string_lossy().into_owned();
+            }
+        }
+        let pictures: Vec<&ExportClip> = pictures.iter().collect();
         render_picture(
             request,
             compositor,
             rate,
             total_frames,
-            &visible,
+            &pictures,
             transitions,
             &silent,
             &mut reporter,

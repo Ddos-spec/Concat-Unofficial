@@ -1,28 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Clean geometric CapCut-style hourglass ribbon scissors mark -->
-    <!-- Top bar -->
-    <path
-        android:fillColor="#0E0E10"
-        android:pathData="M31,32 L69,32 C72.3,32 75,34.7 75,38 C75,41.3 72.3,44 69,44 L31,44 C27.7,44 25,41.3 25,38 C25,34.7 27.7,32 31,32 Z" />
-    <!-- Bottom bar -->
-    <path
-        android:fillColor="#0E0E10"
-        android:pathData="M31,64 L69,64 C72.3,64 75,66.7 75,70 C75,73.3 72.3,76 69,76 L31,76 C27.7,76 25,73.3 25,70 C25,66.7 27.7,64 31,64 Z" />
-    <!-- Diagonal blade 1 (top-left to bottom-right) -->
-    <path
-        android:fillColor="#0E0E10"
-        android:pathData="M27,41 L35,34 L82,67 L74,74 Z" />
-    <!-- Diagonal blade 2 (bottom-left to top-right) -->
-    <path
-        android:fillColor="#0E0E10"
-        android:pathData="M27,67 L74,34 L82,41 L35,74 Z" />
-    <!-- Subtle teal accent dot on right blade tip -->
-    <path
-        android:fillColor="#00C8D8"
-        android:pathData="M78,54 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@mipmap/ic_launcher_foreground"
+    android:gravity="center" />

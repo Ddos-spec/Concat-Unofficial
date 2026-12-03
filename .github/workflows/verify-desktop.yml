@@ -115,6 +115,10 @@ jobs:
           set +e
           cargo test --profile quick -p concat-speech -p concat -p concat-vision -p concat-text -p concat-effects -p concat-project -p concat-host -p concat-export -p concat-server --lib > ../out/test.log 2>&1
           code=$?
+          cargo test --profile quick -p concat-media --lib ten_band_eq_frequency_response >> ../out/test.log 2>&1
+          code=$((code | $?))
+          cargo test --profile quick -p concat-server --features pair --lib >> ../out/test.log 2>&1
+          code=$((code | $?))
           grep -E '^test result|^error' ../out/test.log
           if [ $code -ne 0 ]; then
             echo '--- the first panic that is not a poisoned lock, in full'

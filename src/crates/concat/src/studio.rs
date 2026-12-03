@@ -8761,7 +8761,7 @@ impl Studio {
         if self.revision != revision {
             if let Some(id) = created {
                 self.selection.clear();
-                self.selection.insert(id);
+                self.selection.push(id);
             }
             self.request_preview();
             self.notify("Compound clip created", false);
@@ -8770,7 +8770,7 @@ impl Studio {
 
     /// Dissolves the selected compound clip back into its constituent clips.
     pub fn ungroup_compound_selected(&mut self) {
-        let Some(clip) = self.selected_clip() else {
+        let Some(clip) = self.selection.first().and_then(|id| self.clip(id)).cloned() else {
             return;
         };
         if clip.kind != model::ClipKind::Compound {

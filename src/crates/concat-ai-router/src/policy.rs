@@ -71,3 +71,55 @@ mod tests {
         assert_eq!(route(AiTaskKind::Upscale, RoutingMode::Auto, &high, keys).unwrap().provider, Provider::FalQueue);
     }
 }
+
+/// Concrete provider and model readiness, supplied by the execution layer.
+/// Policy selections are not execution proof: resolving rejects a missing
+/// local model or unset remote model instead of returning a cosmetic route.
+#[derive(Debug, Clone, Default)]
+pub struct RuntimeModels {
+    pub local: Vec<(AiTaskKind, String)>,
+    pub cloud: Vec<(AiTaskKind, String)>,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedRoute {
+    pub provider: Provider,
+    pub model_id: String,
+    pub max_input_resolution: Option<u32>,
+    pub reason: &'static str,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResolveError {
+    Policy(RouteError),
+    LocalModelUnavailable(AiTaskKind),
+    CloudModelUnconfigured(AiTaskKind),
+}
+
+impl RuntimeModels {
+    pub fn resolve(&self, task: AiTaskKind, mode: RoutingMode, profile: &HardwareProfile, keys: CloudKeys) -> Result<ResolvedRoute, ResolveError> {
+        let decision = route(task, mode, profile, keys).map_err(ResolveError::Policy)?;
+        let cloud = matches!(decision.provider, Provider::FalQueue | Provider::OpenRouter);
+        let models = if cloud { &self.cloud } else { &self.local };
+        let model_id = models.iter().find(|(kind, id)| *kind == task && !id.trim().is_empty())
+            .map(|(_, id)| id.clone())
+            .ok_or(if cloud { ResolveError::CloudModelUnconfigured(task) } else { ResolveError::LocalModelUnavailable(task) })?;
+        Ok(ResolvedRoute { provider: decision.provider, model_id, max_input_resolution: decision.max_input_resolution, reason: decision.reason })
+    }
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    use super::*;
+    use crate::ThermalState;
+    fn profile() -> HardwareProfile { HardwareProfile { os: "linux".into(), arch: "x86_64".into(), total_ram_mb: 16000, free_ram_mb: 9000, vram_mb: Some(4096), gpu_vendor: Some("vendor".into()), npu_available: None, thermal_headroom: None, thermal_state: ThermalState::Unknown, battery_pct: None, metered_network: None, disk_free_mb: Some(10000), low_memory: false, local_oom: false } }
+    #[test]
+    fn runtime_requires_explicit_real_model_configuration() {
+        let keys = CloudKeys { fal: true, openrouter: true };
+        let mut models = RuntimeModels::default();
+        assert_eq!(models.resolve(AiTaskKind::Transcribe, RoutingMode::Auto, &profile(), keys), Err(ResolveError::LocalModelUnavailable(AiTaskKind::Transcribe)));
+        models.local.push((AiTaskKind::Transcribe, "actual-whisper-model".into()));
+        assert_eq!(models.resolve(AiTaskKind::Transcribe, RoutingMode::Auto, &profile(), keys).unwrap().model_id, "actual-whisper-model");
+        assert_eq!(models.resolve(AiTaskKind::VideoGen, RoutingMode::Auto, &profile(), keys), Err(ResolveError::CloudModelUnconfigured(AiTaskKind::VideoGen)));
+        models.cloud.push((AiTaskKind::VideoGen, "owner/app".into()));
+        assert_eq!(models.resolve(AiTaskKind::VideoGen, RoutingMode::Auto, &profile(), keys).unwrap().model_id, "owner/app");
+    }
+}

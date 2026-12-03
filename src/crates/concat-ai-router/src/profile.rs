@@ -117,3 +117,45 @@ fn platform_battery_pct() -> Option<u8> {
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     { None }
 }
+
+/// A snapshot from the host's power/network/NPU APIs. Unknown fields remain
+/// unknown; this interface does not infer capability from the operating system.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlatformTelemetry {
+    pub npu_available: Option<bool>,
+    pub thermal_headroom: Option<f32>,
+    pub thermal_state: Option<ThermalState>,
+    pub battery_pct: Option<u8>,
+    pub metered_network: Option<bool>,
+    pub low_memory: Option<bool>,
+    pub vram_mb: Option<u64>,
+}
+impl HardwareProfile {
+    pub fn apply_platform_telemetry(&mut self, telemetry: &PlatformTelemetry) {
+        if let Some(value) = telemetry.npu_available { self.npu_available = Some(value); }
+        if let Some(value) = telemetry.thermal_headroom.filter(|v| v.is_finite() && *v >= 0.0) { self.thermal_headroom = Some(value); }
+        if let Some(value) = telemetry.thermal_state { self.thermal_state = value; }
+        if let Some(value) = telemetry.battery_pct.filter(|v| *v <= 100) { self.battery_pct = Some(value); }
+        if let Some(value) = telemetry.metered_network { self.metered_network = Some(value); }
+        if let Some(value) = telemetry.low_memory { self.low_memory = value; }
+        if let Some(value) = telemetry.vram_mb { self.vram_mb = Some(value); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn apply_telemetry_preserves_unknowns_and_rejects_invalid_values() {
+        let mut profile = HardwareProfile { os: "android".into(), arch: "arm64".into(), total_ram_mb: 4096, free_ram_mb: 2048, vram_mb: None, gpu_vendor: None, npu_available: None, thermal_headroom: None, thermal_state: ThermalState::Unknown, battery_pct: None, metered_network: None, disk_free_mb: None, low_memory: false, local_oom: false };
+        profile.apply_platform_telemetry(&PlatformTelemetry { battery_pct: Some(150), thermal_headroom: Some(f32::NAN), ..Default::default() });
+        assert_eq!(profile.battery_pct, None);
+        assert_eq!(profile.thermal_headroom, None);
+        assert_eq!(profile.metered_network, None);
+        profile.apply_platform_telemetry(&PlatformTelemetry { npu_available: Some(true), thermal_state: Some(ThermalState::Severe), battery_pct: Some(42), metered_network: Some(true), ..Default::default() });
+        assert!(profile.has_accelerator());
+        assert_eq!(profile.battery_pct, Some(42));
+        assert_eq!(profile.metered_network, Some(true));
+        assert_eq!(profile.tier(), ComputeTier::CloudOffload);
+    }
+}

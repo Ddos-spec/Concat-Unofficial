@@ -51,8 +51,8 @@ impl HardwareProfile {
             total_ram_mb: sys.total_memory() / (1024 * 1024),
             free_ram_mb: sys.available_memory() / (1024 * 1024),
             vram_mb: None, gpu_vendor: None, npu_available: None,
-            thermal_headroom: None, thermal_state: ThermalState::Unknown,
-            battery_pct: platform_battery_pct(), metered_network: None, disk_free_mb,
+            thermal_headroom: None, thermal_state: platform_thermal_state(),
+            battery_pct: platform_battery_pct(), metered_network: platform_metered_network(), disk_free_mb,
             low_memory: false, local_oom: false,
         })
     }
@@ -152,6 +152,20 @@ impl HardwareProfile {
 mod tests {
     use super::*;
     #[test]
+    fn thermal_trip_requires_an_actual_hot_or_critical_crossing() {
+        assert_eq!(thermal_state_from_trip(99_000, 100_000, "critical"), ThermalState::Unknown);
+        assert_eq!(thermal_state_from_trip(100_000, 100_000, "critical"), ThermalState::Critical);
+        assert_eq!(thermal_state_from_trip(90_000, 80_000, "hot"), ThermalState::Severe);
+        assert_eq!(thermal_state_from_trip(90_000, 80_000, "passive"), ThermalState::Unknown);
+        assert_eq!(thermal_state_from_trip(90_000, 0, "critical"), ThermalState::Unknown);
+    }
+    #[test]
+    fn networkmanager_metering_requires_explicit_status() {
+        assert_eq!(parse_nm_metered("u 1\n"), Some(true));
+        assert_eq!(parse_nm_metered("u 2"), Some(false));
+        for status in ["u 0", "u 3", "u 4", "u 5", "true"] { assert_eq!(parse_nm_metered(status), None); }
+    }
+    #[test]
     fn pmset_battery_parser_ignores_ups_and_bad_values() {
         assert_eq!(parse_pmset_battery("Now drawing from AC Power\n -InternalBattery-0 (id=1) 85%; charging;"), Some(85));
         assert_eq!(parse_pmset_battery("-UPS (id=1) 90%; present"), None);
@@ -180,4 +194,67 @@ fn parse_pmset_battery(output: &str) -> Option<u8> {
             let digits: String = prefix.chars().rev().take_while(|c| c.is_ascii_digit()).collect::<Vec<_>>().into_iter().rev().collect();
             digits.parse::<u8>().ok().filter(|value| *value <= 100)
         })
+}
+
+/// Linux NetworkManager exposes the metering state of its primary connection.
+/// Guess states are left unknown because a guess is not an observed fact.
+/// See https://networkmanager.dev/docs/api/latest/gdbus-org.freedesktop.NetworkManager.html
+#[cfg(any(target_os = "linux", test))]
+fn parse_nm_metered(output: &str) -> Option<bool> {
+    match output.trim() {
+        "u 1" => Some(true),
+        "u 2" => Some(false),
+        _ => None,
+    }
+}
+fn platform_metered_network() -> Option<bool> {
+    #[cfg(target_os = "linux")]
+    {
+        let output = std::process::Command::new("busctl")
+            .args(["--system", "--timeout=2s", "get-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "Metered"])
+            .output().ok()?;
+        if !output.status.success() { return None; }
+        parse_nm_metered(std::str::from_utf8(&output.stdout).ok()?)
+    }
+    #[cfg(not(target_os = "linux"))]
+    { None }
+}
+
+/// Detect Linux kernel hot/critical trip crossings without assigning generic
+/// CPU temperature thresholds to unrelated hardware sensors. Below those
+/// reported trip points the throttling level remains unknown.
+/// https://www.kernel.org/doc/html/latest/driver-api/thermal/sysfs-api.html
+#[cfg(any(target_os = "linux", test))]
+fn thermal_state_from_trip(temp: i64, trip: i64, kind: &str) -> ThermalState {
+    if trip <= 0 || temp < trip { return ThermalState::Unknown; }
+    match kind.trim() { "critical" => ThermalState::Critical, "hot" => ThermalState::Severe, _ => ThermalState::Unknown }
+}
+fn platform_thermal_state() -> ThermalState {
+    #[cfg(target_os = "linux")]
+    {
+        let Ok(zones) = std::fs::read_dir("/sys/class/thermal") else { return ThermalState::Unknown; };
+        let mut result = ThermalState::Unknown;
+        for zone in zones.flatten() {
+            if !zone.file_name().to_string_lossy().starts_with("thermal_zone") { continue; }
+            let path = zone.path();
+            if std::fs::read_to_string(path.join("mode")).ok().is_some_and(|s| s.trim() == "disabled") { continue; }
+            let Some(temp) = std::fs::read_to_string(path.join("temp")).ok().and_then(|s| s.trim().parse::<i64>().ok()) else { continue; };
+            let Ok(entries) = std::fs::read_dir(&path) else { continue; };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let Some(index) = name.strip_prefix("trip_point_").and_then(|s| s.strip_suffix("_type")) else { continue; };
+                if !index.bytes().all(|c| c.is_ascii_digit()) { continue; }
+                let Some(kind) = std::fs::read_to_string(entry.path()).ok() else { continue; };
+                let Some(trip) = std::fs::read_to_string(path.join(format!("trip_point_{index}_temp"))).ok().and_then(|s| s.trim().parse::<i64>().ok()) else { continue; };
+                match thermal_state_from_trip(temp, trip, &kind) {
+                    ThermalState::Critical => return ThermalState::Critical,
+                    ThermalState::Severe => result = ThermalState::Severe,
+                    _ => {}
+                }
+            }
+        }
+        result
+    }
+    #[cfg(not(target_os = "linux"))]
+    { ThermalState::Unknown }
 }

@@ -49,6 +49,7 @@ pub(super) fn apply(
                 tracks,
                 clips: Vec::new(),
                 linkage,
+                is_compound: false,
                 extra: Default::default(),
             }));
             project.active_timeline_id = id.clone();

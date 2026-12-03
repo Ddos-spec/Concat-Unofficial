@@ -7,6 +7,7 @@
 //! everything these arms share lives in the parent module.
 
 use super::*;
+use crate::model::ranges;
 
 /// Applies one of this module's commands. Any other is a routing error.
 pub(super) fn apply(
@@ -877,7 +878,7 @@ pub(super) fn apply(
                 clips: sub_clips,
                 linkage: active_snapshot.linkage,
                 is_compound: true,
-                extra: Map::new(),
+                extra: Default::default(),
             };
             project.timelines.push(Arc::new(sub_timeline));
 
@@ -911,13 +912,22 @@ pub(super) fn apply(
                 .find(|c| c.id == clip_id && c.kind == ClipKind::Compound)
                 .map(Arc::as_ref)
             else {
-                return Ok(Outcome::noop());
+                return Ok(Outcome {
+                    created_id: None,
+                    applied: false,
+                });
             };
             let Some(sub_id) = compound.compound_timeline_id.as_deref() else {
-                return Ok(Outcome::noop());
+                return Ok(Outcome {
+                    created_id: None,
+                    applied: false,
+                });
             };
             let Some(sub_tl) = project.timelines.iter().find(|t| t.id == sub_id).cloned() else {
-                return Ok(Outcome::noop());
+                return Ok(Outcome {
+                    created_id: None,
+                    applied: false,
+                });
             };
             let speed = compound.speed.max(ranges::MIN_SPEED);
             let win_start = compound.source_start;
@@ -1442,6 +1452,7 @@ pub fn consolidation_clips(
 #[cfg(test)]
 mod compound_tests {
     use super::*;
+use crate::model::ranges;
 
     #[test]
     fn group_and_ungroup_compound_roundtrip_and_cycle_check() {

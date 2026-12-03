@@ -114,7 +114,13 @@ fn platform_battery_pct() -> Option<u8> {
             Some(status.BatteryLifePercent)
         } else { None }
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        let output = std::process::Command::new("/usr/bin/pmset").args(["-g", "batt"]).output().ok()?;
+        if !output.status.success() { return None; }
+        parse_pmset_battery(&String::from_utf8_lossy(&output.stdout))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     { None }
 }
 
@@ -146,6 +152,12 @@ impl HardwareProfile {
 mod tests {
     use super::*;
     #[test]
+    fn pmset_battery_parser_ignores_ups_and_bad_values() {
+        assert_eq!(parse_pmset_battery("Now drawing from AC Power\n -InternalBattery-0 (id=1) 85%; charging;"), Some(85));
+        assert_eq!(parse_pmset_battery("-UPS (id=1) 90%; present"), None);
+        assert_eq!(parse_pmset_battery("-InternalBattery-0 255%; unknown"), None);
+    }
+    #[test]
     fn apply_telemetry_preserves_unknowns_and_rejects_invalid_values() {
         let mut profile = HardwareProfile { os: "android".into(), arch: "arm64".into(), total_ram_mb: 4096, free_ram_mb: 2048, vram_mb: None, gpu_vendor: None, npu_available: None, thermal_headroom: None, thermal_state: ThermalState::Unknown, battery_pct: None, metered_network: None, disk_free_mb: None, low_memory: false, local_oom: false };
         profile.apply_platform_telemetry(&PlatformTelemetry { battery_pct: Some(150), thermal_headroom: Some(f32::NAN), ..Default::default() });
@@ -158,4 +170,14 @@ mod tests {
         assert_eq!(profile.metered_network, Some(true));
         assert_eq!(profile.tier(), ComputeTier::CloudOffload);
     }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn parse_pmset_battery(output: &str) -> Option<u8> {
+    output.lines().filter(|line| line.contains("InternalBattery"))
+        .find_map(|line| {
+            let prefix = line.split_once('%')?.0;
+            let digits: String = prefix.chars().rev().take_while(|c| c.is_ascii_digit()).collect::<Vec<_>>().into_iter().rev().collect();
+            digits.parse::<u8>().ok().filter(|value| *value <= 100)
+        })
 }

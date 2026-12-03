@@ -67,6 +67,12 @@ mod tests {
         assert_eq!(route(AiTaskKind::Upscale, RoutingMode::ForceCloud, &high, keys).unwrap().provider, Provider::FalQueue);
         assert_eq!(route(AiTaskKind::VideoGen, RoutingMode::ForceLocal, &high, keys), Err(RouteError::NoLocalImplementation));
         assert_eq!(route(AiTaskKind::VideoGen, RoutingMode::Auto, &high, CloudKeys::default()), Err(RouteError::MissingCloudKey(Provider::FalQueue)));
+        assert_eq!(route(AiTaskKind::Upscale, RoutingMode::ForceCloud, &high, CloudKeys::default()), Err(RouteError::MissingCloudKey(Provider::FalQueue)));
+        assert_eq!(route(AiTaskKind::ScriptGen, RoutingMode::ForceCloud, &high, CloudKeys::default()), Err(RouteError::MissingCloudKey(Provider::OpenRouter)));
+        high.thermal_state = ThermalState::Severe;
+        assert_eq!(route(AiTaskKind::Upscale, RoutingMode::Auto, &high, keys).unwrap().provider, Provider::FalQueue);
+        assert_eq!(route(AiTaskKind::Upscale, RoutingMode::Auto, &high, CloudKeys::default()), Err(RouteError::MissingCloudKey(Provider::FalQueue)));
+        high.thermal_state = ThermalState::Normal;
         high.local_oom = true;
         assert_eq!(route(AiTaskKind::Upscale, RoutingMode::Auto, &high, keys).unwrap().provider, Provider::FalQueue);
     }

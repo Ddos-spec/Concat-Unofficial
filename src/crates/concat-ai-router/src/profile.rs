@@ -86,6 +86,9 @@ impl HardwareProfile {
         if let Some(info) = selected {
             self.vram_mb = platform_vram_mb(&info.device_pci_bus_id);
             self.gpu_vendor = Some(format!("{:04x}:{}", info.vendor, info.name));
+        } else {
+            self.vram_mb = None;
+            self.gpu_vendor = None;
         }
     }
 }

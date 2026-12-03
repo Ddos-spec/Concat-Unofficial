@@ -124,6 +124,10 @@ pub const ACTIONS: &[Action] = &[
         defaults: &["b"],
     },
     Action {
+        id: "select-tool",
+        defaults: &["v"],
+    },
+    Action {
         id: "mute",
         defaults: &["m"],
     },
@@ -154,6 +158,26 @@ pub const ACTIONS: &[Action] = &[
     Action {
         id: "play",
         defaults: &["space"],
+    },
+    Action {
+        id: "shuttle-back",
+        defaults: &["j"],
+    },
+    Action {
+        id: "shuttle-pause",
+        defaults: &["k"],
+    },
+    Action {
+        id: "shuttle-forward",
+        defaults: &["l"],
+    },
+    Action {
+        id: "mark-in",
+        defaults: &["i"],
+    },
+    Action {
+        id: "mark-out",
+        defaults: &["o"],
     },
     Action {
         id: "start",
@@ -214,6 +238,7 @@ pub fn name(id: &str) -> String {
         "delete-left" => i18n::t("shortcuts.deleteLeft"),
         "delete-right" => i18n::t("shortcuts.deleteRight"),
         "split-tool" => i18n::t("shortcuts.splitTool"),
+        "select-tool" => "Select tool".to_owned(),
         "mute" => i18n::t("studio.mute"),
         "pan" => i18n::t("shortcuts.pan"),
         "snap" => i18n::t("common.snapToEdges"),
@@ -221,6 +246,11 @@ pub fn name(id: &str) -> String {
         "zoom-in" => i18n::t("common.zoomIn"),
         "zoom-out" => i18n::t("common.zoomOut"),
         "play" => i18n::t("previewPane.play"),
+        "shuttle-back" => "Shuttle back".to_owned(),
+        "shuttle-pause" => "Shuttle pause".to_owned(),
+        "shuttle-forward" => "Shuttle forward".to_owned(),
+        "mark-in" => "Mark in".to_owned(),
+        "mark-out" => "Mark out".to_owned(),
         "start" => i18n::t("common.goToStart"),
         "end" => i18n::t("common.goToEnd"),
         "step-back" => i18n::t("shortcuts.stepBack"),
@@ -642,11 +672,11 @@ mod tests {
         let prefs = Preferences::default();
         assert_eq!(resolve(&prefs, "shift+left"), Some("step-back-10"));
         assert_eq!(resolve(&prefs, "shift+right"), Some("step-forward-10"));
-        // A step key rebound: the ten follow it. J was nobody's.
+        // A step key rebound: the ten follow it. P is unbound.
         let mut prefs = prefs;
-        assert_eq!(bind(&mut prefs, "step-back", "j"), None);
-        assert_eq!(resolve(&prefs, "j"), Some("step-back"));
-        assert_eq!(resolve(&prefs, "shift+j"), Some("step-back-10"));
+        assert_eq!(bind(&mut prefs, "step-back", "p"), None);
+        assert_eq!(resolve(&prefs, "p"), Some("step-back"));
+        assert_eq!(resolve(&prefs, "shift+p"), Some("step-back-10"));
     }
 
     #[test]
@@ -803,5 +833,42 @@ mod tests {
                 action.id
             );
         }
+    }
+
+    #[test]
+    fn no_default_chord_is_reserved() {
+        for action in ACTIONS {
+            for default in action.defaults {
+                assert!(
+                    !reserved(default),
+                    "{} ships on reserved chord {default}",
+                    action.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn capcut_desktop_shortcuts_resolve_to_expected_actions() {
+        let prefs = Preferences::default();
+        assert_eq!(resolve(&prefs, "j"), Some("shuttle-back"));
+        assert_eq!(resolve(&prefs, "k"), Some("shuttle-pause"));
+        assert_eq!(resolve(&prefs, "l"), Some("shuttle-forward"));
+        assert_eq!(resolve(&prefs, "ctrl+b"), Some("split"));
+        assert_eq!(resolve(&prefs, "b"), Some("split-tool"));
+        assert_eq!(resolve(&prefs, "v"), Some("select-tool"));
+        assert_eq!(resolve(&prefs, "space"), Some("play"));
+        assert_eq!(resolve(&prefs, "delete"), Some("delete"));
+        assert_eq!(resolve(&prefs, "backspace"), Some("delete"));
+        assert_eq!(resolve(&prefs, "ctrl+z"), Some("undo"));
+        assert_eq!(resolve(&prefs, "ctrl+shift+z"), Some("redo"));
+        if !cfg!(target_os = "macos") {
+            assert_eq!(resolve(&prefs, "ctrl+y"), Some("redo"));
+        }
+        assert_eq!(resolve(&prefs, "ctrl+e"), Some("export"));
+        assert_eq!(resolve(&prefs, "i"), Some("mark-in"));
+        assert_eq!(resolve(&prefs, "o"), Some("mark-out"));
+        assert_eq!(resolve(&prefs, "q"), Some("delete-left"));
+        assert_eq!(resolve(&prefs, "w"), Some("delete-right"));
     }
 }

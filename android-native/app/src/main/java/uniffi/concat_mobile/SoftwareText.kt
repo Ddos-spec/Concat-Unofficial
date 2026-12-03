@@ -8,10 +8,79 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import org.jcodec.common.model.Picture
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** 12 deterministic CapCut-grade kinetic typography presets matching Rust `concat_text::kinetic::Preset`. */
+enum class KineticPreset {
+    POP, SPRING, TYPEWRITER, WAVE, KARAOKE, HIGHLIGHT, NEON, SLIDE, BLUR, GLITCH, ZOOM, FADE
+}
+
+/** Deterministic kinetic animation sample for a text clip at local `elapsed` seconds. */
+data class KineticSample(
+    val alpha: Float,
+    val scale: Float,
+    val offsetYEm: Float,
+    val revealFraction: Float,
+    val plateAlpha: Float,
+    val glow: Float,
+)
 
 /** Render shaped Android text into the software compositor's signed RGB frame. */
 internal object SoftwareText {
+    fun sampleKinetic(
+        preset: KineticPreset,
+        elapsed: Double,
+        duration: Double,
+        charCount: Int = 8,
+    ): KineticSample {
+        if (elapsed < 0.0 || duration <= 0.0) {
+            return KineticSample(0f, 1f, 0f, 0f, 0f, 0f)
+        }
+        val win = duration.coerceAtMost(0.5).coerceAtLeast(1e-4)
+        val p = (elapsed / win).coerceIn(0.0, 1.0)
+        val smooth = p * p * (3.0 - 2.0 * p)
+        var alpha = 1.0
+        var scale = 1.0
+        var yEm = 0.0
+        var reveal = 1.0
+        var plate = 0.0
+        var glow = 0.0
+        when (preset) {
+            KineticPreset.POP -> scale = 0.65 + 0.35 * smooth + 0.20 * sin(p * PI)
+            KineticPreset.SPRING -> scale = 1.0 - 0.5 * exp(-5.0 * p) * cos(12.0 * p) * (1.0 - p)
+            KineticPreset.TYPEWRITER -> {
+                val n = charCount.coerceAtLeast(1).toDouble()
+                reveal = floor(p * n) / n
+            }
+            KineticPreset.WAVE -> yEm = 0.18 * sin(elapsed * 8.0)
+            KineticPreset.KARAOKE -> reveal = (elapsed / duration).coerceIn(0.0, 1.0)
+            KineticPreset.HIGHLIGHT -> plate = if (elapsed <= duration) smooth else 0.0
+            KineticPreset.NEON -> glow = 0.3 + 0.7 * sin(elapsed * 8.0).pow(2)
+            KineticPreset.SLIDE -> { yEm = 0.6 * (1.0 - smooth); alpha = smooth }
+            KineticPreset.BLUR -> alpha = smooth
+            KineticPreset.GLITCH -> {
+                val frame = floor(elapsed * 30.0).toLong()
+                alpha = if (p < 1.0 && (frame * 37L) % 5L == 0L) 0.25 else 1.0
+            }
+            KineticPreset.ZOOM -> scale = 0.4 + 0.6 * smooth + 0.35 * sin(p * PI).pow(2)
+            KineticPreset.FADE -> alpha = smooth
+        }
+        return KineticSample(
+            alpha = alpha.toFloat().coerceIn(0f, 1f),
+            scale = scale.toFloat(),
+            offsetYEm = yEm.toFloat(),
+            revealFraction = reveal.toFloat().coerceIn(0f, 1f),
+            plateAlpha = plate.toFloat().coerceIn(0f, 1f),
+            glow = glow.toFloat().coerceIn(0f, 1f),
+        )
+    }
+
     fun apply(picture: Picture, texts: List<TextOverlayItem>, time: Double) {
         val active = texts.mapNotNull { item ->
             val opacity = EditOps.textOpacity(item, time).coerceIn(0.0, 1.0)

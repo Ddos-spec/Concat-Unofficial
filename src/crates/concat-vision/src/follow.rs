@@ -239,4 +239,63 @@ mod tests {
         assert!(tracker.advance(&scene(0.0,0.0)).is_none());
     }
 
+    /// A smooth, textured picture transformed around `centre` by `scale`,
+    /// `angle` (radians), and shifted by `(dx, dy)`.
+    fn transformed_scene(
+        centre: (f32, f32),
+        scale: f32,
+        angle: f32,
+        dx: f32,
+        dy: f32,
+    ) -> Frame {
+        let (w, h) = (160u32, 120u32);
+        let (sin, cos) = angle.sin_cos();
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let rx = (x as f32 - (centre.0 + dx)) / scale;
+                let ry = (y as f32 - (centre.1 + dy)) / scale;
+                let u = centre.0 + rx * cos + ry * sin;
+                let v = centre.1 - rx * sin + ry * cos;
+                let value = 128.0
+                    + 50.0 * (u * 0.21).sin() * (v * 0.17).cos()
+                    + 40.0 * (u * 0.07 + v * 0.11).sin();
+                let g = value.clamp(0.0, 255.0) as u8;
+                px.extend_from_slice(&[g, g, g, 255]);
+            }
+        }
+        Frame::from_rgba(w, h, px).expect("sized")
+    }
+
+    #[test]
+    fn region_tracks_translation_scale_and_rotation() {
+        let centre = (80.0, 60.0);
+        let first = transformed_scene(centre, 1.0, 0.0, 0.0, 0.0);
+        let mut tracker = RegionFollower::start(&first, centre, 30.0).expect("texture");
+        let next = transformed_scene(centre, 1.12, 0.12, 3.0, -2.0);
+        let sim = tracker.advance(&next).expect("similarity fit");
+        let (x, y) = sim.apply((f64::from(centre.0), f64::from(centre.1)));
+        assert!((x - 83.0).abs() < 1.5, "x={x}");
+        assert!((y - 58.0).abs() < 1.5, "y={y}");
+        assert!((sim.scale() - 1.12).abs() < 0.06, "scale={}", sim.scale());
+        assert!((sim.angle() - 0.12).abs() < 0.06, "angle={}", sim.angle());
+    }
+
+    #[test]
+    fn region_rejects_flat_or_out_of_bounds_start() {
+        let flat = Frame::from_rgba(160, 120, vec![128; 160 * 120 * 4]).unwrap();
+        assert!(RegionFollower::start(&flat, (80.0, 60.0), 30.0).is_none());
+        let textured = scene(0.0, 0.0);
+        assert!(RegionFollower::start(&textured, (-1.0, 60.0), 30.0).is_none());
+        assert!(RegionFollower::start(&textured, (160.0, 60.0), 30.0).is_none());
+    }
+
+    #[test]
+    fn region_exhausts_on_dimension_mismatch() {
+        let mut tracker = RegionFollower::start(&scene(0.0, 0.0), (80.0, 60.0), 30.0).unwrap();
+        let resized = Frame::from_rgba(64, 64, vec![128; 64 * 64 * 4]).unwrap();
+        assert!(tracker.advance(&resized).is_none());
+        assert!(tracker.exhausted());
+    }
+
 }

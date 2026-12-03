@@ -572,6 +572,20 @@ pub enum Command {
         /// Where each clip is going.
         moves: Vec<ClipMove>,
     },
+    /// Groups one or more clips on the active timeline into a nested
+    /// [`ClipKind::Compound`] clip backed by a new sub-timeline.
+    GroupIntoCompound {
+        /// Clips to group into the compound sub-timeline.
+        clip_ids: Vec<String>,
+        /// Optional display name for the compound clip and sub-timeline.
+        name: Option<String>,
+    },
+    /// Dissolves a [`ClipKind::Compound`] clip back into its constituent
+    /// clips on the active timeline.
+    UngroupCompound {
+        /// The compound clip to ungroup.
+        clip_id: String,
+    },
     /// Drags one edge of a clip. A head trim moves the in-point with the
     /// edge (scaled by speed) so the remaining pixels do not slide; either
     /// edge stops at the sixtieth-of-a-second minimum duration. An unknown
@@ -973,6 +987,15 @@ pub enum CommandError {
     /// one stored would poison every duration and key that touched it.
     #[error("A number in that edit is not finite.")]
     NotANumber,
+    /// Grouping or nesting would create a cyclic compound timeline reference.
+    #[error("A compound clip cannot contain itself.")]
+    CompoundCycle,
+    /// Compound grouping was refused (e.g. empty selection).
+    #[error("{reason}")]
+    CannotGroup {
+        /// Human-readable reason grouping was refused.
+        reason: String,
+    },
 }
 
 /// Mints ids. Owned by the editor so restored projects advance it past every
@@ -1304,6 +1327,8 @@ pub fn apply(
         | Command::SetClipEnhanced { .. }
         | Command::MergeClips { .. }
         | Command::ConsolidateClips { .. }
+        | Command::GroupIntoCompound { .. }
+        | Command::UngroupCompound { .. }
         | Command::RemoveClips { .. }) => clips::apply(project, mint, command),
         command @ (Command::UpdateClip { .. }
         | Command::StyleTextRange { .. }

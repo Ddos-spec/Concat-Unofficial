@@ -86,6 +86,8 @@ pub enum SoundsMsg {
     ConcatLoaded(Result<Option<Catalogue>, String>),
     /// A category of the Concat shelf picked: 0 All, then [`CATEGORIES`].
     ConcatCategory(i32),
+    /// A search query typed on the Sounds page.
+    Search(String),
     /// A Concat sound's download, how far.
     Fetching(String, f32),
     /// A Concat sound's download is done.
@@ -107,6 +109,8 @@ pub struct SoundsPane {
     pub concat: ConcatState,
     /// The category shown: 0 All, then a row of [`CATEGORIES`].
     pub category: usize,
+    /// Case-insensitive search filter applied to both shelves.
+    pub search: String,
     /// Downloads running, by card: how far, and what to do once in.
     fetching: HashMap<String, (f32, Then)>,
     /// Stops the downloads when the window goes.
@@ -179,6 +183,9 @@ impl SoundsPane {
             },
             SoundsMsg::ConcatCategory(index) => {
                 self.category = (index.max(0) as usize).min(CATEGORIES.len());
+            }
+            SoundsMsg::Search(query) => {
+                self.search = query;
             }
             SoundsMsg::Fetching(card, done) => {
                 if let Some((progress, _)) = self.fetching.get_mut(&card) {
@@ -350,7 +357,7 @@ impl SoundsPane {
         );
     }
 
-    /// The Concat shelf's rows, narrowed to the category picked.
+    /// The Concat shelf's rows, narrowed to the category and search query picked.
     pub fn concat_rows(&self) -> Vec<SoundCardData> {
         let category = self
             .category
@@ -363,7 +370,10 @@ impl SoundsPane {
             .sounds
             .iter()
             .filter(|sound| {
-                category.is_none_or(|wanted| sound.category.eq_ignore_ascii_case(wanted))
+                let license = sound.license.to_ascii_uppercase();
+                (license.is_empty() || license == "CC0" || license == "CC0-1.0")
+                    && category.is_none_or(|wanted| sound.category.eq_ignore_ascii_case(wanted))
+                    && matches_query(&self.search, &[&sound.name, &sound.category, &sound.author])
             })
             .map(|sound| {
                 let card = format!("{CONCAT}{}", sound.id);
@@ -382,11 +392,12 @@ impl SoundsPane {
             .collect()
     }
 
-    /// The Mine shelf's cards.
+    /// The Mine shelf's cards, narrowed to the active search query.
     pub fn mine(&self) -> Vec<SoundCardData> {
         self.library
             .sounds
             .iter()
+            .filter(|sound| matches_query(&self.search, &[&sound.name, &sound.category]))
             .map(|sound| {
                 let card = format!("{MINE}{}", sound.id);
                 SoundCardData {
@@ -427,6 +438,20 @@ pub fn category_label(category: &str) -> String {
         "music" => t("sounds.catMusic"),
         _ => category.to_owned(),
     }
+}
+
+/// Case-insensitive token search across a sound's metadata fields.
+fn matches_query(query: &str, fields: &[&str]) -> bool {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    trimmed.split_whitespace().all(|token| {
+        let needle = token.to_ascii_lowercase();
+        fields
+            .iter()
+            .any(|field| field.to_ascii_lowercase().contains(&needle))
+    })
 }
 
 /// A file's name, for a notice.
@@ -639,5 +664,98 @@ impl Studio {
                     .map(|item| item.id.clone())
             })
             .ok_or_else(|| tf("sounds.couldNotCopy", &[&name, &"?"]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use concat_host::sounds::Listed;
+
+    #[test]
+    fn concat_rows_filters_cc0_sfx_and_music_by_category_and_search() {
+        let dir = tempfile::tempdir().expect("scratch");
+        let dirs = concat_host::AppDirs {
+            config: dir.path().join("config"),
+            data: dir.path().join("data"),
+        };
+        let mut pane = SoundsPane {
+            dirs: Some(dirs),
+            catalogue: Catalogue {
+                version: 1,
+                sounds: vec![
+                    Listed {
+                        id: "whoosh-1".into(),
+                        name: "Fast Air Whoosh".into(),
+                        category: "Whoosh".into(),
+                        file: "whoosh.wav".into(),
+                        license: "CC0-1.0".into(),
+                        author: "Studio A".into(),
+                        ..Listed::default()
+                    },
+                    Listed {
+                        id: "music-1".into(),
+                        name: "Lo-Fi Chill Beat".into(),
+                        category: "Music".into(),
+                        file: "lofi.mp3".into(),
+                        license: "CC0".into(),
+                        author: "Composer B".into(),
+                        ..Listed::default()
+                    },
+                    Listed {
+                        id: "non-cc0".into(),
+                        name: "Proprietary Track".into(),
+                        category: "Music".into(),
+                        file: "prop.mp3".into(),
+                        license: "ALL-RIGHTS-RESERVED".into(),
+                        ..Listed::default()
+                    },
+                ],
+            },
+            ..SoundsPane::default()
+        };
+
+        assert_eq!(pane.concat_rows().len(), 2);
+
+        pane.search = "chill music".into();
+        let rows = pane.concat_rows();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id.as_str(), "concat-music-1");
+
+        pane.search.clear();
+        pane.category = 1; // Whoosh
+        let rows = pane.concat_rows();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id.as_str(), "concat-whoosh-1");
+    }
+
+    #[test]
+    fn mine_filters_by_search_query() {
+        let mut pane = SoundsPane::default();
+        pane.library.sounds = vec![
+            Sound {
+                id: "s1".into(),
+                name: "Door Slam".into(),
+                file: "door.wav".into(),
+                duration: 1.2,
+                category: "Impact".into(),
+                bars: vec![],
+                added: 1,
+            },
+            Sound {
+                id: "s2".into(),
+                name: "Rain Loop".into(),
+                file: "rain.wav".into(),
+                duration: 8.0,
+                category: "Ambience".into(),
+                bars: vec![],
+                added: 2,
+            },
+        ];
+        assert_eq!(pane.mine().len(), 2);
+        pane.search = "door".into();
+        let rows = pane.mine();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id.as_str(), "mine-s1");
     }
 }

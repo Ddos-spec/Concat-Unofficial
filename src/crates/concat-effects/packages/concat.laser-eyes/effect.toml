@@ -1,0 +1,25 @@
+format = 2
+
+[effect]
+id = "concat.laser-eyes"
+name = "Laser Eyes"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 105
+version = 2
+intensity = "amount"
+aliases = ["laser-eyes"]
+description = "Twin crimson energy beams anchored to upper-face landmarks."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

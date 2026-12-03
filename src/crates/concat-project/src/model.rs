@@ -80,12 +80,20 @@ pub enum ClipKind {
     /// media behind it; what it is and how it is painted lives in
     /// [`Clip::shape`], and it is placed and scaled like a still.
     Shape,
+    /// A nested sub-timeline treated as a single clip on a parent timeline;
+    /// its target timeline id lives in [`Clip::compound_timeline_id`].
+    Compound,
 }
 
 impl ClipKind {
     /// True for the kinds that put pixels on screen.
     pub fn is_visual(self) -> bool {
         matches!(self, ClipKind::Video | ClipKind::Image)
+    }
+
+    /// True for a compound clip referencing a nested sub-timeline.
+    pub fn is_compound(self) -> bool {
+        matches!(self, ClipKind::Compound)
     }
 }
 
@@ -2105,6 +2113,9 @@ pub struct Clip {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(deserialize_with = "wire::maybe")]
     pub background: Option<Background>,
+    /// For [`ClipKind::Compound`], the nested sub-timeline id in [`Project::timelines`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compound_timeline_id: Option<String>,
     /// Fields this build does not know, kept so a document written by a
     /// newer or a different build round-trips through this one intact.
     #[serde(flatten, default, skip_serializing_if = "Map::is_empty")]
@@ -2211,6 +2222,7 @@ impl Clip {
             text: None,
             shape: None,
             background: None,
+            compound_timeline_id: None,
             extra: Map::new(),
         }
     }
@@ -2653,6 +2665,9 @@ pub struct Timeline {
     /// while on.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub linkage: bool,
+    /// True when this timeline serves as an internal compound clip sub-timeline.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_compound: bool,
     /// Fields this build does not know, kept so they round-trip.
     #[serde(flatten, default, skip_serializing_if = "Map::is_empty")]
     pub extra: Map<String, Value>,
@@ -2668,6 +2683,7 @@ impl Default for Timeline {
             tracks: Vec::new(),
             clips: Vec::new(),
             linkage: true,
+            is_compound: false,
             extra: Map::new(),
         }
     }
@@ -2958,6 +2974,7 @@ impl Project {
                     .collect(),
                 clips: Vec::new(),
                 linkage: true,
+                is_compound: false,
                 extra: Map::new(),
             })],
             active_timeline_id: "TL1".to_owned(),
@@ -2983,6 +3000,39 @@ impl Project {
             .position(|timeline| timeline.id == self.active_timeline_id)
             .unwrap_or(0);
         Arc::make_mut(&mut self.timelines[index])
+    }
+
+    /// Returns `true` if placing a compound clip referencing `child_timeline_id`
+    /// inside `parent_timeline_id` would introduce a self-referential cycle.
+    pub fn would_create_compound_cycle(
+        &self,
+        parent_timeline_id: &str,
+        child_timeline_id: &str,
+    ) -> bool {
+        if parent_timeline_id == child_timeline_id {
+            return true;
+        }
+        let mut stack = vec![child_timeline_id];
+        let mut visited = std::collections::HashSet::new();
+        while let Some(tid) = stack.pop() {
+            if !visited.insert(tid) {
+                continue;
+            }
+            let Some(tl) = self.timelines.iter().find(|t| t.id == tid) else {
+                continue;
+            };
+            for clip in &tl.clips {
+                if clip.kind == ClipKind::Compound
+                    && let Some(sub_id) = clip.compound_timeline_id.as_deref()
+                {
+                    if sub_id == parent_timeline_id {
+                        return true;
+                    }
+                    stack.push(sub_id);
+                }
+            }
+        }
+        false
     }
 
     /// The bin entry with this id, or None if it was removed.

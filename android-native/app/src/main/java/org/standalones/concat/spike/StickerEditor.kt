@@ -40,6 +40,79 @@ import uniffi.concat_mobile.StickerAssets
 import uniffi.concat_mobile.StickerPlacement
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.stickerPlacement
+import java.util.Locale
+
+internal enum class StickerShapeKind {
+    STICKER,
+    CALLOUT,
+    ARROW,
+    BADGE,
+}
+
+internal object SvgStickerGenerator {
+    private fun escapeXml(text: String): String = buildString(text.length) {
+        for (ch in text) {
+            when (ch) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&apos;")
+                else -> append(ch)
+            }
+        }
+    }
+
+    fun generateSvg(
+        kind: StickerShapeKind,
+        label: String = "",
+        fillHex: String = "#14B8A6",
+        strokeHex: String = "#FFFFFF",
+        width: Int = 256,
+        height: Int = 256,
+    ): String {
+        val safeFill = escapeXml(fillHex)
+        val safeStroke = escapeXml(strokeHex)
+        val safeLabel = escapeXml(label.trim())
+        val body = when (kind) {
+            StickerShapeKind.STICKER -> buildString {
+                append("""<polygon points="128,18 159,84 232,93 178,143 192,216 128,180 64,216 78,143 24,93 97,84" fill="$safeFill" stroke="$safeStroke" stroke-width="10" stroke-linejoin="round"/>""")
+                if (safeLabel.isNotEmpty()) {
+                    append("""<text x="128" y="138" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="700" fill="$safeStroke">$safeLabel</text>""")
+                }
+            }
+            StickerShapeKind.CALLOUT -> buildString {
+                append("""<path d="M32,44 H224 A20,20 0 0 1 244,64 V168 A20,20 0 0 1 224,188 H114 L72,226 L82,188 H32 A20,20 0 0 1 12,168 V64 A20,20 0 0 1 32,44 Z" fill="$safeFill" stroke="$safeStroke" stroke-width="8" stroke-linejoin="round"/>""")
+                if (safeLabel.isNotEmpty()) {
+                    append("""<text x="128" y="124" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="700" fill="$safeStroke">$safeLabel</text>""")
+                }
+            }
+            StickerShapeKind.ARROW -> buildString {
+                append("""<path d="M24,100 H144 V56 L232,128 L144,200 V156 H24 Z" fill="$safeFill" stroke="$safeStroke" stroke-width="8" stroke-linejoin="round"/>""")
+                if (safeLabel.isNotEmpty()) {
+                    append("""<text x="108" y="136" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="700" fill="$safeStroke">$safeLabel</text>""")
+                }
+            }
+            StickerShapeKind.BADGE -> buildString {
+                val badgeText = safeLabel.ifEmpty { "NEW" }
+                append("""<rect x="20" y="68" width="216" height="120" rx="60" ry="60" fill="$safeFill" stroke="$safeStroke" stroke-width="10"/>""")
+                append("""<text x="128" y="138" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="800" fill="$safeStroke">$badgeText</text>""")
+            }
+        }
+        return """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="$width" height="$height">$body</svg>"""
+    }
+
+    fun assetToSvg(asset: StickerAsset, label: String = asset.title): String {
+        val hex = String.format(Locale.ROOT, "#%06X", asset.fill and 0xFFFFFF)
+        val kind = when (asset) {
+            StickerAsset.ARROW -> StickerShapeKind.ARROW
+            StickerAsset.PIN -> StickerShapeKind.CALLOUT
+            StickerAsset.CHECK -> StickerShapeKind.BADGE
+            else -> StickerShapeKind.STICKER
+        }
+        return generateSvg(kind = kind, label = label, fillHex = hex)
+    }
+}
 
 @Composable
 internal fun StickerPreviewLayer(items: List<TextOverlayItem>, position: Double, modifier: Modifier = Modifier) {

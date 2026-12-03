@@ -266,4 +266,51 @@ mod tests {
             .unwrap();
         assert!(worst <= 1);
     }
+
+    #[test]
+    fn empty_frame_returns_no_stats() {
+        let empty = Frame::from_rgba(0, 0, Vec::new()).unwrap();
+        assert!(Stats::of(&empty).is_none());
+    }
+
+    #[test]
+    fn flat_source_shifts_without_dividing_by_zero() {
+        let flat = Frame::from_rgba(16, 16, [50u8, 50, 50, 255].repeat(16 * 16)).unwrap();
+        let target = ramp(120, 220, [0, 0, 0]);
+        let sf = Stats::of(&flat).unwrap();
+        let st = Stats::of(&target).unwrap();
+        let mut graded = Frame::from_rgba(16, 16, flat.pixels().to_vec()).unwrap();
+        Transfer::between(&sf, &st).apply(&mut graded);
+        let after = Stats::of(&graded).unwrap();
+        assert!(after.mean.iter().all(|v| v.is_finite()));
+        assert!((after.mean[0] - st.mean[0]).abs() < 3.0);
+    }
+
+    #[test]
+    fn apply_preserves_alpha_and_clamps_strength() {
+        let a = ramp(20, 100, [0, 0, 0]);
+        let b = ramp(140, 240, [15, -10, 5]);
+        let mut px = a.pixels().to_vec();
+        for chunk in px.chunks_exact_mut(4) {
+            chunk[3] = 123;
+        }
+        let mut frame = Frame::from_rgba(64, 32, px).unwrap();
+        let t = Transfer::between(&Stats::of(&a).unwrap(), &Stats::of(&b).unwrap())
+            .with_strength(2.5);
+        assert_eq!(t.strength, 1.0);
+        t.apply(&mut frame);
+        assert!(frame.pixels().chunks_exact(4).all(|p| p[3] == 123));
+    }
+
+    #[test]
+    fn cool_green_reference_shifts_a_and_b_axes() {
+        let neutral = ramp(40, 200, [0, 0, 0]);
+        let cool_green = ramp(40, 200, [-20, 15, 25]);
+        let (sn, sc) = (Stats::of(&neutral).unwrap(), Stats::of(&cool_green).unwrap());
+        let mut graded = Frame::from_rgba(64, 32, neutral.pixels().to_vec()).unwrap();
+        Transfer::between(&sn, &sc).apply(&mut graded);
+        let after = Stats::of(&graded).unwrap();
+        assert!(after.mean[1] < sn.mean[1] - 5.0, "a axis did not shift green");
+        assert!(after.mean[2] < sn.mean[2] - 5.0, "b axis did not shift cool");
+    }
 }

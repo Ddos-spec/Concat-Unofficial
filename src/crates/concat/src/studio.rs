@@ -1195,6 +1195,7 @@ fn kind_of(clip: &Clip) -> ClipKind {
         model::ClipKind::Layer => ClipKind::Filter,
         model::ClipKind::SoundLayer => ClipKind::SoundLayer,
         model::ClipKind::Shape => ClipKind::Shape,
+        model::ClipKind::Compound => ClipKind::Video,
     }
 }
 
@@ -2669,7 +2670,7 @@ impl Studio {
                     .iter()
                     .filter(|clip| clip.track_id == lane.id)
                     .map(|clip| match clip.kind {
-                        model::ClipKind::Video | model::ClipKind::Image => LANE_LARGE,
+                        model::ClipKind::Video | model::ClipKind::Image | model::ClipKind::Compound => LANE_LARGE,
                         model::ClipKind::Audio => LANE_MEDIUM,
                         // A title is its name strip alone; a layer has no
                         // picture at all; a shape's name says what it is.
@@ -8743,6 +8744,47 @@ impl Studio {
                     studio.notify("Auto reframe applied", false);
                 }
             });
+    }
+
+    /// Groups the current timeline selection into a nested compound clip.
+    pub fn group_into_compound_selected(&mut self) {
+        let clip_ids: Vec<String> = self.selection.iter().cloned().collect();
+        if clip_ids.is_empty() {
+            self.notify("Select at least one clip to group", true);
+            return;
+        }
+        let revision = self.revision;
+        let created = self.apply(Command::GroupIntoCompound {
+            clip_ids,
+            name: None,
+        });
+        if self.revision != revision {
+            if let Some(id) = created {
+                self.selection.clear();
+                self.selection.insert(id);
+            }
+            self.request_preview();
+            self.notify("Compound clip created", false);
+        }
+    }
+
+    /// Dissolves the selected compound clip back into its constituent clips.
+    pub fn ungroup_compound_selected(&mut self) {
+        let Some(clip) = self.selected_clip() else {
+            return;
+        };
+        if clip.kind != model::ClipKind::Compound {
+            self.notify("Select a compound clip to ungroup", true);
+            return;
+        }
+        let clip_id = clip.id.clone();
+        let revision = self.revision;
+        self.apply(Command::UngroupCompound { clip_id });
+        if self.revision != revision {
+            self.selection.clear();
+            self.request_preview();
+            self.notify("Compound clip ungrouped", false);
+        }
     }
 
     /// Makes clip `id` ride a point on the picture beneath it: the point is

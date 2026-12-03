@@ -29,6 +29,28 @@ pub fn treat(frame: &Frame, chain: &str) -> Result<Frame> {
     treat_to(frame, frame.width(), frame.height(), chain)
 }
 
+/// Center frequencies (Hz) for the 10-band graphic equalizer.
+pub const EQ_BANDS_HZ: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+/// Builds an FFmpeg `equalizer` filter chain for 10-band EQ gains in dB
+/// (`-24.0..=24.0`), returning `"anull"` when all bands are flat.
+pub fn ten_band_eq_chain(gains_db: &[f32; 10]) -> String {
+    let parts: Vec<String> = EQ_BANDS_HZ
+        .iter()
+        .zip(gains_db.iter())
+        .filter(|(_, gain)| gain.abs() >= 0.05)
+        .map(|(hz, gain)| {
+            let clamped = gain.clamp(-24.0, 24.0);
+            format!("equalizer=f={hz}:t=q:w=1.4:g={clamped:.2}")
+        })
+        .collect();
+    if parts.is_empty() {
+        "anull".to_owned()
+    } else {
+        parts.join(",")
+    }
+}
+
 /// Runs `frame` through `chain` and returns the result at `width` by
 /// `height`: the chain at the picture's own size, then the scale. An empty
 /// chain at the same size returns a copy.
@@ -265,5 +287,87 @@ mod tests {
         assert_eq!(negated.pixel(3, 1), Some([0, 255, 255, 255]));
         let same = fit(&frame, None, 8, 4, None).expect("copies");
         assert_eq!(same.pixels(), frame.pixels());
+    }
+
+    fn run_audio_eq(gains_db: &[f32; 10], freq_hz: f32) -> f64 {
+        use ffmpeg::format::{Sample, sample::Type};
+        use ffmpeg::util::channel_layout::{ChannelLayout, ChannelLayoutMask};
+        use ffmpeg::util::frame::audio::Audio;
+
+        ffi::init();
+        let rate = 48_000_u32;
+        let samples = 4096_usize;
+        let mut graph = filter::Graph::new();
+        unsafe {
+            (*graph.as_mut_ptr()).nb_threads = 1;
+        }
+        let args = format!(
+            "time_base=1/{rate}:sample_rate={rate}:sample_fmt={}:channel_layout=stereo",
+            Sample::F32(Type::Planar).name()
+        );
+        graph
+            .add(&filter::find("abuffer").expect("abuffer"), "in", &args)
+            .expect("add abuffer");
+        graph
+            .add(&filter::find("abuffersink").expect("abuffersink"), "out", "")
+            .expect("add abuffersink");
+        let chain = ten_band_eq_chain(gains_db);
+        graph
+            .output("in", 0)
+            .and_then(|p| p.input("out", 0))
+            .and_then(|p| p.parse(&chain))
+            .expect("parse eq chain");
+        graph.validate().expect("validate eq graph");
+
+        let mut frame = Audio::new(Sample::F32(Type::Planar), samples, ChannelLayoutMask::STEREO);
+        frame.set_ch_layout(ChannelLayout::STEREO);
+        frame.set_rate(rate);
+        frame.set_pts(Some(0));
+        for ch in 0..2 {
+            let plane = frame.plane_mut::<f32>(ch);
+            for (i, sample) in plane.iter_mut().enumerate() {
+                let t = i as f32 / rate as f32;
+                *sample = 0.25 * (2.0 * std::f32::consts::PI * freq_hz * t).sin();
+            }
+        }
+        graph.get("in").unwrap().source().add(&frame).expect("push audio");
+        let mut filtered = Audio::empty();
+        graph.get("out").unwrap().sink().frame(&mut filtered).expect("pull audio");
+        let out = filtered.plane::<f32>(0);
+        let tail = &out[out.len() / 2..];
+        let sum_sq: f64 = tail.iter().map(|s| f64::from(*s) * f64::from(*s)).sum();
+        (sum_sq / tail.len() as f64).sqrt()
+    }
+
+    #[test]
+    fn ten_band_eq_frequency_response() {
+        let flat = [0.0_f32; 10];
+        assert_eq!(ten_band_eq_chain(&flat), "anull");
+        let baseline_rms = run_audio_eq(&flat, 1000.0);
+        assert!(baseline_rms > 0.1, "baseline RMS {baseline_rms}");
+
+        let mut boost_1k = [0.0_f32; 10];
+        boost_1k[5] = 6.0; // 1000 Hz band
+        let boosted_rms = run_audio_eq(&boost_1k, 1000.0);
+        assert!(
+            boosted_rms > baseline_rms * 1.5,
+            "+6 dB at 1 kHz should boost 1 kHz RMS: {boosted_rms} vs {baseline_rms}"
+        );
+
+        let mut cut_1k = [0.0_f32; 10];
+        cut_1k[5] = -12.0; // 1000 Hz band
+        let cut_rms = run_audio_eq(&cut_1k, 1000.0);
+        assert!(
+            cut_rms < baseline_rms * 0.5,
+            "-12 dB at 1 kHz should attenuate 1 kHz RMS: {cut_rms} vs {baseline_rms}"
+        );
+
+        let mut boost_31 = [0.0_f32; 10];
+        boost_31[0] = 12.0; // 31 Hz band should leave 1 kHz largely untouched
+        let off_band_rms = run_audio_eq(&boost_31, 1000.0);
+        assert!(
+            (off_band_rms - baseline_rms).abs() < baseline_rms * 0.2,
+            "+12 dB at 31 Hz should not alter 1 kHz RMS: {off_band_rms} vs {baseline_rms}"
+        );
     }
 }

@@ -171,4 +171,34 @@ mod tests {
         side.tick(0.0, 1.1);
         assert!(side.held < 1.0, "past the hold it falls too");
     }
+
+    #[test]
+    fn non_finite_and_negative_levels_map_to_floor() {
+        assert_eq!(scale(f32::NAN), 0.0);
+        assert_eq!(scale(f32::INFINITY), 0.0);
+        assert_eq!(scale(f32::NEG_INFINITY), 0.0);
+        assert_eq!(scale(-0.5), 0.0);
+    }
+
+    #[test]
+    fn side_becomes_quiet_after_bar_and_hold_decay() {
+        let mut side = Side::default();
+        side.tick(1.0, 0.033);
+        assert!(!side.quiet());
+        // After HOLD_SECONDS (1.5s) + full 60 dB decay at 24 dB/s (2.5s) = 4.0s
+        side.tick(0.0, 1.5);
+        side.tick(0.0, 2.6);
+        assert!(side.quiet(), "bar and held peak should both reach floor");
+    }
+
+    #[test]
+    fn louder_peak_resets_hold_timer() {
+        let mut side = Side::default();
+        side.tick(0.5, 0.033);
+        side.tick(0.0, 1.0);
+        assert!(side.held_for >= 1.0);
+        side.tick(1.0, 0.033);
+        assert_eq!(side.held, 1.0);
+        assert_eq!(side.held_for, 0.0);
+    }
 }

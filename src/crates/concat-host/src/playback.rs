@@ -161,6 +161,73 @@ mod ducking_tests {
         assert_eq!(keys.last().unwrap().gain,1.0);
         assert!(ducking_keys(1.0,&[(f64::NAN,0.2)],1.0,-20.0,0.1,0.1).is_err());
     }
+
+    #[test]
+    fn empty_and_out_of_bounds_speech_keep_base_gain() {
+        let empty = ducking_keys(10.0, &[], 0.8, -12.0, 0.2, 0.3).unwrap();
+        assert_eq!(empty.len(), 2);
+        assert_eq!((empty[0].at, empty[0].gain), (0.0, 0.8));
+        assert_eq!((empty[1].at, empty[1].gain), (1.0, 0.8));
+
+        let outside = ducking_keys(10.0, &[(12.0, 15.0)], 0.8, -12.0, 0.2, 0.3).unwrap();
+        assert_eq!(outside.len(), 2);
+        assert_eq!(outside[0].gain, 0.8);
+        assert_eq!(outside[1].gain, 0.8);
+    }
+
+    #[test]
+    fn edge_clamped_attack_and_release_at_clip_bounds() {
+        let keys = ducking_keys(10.0, &[(0.0, 10.0)], 1.0, -20.0, 0.5, 0.5).unwrap();
+        assert_eq!(keys.len(), 2);
+        assert!((keys[0].at - 0.0).abs() < 1e-9);
+        assert!((keys[0].gain - 0.1).abs() < 1e-8);
+        assert!((keys[1].at - 1.0).abs() < 1e-9);
+        assert!((keys[1].gain - 0.1).abs() < 1e-8);
+    }
+
+    #[test]
+    fn gain_at_evaluates_ducking_ramps_through_track() {
+        let keys = ducking_keys(10.0, &[(2.0, 4.0)], 1.0, -20.0, 0.5, 0.5).unwrap();
+        let dir = std::env::temp_dir().join(format!("concat-duck-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let wav_path = dir.join("silence.wav");
+        {
+            let mut file = std::fs::File::create(&wav_path).expect("creates");
+            let mut writer = WavWriter::start(&mut file).expect("starts");
+            writer.write(&mut file, &[0u8; 16]).expect("writes");
+            writer.finish(&mut file).expect("finishes");
+        }
+        let pcm = Arc::new(Pcm::open(&wav_path).expect("opens"));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let clip = ActiveClip {
+            start: 0.0,
+            duration: 10.0,
+            volume: 1.0,
+            volume_curve: track_of(&keys),
+            fade_in: 0.0,
+            fade_out: 0.0,
+            pcm,
+            lead: 0,
+            covered: Arc::from(Vec::new()),
+        };
+
+        assert!((gain_at(&clip, 1.0) - 1.0).abs() < 1e-5, "before attack");
+        assert!((gain_at(&clip, 1.75) - 0.55).abs() < 1e-4, "attack midpoint");
+        assert!((gain_at(&clip, 3.0) - 0.1).abs() < 1e-5, "ducked plateau");
+        assert!((gain_at(&clip, 4.25) - 0.55).abs() < 1e-4, "release midpoint");
+        assert!((gain_at(&clip, 5.0) - 1.0).abs() < 1e-5, "after release");
+    }
+
+    #[test]
+    fn invalid_ducking_settings_fail() {
+        assert!(ducking_keys(0.0, &[], 1.0, -20.0, 0.1, 0.1).is_err());
+        assert!(ducking_keys(10.0, &[], 1.0, 1.0, 0.1, 0.1).is_err());
+        assert!(ducking_keys(10.0, &[], 1.0, -70.0, 0.1, 0.1).is_err());
+        assert!(ducking_keys(10.0, &[], 1.0, -20.0, 0.0, 0.1).is_err());
+        assert!(ducking_keys(10.0, &[], 1.0, -20.0, 0.1, 0.0).is_err());
+        assert!(ducking_keys(10.0, &[(3.0, 2.0)], 1.0, -20.0, 0.1, 0.1).is_err());
+    }
 }
 
 /// One audible clip, as the window describes it.

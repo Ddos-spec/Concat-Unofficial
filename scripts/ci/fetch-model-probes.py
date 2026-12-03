@@ -7,12 +7,41 @@ import hashlib
 from pathlib import Path
 import tempfile
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:
+    try:
+        import tomli as tomllib  # type: ignore[import-not-found]
+    except ModuleNotFoundError:
+        tomllib = None  # type: ignore[assignment]
 import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 IDS = {"cutout-object", "cutout-brush-encoder", "cutout-brush-decoder", "enhance-upscale"}
+
+
+def load_models(manifest: Path) -> list[dict[str, str]]:
+    if tomllib is not None:
+        with manifest.open("rb") as fh:
+            return tomllib.load(fh)["model"]
+    rows: list[dict[str, str]] = []
+    cur: dict[str, str] | None = None
+    for raw in manifest.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line == "[[model]]":
+            if cur is not None:
+                rows.append(cur)
+            cur = {}
+        elif cur is not None and "=" in line:
+            k, v = [p.strip() for p in line.split("=", 1)]
+            if len(v) >= 2 and v[0] in ('"', "'") and v[-1] == v[0]:
+                cur[k] = v[1:-1]
+    if cur is not None:
+        rows.append(cur)
+    return rows
 
 
 def valid(path: Path, digest: str) -> bool:
@@ -30,8 +59,7 @@ def main() -> None:
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
-    with (ROOT / "models/manifest.toml").open("rb") as fh:
-        rows = [r for r in tomllib.load(fh)["model"] if r["id"] in IDS]
+    rows = [r for r in load_models(ROOT / "models/manifest.toml") if r.get("id") in IDS]
     if {r["id"] for r in rows} != IDS:
         raise RuntimeError("model manifest missing required probe entries")
     for row in rows:

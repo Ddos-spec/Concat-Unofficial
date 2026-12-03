@@ -265,11 +265,18 @@ fn settle_clip(
         ClipKind::Text | ClipKind::Layer | ClipKind::SoundLayer | ClipKind::Shape => {
             clip.media_id.clear()
         }
+        ClipKind::Compound => {
+            clip.media_id.clear();
+            clip.compound_timeline_id.as_ref()?;
+        }
         ClipKind::Video | ClipKind::Audio | ClipKind::Image => {
             if !media.iter().any(|item| item.id == clip.media_id) {
                 return None;
             }
         }
+    }
+    if clip.kind != ClipKind::Compound {
+        clip.compound_timeline_id = None;
     }
     if clip.kind != ClipKind::Text {
         clip.text = None;

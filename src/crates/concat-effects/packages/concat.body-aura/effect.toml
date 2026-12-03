@@ -1,0 +1,25 @@
+format = 2
+
+[effect]
+id = "concat.body-aura"
+name = "Body Aura"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 101
+version = 2
+intensity = "amount"
+aliases = ["body-aura"]
+description = "Luminous neon aura radiating around the subject silhouette."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

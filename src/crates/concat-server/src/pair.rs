@@ -655,4 +655,211 @@ mod tests {
         for value in ["media/CON.mp4","NUL","media/LPT1.txt","media/COM9"]{assert!(safe_path(value).is_none());}
     }
 
+    #[derive(Debug)]
+    struct PinnedFingerprintVerifier {
+        expected_fingerprint: String,
+        provider: Arc<rustls::crypto::CryptoProvider>,
+    }
+
+    impl rustls::client::danger::ServerCertVerifier for PinnedFingerprintVerifier {
+        fn verify_server_cert(
+            &self,
+            end_entity: &CertificateDer<'_>,
+            _intermediates: &[CertificateDer<'_>],
+            _server_name: &rustls::pki_types::ServerName<'_>,
+            _ocsp_response: &[u8],
+            _now: rustls::pki_types::UnixTime,
+        ) -> std::result::Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+            let actual = hex(&Sha256::digest(end_entity.as_ref()));
+            if actual == self.expected_fingerprint {
+                Ok(rustls::client::danger::ServerCertVerified::assertion())
+            } else {
+                Err(rustls::Error::InvalidCertificate(
+                    rustls::CertificateError::BadSignature,
+                ))
+            }
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            message: &[u8],
+            cert: &CertificateDer<'_>,
+            dss: &rustls::DigitallySignedStruct,
+        ) -> std::result::Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            rustls::crypto::verify_tls12_signature(
+                message,
+                cert,
+                dss,
+                &self.provider.signature_verification_algorithms,
+            )
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            message: &[u8],
+            cert: &CertificateDer<'_>,
+            dss: &rustls::DigitallySignedStruct,
+        ) -> std::result::Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            rustls::crypto::verify_tls13_signature(
+                message,
+                cert,
+                dss,
+                &self.provider.signature_verification_algorithms,
+            )
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+            self.provider
+                .signature_verification_algorithms
+                .supported_schemes()
+        }
+    }
+
+    fn connect_pinned_tls(
+        addr: SocketAddr,
+        fingerprint: &str,
+    ) -> StreamOwned<rustls::ClientConnection, TcpStream> {
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let verifier = Arc::new(PinnedFingerprintVerifier {
+            expected_fingerprint: fingerprint.to_owned(),
+            provider: Arc::clone(&provider),
+        });
+        let client_cfg = Arc::new(
+            rustls::ClientConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .expect("tls versions")
+                .dangerous()
+                .with_custom_certificate_verifier(verifier)
+                .with_no_client_auth(),
+        );
+        let server_name = rustls::pki_types::ServerName::try_from("concat.local").expect("name");
+        let conn = rustls::ClientConnection::new(client_cfg, server_name).expect("client conn");
+        let tcp = TcpStream::connect(addr).expect("connect");
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        tcp.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
+        StreamOwned::new(conn, tcp)
+    }
+
+    fn read_json_line(stream: &mut impl Read) -> Value {
+        let mut line = Vec::new();
+        let mut byte = [0_u8; 1];
+        loop {
+            let n = stream.read(&mut byte).expect("read json line");
+            assert!(n > 0, "unexpected EOF before newline");
+            if byte[0] == b'\n' {
+                break;
+            }
+            line.push(byte[0]);
+        }
+        serde_json::from_slice(&line).expect("valid json line")
+    }
+
+    #[test]
+    fn bidirectional_tls_push_and_pull_round_trip() {
+        let dir = tempfile::tempdir().expect("scratch");
+        let id_dir = dir.path().join("id");
+        let inbox = dir.path().join("inbox");
+        let identity = Identity::load_or_create(&id_dir).expect("identity");
+        let pushed_paths = Arc::new(std::sync::Mutex::new(Vec::<PathBuf>::new()));
+        let pushed_clone = Arc::clone(&pushed_paths);
+        let token_str = "pair-test-token-0123456789abcdef";
+
+        let pairing = Pairing::start(
+            &identity,
+            Config {
+                listen: "127.0.0.1:0".parse().unwrap(),
+                forward_to: "127.0.0.1:1".parse().unwrap(),
+                token: token_str.to_owned(),
+                inbox: inbox.clone(),
+                on_push: Some(Arc::new(move |path| {
+                    pushed_clone.lock().unwrap().push(path);
+                })),
+            },
+        )
+        .expect("pairing start");
+
+        // 1. Phone -> Desktop TLS push
+        let doc_bytes = br#"{"tracks":[]}"#;
+        let clip_bytes = b"raw-video-payload-123456";
+        {
+            let mut tls = connect_pinned_tls(pairing.addr(), identity.fingerprint());
+            let header = json!({
+                "method": "push",
+                "params": {
+                    "token": token_str,
+                    "project": "Mobile Cut",
+                    "files": [
+                        {"path": "concat.json", "size": doc_bytes.len()},
+                        {"path": "media/clip.bin", "size": clip_bytes.len()},
+                    ]
+                }
+            });
+            tls.write_all(format!("{header}\n").as_bytes()).unwrap();
+            tls.write_all(doc_bytes).unwrap();
+            tls.write_all(clip_bytes).unwrap();
+            tls.flush().unwrap();
+
+            let reply = read_json_line(&mut tls);
+            assert_eq!(reply["ok"], true, "push reply: {reply}");
+            assert_eq!(reply["files"], 2);
+            assert_eq!(reply["bytes"], (doc_bytes.len() + clip_bytes.len()) as u64);
+        }
+        let landed = pushed_paths.lock().unwrap();
+        assert_eq!(landed.len(), 1);
+        assert_eq!(std::fs::read(landed[0].join("concat.json")).unwrap(), doc_bytes);
+        assert_eq!(std::fs::read(landed[0].join("media/clip.bin")).unwrap(), clip_bytes);
+        drop(landed);
+
+        // 2. Desktop -> Phone TLS list_shared + pull_shared with SHA-256 verification
+        let shared_proj = inbox.join(".outbox").join("desk-bundle-1");
+        std::fs::create_dir_all(shared_proj.join("media")).unwrap();
+        std::fs::write(shared_proj.join("concat.json"), doc_bytes).unwrap();
+        std::fs::write(shared_proj.join("media/clip.bin"), clip_bytes).unwrap();
+
+        {
+            let mut tls = connect_pinned_tls(pairing.addr(), identity.fingerprint());
+            let req = json!({"method": "list_shared", "params": {"token": token_str}});
+            tls.write_all(format!("{req}\n").as_bytes()).unwrap();
+            tls.flush().unwrap();
+            let reply = read_json_line(&mut tls);
+            assert_eq!(reply["ok"], true, "list_shared reply: {reply}");
+            let projects = reply["projects"].as_array().unwrap();
+            assert!(projects.iter().any(|p| p == "desk-bundle-1"));
+        }
+
+        {
+            let mut tls = connect_pinned_tls(pairing.addr(), identity.fingerprint());
+            let req = json!({
+                "method": "pull_shared",
+                "params": {"token": token_str, "project": "desk-bundle-1"}
+            });
+            tls.write_all(format!("{req}\n").as_bytes()).unwrap();
+            tls.flush().unwrap();
+            let header = read_json_line(&mut tls);
+            assert_eq!(header["ok"], true, "pull_shared header: {header}");
+            assert_eq!(header["hash"], "sha256-after-file");
+            let files = header["files"].as_array().unwrap();
+            assert_eq!(files.len(), 2);
+
+            for file in files {
+                let path = file["path"].as_str().unwrap();
+                let size = file["size"].as_u64().unwrap() as usize;
+                let mut payload = vec![0_u8; size];
+                tls.read_exact(&mut payload).unwrap();
+                let mut digest = [0_u8; 32];
+                tls.read_exact(&mut digest).unwrap();
+                let computed: [u8; 32] = Sha256::digest(&payload).into();
+                assert_eq!(digest, computed, "SHA-256 mismatch for {path}");
+                match path {
+                    "concat.json" => assert_eq!(payload, doc_bytes),
+                    "media/clip.bin" => assert_eq!(payload, clip_bytes),
+                    other => panic!("unexpected shared file {other}"),
+                }
+            }
+            let done = read_json_line(&mut tls);
+            assert_eq!(done["ok"], true);
+            assert_eq!(done["complete"], true);
+        }
+    }
+
 }

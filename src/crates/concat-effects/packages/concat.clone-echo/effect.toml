@@ -1,0 +1,25 @@
+format = 2
+
+[effect]
+id = "concat.clone-echo"
+name = "Clone Echo"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 104
+version = 2
+intensity = "amount"
+aliases = ["clone-echo"]
+description = "Layered translucent body echoes trailing behind the subject."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

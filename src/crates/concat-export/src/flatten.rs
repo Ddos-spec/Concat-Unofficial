@@ -39,73 +39,124 @@ pub fn flatten_timeline_in(
     timeline_id: Option<&str>,
     project_dir: Option<&Path>,
 ) -> Vec<ExportClip> {
+    let mut visited = std::collections::HashSet::new();
+    flatten_timeline_depth(project, timeline_id, project_dir, 0, &mut visited)
+}
+
+fn flatten_timeline_depth(
+    project: &Project,
+    timeline_id: Option<&str>,
+    project_dir: Option<&Path>,
+    depth: usize,
+    visited: &mut std::collections::HashSet<String>,
+) -> Vec<ExportClip> {
+    if depth >= 16 {
+        return Vec::new();
+    }
     let Some(timeline) = pick_timeline(project, timeline_id) else {
         return Vec::new();
     };
+    if !visited.insert(timeline.id.clone()) {
+        return Vec::new();
+    }
     // Found once: asked of every clip, it is a walk of every clip.
     let lane = timeline.background_lane();
 
-    timeline
-        .clips
-        .iter()
-        .filter_map(|clip| {
-            // Titles and shapes rasterise separately and rejoin as stills;
-            // see concat-host's titles.
-            if matches!(clip.kind, ModelClipKind::Text | ModelClipKind::Shape) {
-                return None;
-            }
-            let index = timeline
-                .tracks
-                .iter()
-                .position(|track| track.id == clip.track_id)?;
-            let track = &timeline.tracks[index];
+    let mut out = Vec::new();
+    for clip in &timeline.clips {
+        // Titles and shapes rasterise separately and rejoin as stills;
+        // see concat-host's titles.
+        if matches!(clip.kind, ModelClipKind::Text | ModelClipKind::Shape) {
+            continue;
+        }
+        let Some(index) = timeline
+            .tracks
+            .iter()
+            .position(|track| track.id == clip.track_id)
+        else {
+            continue;
+        };
+        let track = &timeline.tracks[index];
 
-            // A layer: no file, a chain over the stack beneath its track,
-            // its opacity the strength and its fades the ramps.
-            if clip.kind == ModelClipKind::Layer {
-                return Some(ExportClip {
-                    hidden: !track.visible,
-                    muted: true,
-                    volume: 0.0,
-                    fade_in: clip.fade_in,
-                    fade_out: clip.fade_out,
-                    effects: clip.video_effects.clone(),
-                    opacity: clip.opacity,
-                    has_audio: Some(false),
-                    ..ExportClip::blank(ClipKind::Layer, clip.start, clip.duration, index)
-                });
-            }
-
-            // A sound layer: no file and no picture, a chain over the mix
-            // for its span, its opacity the strength and its fades the
-            // ramps, silent with its lane.
-            if clip.kind == ModelClipKind::SoundLayer {
-                return Some(ExportClip {
-                    hidden: true,
-                    muted: track.muted || clip.muted == Some(true),
-                    volume: 0.0,
-                    fade_in: clip.fade_in,
-                    fade_out: clip.fade_out,
-                    filter_chain: audio_filter_chain(&clip.filters),
-                    opacity: clip.opacity,
-                    has_audio: Some(false),
-                    ..ExportClip::blank(ClipKind::SoundLayer, clip.start, clip.duration, index)
-                });
-            }
-
-            let media = project.media.iter().find(|item| item.id == clip.media_id)?;
-
-            let kind = match clip.kind {
-                ModelClipKind::Video => ClipKind::Video,
-                ModelClipKind::Audio => ClipKind::Audio,
-                ModelClipKind::Image => ClipKind::Image,
-                // Handled above; unreachable spelled as a skip so a new
-                // kind fails soft.
-                ModelClipKind::Text
-                | ModelClipKind::Layer
-                | ModelClipKind::SoundLayer
-                | ModelClipKind::Shape => return None,
+        if clip.kind == ModelClipKind::Compound {
+            let Some(sub_id) = clip.compound_timeline_id.as_deref() else {
+                continue;
             };
+            let speed = clip.speed.max(0.05);
+            let win_start = clip.source_start;
+            let win_end = win_start + clip.duration * speed;
+            let nested = flatten_timeline_depth(project, Some(sub_id), project_dir, depth + 1, visited);
+            for mut child in nested {
+                let child_end = child.start + child.duration;
+                if child_end <= win_start + 1e-6 || child.start >= win_end - 1e-6 {
+                    continue;
+                }
+                let clipped_start = child.start.max(win_start);
+                let clipped_end = child_end.min(win_end);
+                child.source_start += (clipped_start - child.start) * child.speed;
+                child.start = clip.start + (clipped_start - win_start) / speed;
+                child.duration = ((clipped_end - clipped_start) / speed).max(1.0 / 60.0);
+                child.speed *= speed;
+                child.volume *= clip.volume;
+                child.opacity *= clip.opacity;
+                child.hidden |= !track.visible;
+                child.muted |= track.muted || clip.muted == Some(true);
+                out.push(child);
+            }
+            continue;
+        }
+
+        // A layer: no file, a chain over the stack beneath its track,
+        // its opacity the strength and its fades the ramps.
+        if clip.kind == ModelClipKind::Layer {
+            out.push(ExportClip {
+                hidden: !track.visible,
+                muted: true,
+                volume: 0.0,
+                fade_in: clip.fade_in,
+                fade_out: clip.fade_out,
+                effects: clip.video_effects.clone(),
+                opacity: clip.opacity,
+                has_audio: Some(false),
+                ..ExportClip::blank(ClipKind::Layer, clip.start, clip.duration, index)
+            });
+            continue;
+        }
+
+        // A sound layer: no file and no picture, a chain over the mix
+        // for its span, its opacity the strength and its fades the
+        // ramps, silent with its lane.
+        if clip.kind == ModelClipKind::SoundLayer {
+            out.push(ExportClip {
+                hidden: true,
+                muted: track.muted || clip.muted == Some(true),
+                volume: 0.0,
+                fade_in: clip.fade_in,
+                fade_out: clip.fade_out,
+                filter_chain: audio_filter_chain(&clip.filters),
+                opacity: clip.opacity,
+                has_audio: Some(false),
+                ..ExportClip::blank(ClipKind::SoundLayer, clip.start, clip.duration, index)
+            });
+            continue;
+        }
+
+        let Some(media) = project.media.iter().find(|item| item.id == clip.media_id) else {
+            continue;
+        };
+
+        let kind = match clip.kind {
+            ModelClipKind::Video => ClipKind::Video,
+            ModelClipKind::Audio => ClipKind::Audio,
+            ModelClipKind::Image => ClipKind::Image,
+            // Handled above; unreachable spelled as a skip so a new
+            // kind fails soft.
+            ModelClipKind::Text
+            | ModelClipKind::Layer
+            | ModelClipKind::SoundLayer
+            | ModelClipKind::Shape
+            | ModelClipKind::Compound => continue,
+        };
             let resolved_path = if let Some(dir) = project_dir
                 && !media.path.is_empty()
                 && !Path::new(&media.path).is_absolute()
@@ -115,7 +166,7 @@ pub fn flatten_timeline_in(
                 media.path.clone()
             };
 
-            Some(ExportClip {
+            out.push(ExportClip {
                 path: resolved_path,
                 audio_stream: clip.audio_stream,
                 color_range: media.color_range,
@@ -202,9 +253,9 @@ pub fn flatten_timeline_in(
                     _ => String::new(),
                 },
                 ..ExportClip::blank(kind, clip.start, clip.duration, index)
-            })
-        })
-        .collect()
+            });
+    }
+    out
 }
 
 /// A background as it is drawn: a blur and a colour as they are, a still
@@ -502,5 +553,39 @@ mod tests {
             base.join("media/clip.mp4")
         );
         let _ = &mut editor;
+    }
+
+    #[test]
+    fn compound_clip_flattens_recursively_and_guards_cycles() {
+        let (mut editor, _, clip_id) = project_with_clip();
+        let out = editor
+            .apply(Command::GroupIntoCompound {
+                clip_ids: vec![clip_id],
+                name: Some("Nested".to_owned()),
+            })
+            .expect("groups into compound");
+        let compound_id = out.created_id.expect("compound id");
+        let flat = flatten_timeline(editor.project(), None);
+        assert_eq!(flat.len(), 1);
+        assert_eq!(flat[0].duration, 4.0);
+
+        // Self-referential cycle must terminate cleanly without stack overflow.
+        let mut cyclic = editor.project().clone();
+        let active_id = cyclic.active().id.clone();
+        if let Some(tl) = cyclic.timelines.iter_mut().find(|t| t.is_compound) {
+            let mut c = concat_project::model::Clip::blank(
+                "cycle",
+                tl.tracks[0].id.clone(),
+                ModelClipKind::Compound,
+                "cycle",
+                0.0,
+                1.0,
+            );
+            c.compound_timeline_id = Some(active_id);
+            std::sync::Arc::make_mut(tl).clips.push(std::sync::Arc::new(c));
+        }
+        let cyclic_flat = flatten_timeline(&cyclic, None);
+        assert_eq!(cyclic_flat.len(), 1, "cycle guard skips cyclic back-edge");
+        let _ = compound_id;
     }
 }

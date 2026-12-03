@@ -1,0 +1,25 @@
+format = 2
+
+[effect]
+id = "concat.motion-trail"
+name = "Motion Trail"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 108
+version = 2
+intensity = "amount"
+aliases = ["motion-trail"]
+description = "Directional smear trail accentuating fast body movement."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

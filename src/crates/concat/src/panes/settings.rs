@@ -1115,7 +1115,7 @@ impl SettingsPane {
     pub fn data(&self, studio: &Studio) -> SettingsData {
         let (fal, router) = concat_host::ai_suite::configured_providers();
         SettingsData {
-            ai_provider_status: format!("fal.ai: {} · OpenRouter: {}", if fal { "configured" } else { "not configured" }, if router { "configured" } else { "not configured" }).into(),
+            ai_provider_status: ai_provider_status_line(fal, router).into(),
             open: self.open,
             tab: self.tab,
             // The keymap's rows as the page draws them: the chord each
@@ -1448,6 +1448,15 @@ fn split_once_port(listen: &str) -> Option<(&str, Option<u16>)> {
     Some((host, port.trim().parse().ok()))
 }
 
+/// Formats cloud credential presence for Settings without ever exposing secret values.
+pub fn ai_provider_status_line(fal_configured: bool, openrouter_configured: bool) -> String {
+    format!(
+        "fal.ai: {} · OpenRouter: {}",
+        if fal_configured { "configured" } else { "not configured" },
+        if openrouter_configured { "configured" } else { "not configured" },
+    )
+}
+
 /// The inverse of [`split_listen`]: the one string the server binds.
 pub fn join_listen(host: &str, port: u16) -> String {
     let host = host.trim();
@@ -1543,5 +1552,48 @@ mod listen_tests {
         let img = SettingsPane::render_qr_image("concat://pair?h=192.168.1.5&p=7421&t=tok&f=abcd");
         let sz = img.size();
         assert!(sz.width > 0 && sz.width == sz.height, "unexpected qr image size: {sz:?}");
+    }
+
+    #[test]
+    fn ai_provider_status_never_exposes_secret_values() {
+        assert_eq!(
+            ai_provider_status_line(false, false),
+            "fal.ai: not configured · OpenRouter: not configured"
+        );
+        assert_eq!(
+            ai_provider_status_line(true, false),
+            "fal.ai: configured · OpenRouter: not configured"
+        );
+        assert_eq!(
+            ai_provider_status_line(true, true),
+            "fal.ai: configured · OpenRouter: configured"
+        );
+    }
+
+    #[test]
+    fn byok_keys_are_never_serialized_into_concat_json() {
+        let project = concat_project::model::Project::default();
+        let doc_settings = concat_project::doc::DocumentSettings::default();
+        let json_text = serde_json::to_string(&concat_project::doc::to_document(
+            &doc_settings,
+            &project,
+        ))
+        .expect("serializes concat.json");
+        for forbidden in [
+            "FAL_KEY",
+            "OPENROUTER_API_KEY",
+            "fal_key",
+            "openrouter_api_key",
+            "byok",
+        ] {
+            assert!(
+                !json_text.contains(forbidden),
+                "concat.json must never contain credential field {forbidden}: {json_text}"
+            );
+        }
+        let prefs_json = serde_json::to_string(&prefs::Preferences::default())
+            .expect("serializes preferences");
+        assert!(!prefs_json.contains("FAL_KEY"));
+        assert!(!prefs_json.contains("OPENROUTER_API_KEY"));
     }
 }

@@ -553,4 +553,38 @@ mod tests {
         );
         assert_eq!(file_name("concat"), "concat");
     }
+
+    #[test]
+    fn a_crash_writes_to_the_log_file() {
+        const CHILD: &str = "CONCAT_CRASH_LOG_TEST_CHILD";
+        if let Some(log_path) = std::env::var_os(CHILD) {
+            let file = std::fs::File::create(log_path).unwrap();
+            write_to(&file);
+            drop(file);
+            catch();
+            // SAFETY: none; this is the crash.
+            unsafe { std::ptr::without_provenance_mut::<u8>(0x10).write_volatile(1) };
+            unreachable!("the write above should have crashed");
+        }
+        let log_path = std::env::temp_dir().join(format!(
+            "concat-crash-log-{}.log",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&log_path);
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "crash::tests::a_crash_writes_to_the_log_file"])
+            .args(["--nocapture", "--test-threads=1"])
+            .env(CHILD, &log_path)
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "the child did not crash");
+        let logged = std::fs::read_to_string(&log_path).unwrap_or_default();
+        let _ = std::fs::remove_file(&log_path);
+        let line = logged
+            .lines()
+            .find(|line| line.starts_with("FATAL ["))
+            .unwrap_or_else(|| panic!("no crash line in log: {logged}"));
+        assert!(line.contains("crash"), "{line}");
+        assert!(line.contains(" in "), "no module in: {line}");
+    }
 }

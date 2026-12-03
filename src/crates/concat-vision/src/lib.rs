@@ -52,6 +52,7 @@ pub mod compact;
 pub mod enhance;
 pub mod follow;
 pub mod mask;
+pub mod pose;
 pub mod reframe;
 pub mod scene;
 pub mod models;

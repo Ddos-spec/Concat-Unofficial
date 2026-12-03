@@ -1,0 +1,25 @@
+format = 2
+
+[effect]
+id = "concat.electric-arc"
+name = "Electric Arc"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 103
+version = 2
+intensity = "amount"
+aliases = ["electric-arc"]
+description = "Crackling cyan-violet lightning arcs dancing along motion edges."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

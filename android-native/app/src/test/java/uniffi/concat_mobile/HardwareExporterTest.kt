@@ -1,0 +1,120 @@
+package uniffi.concat_mobile
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HardwareExporterTest {
+    private fun tempMediaFile(suffix: String, sizeBytes: Int = 64): File {
+        return File.createTempFile("concat-hw-test-", suffix).apply {
+            writeBytes(ByteArray(sizeBytes) { 1 })
+            deleteOnExit()
+        }
+    }
+
+    private fun plainProject(videoFile: File): EditProject {
+        val clip = ClipView(
+            id = "c1",
+            name = "clip.mp4",
+            lane = 0u,
+            start = 0.0,
+            duration = 2.0,
+            sourcePath = videoFile.absolutePath,
+            sourceOffset = 0.0,
+            playbackRate = 1.0,
+        )
+        return EditProject(
+            clips = listOf(clip),
+            texts = emptyList(),
+            effects = emptyList(),
+            video = VideoInfo(1080u, 1920u, 30.0),
+        )
+    }
+
+    @Test
+    fun supportsHardwarePathForMasksChromaOpacityAndSpeedBounds() {
+        val videoFile = tempMediaFile(".mp4")
+        val base = plainProject(videoFile)
+        val c1 = base.clips.single()
+
+        val matteProject = base.copy(
+            clips = listOf(c1.copy(mask = "Lingkaran", chroma = "Hijau", opacity = 0.75, playbackRate = 2.0)),
+            effects = listOf("Halo Blur", "Retro DV"),
+        )
+        assertTrue(HardwareExporter.supports(matteProject))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(mask = "Kiri", chroma = "Biru", playbackRate = 0.25)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(playbackRate = 4.0)))))
+    }
+
+    @Test
+    fun rejectsUnsupportedTemporalSpatialAndMissingSourceCases() {
+        val videoFile = tempMediaFile(".mp4")
+        val base = plainProject(videoFile)
+        val c1 = base.clips.single()
+
+        assertFalse(HardwareExporter.supports(base.copy(clips = emptyList())))
+        assertFalse(HardwareExporter.supports(base.copy(transitions = listOf(TransitionCut("t1", 1.0, 0.5)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(lane = 1u)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(start = 0.1)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(reversed = true)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(frozen = true)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = listOf(0.0 to 1.0, 2.0 to 2.0))))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(mask = "Kotak")))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animation = ClipAnimationPreset.FADE_IN.key)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(motionOpacity = listOf(0.0 to 1.0, 1.0 to 0.5))))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeIn = 0.2)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeOut = 0.2)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(playbackRate = 0.2)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(playbackRate = 4.5)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(sourcePath = File(videoFile.parentFile, "missing.mp4").absolutePath)))))
+        assertFalse(
+            HardwareExporter.supports(
+                base.copy(
+                    audios = listOf(
+                        AudioItem("a1", File(videoFile.parentFile, "missing.wav").absolutePath, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun sharedColorEffectsCombineClipMatteAndDistinctEffects() {
+        val clip = ClipView(
+            id = "c1",
+            name = "clip.mp4",
+            lane = 0u,
+            start = 0.0,
+            duration = 2.0,
+            brightness = 0.2f,
+            contrast = 0.1f,
+            saturation = 10f,
+            adjust = "Hangat",
+            filterName = "Sinematik",
+            mask = "Lingkaran",
+            chroma = "Hijau",
+            opacity = 0.5,
+        )
+        val clipOnly = HardwareExporter.clipColorEffects(clip)
+        // brightness(1) + contrast(1) + saturation(1) + Hangat(1) + Sinematik(3) = 7
+        assertEquals(7, clipOnly.size)
+
+        val shared = HardwareExporter.sharedColorEffects(clip, listOf("Halo Blur", "Halo Blur", "Retro DV"))
+        // clipOnly(7) + matte(3) + distinct global effects(2) = 12
+        assertEquals(12, shared.size)
+    }
+
+    @Test
+    fun hasAudioTrackHandlesMissingTinyAndAudioFiles() {
+        val missing = File("does-not-exist-${System.nanoTime()}.wav")
+        assertFalse(HardwareExporter.hasAudioTrack(missing.absolutePath))
+
+        val tiny = tempMediaFile(".wav", sizeBytes = 10)
+        assertFalse(HardwareExporter.hasAudioTrack(tiny.absolutePath))
+
+        val validWav = tempMediaFile(".wav", sizeBytes = 64)
+        assertTrue(HardwareExporter.hasAudioTrack(validWav.absolutePath))
+    }
+}

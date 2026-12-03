@@ -84,6 +84,43 @@ fn merge_ranges(mut ranges: Vec<CutRange>) -> Vec<CutRange> {
     merged
 }
 
+/// Invert `cuts` within `[0, duration]` to produce the kept intervals for
+/// ripple deletion. Overlapping or adjacent cuts are merged first.
+pub fn kept_intervals(cuts: &[CutRange], duration: f64) -> Result<Vec<CutRange>, &'static str> {
+    if !duration.is_finite() || duration < 0.0 {
+        return Err("invalid source duration");
+    }
+    for cut in cuts {
+        if !cut.start.is_finite()
+            || !cut.end.is_finite()
+            || cut.start < 0.0
+            || cut.end <= cut.start
+            || cut.end > duration
+        {
+            return Err("invalid cut interval");
+        }
+    }
+    let merged = merge_ranges(cuts.to_vec());
+    let mut kept = Vec::new();
+    let mut cursor = 0.0;
+    for cut in merged {
+        if cut.start > cursor {
+            kept.push(CutRange {
+                start: cursor,
+                end: cut.start,
+            });
+        }
+        cursor = cursor.max(cut.end);
+    }
+    if duration > cursor {
+        kept.push(CutRange {
+            start: cursor,
+            end: duration,
+        });
+    }
+    Ok(kept)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,5 +140,71 @@ mod tests {
             .map(|(text,start,end)| Word { text: text.into(), start,end });
         assert_eq!(filler_ranges(&words, &["um","anu"], true, 2.0).unwrap(),
             vec![CutRange {start:0.3,end:0.5},CutRange {start:0.9,end:1.1}]);
+    }
+
+    #[test]
+    fn silence_ranges_edges_and_validation() {
+        let rate = 16_000;
+        assert!(silence_ranges(&[], rate, -40.0, 0.5, 0.1).unwrap().is_empty());
+        // Trailing silence with padding.
+        let mut pcm = vec![0.5; rate as usize];
+        pcm.extend(vec![0.0; rate as usize]);
+        assert_eq!(
+            silence_ranges(&pcm, rate, -40.0, 0.5, 0.1).unwrap(),
+            vec![CutRange { start: 1.1, end: 1.9 }]
+        );
+        // Silence shorter than 2 * padding is not emitted.
+        let short = vec![0.0; rate as usize / 2];
+        assert!(silence_ranges(&short, rate, -40.0, 0.1, 0.3).unwrap().is_empty());
+        // Invalid settings and infinite samples fail.
+        assert!(silence_ranges(&[0.0], 0, -40.0, 0.5, 0.1).is_err());
+        assert!(silence_ranges(&[0.0], rate, 5.0, 0.5, 0.1).is_err());
+        assert!(silence_ranges(&[0.0], rate, -40.0, 0.0, 0.1).is_err());
+        assert!(silence_ranges(&[0.0], rate, -40.0, 0.5, -0.1).is_err());
+        assert!(silence_ranges(&[f32::INFINITY], rate, -40.0, 0.5, 0.1).is_err());
+    }
+
+    #[test]
+    fn filler_ranges_respects_flags_gaps_and_validation() {
+        let words = [
+            ("yes", 0.0, 0.2),
+            ("yes", 0.3, 0.5), // repeat within 0.35s
+            ("yes", 1.0, 1.2), // gap > 0.35s, not a repeat
+        ]
+        .map(|(text, start, end)| Word { text: text.into(), start, end });
+        assert!(filler_ranges(&words, &[], false, 2.0).unwrap().is_empty());
+        assert_eq!(
+            filler_ranges(&words, &[], true, 2.0).unwrap(),
+            vec![CutRange { start: 0.3, end: 0.5 }]
+        );
+        assert!(filler_ranges(&words, &[], true, -1.0).is_err());
+        assert!(filler_ranges(&words, &[], true, 1.0).is_err());
+        let non_mono = [("a", 0.5, 0.7), ("b", 0.4, 0.6)]
+            .map(|(text, start, end)| Word { text: text.into(), start, end });
+        assert!(filler_ranges(&non_mono, &[], false, 2.0).is_err());
+    }
+
+    #[test]
+    fn kept_intervals_computes_ripple_segments() {
+        assert_eq!(
+            kept_intervals(&[], 5.0).unwrap(),
+            vec![CutRange { start: 0.0, end: 5.0 }]
+        );
+        assert_eq!(kept_intervals(&[], 0.0).unwrap(), Vec::<CutRange>::new());
+        let cuts = [
+            CutRange { start: 1.0, end: 2.0 },
+            CutRange { start: 1.5, end: 2.5 },
+            CutRange { start: 4.0, end: 5.0 },
+        ];
+        assert_eq!(
+            kept_intervals(&cuts, 5.0).unwrap(),
+            vec![
+                CutRange { start: 0.0, end: 1.0 },
+                CutRange { start: 2.5, end: 4.0 },
+            ]
+        );
+        assert!(kept_intervals(&[CutRange { start: 2.0, end: 2.0 }], 5.0).is_err());
+        assert!(kept_intervals(&[CutRange { start: 1.0, end: 6.0 }], 5.0).is_err());
+        assert!(kept_intervals(&[], f64::NAN).is_err());
     }
 }

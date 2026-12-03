@@ -806,6 +806,179 @@ pub(super) fn apply(
             })
         }
 
+        Command::GroupIntoCompound { clip_ids, name } => {
+            let active_id = project.active().id.clone();
+            let selected_set: HashSet<&str> = clip_ids.iter().map(String::as_str).collect();
+            let active_snapshot = project.active().clone();
+            let mut selected: Vec<&Clip> = active_snapshot
+                .clips
+                .iter()
+                .map(Arc::as_ref)
+                .filter(|c| selected_set.contains(c.id.as_str()))
+                .collect();
+            if selected.is_empty() {
+                return Err(CommandError::CannotGroup {
+                    reason: "Select at least one clip to create a compound clip.".to_owned(),
+                });
+            }
+            for c in &selected {
+                if c.kind == ClipKind::Compound
+                    && let Some(sub_id) = c.compound_timeline_id.as_deref()
+                    && project.would_create_compound_cycle(&active_id, sub_id)
+                {
+                    return Err(CommandError::CompoundCycle);
+                }
+            }
+            selected.sort_by(|a, b| {
+                a.start
+                    .partial_cmp(&b.start)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
+            let min_start = selected
+                .iter()
+                .map(|c| c.start)
+                .fold(f64::INFINITY, f64::min);
+            let max_end = selected
+                .iter()
+                .map(|c| c.start + c.duration)
+                .fold(0.0_f64, f64::max);
+            let duration = (max_end - min_start).max(ranges::MIN_CLIP_DURATION);
+            let host_track_id = selected[0].track_id.clone();
+            let used_tracks: HashSet<&str> =
+                selected.iter().map(|c| c.track_id.as_str()).collect();
+            let sub_tracks: Vec<Track> = active_snapshot
+                .tracks
+                .iter()
+                .filter(|t| used_tracks.contains(t.id.as_str()))
+                .cloned()
+                .collect();
+            let sub_clips: Vec<Arc<Clip>> = selected
+                .iter()
+                .map(|c| {
+                    let mut inner = (*c).clone();
+                    inner.start = (inner.start - min_start).max(0.0);
+                    Arc::new(inner)
+                })
+                .collect();
+            let sub_id = mint.next("tl");
+            let compound_name = name
+                .filter(|n| !n.trim().is_empty())
+                .unwrap_or_else(|| format!("Compound {}", sub_id));
+            let sub_timeline = Timeline {
+                id: sub_id.clone(),
+                name: compound_name.clone(),
+                video: active_snapshot.video.clone(),
+                background: Background::None,
+                tracks: if sub_tracks.is_empty() {
+                    active_snapshot.tracks.clone()
+                } else {
+                    sub_tracks
+                },
+                clips: sub_clips,
+                linkage: active_snapshot.linkage,
+                is_compound: true,
+                extra: Map::new(),
+            };
+            project.timelines.push(Arc::new(sub_timeline));
+
+            let compound_id = mint.next("c");
+            let mut compound = Clip::blank(
+                compound_id.clone(),
+                host_track_id,
+                ClipKind::Compound,
+                compound_name,
+                min_start,
+                duration,
+            );
+            compound.compound_timeline_id = Some(sub_id);
+
+            let timeline = project.active_mut();
+            timeline
+                .clips
+                .retain(|c| !selected_set.contains(c.id.as_str()));
+            timeline.clips.push(Arc::new(compound));
+            Ok(Outcome {
+                created_id: Some(compound_id),
+                applied: true,
+            })
+        }
+
+        Command::UngroupCompound { clip_id } => {
+            let active_snapshot = project.active().clone();
+            let Some(compound) = active_snapshot
+                .clips
+                .iter()
+                .find(|c| c.id == clip_id && c.kind == ClipKind::Compound)
+                .map(Arc::as_ref)
+            else {
+                return Ok(Outcome::noop());
+            };
+            let Some(sub_id) = compound.compound_timeline_id.as_deref() else {
+                return Ok(Outcome::noop());
+            };
+            let Some(sub_tl) = project.timelines.iter().find(|t| t.id == sub_id).cloned() else {
+                return Ok(Outcome::noop());
+            };
+            let speed = compound.speed.max(ranges::MIN_SPEED);
+            let win_start = compound.source_start;
+            let win_end = win_start + compound.duration * speed;
+
+            let mut existing_tracks: HashSet<String> = active_snapshot
+                .tracks
+                .iter()
+                .map(|t| t.id.clone())
+                .collect();
+            let mut added_tracks = Vec::new();
+            let mut restored_clips = Vec::new();
+            for child in &sub_tl.clips {
+                let child_end = child.start + child.duration;
+                if child_end <= win_start + 1e-6 || child.start >= win_end - 1e-6 {
+                    continue;
+                }
+                if !existing_tracks.contains(&child.track_id) {
+                    if let Some(sub_track) = sub_tl.tracks.iter().find(|t| t.id == child.track_id) {
+                        added_tracks.push(sub_track.clone());
+                        existing_tracks.insert(sub_track.id.clone());
+                    }
+                }
+                let clipped_start = child.start.max(win_start);
+                let clipped_end = child_end.min(win_end);
+                let mut inner = (**child).clone();
+                inner.id = mint.next("c");
+                inner.source_start += (clipped_start - child.start) * inner.speed;
+                inner.start = compound.start + (clipped_start - win_start) / speed;
+                inner.duration = ((clipped_end - clipped_start) / speed)
+                    .max(ranges::MIN_CLIP_DURATION);
+                if !existing_tracks.contains(&inner.track_id) {
+                    inner.track_id = compound.track_id.clone();
+                }
+                restored_clips.push(Arc::new(inner));
+            }
+
+            {
+                let timeline = project.active_mut();
+                timeline.tracks.extend(added_tracks);
+                timeline.clips.retain(|c| c.id != clip_id);
+                timeline.clips.extend(restored_clips);
+            }
+
+            let still_referenced = project.timelines.iter().any(|tl| {
+                tl.clips.iter().any(|c| {
+                    c.kind == ClipKind::Compound
+                        && c.compound_timeline_id.as_deref() == Some(sub_id)
+                })
+            });
+            if !still_referenced {
+                project
+                    .timelines
+                    .retain(|tl| !(tl.id == sub_id && tl.is_compound));
+            }
+            Ok(Outcome {
+                created_id: None,
+                applied: true,
+            })
+        }
+
         _ => unreachable!("commands::apply routes only this module's commands here"),
     }
 }
@@ -1264,4 +1437,66 @@ pub fn consolidation_clips(
         return Err(refuse("Include both sides of a transition in the merge."));
     }
     Ok(clips)
+}
+
+#[cfg(test)]
+mod compound_tests {
+    use super::*;
+
+    #[test]
+    fn group_and_ungroup_compound_roundtrip_and_cycle_check() {
+        let mut project = Project::new();
+        let media = MediaItem {
+            id: "m1".to_owned(),
+            path: "/tmp/a.mp4".to_owned(),
+            name: "a.mp4".to_owned(),
+            kind: MediaKind::Video,
+            duration: Some(10.0),
+            ..MediaItem::default()
+        };
+        project.media.push(media);
+        let mut mint = IdMint::new();
+        let c1 = super::super::apply(
+            &mut project,
+            &mut mint,
+            Command::AddClip {
+                media_id: "m1".to_owned(),
+                track_id: "T1".to_owned(),
+                start: 2.0,
+                ripple: false,
+            },
+        )
+        .expect("add c1")
+        .created_id
+        .expect("id");
+
+        let comp = super::super::apply(
+            &mut project,
+            &mut mint,
+            Command::GroupIntoCompound {
+                clip_ids: vec![c1],
+                name: Some("Intro".to_owned()),
+            },
+        )
+        .expect("group");
+        let comp_id = comp.created_id.expect("comp id");
+        assert_eq!(project.active().clips.len(), 1);
+        assert_eq!(project.active().clips[0].kind, ClipKind::Compound);
+        let sub_id = project.active().clips[0]
+            .compound_timeline_id
+            .clone()
+            .expect("sub id");
+        assert!(project.would_create_compound_cycle(&sub_id, "TL1"));
+        assert!(project.would_create_compound_cycle("TL1", "TL1"));
+
+        super::super::apply(
+            &mut project,
+            &mut mint,
+            Command::UngroupCompound { clip_id: comp_id },
+        )
+        .expect("ungroup");
+        assert_eq!(project.active().clips.len(), 1);
+        assert_eq!(project.active().clips[0].kind, ClipKind::Video);
+        assert!((project.active().clips[0].start - 2.0).abs() < 1e-6);
+    }
 }

@@ -22,6 +22,7 @@ pub mod chatterbox;
 pub mod beat_sync;
 /// Silence and transcript filler analysis.
 pub mod silence;
+pub mod stems;
 pub mod transcribe;
 pub mod tts;
 

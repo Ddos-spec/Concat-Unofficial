@@ -214,6 +214,23 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           ls -la out
 
+      - name: Beat markers on the timeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH"
+          python3 -m pip install --quiet pillow
+          python3 scripts/ci/beat-visual-proof.py create "$PWD/src/target/quick/concat-cli" "$PWD/out/beat-fixture"
+          xvfb-run -a -s "-screen 0 1600x900x24" bash -c '
+            "$1" --project "$2" > "$3/beat-editor.log" 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            sleep 30
+            kill -0 "$pid"
+            import -window root "$3/beat-timeline.png"
+          ' _ "$PWD/src/target/quick/concat" "$PWD/out/beat-fixture/beat-proof" "$PWD/out"
+          python3 scripts/ci/beat-visual-proof.py check out/beat-timeline.png | tee out/beat-visual-proof.txt
+
       - name: HSL on a real frame, through the compositor
         shell: bash
         run: |
@@ -343,6 +360,9 @@ jobs:
             out/whisper.log
             out/voice.log
             out/person.log
+            out/beat-timeline.png
+            out/beat-visual-proof.txt
+            out/beat-editor.log
             out/karaoke-whisper.log
             out/whisper-karaoke-proof/
             out/additional-model-probes.log

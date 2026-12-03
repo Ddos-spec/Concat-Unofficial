@@ -514,10 +514,27 @@ impl Transcriber {
         &self,
         dirs: &AppDirs,
         request: &TranscribeRequest,
+        progress: impl FnMut(JobStage) + Send + 'static,
+    ) -> Result<Vec<Segment>, String> {
+        self.transcribe_cancellable(dirs, request, Arc::new(AtomicBool::new(false)), || Ok(()), progress)
+    }
+
+    /// The caller sets `requested_cancel` before calling `cancel()`. A job
+    /// cancelled before its worker starts is rejected after acquiring the
+    /// gate, while a later cancellation reaches the acquired gate normally.
+    pub fn transcribe_cancellable(
+        &self,
+        dirs: &AppDirs,
+        request: &TranscribeRequest,
+        requested_cancel: Arc<AtomicBool>,
+        prepare: impl FnOnce() -> Result<(), String>,
         mut progress: impl FnMut(JobStage) + Send + 'static,
     ) -> Result<Vec<Segment>, String> {
         let job = self.gate.begin("transcription")?;
         let cancel = job.cancel_handle();
+        if requested_cancel.load(Ordering::SeqCst) { return Err("transcription cancelled".to_owned()); }
+        prepare()?;
+        if requested_cancel.load(Ordering::SeqCst) || cancel.load(Ordering::Relaxed) { return Err("transcription cancelled".to_owned()); }
 
         let model_path = model_file(dirs, &request.model_id)?;
         if !model_path.is_file() {
@@ -733,6 +750,36 @@ fn words_of(tokens: &[(String, f64, f64)]) -> Vec<Word> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cancellation_request() -> TranscribeRequest {
+        TranscribeRequest { path: "not-opened".into(), audio_stream: None, source_start: 0.0, window: 1.0, model_id: "not-loaded".into() }
+    }
+
+    #[test]
+    fn cancellation_before_worker_skips_preflight_and_releases_gate() {
+        let transcriber = Transcriber::new();
+        let dirs = AppDirs::under(std::path::Path::new("unused"));
+        let cancelled = Arc::new(AtomicBool::new(true));
+        let result = transcriber.transcribe_cancellable(&dirs, &cancellation_request(), cancelled, || panic!("preflight must not run"), |_| {});
+        assert_eq!(result.unwrap_err(), "transcription cancelled");
+        assert!(!transcriber.is_busy());
+    }
+
+    #[test]
+    fn cancellation_during_preflight_stops_before_opening_model() {
+        let transcriber = Transcriber::new();
+        let dirs = AppDirs::under(std::path::Path::new("unused"));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let token = Arc::clone(&cancelled);
+        let result = transcriber.transcribe_cancellable(&dirs, &cancellation_request(), cancelled, || {
+            assert!(transcriber.is_busy());
+            token.store(true, Ordering::SeqCst);
+            transcriber.cancel();
+            Ok(())
+        }, |_| {});
+        assert_eq!(result.unwrap_err(), "transcription cancelled");
+        assert!(!transcriber.is_busy());
+    }
 
     /// Prints the captions a downloaded model makes of a file, for timing
     /// them by hand against the speech: `CONCAT_CAPTION_FILE=talk.wav

@@ -18,6 +18,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use concat_project::Command;
 use concat_project::model::{ClipKind, SpokenWord, TextStyle};
@@ -120,6 +121,8 @@ pub struct CaptionsPane {
     /// 0 small, 1 medium, 2 large.
     pub size: usize,
     pub running: bool,
+    /// A per-run token guards preflight and suppresses stale UI callbacks.
+    active_cancel: Option<Arc<AtomicBool>>,
     /// How far the running transcription looks.
     pub pace: Pace,
     /// Why the last run failed, when it did.
@@ -131,6 +134,10 @@ pub struct CaptionsPane {
 }
 
 impl CaptionsPane {
+    fn accepts_callback(&self, token: &Arc<AtomicBool>) -> bool {
+        !token.load(Ordering::SeqCst) && self.active_cancel.as_ref().is_some_and(|active| Arc::ptr_eq(active, token))
+    }
+
     /// Applies one message. The studio is the rest of the window; while
     /// this runs the studio's copy of the pane is a blank it must not read.
     pub fn update(&mut self, msg: CaptionsMsg, studio: &mut Studio) {
@@ -174,6 +181,7 @@ impl CaptionsPane {
                 self.placement = (index.max(0) as usize).min(2);
             }
             CaptionsMsg::SizeChanged(index) => self.size = (index.max(0) as usize).min(2),
+            CaptionsMsg::Begin if self.running => {}
             CaptionsMsg::Begin => {
                 if self.from_voice {
                     self.run_sound(studio);
@@ -182,12 +190,14 @@ impl CaptionsPane {
                 }
             }
             CaptionsMsg::Cancel => {
+                if let Some(cancel) = self.active_cancel.take() { cancel.store(true, Ordering::SeqCst); }
                 studio.host.transcriber.cancel();
                 self.running = false;
                 self.open = false;
             }
             CaptionsMsg::Progress(stage) => self.pace.report(stage),
             CaptionsMsg::Finished(result) => {
+                self.active_cancel = None;
                 self.running = false;
                 let subject = self.subject.take();
                 if let (Ok(_), Some(subject)) = (&result, &subject) {
@@ -543,15 +553,40 @@ impl CaptionsPane {
         self.running = true;
         self.message.clear();
         let epoch = crate::host::project_epoch();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.active_cancel = Some(Arc::clone(&cancel));
+        let worker_cancel = Arc::clone(&cancel);
+        let progress_cancel = Arc::clone(&cancel);
+        let finished_cancel = Arc::clone(&cancel);
         spawn_in_project(
             move || {
-                transcriber.transcribe(&dirs, &request, move |stage| {
+                let prepare_dirs = dirs.data.clone();
+                let model_id = request.model_id.clone();
+                transcriber.transcribe_cancellable(&dirs, &request, worker_cancel, move || {
+                    // The transcriber owns its cancellation gate before probing hardware.
+                    let collected = std::panic::catch_unwind(|| pollster::block_on(
+                        concat_ai_router::HardwareProfile::collect_with_gpu(&prepare_dirs)
+                    )).unwrap_or_else(|_| concat_ai_router::HardwareProfile::collect(&prepare_dirs));
+                    match collected {
+                        Ok(profile) => {
+                            let models = concat_ai_router::RuntimeModels { local: vec![(concat_ai_router::AiTaskKind::Transcribe, model_id)], ..Default::default() };
+                            let route = models.resolve(concat_ai_router::AiTaskKind::Transcribe, concat_ai_router::RoutingMode::Auto, &profile, concat_ai_router::CloudKeys::default())
+                                .map_err(|error| format!("Cannot select transcription model: {error:?}"))?;
+                            if route.provider != concat_ai_router::Provider::LocalWhisper { return Err("The selected transcription provider is not available".to_owned()); }
+                        }
+                        Err(error) => log::warn!("AI hardware telemetry unavailable: {error}"),
+                    }
+                    Ok(())
+                }, move |stage| {
+                    let token = Arc::clone(&progress_cancel);
                     on_ui_in_project(epoch, move |studio, _, _| {
-                        studio.handle(Msg::Captions(CaptionsMsg::Progress(stage)));
+                        if studio.captions.accepts_callback(&token) { studio.handle(Msg::Captions(CaptionsMsg::Progress(stage))); }
                     });
                 })
             },
-            |studio, _, _, result| studio.handle(Msg::Captions(CaptionsMsg::Finished(result))),
+            move |studio, _, _, result| {
+                if studio.captions.accepts_callback(&finished_cancel) { studio.handle(Msg::Captions(CaptionsMsg::Finished(result))); }
+            },
         );
     }
 
@@ -887,6 +922,23 @@ fn wrap_caption(sentence: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{script_captions, source_label};
+
+    #[test]
+    fn callbacks_from_cancelled_or_finished_runs_are_ignored() {
+        use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+        let old = Arc::new(AtomicBool::new(false));
+        let new = Arc::new(AtomicBool::new(false));
+        let mut pane = super::CaptionsPane::default();
+        pane.active_cancel = Some(Arc::clone(&old));
+        assert!(pane.accepts_callback(&old));
+        old.store(true, Ordering::SeqCst);
+        assert!(!pane.accepts_callback(&old));
+        pane.active_cancel = Some(Arc::clone(&new));
+        assert!(!pane.accepts_callback(&old));
+        assert!(pane.accepts_callback(&new));
+        pane.active_cancel = None;
+        assert!(!pane.accepts_callback(&new));
+    }
 
     #[test]
     fn imported_srt_preserves_short_cues_and_multiline_text() {

@@ -542,6 +542,18 @@ jobs:
             & "$env:FFMPEG_DIR\bin\ffprobe.exe" -v error -show_entries stream=codec_name,width,height -of default=noprint_wrappers=1 out-win-test\win-export.mp4
           }
 
+      - name: Chatterbox provider isolation (Windows)
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          $env:CONCAT_MODEL_PROBE_CACHE = "$env:RUNNER_TEMP\concat-model-probes"
+          $env:PATH = "$PWD\out-win;$env:SHERPA_DLL_DIR;$env:PATH"
+          Push-Location src
+          try {
+            cargo test --profile quick -p concat-speech --features chatterbox --lib -- --ignored chatterbox_voice_roundtrip_real --nocapture --test-threads=1
+            if ($LASTEXITCODE -ne 0) { throw "Chatterbox provider probe failed" }
+          } finally { Pop-Location }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

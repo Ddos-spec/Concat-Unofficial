@@ -278,8 +278,8 @@ jobs:
           ffmpeg="$PWD/ffmpeg-dev/bin/ffmpeg"
           : > out/karaoke-inputs.txt
           for word in world green table music light; do
-            espeak-ng -v en-us -s 130 -w "out/karaoke-$word.wav" "$word"
-            "$ffmpeg" -v error -y -i "out/karaoke-$word.wav" -af apad=pad_dur=0.35 -ar 16000 -ac 1 "out/karaoke-pad-$word.wav"
+            espeak-ng -v en-us -s 160 -w "out/karaoke-$word.wav" "$word"
+            "$ffmpeg" -v error -y -i "out/karaoke-$word.wav" -af apad=pad_dur=0.20 -ar 16000 -ac 1 "out/karaoke-pad-$word.wav"
             printf "file '%s/out/karaoke-pad-%s.wav'\n" "$PWD" "$word" >> out/karaoke-inputs.txt
           done
           "$ffmpeg" -v error -y -f concat -safe 0 -i out/karaoke-inputs.txt -c copy out/karaoke-speech.wav

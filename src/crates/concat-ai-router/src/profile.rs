@@ -8,6 +8,8 @@ pub struct HardwareProfile {
     pub free_ram_mb: u64,
     pub vram_mb: Option<u64>,
     pub gpu_vendor: Option<String>,
+    /// None means no adapter probe was performed or available.
+    pub gpu_available: Option<bool>,
     pub npu_available: Option<bool>,
     pub thermal_headroom: Option<f32>,
     pub thermal_state: ThermalState,
@@ -32,7 +34,12 @@ impl HardwareProfile {
             ComputeTier::LocalHeavy
         } else { ComputeTier::LocalLight }
     }
-    pub fn has_accelerator(&self) -> bool { self.npu_available == Some(true) || self.gpu_vendor.as_ref().is_some_and(|v| !v.trim().is_empty()) }
+    pub fn accelerator_available(&self) -> Option<bool> {
+        if self.npu_available == Some(true) || self.gpu_available == Some(true) || self.gpu_vendor.as_ref().is_some_and(|v| !v.trim().is_empty()) { Some(true) }
+        else if self.npu_available == Some(false) && self.gpu_available == Some(false) { Some(false) }
+        else { None }
+    }
+    pub fn has_accelerator(&self) -> bool { self.accelerator_available() == Some(true) }
 }
 
 impl HardwareProfile {
@@ -43,14 +50,14 @@ impl HardwareProfile {
         sys.refresh_memory();
         let dir = data_dir.canonicalize()?;
         let disks = sysinfo::Disks::new_with_refreshed_list();
-        let disk_free_mb = disks.list().iter().filter(|disk| dir.starts_with(disk.mount_point()))
+        let disk_free_mb = disks.list().iter().filter(|disk| path_on_mount(&dir, disk.mount_point()))
             .max_by_key(|disk| disk.mount_point().as_os_str().len())
             .map(|disk| disk.available_space() / (1024 * 1024));
         Ok(Self {
             os: std::env::consts::OS.into(), arch: std::env::consts::ARCH.into(),
             total_ram_mb: sys.total_memory() / (1024 * 1024),
             free_ram_mb: sys.available_memory() / (1024 * 1024),
-            vram_mb: None, gpu_vendor: None, npu_available: None,
+            vram_mb: None, gpu_vendor: None, gpu_available: None, npu_available: None,
             thermal_headroom: None, thermal_state: platform_thermal_state(),
             battery_pct: platform_battery_pct(), metered_network: platform_metered_network(), disk_free_mb,
             low_memory: false, local_oom: false,
@@ -75,6 +82,7 @@ impl HardwareProfile {
         let selected = adapters.iter().map(|a| a.get_info())
             .filter(|i| matches!(i.device_type, wgpu::DeviceType::DiscreteGpu | wgpu::DeviceType::IntegratedGpu))
             .max_by_key(|i| i.device_type == wgpu::DeviceType::DiscreteGpu);
+        self.gpu_available = if selected.is_some() { Some(true) } else if adapters.is_empty() { None } else { Some(false) };
         if let Some(info) = selected {
             self.vram_mb = platform_vram_mb(&info.device_pci_bus_id);
             self.gpu_vendor = Some(format!("{:04x}:{}", info.vendor, info.name));
@@ -152,6 +160,19 @@ impl HardwareProfile {
 mod tests {
     use super::*;
     #[test]
+    #[cfg(windows)]
+    fn windows_existing_directory_has_disk_space() {
+        let dir = std::env::temp_dir();
+        let profile = HardwareProfile::collect(&dir).expect("collect temp directory");
+        assert!(profile.disk_free_mb.is_some(), "no mount matched {}", dir.display());
+    }
+    #[test]
+    #[cfg(windows)]
+    fn windows_mount_comparison_handles_verbatim_and_case() {
+        assert!(path_on_mount(std::path::Path::new(r"\\?\C:\Users\Lenovo"), std::path::Path::new(r"c:\")));
+        assert!(!path_on_mount(std::path::Path::new(r"C:\foobar"), std::path::Path::new(r"C:\foo")));
+    }
+    #[test]
     fn thermal_trip_requires_an_actual_hot_or_critical_crossing() {
         assert_eq!(thermal_state_from_trip(99_000, 100_000, "critical"), ThermalState::Unknown);
         assert_eq!(thermal_state_from_trip(100_000, 100_000, "critical"), ThermalState::Critical);
@@ -173,7 +194,7 @@ mod tests {
     }
     #[test]
     fn apply_telemetry_preserves_unknowns_and_rejects_invalid_values() {
-        let mut profile = HardwareProfile { os: "android".into(), arch: "arm64".into(), total_ram_mb: 4096, free_ram_mb: 2048, vram_mb: None, gpu_vendor: None, npu_available: None, thermal_headroom: None, thermal_state: ThermalState::Unknown, battery_pct: None, metered_network: None, disk_free_mb: None, low_memory: false, local_oom: false };
+        let mut profile = HardwareProfile { os: "android".into(), arch: "arm64".into(), total_ram_mb: 4096, free_ram_mb: 2048, vram_mb: None, gpu_vendor: None, gpu_available: None, npu_available: None, thermal_headroom: None, thermal_state: ThermalState::Unknown, battery_pct: None, metered_network: None, disk_free_mb: None, low_memory: false, local_oom: false };
         profile.apply_platform_telemetry(&PlatformTelemetry { battery_pct: Some(150), thermal_headroom: Some(f32::NAN), ..Default::default() });
         assert_eq!(profile.battery_pct, None);
         assert_eq!(profile.thermal_headroom, None);
@@ -258,3 +279,16 @@ fn platform_thermal_state() -> ThermalState {
     #[cfg(not(target_os = "linux"))]
     { ThermalState::Unknown }
 }
+
+#[cfg(windows)]
+fn path_on_mount(path: &std::path::Path, mount: &std::path::Path) -> bool {
+    fn normalized(path: &std::path::Path) -> String {
+        let s = path.to_string_lossy().replace('/', "\\").to_lowercase();
+        s.strip_prefix("\\\\?\\").unwrap_or(&s).trim_end_matches('\\').to_owned()
+    }
+    let path = normalized(path);
+    let mount = normalized(mount);
+    path == mount || path.strip_prefix(&mount).is_some_and(|suffix| suffix.starts_with('\\'))
+}
+#[cfg(not(windows))]
+fn path_on_mount(path: &std::path::Path, mount: &std::path::Path) -> bool { path.starts_with(mount) }

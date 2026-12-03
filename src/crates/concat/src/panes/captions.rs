@@ -545,26 +545,6 @@ impl CaptionsPane {
         let epoch = crate::host::project_epoch();
         spawn_in_project(
             move || {
-                // Whisper stays local. A missing telemetry source must not
-                // disable an otherwise functional offline transcription.
-                match concat_ai_router::HardwareProfile::collect(&dirs.data) {
-                    Ok(profile) => {
-                        let models = concat_ai_router::RuntimeModels {
-                            local: vec![(concat_ai_router::AiTaskKind::Transcribe, request.model_id.clone())],
-                            ..Default::default()
-                        };
-                        let decision = models.resolve(
-                            concat_ai_router::AiTaskKind::Transcribe,
-                            concat_ai_router::RoutingMode::Auto,
-                            &profile,
-                            concat_ai_router::CloudKeys::default(),
-                        ).map_err(|error| format!("Cannot select transcription model: {error:?}"))?;
-                        if decision.provider != concat_ai_router::Provider::LocalWhisper {
-                            return Err("The selected transcription provider is not available".to_owned());
-                        }
-                    }
-                    Err(error) => log::warn!("AI hardware telemetry unavailable: {error}"),
-                }
                 transcriber.transcribe(&dirs, &request, move |stage| {
                     on_ui_in_project(epoch, move |studio, _, _| {
                         studio.handle(Msg::Captions(CaptionsMsg::Progress(stage)));

@@ -2741,6 +2741,13 @@ impl Studio {
             }
             targets.push(clip.start as f32);
             targets.push((clip.start + clip.duration) as f32);
+            if clip.speed_curve.is_none() && clip.extra.get("reverse").and_then(|v| v.as_bool()) != Some(true) {
+                let speed = clip.speed.max(0.0625);
+                for beat in clip.beat_markers() {
+                    let at = (beat.source_seconds - clip.source_start) / speed;
+                    if at >= 0.0 && at <= clip.duration { targets.push((clip.start + at) as f32); }
+                }
+            }
         }
         let mut best = 0.0;
         let mut best_distance = threshold;
@@ -8324,6 +8331,60 @@ impl Studio {
         );
     }
 
+    /// Analyse the selected media's actual audio in a background worker.
+    pub fn detect_clip_beats(&mut self, id: &str) {
+        let Some(clip) = self.clip(id).cloned() else { return; };
+        if self.locked(&clip.track_id) || !self.clip_has_sound(&clip) { return; }
+        if clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) {
+            self.notify("Beat detection requires a forward clip with constant speed", true);
+            return;
+        }
+        let Some(path) = self.project().media_by_id(&clip.media_id).map(|media| media.path.clone()) else { return; };
+        let from = clip.source_start;
+        let to = from + clip.duration * clip.speed.max(0.0625);
+        let stream = clip.audio_stream;
+        let id = id.to_owned();
+        self.notify("Detecting beats…", false);
+        spawn_in_project(move || concat_host::analyse::beats_between(&path, from, to, stream),
+            move |studio, _, _, result| {
+                let sets = match result { Ok(sets) => sets, Err(error) => { studio.notify(&error, true); return; } };
+                let Some(current) = studio.clip(&id) else { return; };
+                if current.media_id != clip.media_id || current.source_start != clip.source_start || current.duration != clip.duration || current.speed != clip.speed || current.audio_stream != clip.audio_stream || current.speed_curve != clip.speed_curve || studio.locked(&current.track_id) {
+                    studio.notify("Clip changed while detecting beats; try again", true);
+                    return;
+                }
+                let mut beats: Vec<model::BeatMarker> = sets.primary.into_iter().map(|beat| model::BeatMarker { source_seconds: beat.time_sec, strength: beat.strength, primary: true }).collect();
+                for beat in sets.secondary {
+                    if !beats.iter().any(|existing| (existing.source_seconds - beat.time_sec).abs() < 0.02) {
+                        beats.push(model::BeatMarker { source_seconds: beat.time_sec, strength: beat.strength, primary: false });
+                    }
+                }
+                beats.sort_by(|a, b| a.source_seconds.total_cmp(&b.source_seconds));
+                let count = beats.len();
+                studio.flush_commit();
+                studio.apply(Command::UpdateClip { clip_id: id, patch: ClipPatch { beat_markers: Some(beats), ..Default::default() } });
+                studio.notify(&format!("Detected {count} beats"), false);
+            });
+    }
+
+    /// Split this clip at its detected primary beats, in one undoable edit.
+    pub fn cut_clip_on_beats(&mut self, id: &str) {
+        let Some(clip) = self.clip(id).cloned() else { return; };
+        if self.locked(&clip.track_id) || clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) { return; }
+        let fps = f64::from(self.frame_rate().max(1.0));
+        let edge = f64::from(MIN_DURATION);
+        let speed = clip.speed.max(0.0625);
+        let mut times: Vec<f64> = clip.beat_markers().into_iter().filter(|beat| beat.primary)
+            .map(|beat| ((clip.start + (beat.source_seconds - clip.source_start) / speed) * fps).round() / fps)
+            .filter(|time| *time > clip.start + edge && *time < clip.start + clip.duration - edge).collect();
+        times.sort_by(f64::total_cmp);
+        times.dedup();
+        if times.is_empty() { self.notify("No primary beats inside this clip", false); return; }
+        self.flush_commit();
+        self.apply(Command::Batch { commands: times.iter().rev().map(|time| Command::SplitClips { clip_ids: vec![id.to_owned()], time: *time }).collect() });
+        self.notify(&format!("Cut at {} beats", times.len()), false);
+    }
+
     /// Turns the title `id` into a karaoke caption: it is cut into one
     /// piece per word, timed by when each was said where the caption carries
     /// that (a transcribed one) and by the words' length across its span
@@ -8342,9 +8403,8 @@ impl Studio {
         let fps = f64::from(self.frame_rate().max(1.0));
         let edge = f64::from(MIN_DURATION);
         // Where each word is cut: from the times a transcriber heard when the
-        // caption carries them, and from the words' length when it does not or
-        // when what was heard cannot be cut cleanly (words on one frame, or
-        // outside the clip).
+        // caption carries them, and from word lengths only when timestamps
+        // are absent. Invalid timestamps are rejected.
         let cuts_for = |words: &[concat_text::karaoke::TimedWord]| -> Option<Vec<f64>> {
             let mut cuts: Vec<f64> = words
                 .iter()
@@ -8375,6 +8435,10 @@ impl Studio {
         };
         let (words, cuts) = match from_voice {
             Some(found) => found,
+            None if !heard.is_empty() => {
+                self.notify(&t("studio.karaokeShort"), false);
+                return;
+            }
             None => {
                 let words = concat_text::karaoke::spread(&content, 0.0, clip.duration);
                 match cuts_for(&words) {
@@ -10192,6 +10256,13 @@ impl Studio {
                         wave_from: wave.1,
                         wave_span: wave.2,
                         has_audio: self.clip_has_sound(clip),
+                        beat_markers: ModelRc::new(VecModel::from(
+                            clip.beat_markers().into_iter().filter_map(|beat| {
+                                if clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) || clip.duration <= 0.0 { return None; }
+                                let at = (beat.source_seconds - clip.source_start) / clip.speed.max(0.0625);
+                                if !(0.0..=clip.duration).contains(&at) { return None; }
+                                Some(BeatMarkerData { position: (at / clip.duration) as f32, primary: beat.primary })
+                            }).collect::<Vec<_>>())),
                         strip: self.strip_of(clip),
                     }
                 })
@@ -12555,6 +12626,11 @@ impl Studio {
             ),
             rule(),
         ];
+        if self.clip_has_sound(clip) {
+            rows.push(action("detect-beats", "Detect beats".to_owned(), Glyph::Music, "", !locked));
+            rows.push(action("cut-beats", "Auto-cut on beats".to_owned(), Glyph::Razor, "", !locked && !clip.beat_markers().is_empty()));
+            rows.push(rule());
+        }
         // The picture sized to the frame, whole or covering it: beside the
         // inspector's two buttons, where a vertical cut is assembled clip
         // by clip.
@@ -13369,6 +13445,8 @@ impl Studio {
             }
             "freeze" => self.freeze_at_playhead(),
             "scenes" => self.split_by_scenes(id),
+            "detect-beats" => self.detect_clip_beats(id),
+            "cut-beats" => self.cut_clip_on_beats(id),
             "karaoke" => self.karaoke_clip(id),
             "colour-match" => self.match_colour(id),
             "track" => self.follow_clip(id),

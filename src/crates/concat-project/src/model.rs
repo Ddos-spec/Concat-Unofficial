@@ -1928,6 +1928,17 @@ pub mod ranges {
     }
 }
 
+/// A beat detected in the source media; source-relative timing survives clip moves and trims.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BeatMarker {
+    pub source_seconds: f64,
+    pub strength: f32,
+    /// Primary (Beat 1) onset; false identifies an additional Beat 2 onset.
+    pub primary: bool,
+}
+
 /// One placed piece of a timeline: a stretch of media (or a title) with its
 /// timing, mix, transform, and effects. Everything an edit decision touches
 /// lives here, which is why most commands are clip commands.
@@ -2120,6 +2131,12 @@ impl Default for Clip {
 }
 
 impl Clip {
+    /// Valid beat markers carried by this clip's backwards-compatible metadata.
+    pub fn beat_markers(&self) -> Vec<BeatMarker> {
+        self.extra.get("beatMarkers").and_then(|value| serde_json::from_value::<Vec<BeatMarker>>(value.clone()).ok())
+            .unwrap_or_default().into_iter().filter(|beat| beat.source_seconds.is_finite() && beat.source_seconds >= 0.0 && beat.strength.is_finite()).collect()
+    }
+
     /// A clip with nothing set but what names and places it: unity gain,
     /// scale and speed, no fades, no effects, no keys. Every constructor
     /// starts here and sets the few fields its kind needs, so a field added

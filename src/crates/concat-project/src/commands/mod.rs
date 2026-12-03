@@ -13,7 +13,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::model::{
-    AppliedFilter, AudioTrack, Background, Clip, ClipKind, ClipMask, ColorRange, ColorSpace, Crop,
+    AppliedFilter, AudioTrack, Background, BeatMarker, Clip, ClipKind, ClipMask, ColorRange, ColorSpace, Crop,
     CustomFont, Cutout, CutoutMode, Enhanced, Framing, KeyEase, KeyProperty, MediaItem, MediaKind,
     MediaOrigin, Project, RunStyle, ShapeStyle, SpeedPoint, Stabilize, Stroke, TextStyle, Timeline,
     Track, Transition, VideoSettings,
@@ -88,6 +88,9 @@ pub struct ClipMove {
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipPatch {
+    /// Replace detected source-relative beat markers; an empty list clears them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beat_markers: Option<Vec<BeatMarker>>,
     /// New display name, taken verbatim. A later `text` patch overwrites it
     /// with the title's first line.
     pub name: Option<String>,

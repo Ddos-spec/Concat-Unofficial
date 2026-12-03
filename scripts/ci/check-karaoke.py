@@ -9,7 +9,9 @@ split by letters would cut at about 0.9, 1.8, 3.2, 4.1 and 5.0 seconds, the
 spoken times cut at 0.4, 1.0, 3.0, 3.4 and 5.0. The saved project must have
 the six pieces start where the words were said.
 """
+import argparse
 import json
+import re
 import os
 import sys
 
@@ -32,20 +34,37 @@ def documents(root):
 
 
 def main() -> int:
-    root = sys.argv[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project")
+    parser.add_argument("--whisper-log", help="expected word boundaries from real Whisper output")
+    args = parser.parse_args()
+    root = args.project
+    expected = EXPECTED
+    clip_end = 5.99
+    if args.whisper_log:
+        with open(args.whisper_log, encoding="utf-8") as stream:
+            words = [match for line in stream if (match := re.match(r"^word\s+([0-9.]+)-([0-9.]+)\s+(\S.*)$", line))]
+        if not words:
+            print("FAIL: Whisper log has no word timestamps")
+            return 1
+        expected = [float(match.group(1)) for match in words]
+        clip_end = float(words[-1].group(2)) + TOLERANCE
+        if any(b < a for a, b in zip(expected, expected[1:])):
+            print("FAIL: Whisper word timestamps are not monotonic")
+            return 1
     for doc in documents(root):
         clips = [
             c for tl in doc["timelines"] for c in tl.get("clips", [])
-            if c.get("kind") == "text" and c.get("start", 0) < 5.99
+            if c.get("kind") == "text" and c.get("start", 0) < clip_end
         ]
         clips.sort(key=lambda c: c["start"])
         starts = [round(c["start"], 3) for c in clips]
         print("karaoke pieces start at:", starts)
-        print("expected (spoken times):", EXPECTED)
-        if len(clips) != len(EXPECTED):
-            print(f"FAIL: {len(clips)} pieces, wanted {len(EXPECTED)}")
+        print("expected (spoken times):", expected)
+        if len(clips) != len(expected):
+            print(f"FAIL: {len(clips)} pieces, wanted {len(expected)}")
             return 1
-        bad = [(s, e) for s, e in zip(starts, EXPECTED) if abs(s - e) > TOLERANCE]
+        bad = [(s, e) for s, e in zip(starts, expected) if abs(s - e) > TOLERANCE]
         if bad:
             print("FAIL: pieces not cut at the spoken times:", bad)
             return 1

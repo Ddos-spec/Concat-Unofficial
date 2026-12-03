@@ -43,6 +43,22 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn beat_markers_persist_and_undo_without_losing_other_metadata() {
+        use crate::commands::{ClipPatch, Command};
+        use crate::model::BeatMarker;
+        let (mut editor, _, clip_id) = fixture();
+        let markers: Vec<BeatMarker> = (1..=5).map(|i| BeatMarker { source_seconds: i as f64 * 0.5, strength: 1.0, primary: true }).collect();
+        editor.apply(Command::UpdateClip { clip_id: clip_id.clone(), patch: ClipPatch { beat_markers: Some(markers.clone()), ..Default::default() } }).unwrap();
+        let document = editor.to_document(&settings());
+        let clip = &document["timelines"][0]["clips"][0];
+        assert_eq!(clip["beatMarkers"].as_array().unwrap().len(), 5);
+        let loaded = crate::Editor::from_document(&document).unwrap();
+        assert_eq!(loaded.project().active().clips[0].beat_markers(), markers);
+        assert!(editor.undo());
+        assert!(editor.project().active().clips[0].beat_markers().is_empty());
+    }
+
+    #[test]
     fn typography_preserves_source_and_round_trips() {
         use crate::model::{TextCase, TextStyle};
         let original = "«È UNA PROVA!» POI, UN’ALTRA. già qui? sì!";

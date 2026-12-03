@@ -435,6 +435,18 @@ component Clip inherits Rectangle {
 
     }
 
+    // Beat markers ride with the source audio as the clip moves or is trimmed.
+    for beat in root.item.beat-markers : Path {
+        x: beat.position * root.width - 4px;
+        y: root.height - 10px;
+        width: beat.primary ? 8px : 6px;
+        height: self.width;
+        viewbox-width: 8;
+        viewbox-height: 8;
+        fill: beat.primary ? #ffd42a : #c09c28;
+        commands: "M 4 0 L 8 4 L 4 8 L 0 4 Z";
+    }
+
     // ── header ───────────────────────────────────────────────────────────
     Rectangle {
         x: 0;

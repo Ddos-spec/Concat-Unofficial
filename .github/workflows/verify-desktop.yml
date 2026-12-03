@@ -252,6 +252,25 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
 
+      - name: Whisper word timings through Karaoke UI
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH"
+          ffmpeg="$PWD/ffmpeg-dev/bin/ffmpeg"
+          : > out/karaoke-inputs.txt
+          for word in one two three four five; do
+            espeak-ng -v en-us -s 130 -w "out/karaoke-$word.wav" "$word"
+            "$ffmpeg" -v error -y -i "out/karaoke-$word.wav" -af apad=pad_dur=0.35 -ar 16000 -ac 1 "out/karaoke-pad-$word.wav"
+            printf "file '%s/out/karaoke-pad-%s.wav'\n" "$PWD" "$word" >> out/karaoke-inputs.txt
+          done
+          "$ffmpeg" -v error -y -f concat -safe 0 -i out/karaoke-inputs.txt -c copy out/karaoke-speech.wav
+          (cd src && CONCAT_TRANSCRIBE_AUDIO="$PWD/../out/karaoke-speech.wav" CONCAT_EXPECT_WORDS="one,two,three,four,five" \
+            cargo test --profile quick -p concat-speech --lib -- --ignored downloads_the_model_and_hears_the_words --nocapture > ../out/karaoke-whisper.log 2>&1)
+          python3 scripts/ci/make-whisper-karaoke-project.py "$PWD/src/target/quick/concat-cli" "$PWD/out" "$PWD/out/shots.mp4" "$PWD/out/moving.mp4" "$PWD/out/karaoke-whisper.log"
+          bash scripts/ci/drive-whisper-karaoke.sh "$PWD/src/target/quick/concat" "$PWD/out/whisper-karaoke" "$PWD/out/whisper-karaoke-proof" "$PWD/out/karaoke-whisper.log"
+
       - name: Kokoro speaks, whisper listens (both models, both local)
         shell: bash
         working-directory: src
@@ -324,6 +343,8 @@ jobs:
             out/whisper.log
             out/voice.log
             out/person.log
+            out/karaoke-whisper.log
+            out/whisper-karaoke-proof/
             out/additional-model-probes.log
             out/person-mask.png
             out/astronaut.png

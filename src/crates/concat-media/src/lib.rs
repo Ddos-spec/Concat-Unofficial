@@ -39,3 +39,6 @@ pub use prefetch::{Cursor, Direction, Moment, Prefetcher, Priority};
 pub use probe::{AudioStream, MediaInfo, VideoStream, probe};
 pub use samples::{AudioDecoder, AudioOptions, SampleFormat};
 pub use treat::{fit, treat, treat_to};
+
+/// Audio onset analysis shared by the host and speech APIs.
+pub mod beat_sync;

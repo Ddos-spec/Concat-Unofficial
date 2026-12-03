@@ -21,6 +21,15 @@ pub(super) fn apply(
                 return Ok(Outcome::default());
             };
             let mut applied = false;
+            if let Some(markers) = patch.beat_markers {
+                if markers.iter().any(|b| !b.source_seconds.is_finite() || b.source_seconds < 0.0 || !b.strength.is_finite()) {
+                    return Err(CommandError::NotANumber);
+                }
+                let value = serde_json::to_value(&markers).map_err(|_| CommandError::NotANumber)?;
+                let old = clip.extra.get("beatMarkers").cloned();
+                if markers.is_empty() { clip.extra.remove("beatMarkers"); } else { clip.extra.insert("beatMarkers".to_owned(), value); }
+                applied |= old != clip.extra.get("beatMarkers").cloned();
+            }
             if let Some(name) = patch.name {
                 applied |= assign(&mut clip.name, name);
             }

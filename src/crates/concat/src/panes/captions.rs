@@ -209,37 +209,10 @@ impl CaptionsPane {
                         let Some(subject) = subject else {
                             return;
                         };
-                        let look = subject.look;
                         let base = studio.prefs.title_style.clone();
                         let commands: Vec<Command> = segments
                             .into_iter()
-                            .filter_map(|segment| {
-                                let text = segment.text.trim().to_owned();
-                                (!text.is_empty()).then(|| {
-                                    // The words' times run from the
-                                    // caption's own start, on the timeline's
-                                    // clock and not the sound's.
-                                    let spoken = segment
-                                        .words
-                                        .iter()
-                                        .map(|word| SpokenWord {
-                                            start: ((word.start - segment.start) / subject.speed)
-                                                .max(0.0),
-                                            end: ((word.end - segment.start) / subject.speed)
-                                                .max(0.0),
-                                            text: word.text.clone(),
-                                        })
-                                        .collect();
-                                    caption_clip(
-                                        text,
-                                        subject.start + segment.start / subject.speed,
-                                        ((segment.end - segment.start) / subject.speed).max(0.2),
-                                        look,
-                                        base.as_ref(),
-                                        spoken,
-                                    )
-                                })
-                            })
+                            .filter_map(|segment| segment_caption(segment, &subject, base.as_ref()))
                             .collect();
                         let count = commands.len();
                         self.open = false;
@@ -786,6 +759,26 @@ fn source_label(name: &str, start: f64) -> String {
     }
 }
 
+/// Convert a Whisper segment to the same undoable title command used by the
+/// captions pane. Word offsets are relative to the caption on timeline time.
+fn segment_caption(segment: Segment, subject: &Subject, base: Option<&TextStyle>) -> Option<Command> {
+    let text = segment.text.trim().to_owned();
+    if text.is_empty() { return None; }
+    let spoken = segment.words.iter().map(|word| SpokenWord {
+        start: ((word.start - segment.start) / subject.speed).max(0.0),
+        end: ((word.end - segment.start) / subject.speed).max(0.0),
+        text: word.text.clone(),
+    }).collect();
+    Some(caption_clip(
+        text,
+        subject.start + segment.start / subject.speed,
+        ((segment.end - segment.start) / subject.speed).max(0.2),
+        subject.look,
+        base,
+        spoken,
+    ))
+}
+
 /// One caption as a title clip: its words, when and for how long, and
 /// its look.
 fn caption_clip(
@@ -922,6 +915,34 @@ fn wrap_caption(sentence: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{script_captions, source_label};
+
+    #[test]
+    fn whisper_segment_words_survive_caption_project_serialization() {
+        use concat_project::{Editor, Project};
+        use concat_speech::transcribe::{Segment, Word};
+        use super::{segment_caption, Subject};
+
+        let subject = Subject { start: 10.0, speed: 2.0, look: (0.35, 0.05), model: "tiny.en".into(), windows: 1.0 };
+        let segment = Segment { start: 2.0, end: 4.0, text: "hello world".into(), words: vec![
+            Word { start: 2.2, end: 2.8, text: "hello".into() },
+            Word { start: 3.2, end: 3.8, text: "world".into() },
+        ] };
+        let mut editor = Editor::new();
+        let id = editor.apply(segment_caption(segment, &subject, None).unwrap()).unwrap().created_id.unwrap();
+        let saved = serde_json::to_vec(editor.project()).unwrap();
+        let restored: Project = serde_json::from_slice(&saved).unwrap();
+        let clip = restored.active().clip(&id).unwrap();
+        assert!((clip.start - 11.0).abs() < 1e-6);
+        assert!((clip.duration - 1.0).abs() < 1e-6);
+        let spoken = &clip.text.as_ref().unwrap().spoken;
+        assert_eq!(spoken.len(), 2);
+        assert_eq!(spoken[0].text, "hello");
+        assert!((spoken[0].start - 0.1).abs() < 1e-6);
+        assert!((spoken[0].end - 0.4).abs() < 1e-6);
+        assert_eq!(spoken[1].text, "world");
+        assert!((spoken[1].start - 0.6).abs() < 1e-6);
+        assert!((spoken[1].end - 0.9).abs() < 1e-6);
+    }
 
     #[test]
     fn callbacks_from_cancelled_or_finished_runs_are_ignored() {

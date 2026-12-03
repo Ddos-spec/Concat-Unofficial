@@ -8590,6 +8590,68 @@ impl Studio {
         );
     }
 
+    /// Track a person in the selected video and key its crop into a new canvas.
+    pub fn auto_reframe_selected(&mut self, aspect: i32, smoothing: i32) {
+        let Some(id) = self.selection.first().cloned() else { return; };
+        if self.selection.len() != 1 { self.notify("Select one video clip", true); return; }
+        let Some(clip) = self.clip(&id).cloned() else { return; };
+        if self.locked(&clip.track_id) || clip.kind != model::ClipKind::Video { return; }
+        if clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
+            || clip.rotation.abs() > 1e-6 || clip.flip_h || clip.flip_v || clip.crop.is_some()
+            || (clip.stretch_x - 1.0).abs() > 1e-6 || (clip.stretch_y - 1.0).abs() > 1e-6
+            || clip.keys.iter().any(|key| key.property == model::KeyProperty::Rotation)
+        {
+            self.notify("Auto reframe requires a forward, uncropped video with no rotation or stretch", true);
+            return;
+        }
+        let Some(media) = self.project().media_by_id(&clip.media_id) else { return; };
+        let Some((width, height)) = media.width.zip(media.height).filter(|(w,h)| *w > 0 && *h > 0) else {
+            self.notify("Video dimensions are unavailable", true); return;
+        };
+        let path = media.path.clone();
+        let Some(session) = self.session.as_ref() else { return; };
+        let project_path = std::path::PathBuf::from(session.path());
+        let old_video = session.video();
+        let timeline_id = self.project().active_timeline_id.clone();
+        let target = match aspect { 0 => (1080u32, 1920u32), 1 => (1080, 1080), 2 => (1080, 1350), 3 => (1080, 1440), _ => { self.notify("Invalid reframe aspect", true); return; } };
+        let response = match smoothing { 0 => 0.12, 1 => 0.35, 2 => 0.7, _ => { self.notify("Invalid smoothing mode", true); return; } };
+        let from = clip.source_start;
+        let speed = clip.speed.max(0.0625);
+        let request = AnalyseRequest { project: project_path, media_path: path, media_size: (width,height), still: false, subject: model::Subject::Person, ranges: vec![(from, from + clip.duration * speed)] };
+        let cutouts = Arc::clone(&self.host.cutouts);
+        self.notify("Analysing subject for auto reframe…", false);
+        spawn_in_project(move || concat_host::analyse::reframe_person(&cutouts, &request, target.0 as f32 / target.1 as f32, response),
+            move |studio, _, _, result| {
+                let trajectory = match result { Ok(value) if value.len() >= 2 => value, Ok(_) => { studio.notify("Not enough frames to reframe", true); return; }, Err(error) => { studio.notify(&error, true); return; } };
+                let Some(current) = studio.clip(&id) else { return; };
+                if studio.project().active_timeline_id != timeline_id || studio.locked(&current.track_id)
+                    || current.media_id != clip.media_id || current.start != clip.start || current.duration != clip.duration
+                    || current.source_start != clip.source_start || current.speed != clip.speed || current.speed_curve != clip.speed_curve
+                    || current.rotation != clip.rotation || current.crop != clip.crop || current.stretch_x != clip.stretch_x || current.stretch_y != clip.stretch_y
+                    || studio.session.as_ref().is_none_or(|s| s.video() != old_video) {
+                    studio.notify("The clip or canvas changed during analysis; try again", true); return;
+                }
+                let mut commands = vec![Command::SetTimelineVideo { timeline_id, video: model::VideoSettings { width: target.0, height: target.1, ..old_video } }];
+                for property in [model::KeyProperty::OffsetX, model::KeyProperty::OffsetY, model::KeyProperty::Scale] {
+                    commands.push(Command::ClearClipKeys { clip_id: id.clone(), property });
+                }
+                for (time, window) in trajectory {
+                    let at = ((time - from) / (clip.duration * speed)).clamp(0.0, 1.0);
+                    let (x, y, scale) = match concat_host::analyse::reframe_transform(window, (width,height), target) {
+                        Ok(transform) => transform,
+                        Err(error) => { studio.notify(&error, true); return; }
+                    };
+                    for (property, value) in [(model::KeyProperty::OffsetX, x), (model::KeyProperty::OffsetY, y), (model::KeyProperty::Scale, scale)] {
+                        commands.push(Command::SetClipKey { clip_id: id.clone(), property, at, value, ease: model::KeyEase::default() });
+                    }
+                }
+                studio.flush_commit();
+                studio.apply(Command::Batch { commands });
+                studio.request_preview();
+                studio.notify("Auto reframe applied", false);
+            });
+    }
+
     /// Makes clip `id` ride a point on the picture beneath it: the point is
     /// where the clip sits at its start, followed through the video under it
     /// on this machine, and the clip's position is keyed to the path.

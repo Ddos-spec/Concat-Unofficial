@@ -72,6 +72,63 @@ export struct CurveGroupData {
     curves: [CurveData],
 }
 
+/// Eight colour bands, in the same order and with the same prefixes as the
+/// HSL effect manifest. A two-row selector keeps the controls usable in a
+/// narrow inspector; the caller renders the selected band's three knobs.
+export component HslBandSelector inherits VerticalLayout {
+    in-out property <int> selected: 0;
+    in property <bool> enabled: true;
+    out property <string> band: root.bands[Math.max(0, Math.min(7, root.selected))].key;
+    private property <[{ key: string, label: string, tint: color }]> bands: [
+        { key: "red", label: "Red", tint: #e55e59 },
+        { key: "orange", label: "Orange", tint: #e89352 },
+        { key: "yellow", label: "Yellow", tint: #d7c34c },
+        { key: "green", label: "Green", tint: #5dbb6c },
+        { key: "cyan", label: "Cyan", tint: #51bfc5 },
+        { key: "blue", label: "Blue", tint: #688deb },
+        { key: "purple", label: "Purple", tint: #a475e2 },
+        { key: "magenta", label: "Magenta", tint: #dc6ca9 },
+    ];
+    spacing: 3px;
+    for row in 2: HorizontalLayout {
+        spacing: 3px;
+        for column in 4: item := Rectangle {
+            property <int> index: row * 4 + column;
+            property <bool> active: root.selected == self.index;
+            height: 26px;
+            horizontal-stretch: 1;
+            border-radius: Theme.r-xs;
+            border-width: 1px;
+            border-color: self.active ? root.bands[self.index].tint : Theme.line;
+            background: self.active ? Theme.field-active : hit.has-hover ? Theme.field-hover : Theme.field;
+            accessible-role: button;
+            accessible-label: root.bands[self.index].label;
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 3px;
+                alignment: center;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: root.bands[item.index].tint;
+                }
+                Text {
+                    text: root.bands[item.index].label;
+                    font-size: Theme.fs-sm;
+                    color: item.active ? Theme.fg : Theme.fg-muted;
+                    vertical-alignment: center;
+                }
+            }
+            hit := TouchArea {
+                enabled: root.enabled;
+                clicked => { root.selected = item.index; }
+            }
+        }
+    }
+}
+
 /// The colour a curve is drawn in: the first - luma - in the foreground's,
 /// then red, green and blue.
 global CurveTint {

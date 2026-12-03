@@ -1251,6 +1251,8 @@ export component VideoPanel inherits VerticalLayout {
         root.commit();
     }
 
+    property <int> reframe-aspect: 0;
+    property <int> reframe-smoothing: 1;
     property <float> scale;
     property <float> offset-x;
     property <float> offset-y;
@@ -1416,6 +1418,28 @@ export component VideoPanel inherits VerticalLayout {
                 unit: "%";
                 unit-scale: 100;
                 changed(v) => { root.set(ClipField.stretch-y, v); root.commit(); }
+            }
+
+            if root.canvas && root.selected.kind == ClipKind.video: Row {
+                label: "Auto reframe";
+                Select {
+                    options: ["9:16", "1:1", "4:5", "3:4"];
+                    current: root.reframe-aspect;
+                    changed(index) => { root.reframe-aspect = index; }
+                }
+            }
+            if root.canvas && root.selected.kind == ClipKind.video: Row {
+                label: "Smoothing";
+                Select {
+                    options: ["Smooth", "Balanced", "Responsive"];
+                    current: root.reframe-smoothing;
+                    changed(index) => { root.reframe-smoothing = index; }
+                }
+            }
+            if root.canvas && root.selected.kind == ClipKind.video: Button {
+                label: "Auto reframe";
+                block: true;
+                clicked => { Backdrop.auto-reframe(root.reframe-aspect, root.reframe-smoothing); }
             }
 
             // The picture sized to the frame in one press: the whole of it

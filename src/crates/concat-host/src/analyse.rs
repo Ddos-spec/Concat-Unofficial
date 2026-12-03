@@ -109,6 +109,75 @@ pub fn beats_between(path: &str, from: f64, to: f64, stream: Option<u32>) -> Res
     Ok(BeatSets { primary: detect(BeatPreset::MainBeats), secondary: detect(BeatPreset::FastRhythm) })
 }
 
+/// Build a reframing trajectory from the same real person masks used by cutout.
+/// This blocks while inference runs and belongs on a background worker.
+pub fn reframe_person(
+    cutouts: &crate::Cutouts,
+    request: &crate::AnalyseRequest,
+    target_aspect: f32,
+    responsiveness: f32,
+) -> Result<Vec<(f64, concat_vision::reframe::ReframeWindow)>, String> {
+    use concat_project::model::Subject;
+    use concat_vision::{MaskStore, mask_dir};
+    if request.still || request.subject != Subject::Person || request.ranges.len() != 1 {
+        return Err("Auto reframe requires one video range and a person mask".to_owned());
+    }
+    let (from, to) = request.ranges[0];
+    let (width, height) = request.media_size;
+    if !from.is_finite() || !to.is_finite() || from < 0.0 || to <= from || width == 0 || height == 0 || !target_aspect.is_finite() || target_aspect <= 0.0 || !responsiveness.is_finite() {
+        return Err("Invalid auto reframe inputs".to_owned());
+    }
+    cutouts.analyse(request, &mut |_| {})?;
+    let store = MaskStore::open(&mask_dir(&request.project, &request.media_path, Subject::Person));
+    reframe_from_store(&store, from, to, width as f32 / height as f32, target_aspect, responsiveness)
+}
+
+fn reframe_from_store(
+    store: &concat_vision::MaskStore, from: f64, to: f64,
+    source_aspect: f32, target_aspect: f32, responsiveness: f32,
+) -> Result<Vec<(f64, concat_vision::reframe::ReframeWindow)>, String> {
+    // Half-second samples are sufficient for a smooth edit path while bounding
+    // retained masks independently of the model's denser analysis grid.
+    let count = (((to - from) * 2.0).ceil() as usize).clamp(1, 400);
+    let mut masks = Vec::with_capacity(count + 1);
+    for index in 0..=count {
+        let time = from + (to - from) * index as f64 / count as f64;
+        let mask = store.mask_at(time.min((to - 0.001).max(from)))
+            .ok_or_else(|| format!("Missing subject mask at {time:.2}s"))?;
+        masks.push((time, mask));
+    }
+    if masks.iter().all(|(_, mask)| mask.is_blank()) {
+        return Err("No person was detected in the selected clip".to_owned());
+    }
+    let borrowed: Vec<_> = masks.iter().map(|(time, mask)| (*time, mask.as_ref())).collect();
+    Ok(concat_vision::reframe::compute_reframe_trajectory(&borrowed, source_aspect, target_aspect, responsiveness))
+}
+
+/// Convert a clamped source crop to the editor's scale and canvas-relative offset.
+pub fn reframe_transform(
+    window: concat_vision::reframe::ReframeWindow,
+    source: (u32, u32), target: (u32, u32),
+) -> Result<(f64, f64, f64), String> {
+    use concat_project::model::{framing_scale, Framing};
+    let (sw, sh) = (source.0 as f64, source.1 as f64);
+    let (tw, th) = (target.0 as f64, target.1 as f64);
+    if sw <= 0.0 || sh <= 0.0 || tw <= 0.0 || th <= 0.0 || !window.center_x.is_finite() || !window.center_y.is_finite() {
+        return Err("Invalid reframe geometry".to_owned());
+    }
+    let fit = (tw / sw).min(th / sh);
+    let scale = (framing_scale(Framing::Fill, (sw, sh), (tw, th), 0.0)
+        .ok_or_else(|| "Cannot fit the source to the canvas".to_owned())? + 0.000_01)
+        .min(concat_project::model::ranges::MAX_SCALE);
+    let drawn_w = sw * fit * scale / tw;
+    let drawn_h = sh * fit * scale / th;
+    if drawn_w < 1.0 || drawn_h < 1.0 { return Err("Video aspect exceeds the supported scale range".to_owned()); }
+    // Clamp in output coordinates as a final guard against rounding or inputs
+    // that could otherwise expose a thin black strip at the frame edge.
+    let x = ((0.5 - f64::from(window.center_x)) * drawn_w).clamp(-(drawn_w - 1.0).max(0.0) / 2.0, (drawn_w - 1.0).max(0.0) / 2.0);
+    let y = ((0.5 - f64::from(window.center_y)) * drawn_h).clamp(-(drawn_h - 1.0).max(0.0) / 2.0, (drawn_h - 1.0).max(0.0) / 2.0);
+    Ok((x, y, scale))
+}
+
 /// The mean and spread of `path`'s picture at `seconds`, in Lab.
 pub fn colour_numbers(path: &str, seconds: f64) -> Result<([f32; 3], [f32; 3]), String> {
     let stats = colour_of(path, seconds)?;
@@ -235,5 +304,61 @@ mod beat_tests {
         for (index, marker) in stored.iter().enumerate() {
             assert!((marker["sourceSeconds"].as_f64().unwrap() - (index + 1) as f64 * 0.5).abs() <= 0.025);
         }
+    }
+}
+
+#[cfg(test)]
+mod reframe_tests {
+    use super::*;
+    use concat_vision::{Mask, MaskStore};
+
+    #[test]
+    fn moving_subject_yields_smooth_keys_inside_a_vertical_canvas() {
+        use concat_project::{Command, DocumentSettings, Editor};
+        use concat_project::commands::NewMedia;
+        use concat_project::model::{ColorSpace, KeyEase, KeyProperty, MediaKind, VideoSettings};
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = MaskStore::open(dir.path());
+        store.set_model("fixture").unwrap();
+        for i in 0..=4 {
+            let mut mask = Mask::filled(160, 90, 0);
+            for y in 25..65 { for x in (10 + i * 25)..(30 + i * 25) { mask.bytes_mut()[y * 160 + x] = 255; } }
+            store.put(i as u64 * 500, &mask).unwrap();
+        }
+        let trajectory = reframe_from_store(&store, 0.0, 2.0, 16.0 / 9.0, 9.0 / 16.0, 0.35).unwrap();
+        assert_eq!(trajectory.len(), 5);
+        assert!(trajectory.first().unwrap().1.center_x < trajectory.last().unwrap().1.center_x);
+        let mut editor = Editor::new();
+        let media_id = editor.apply(Command::AddMedia { item: NewMedia {
+            path: "/moving-subject.mp4".to_owned(), name: "Moving subject".to_owned(), duration: Some(2.0), kind: MediaKind::Video,
+            width: Some(1920), height: Some(1080), frame_rate: Some(30.0), frame_rate_fraction: None,
+            video_codec: Some("h264".to_owned()), audio_codec: None, has_audio: false,
+            audio_tracks: Vec::new(), origin: None, color_space: ColorSpace::Sdr,
+        }}).unwrap().created_id.unwrap();
+        let track_id = editor.project().active().tracks[0].id.clone();
+        let clip_id = editor.apply(Command::AddClip { media_id, track_id, start: 0.0, ripple: false }).unwrap().created_id.unwrap();
+        let timeline_id = editor.project().active_timeline_id.clone();
+        let video = VideoSettings { width: 1080, height: 1920, ..editor.project().active().video };
+        let mut commands = vec![Command::SetTimelineVideo { timeline_id, video }];
+        for (time, window) in trajectory {
+            let (x, y, scale) = reframe_transform(window, (1920,1080), (1080,1920)).unwrap();
+            let fit = (1080.0_f64 / 1920.0).min(1920.0_f64 / 1080.0);
+            let drawn_w = 1920.0 * fit * scale / 1080.0;
+            let drawn_h = 1080.0 * fit * scale / 1920.0;
+            assert!(x.abs() <= (drawn_w - 1.0) / 2.0 + 1e-6);
+            assert!(y.abs() <= (drawn_h - 1.0) / 2.0 + 1e-6);
+            for (property, value) in [(KeyProperty::OffsetX,x), (KeyProperty::OffsetY,y), (KeyProperty::Scale,scale)] {
+                commands.push(Command::SetClipKey { clip_id: clip_id.clone(), property, at: time / 2.0, value, ease: KeyEase::default() });
+            }
+        }
+        editor.apply(Command::Batch { commands }).unwrap();
+        let settings = DocumentSettings { name: "Reframe".to_owned(), width: 1080, height: 1920, rate_num: 30, rate_den: 1, canvas: [0,0,0,255] };
+        let file = dir.path().join("concat.json");
+        std::fs::write(&file, serde_json::to_vec(&editor.to_document(&settings)).unwrap()).unwrap();
+        let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        let keys = doc["timelines"][0]["clips"][0]["keys"].as_array().unwrap();
+        assert!(keys.iter().filter(|key| key["property"] == "offsetX").count() >= 2);
+        assert!(editor.undo());
+        assert!(editor.project().active().clips[0].keys.is_empty());
     }
 }

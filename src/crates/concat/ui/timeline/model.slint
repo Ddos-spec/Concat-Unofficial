@@ -322,6 +322,8 @@ export global Backdrop {
     /// Sizes the selected picture to the frame: whole inside it, or
     /// covering it.
     callback frame(fill: bool);
+    /// Reframe the selected clip for a chosen canvas and smoothing mode.
+    callback auto-reframe(aspect: int, smoothing: int);
 }
 
 /// The same again for the properties that are text rather than numbers.

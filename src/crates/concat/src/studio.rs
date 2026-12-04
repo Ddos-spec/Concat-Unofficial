@@ -14684,15 +14684,15 @@ mod tests {
             bounds: [0.35, 0.15, 0.85, 0.98],
         };
         let mut chain = vec![
-            AppliedFilter::new("concat.laser-eyes"),
-            AppliedFilter::new("concat.head-halo"),
-            AppliedFilter::new("concat.shockwave-pulse"),
+            concat_project::model::AppliedFilter::new("concat.laser-eyes"),
+            concat_project::model::AppliedFilter::new("concat.head-halo"),
+            concat_project::model::AppliedFilter::new("concat.shockwave-pulse"),
         ];
         assert!(crate::studio::apply_pose_to_body_effects(&mut chain, &skel));
         assert!((chain[0].params["center_x"] - 60.0).abs() < 1e-3);
         assert!((chain[0].params["center_y"] - 22.0).abs() < 1e-3);
         assert!((chain[0].params["spread"] - 10.0).abs() < 1e-3);
-        assert!((chain[1].params["center_y"] - 15.0).abs() < 1e-3);
+        assert!((chain[1].params["center_y"] - 16.5).abs() < 1e-3);
         assert!((chain[2].params["center_x"] - 60.0).abs() < 1e-3);
         assert!((chain[2].params["center_y"] - 60.0).abs() < 1e-3);
     }

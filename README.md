@@ -46,6 +46,78 @@
 
 ---
 
+## 📸 Multi-Version Application Preview
+
+Real, unedited captures from Concat's desktop builds (`Windows` / `macOS` / `Linux`), automated GPU compositor probes, and Android 34 UI renders:
+
+### 🖥️ Desktop Studio (`Windows · macOS · Linux`)
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/app_showcase/desktop_editor_dark.png" alt="Concat Desktop Dark Theme" width="100%" /><br />
+      <strong>Desktop Studio — Dark Mode</strong><br />
+      <sub>Multi-track video/speech timeline, 4K preview &amp; Chatterbox voice layers</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/editor-light.png" alt="Concat Desktop Light Theme" width="100%" /><br />
+      <strong>Desktop Studio — Light Mode (macOS)</strong><br />
+      <sub>Traffic-light titlebar overlay, caption styling &amp; waveform tracks</sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <img src="assets/app_showcase/desktop_beat_timeline.png" alt="Concat Beat Sync Timeline" width="100%" /><br />
+      <strong>Beat-Sync Waveform</strong><br />
+      <sub>Live transient beat markers directly on audio clips</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="assets/app_showcase/desktop_color_adjust.png" alt="Concat Color Grading Wheels" width="100%" /><br />
+      <strong>Color Wheels &amp; Karaoke</strong><br />
+      <sub>Lift / Gamma / Gain wheels, temperature &amp; live karaoke highlight</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="assets/app_showcase/desktop_tracking_text.png" alt="Concat Motion Tracking & Typography" width="100%" /><br />
+      <strong>Tracking &amp; Typography</strong><br />
+      <sub>Affine motion keyframe diamond tracks &amp; text layout controls</sub>
+    </td>
+  </tr>
+</table>
+
+### 📱 Android Studio (`Kotlin + Compose + Media3 GL`)
+
+<table>
+  <tr>
+    <td width="25%" align="center">
+      <img src="assets/app_showcase/android_home.png" alt="Concat Android 34 Home Hub" width="210" /><br />
+      <strong>Home Hub (Android 34)</strong><br />
+      <sub>Quick launch for Video, Photo, AutoCut &amp; Desktop Sync</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="assets/app_showcase/android_tools.png" alt="Concat Android All Tools Drawer" width="210" /><br />
+      <strong>All Tools Matrix</strong><br />
+      <sub>AutoCut, Speed Curve, Retouch, LUT/SFX, Masks &amp; Photo Editor</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="assets/app_showcase/android_desktop_sync.png" alt="Concat Android Desktop QR Sync" width="210" /><br />
+      <strong>Desktop QR Pairing</strong><br />
+      <sub>Bidirectional TLS Wi-Fi QR sync, USB export &amp; ZIP bundle</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="assets/app_showcase/android_export.png" alt="Concat Android Zero-Watermark Export" width="210" /><br />
+      <strong>4K Clean Export Sheet</strong><br />
+      <sub>720p–4K / 60fps direct gallery export with zero watermarks</sub>
+    </td>
+  </tr>
+</table>
+
+> **iOS Edition Note:** Concat's iOS target ([`src/crates/concat/src/ios.rs`](src/crates/concat/src/ios.rs)) renders the same Slint `renderer-skia` + Apple Metal (`unstable-wgpu-30`) workspace as Desktop with native `objc2` Photos integration, compiled from source for `aarch64-apple-ios` on macOS with Xcode.
+
+---
+
 ## 🌐 Cross-Platform Architecture: Android · Windows · macOS · iOS · Linux
 
 | Platform | UI &amp; Rendering Stack | GPU / AI Backend | Packaging &amp; Bridge |

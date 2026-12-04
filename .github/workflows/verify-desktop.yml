@@ -256,7 +256,8 @@ jobs:
           version=$(grep -A1 'name = "sherpa-onnx-sys"' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
           stem="sherpa-onnx-v$version-linux-x64-static-lib"
           ( cd .. && scripts/ci/fetch.sh sherpa-onnx-linux-x64-static-lib sherpa.tar.bz2 && mkdir -p sherpa && tar -xjf sherpa.tar.bz2 -C sherpa )
-          export SHERPA_ONNX_LIB_DIR="$PWD/../sherpa/$stem/lib"
+          export SHERPA_ONNX_LIB_DIR="$(cd .. && pwd)/sherpa/$stem/lib"
+          echo "SHERPA_ONNX_LIB_DIR=$SHERPA_ONNX_LIB_DIR" >> "$GITHUB_ENV"
           ls "$SHERPA_ONNX_LIB_DIR" | head -3
           mkdir -p ../out
           espeak-ng -v en-us -s 130 -w ../out/speech.wav "Hello world. This is a test of the local transcriber."
@@ -298,7 +299,7 @@ jobs:
         run: |
           set +e
           version=$(grep -A1 'name = "sherpa-onnx-sys"' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
-          export SHERPA_ONNX_LIB_DIR="$PWD/../sherpa/sherpa-onnx-v$version-linux-x64-static-lib/lib"
+          export SHERPA_ONNX_LIB_DIR="${SHERPA_ONNX_LIB_DIR:-$(cd .. && pwd)/sherpa/sherpa-onnx-v$version-linux-x64-static-lib/lib}"
           export LD_LIBRARY_PATH="$PWD/../stage/lib:$LD_LIBRARY_PATH"
           mkdir -p ../out
           cargo test --profile quick -p concat-speech --lib -- --ignored a_local_voice_is_heard_by_local_whisper --nocapture > ../out/voice.log 2>&1

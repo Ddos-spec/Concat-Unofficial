@@ -14,7 +14,7 @@ on:
         default: false
         description: Run only Android verification
   push:
-    branches: [verify/capcut-parity]
+    branches: [main, verify/capcut-parity]
 
 env:
   CARGO_TERM_COLOR: always

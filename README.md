@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/concat-mark-dark.png" alt="Concat" width="100" />
+  <img src="assets/concat-mark-dark.png" alt="Concat Unofficial" width="100" />
 </p>
 
-<h1 align="center">Concat — CapCut Pro Unlocked Edition</h1>
+<h1 align="center">Concat Unofficial</h1>
 <h3 align="center">The 100% Free, Open-Source, Zero-Paywall Video Editor Across Android, Windows, macOS, iOS &amp; Linux.</h3>
 
 <div align="center">
 
 <p align="center">
-  <a href="https://github.com/Ddos-spec/Concat"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
-  <a href="https://github.com/Ddos-spec/Concat/releases/tag/v0.2.8-unlocked"><img src="https://img.shields.io/badge/Release-v0.2.8--unlocked-brightgreen?style=flat&logo=github&labelColor=212123" alt="Latest Release" /></a>
-  <a href="https://github.com/Ddos-spec/Concat/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Branch-verify%2Fcapcut--parity-2ea44f?style=flat&logo=git&labelColor=212123" alt="Branch Parity" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat--Unofficial-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/main"><img src="https://img.shields.io/badge/Branch-main-2ea44f?style=flat&logo=git&labelColor=212123" alt="Main Branch" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Parity-35%2F35%20Verified-2ea44f?style=flat&logo=git&labelColor=212123" alt="Branch Parity" /></a>
   <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Linux-00C2A8?style=flat&labelColor=212123" alt="Platforms" />
   <img src="https://img.shields.io/badge/Paywall-0%25%20Unlocked-brightgreen?style=flat&labelColor=212123" alt="Zero Paywall" />
   <img src="https://img.shields.io/badge/License-AGPL%20v3-0568FD?style=flat&logo=gnu&labelColor=212123" alt="License: AGPL-3.0-or-later" />
@@ -19,15 +19,15 @@
 ### ⚡ Direct Downloads &amp; Cross-Platform Builds
 
 <p align="center">
-  <a href="https://github.com/Ddos-spec/Concat/releases/download/v0.2.8-unlocked/Concat-0.2.8-windows-x86_64-setup.exe">
-    <img src="https://img.shields.io/badge/Windows-Installer%20(.exe)%20%E2%80%94%2082.6%20MB-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Installer" height="40" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
+    <img src="https://img.shields.io/badge/Windows-CI%20Installer%20%26%20Portable%20(.exe)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows CI Builds" height="40" />
   </a>
   &nbsp;
-  <a href="https://github.com/Ddos-spec/Concat/releases/download/v0.2.8-unlocked/Concat-0.2.8-android-arm64.apk">
-    <img src="https://img.shields.io/badge/Android-APK%20(arm64)%20%E2%80%94%2074.5%20MB-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" height="40" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/android-native.yml">
+    <img src="https://img.shields.io/badge/Android-CI%20APK%20(arm64%20%2F%20x86__64)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android CI Builds" height="40" />
   </a>
   &nbsp;
-  <a href="https://github.com/Ddos-spec/Concat/actions/workflows/verify-desktop.yml">
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
     <img src="https://img.shields.io/badge/macOS-Universal%20(.dmg)%20CI%20Bundles-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Bundles" height="40" />
   </a>
   &nbsp;

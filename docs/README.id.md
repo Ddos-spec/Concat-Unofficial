@@ -1,29 +1,28 @@
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/concat-mark-dark.png" alt="Concat" width="100" />
+  <img src="../assets/concat-mark-dark.png" alt="Concat Unofficial" width="100" />
 </p>
 
-<h1 align="center">Concat — Edisi CapCut Pro Terbuka (Tanpa Paywall)</h1>
-<h3 align="center">Alternatif CapCut 100% Gratis, Open-Source, Tanpa Batasan Langganan untuk Desktop & Android.</h3>
+<h1 align="center">Concat Unofficial</h1>
+<h3 align="center">Editor Video 100% Gratis, Open-Source, Tanpa Batasan Langganan untuk Desktop & Android.</h3>
 
 <div align="center">
 
 <p align="center">
-  <a href="https://github.com/Ddos-spec/Concat"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
-  <a href="https://github.com/Ddos-spec/Concat/releases/tag/v0.2.8-unlocked"><img src="https://img.shields.io/badge/Release-v0.2.8--unlocked-brightgreen?style=flat&logo=github&labelColor=212123" alt="Latest Release" /></a>
-  <a href="https://github.com/Ddos-spec/Concat/tree/feat/windows-desktop"><img src="https://img.shields.io/badge/Branch-feat%2Fwindows--desktop-2ea44f?style=flat&logo=git&labelColor=212123" alt="Branch Desktop" /></a>
-  <a href="https://github.com/Ddos-spec/Concat/tree/feat/android-mobile"><img src="https://img.shields.io/badge/Branch-feat%2Fandroid--mobile-00E5FF?style=flat&logo=android&labelColor=212123" alt="Branch Mobile" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat--Unofficial-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/main"><img src="https://img.shields.io/badge/Branch-main-2ea44f?style=flat&logo=git&labelColor=212123" alt="Main Branch" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Branch-verify%2Fcapcut--parity-2ea44f?style=flat&logo=git&labelColor=212123" alt="Branch Parity" /></a>
   <img src="https://img.shields.io/badge/Paywall-100%25%20Bebas-brightgreen?style=flat&labelColor=212123" alt="Zero Paywall" />
   <img src="https://img.shields.io/badge/Lisensi-AGPL%20v3-0568FD?style=flat&logo=gnu&labelColor=212123" alt="License: AGPL-3.0-or-later" />
 </p>
 
-### ⚡ Link Download Langsung (Versi Terbaru Tanpa Ribet)
+### ⚡ Build &amp; Artefak Terbaru (GitHub Actions)
 <p align="center">
-  <a href="https://github.com/Ddos-spec/Concat/releases/download/v0.2.8-unlocked/Concat-0.2.8-windows-x86_64-setup.exe">
-    <img src="https://img.shields.io/badge/Download%20untuk%20Windows-Installer%20(.exe)%20--%2082.6%20MB-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Installer" height="42" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
+    <img src="https://img.shields.io/badge/Windows%20%26%20Desktop-CI%20Builds-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Desktop CI Builds" height="42" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/Ddos-spec/Concat/releases/download/v0.2.8-unlocked/Concat-0.2.8-android-arm64.apk">
-    <img src="https://img.shields.io/badge/Download%20untuk%20Android-Package%20(.apk)%20--%2074.5%20MB-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" height="42" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/android-native.yml">
+    <img src="https://img.shields.io/badge/Android-CI%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android CI Builds" height="42" />
   </a>
 </p>
 <p align="center">

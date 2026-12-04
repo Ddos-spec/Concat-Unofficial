@@ -21,5 +21,23 @@ default = 50
 step = 1
 unit = "%"
 
+[[param]]
+key = "center_x"
+label = "Center X"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Center Y"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
 [wgsl]
 entry = "effect.wgsl"

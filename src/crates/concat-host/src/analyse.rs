@@ -153,6 +153,33 @@ fn reframe_from_store(
     Ok(concat_vision::reframe::compute_reframe_trajectory(&borrowed, source_aspect, target_aspect, responsiveness))
 }
 
+/// Estimates human pose landmarks at `at_seconds` using the cutout person mask store.
+pub fn detect_person_pose(
+    cutouts: &crate::Cutouts,
+    request: &crate::AnalyseRequest,
+    at_seconds: f64,
+) -> Result<concat_vision::pose::BodySkeleton, String> {
+    use concat_project::model::Subject;
+    use concat_vision::{MaskStore, mask_dir};
+    if request.still || request.subject != Subject::Person {
+        return Err("Pose detection requires a person subject on video".to_owned());
+    }
+    cutouts.analyse(request, &mut |_| {})?;
+    let store = MaskStore::open(&mask_dir(&request.project, &request.media_path, Subject::Person));
+    detect_pose_from_store(&store, at_seconds)
+}
+
+fn detect_pose_from_store(
+    store: &concat_vision::MaskStore,
+    at_seconds: f64,
+) -> Result<concat_vision::pose::BodySkeleton, String> {
+    let mask = store
+        .mask_at(at_seconds.max(0.0))
+        .ok_or_else(|| format!("Missing person mask at {at_seconds:.2}s"))?;
+    concat_vision::pose::detect_pose_from_silhouette(mask.bytes(), mask.width(), mask.height())
+        .ok_or_else(|| "No human silhouette detected at this frame".to_owned())
+}
+
 /// Convert a clamped source crop to the editor's scale and canvas-relative offset.
 pub fn reframe_transform(
     window: concat_vision::reframe::ReframeWindow,
@@ -406,6 +433,34 @@ mod reframe_tests {
         assert!(keys.iter().filter(|key| key["property"] == "offsetX").count() >= 2);
         assert!(editor.undo());
         assert!(editor.project().active().clips[0].keys.is_empty());
+    }
+
+    #[test]
+    fn detect_pose_from_store_extracts_human_skeleton() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = MaskStore::open(dir.path());
+        store.set_model("fixture").unwrap();
+        let mut mask = Mask::filled(128, 128, 0);
+        let bytes = mask.bytes_mut();
+        for y in 12..28 {
+            for x in 56..72 {
+                bytes[y * 128 + x] = 255;
+            }
+        }
+        for y in 30..70 {
+            for x in 42..86 {
+                bytes[y * 128 + x] = 255;
+            }
+        }
+        for y in 70..118 {
+            for x in 48..80 {
+                bytes[y * 128 + x] = 255;
+            }
+        }
+        store.put(500, &mask).unwrap();
+        let skel = detect_pose_from_store(&store, 0.5).expect("pose");
+        assert!(skel.left_eye.x < skel.right_eye.x);
+        assert!(skel.nose.y < skel.left_hip.y);
     }
 }
 

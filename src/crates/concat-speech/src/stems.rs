@@ -83,6 +83,43 @@ pub fn separate_stems_mono(samples: &[f32], sample_rate: u32) -> StemResult {
     separate_stems_stereo(samples, samples, sample_rate)
 }
 
+/// Writes mono normalized `[-1.0, 1.0]` samples as a standard 16-bit PCM WAV file.
+pub fn write_mono_wav_i16(
+    path: &std::path::Path,
+    samples: &[f32],
+    sample_rate: u32,
+) -> std::io::Result<()> {
+    use std::io::Write;
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    let sr = sample_rate.max(8_000);
+    let data_bytes = (samples.len() as u32).saturating_mul(2);
+    let riff_size = 36u32.saturating_add(data_bytes);
+    let mut out = std::fs::File::create(path)?;
+    out.write_all(b"RIFF")?;
+    out.write_all(&riff_size.to_le_bytes())?;
+    out.write_all(b"WAVE")?;
+    out.write_all(b"fmt ")?;
+    out.write_all(&16u32.to_le_bytes())?;
+    out.write_all(&1u16.to_le_bytes())?;
+    out.write_all(&1u16.to_le_bytes())?;
+    out.write_all(&sr.to_le_bytes())?;
+    out.write_all(&(sr * 2).to_le_bytes())?;
+    out.write_all(&2u16.to_le_bytes())?;
+    out.write_all(&16u16.to_le_bytes())?;
+    out.write_all(b"data")?;
+    out.write_all(&data_bytes.to_le_bytes())?;
+    for &s in samples {
+        let clamped = if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 };
+        let q = (clamped * i16::MAX as f32).round() as i16;
+        out.write_all(&q.to_le_bytes())?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,5 +147,18 @@ mod tests {
         let res_side = separate_stems_stereo(&side_l, &side_r, sr);
         assert!(rms(&res_side.vocals_pcm) < 1e-4);
         assert!(rms(&res_side.accompaniment_pcm) > 0.1);
+    }
+
+    #[test]
+    fn writes_valid_16bit_mono_wav_header_and_samples() {
+        let dir = std::env::temp_dir().join("concat-stems-wav-test");
+        let wav = dir.join("vocal.wav");
+        write_mono_wav_i16(&wav, &[0.0, 0.5, -0.5, 1.0], 48_000).expect("writes wav");
+        let bytes = std::fs::read(&wav).expect("reads wav");
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WAVE");
+        assert_eq!(&bytes[36..40], b"data");
+        assert_eq!(bytes.len(), 44 + 8);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

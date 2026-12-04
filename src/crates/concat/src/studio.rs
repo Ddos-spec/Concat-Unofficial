@@ -8453,6 +8453,87 @@ impl Studio {
         });
     }
 
+    /// Isolates either vocals or accompaniment into a stem WAV asset and places
+    /// it onto the timeline.
+    pub fn isolate_stems(&mut self, id: &str, keep_vocals: bool) {
+        self.flush_commit();
+        let Some(clip) = self.clip(id).cloned() else { return; };
+        if self.locked(&clip.track_id) || !self.clip_has_sound(&clip) {
+            self.notify("Select an unlocked audio or video clip with sound", true);
+            return;
+        }
+        let Some(media_path) = self.project().media_by_id(&clip.media_id).map(|m| m.path.clone()) else { return; };
+        let Some(project_dir) = self.session.as_ref().map(|s| std::path::PathBuf::from(s.path())) else { return; };
+        let speed = clip.speed.max(0.0625);
+        let from = clip.source_start;
+        let source_duration = (clip.duration * speed).min(1800.0);
+        let stream = clip.audio_stream.map(|v| v as usize);
+        let start = clip.start;
+        let stem_tag = if keep_vocals { "vocals" } else { "accompaniment" };
+        let safe_id: String = clip.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+        let out_wav = project_dir.join("stems").join(format!("{safe_id}-{stem_tag}.wav"));
+        self.notify("Separating audio stems…", false);
+        spawn_in_project(
+            move || {
+                let mut decoder = concat_media::AudioDecoder::open(
+                    &media_path,
+                    &concat_media::AudioOptions {
+                        start: Some(from),
+                        duration: Some(source_duration),
+                        filters: Vec::new(),
+                        rate: 48_000,
+                        channels: 2,
+                        format: concat_media::SampleFormat::F32,
+                        stream,
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+                let mut left = Vec::new();
+                let mut right = Vec::new();
+                while let Some(interleaved) = decoder.next_f32().map_err(|e| e.to_string())? {
+                    for pair in interleaved.chunks_exact(2) {
+                        left.push(pair[0]);
+                        right.push(pair[1]);
+                    }
+                    if left.len() >= 48_000 * 1800 {
+                        break;
+                    }
+                }
+                if left.is_empty() {
+                    return Err("No audio samples decoded for stem separation".to_owned());
+                }
+                let result = concat_speech::stems::separate_stems_stereo(&left, &right, 48_000);
+                let mono = if keep_vocals { &result.vocals_pcm } else { &result.accompaniment_pcm };
+                concat_speech::stems::write_mono_wav_i16(&out_wav, mono, 48_000)
+                    .map_err(|e| e.to_string())?;
+                let wav_str = out_wav.to_string_lossy().into_owned();
+                concat_host::media::probe(&wav_str)
+            },
+            move |studio, _, _, result| {
+                let summary = match result {
+                    Ok(summary) => summary,
+                    Err(error) => {
+                        studio.notify(&error, true);
+                        return;
+                    }
+                };
+                let mut item = summary.to_new_media();
+                item.origin = Some(model::MediaOrigin::Sound);
+                let created = studio.apply(Command::AddMedia { item });
+                let media_id = created.or_else(|| {
+                    studio.project().media.iter().find(|m| m.path == summary.path).map(|m| m.id.clone())
+                });
+                if let Some(media_id) = media_id {
+                    studio.apply(Command::AddClipAtFirstFree { media_id, start });
+                    studio.notify(
+                        if keep_vocals { "Isolated vocals added to timeline" } else { "Accompaniment stem added to timeline" },
+                        false,
+                    );
+                }
+            },
+        );
+    }
+
     /// Split this clip at its detected primary beats, in one undoable edit.
     pub fn cut_clip_on_beats(&mut self, id: &str) {
         let Some(clip) = self.clip(id).cloned() else { return; };
@@ -8785,6 +8866,81 @@ impl Studio {
             self.request_preview();
             self.notify("Compound clip ungrouped", false);
         }
+    }
+
+    /// Switches the active timeline into the nested sub-timeline of compound clip `id`.
+    pub fn open_compound_selected(&mut self, id: &str) {
+        let Some(clip) = self.clip(id).cloned() else { return; };
+        if clip.kind != model::ClipKind::Compound {
+            self.notify("Select a compound clip to open", true);
+            return;
+        }
+        let Some(timeline_id) = clip.compound_timeline_id else {
+            self.notify("Compound timeline target is missing", true);
+            return;
+        };
+        if !self.project().timelines.iter().any(|t| t.id == timeline_id) {
+            self.notify("Compound timeline target no longer exists", true);
+            return;
+        }
+        self.selection.clear();
+        self.apply(Command::SelectTimeline { timeline_id });
+        self.request_preview();
+        self.notify("Opened compound timeline", false);
+    }
+
+    /// Detects human pose at the playhead and updates landmark parameters on Body FX
+    /// (`concat.laser-eyes`, `concat.head-halo`, `concat.shockwave-pulse`).
+    pub fn sync_body_pose(&mut self, id: &str) {
+        self.flush_commit();
+        let Some(clip) = self.clip(id).cloned() else { return; };
+        if self.locked(&clip.track_id) || clip.kind != model::ClipKind::Video {
+            return;
+        }
+        let Some(media) = self.project().media_by_id(&clip.media_id) else { return; };
+        let Some((width, height)) = media.width.zip(media.height).filter(|(w, h)| *w > 0 && *h > 0) else {
+            self.notify("Video dimensions are unavailable", true);
+            return;
+        };
+        let Some(project_dir) = self.session.as_ref().map(|s| std::path::PathBuf::from(s.path())) else { return; };
+        let speed = clip.speed.max(0.0625);
+        let source_at = clip.source_start + ((self.playhead - clip.start).clamp(0.0, clip.duration)) * speed;
+        let request = AnalyseRequest {
+            project: project_dir,
+            media_path: media.path.clone(),
+            media_size: (width, height),
+            still: false,
+            subject: model::Subject::Person,
+            ranges: vec![(clip.source_start, clip.source_start + clip.duration * speed)],
+        };
+        let cutouts = Arc::clone(&self.host.cutouts);
+        let clip_id = clip.id.clone();
+        self.notify("Detecting person pose for Body FX…", false);
+        spawn_in_project(
+            move || concat_host::analyse::detect_person_pose(&cutouts, &request, source_at),
+            move |studio, _, _, result| {
+                let skel = match result {
+                    Ok(skel) => skel,
+                    Err(error) => {
+                        studio.notify(&error, true);
+                        return;
+                    }
+                };
+                let Some(current) = studio.clip(&clip_id).cloned() else { return; };
+                if studio.locked(&current.track_id) { return; }
+                let mut chain = current.video_effects.clone();
+                if !apply_pose_to_body_effects(&mut chain, &skel) {
+                    studio.notify("Add a Body FX effect (Laser Eyes, Head Halo, or Shockwave Pulse) first", true);
+                    return;
+                }
+                studio.apply(Command::UpdateClip {
+                    clip_id: clip_id.clone(),
+                    patch: ClipPatch { video_effects: Some(chain), ..ClipPatch::default() },
+                });
+                studio.request_preview();
+                studio.notify("Body FX anchored to person pose", false);
+            },
+        );
     }
 
     /// Makes clip `id` ride a point on the picture beneath it: the point is
@@ -12887,9 +13043,23 @@ impl Studio {
                     && (clip.kind == model::ClipKind::Video || clip.kind == model::ClipKind::Image),
             ),
             rule(),
+            action(
+                "group-compound",
+                "Group into compound clip".to_owned(),
+                Glyph::Merge,
+                "",
+                !locked && !self.selection.is_empty(),
+            ),
         ];
+        if clip.kind == model::ClipKind::Compound {
+            rows.push(action("open-compound", "Open compound timeline".to_owned(), Glyph::Frame, "", true));
+            rows.push(action("ungroup-compound", "Ungroup compound clip".to_owned(), Glyph::Split, "", !locked));
+            rows.push(rule());
+        }
         if self.clip_has_sound(clip) {
             rows.push(action("duck-music", "Duck music under selected dialogue".to_owned(), Glyph::Music, "", !locked && self.selection.len() == 2));
+            rows.push(action("isolate-vocals", "Isolate vocals (stem)".to_owned(), Glyph::Waveform, "", !locked));
+            rows.push(action("keep-accompaniment", "Keep accompaniment (stem)".to_owned(), Glyph::Music, "", !locked));
             rows.push(action("detect-beats", "Detect beats".to_owned(), Glyph::Music, "", !locked));
             rows.push(action("cut-beats", "Auto-cut on beats".to_owned(), Glyph::Razor, "", !locked && !clip.beat_markers().is_empty()));
             rows.push(rule());
@@ -12898,6 +13068,7 @@ impl Studio {
         // inspector's two buttons, where a vertical cut is assembled clip
         // by clip.
         if clip.kind.is_visual() {
+            rows.push(action("sync-body-pose", "Anchor Body FX to person pose".to_owned(), Glyph::Sparkle, "", !locked && clip.kind == model::ClipKind::Video));
             let frameable = !locked
                 && self
                     .project()
@@ -13709,8 +13880,17 @@ impl Studio {
             "freeze" => self.freeze_at_playhead(),
             "scenes" => self.split_by_scenes(id),
             "duck-music" => self.duck_music(id),
+            "isolate-vocals" => self.isolate_stems(id, true),
+            "keep-accompaniment" => self.isolate_stems(id, false),
             "detect-beats" => self.detect_clip_beats(id),
             "cut-beats" => self.cut_clip_on_beats(id),
+            "sync-body-pose" => self.sync_body_pose(id),
+            "group-compound" => self.group_into_compound_selected(),
+            "open-compound" => self.open_compound_selected(id),
+            "ungroup-compound" => {
+                self.selection = vec![id.to_owned()];
+                self.ungroup_compound_selected();
+            }
             "karaoke" => self.karaoke_clip(id),
             "colour-match" => self.match_colour(id),
             "track" => self.follow_clip(id),
@@ -14482,4 +14662,75 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn pose_landmarks_map_to_body_fx_effect_params() {
+        let skel = concat_vision::pose::BodySkeleton {
+            nose: concat_vision::pose::PoseKeypoint::new(0.60, 0.25, 0.9),
+            left_eye: concat_vision::pose::PoseKeypoint::new(0.55, 0.22, 0.9),
+            right_eye: concat_vision::pose::PoseKeypoint::new(0.65, 0.22, 0.9),
+            left_shoulder: concat_vision::pose::PoseKeypoint::new(0.45, 0.35, 0.9),
+            right_shoulder: concat_vision::pose::PoseKeypoint::new(0.75, 0.35, 0.9),
+            left_elbow: concat_vision::pose::PoseKeypoint::new(0.40, 0.50, 0.8),
+            right_elbow: concat_vision::pose::PoseKeypoint::new(0.80, 0.50, 0.8),
+            left_wrist: concat_vision::pose::PoseKeypoint::new(0.38, 0.65, 0.8),
+            right_wrist: concat_vision::pose::PoseKeypoint::new(0.82, 0.65, 0.8),
+            left_hip: concat_vision::pose::PoseKeypoint::new(0.48, 0.60, 0.8),
+            right_hip: concat_vision::pose::PoseKeypoint::new(0.72, 0.60, 0.8),
+            left_knee: concat_vision::pose::PoseKeypoint::new(0.48, 0.80, 0.8),
+            right_knee: concat_vision::pose::PoseKeypoint::new(0.72, 0.80, 0.8),
+            left_ankle: concat_vision::pose::PoseKeypoint::new(0.48, 0.95, 0.8),
+            right_ankle: concat_vision::pose::PoseKeypoint::new(0.72, 0.95, 0.8),
+            bounds: [0.35, 0.15, 0.85, 0.98],
+        };
+        let mut chain = vec![
+            AppliedFilter::new("concat.laser-eyes"),
+            AppliedFilter::new("concat.head-halo"),
+            AppliedFilter::new("concat.shockwave-pulse"),
+        ];
+        assert!(crate::studio::apply_pose_to_body_effects(&mut chain, &skel));
+        assert!((chain[0].params["center_x"] - 60.0).abs() < 1e-3);
+        assert!((chain[0].params["center_y"] - 22.0).abs() < 1e-3);
+        assert!((chain[0].params["spread"] - 10.0).abs() < 1e-3);
+        assert!((chain[1].params["center_y"] - 15.0).abs() < 1e-3);
+        assert!((chain[2].params["center_x"] - 60.0).abs() < 1e-3);
+        assert!((chain[2].params["center_y"] - 60.0).abs() < 1e-3);
+    }
+}
+
+/// Applies detected pose coordinates onto landmark-anchored Body FX links.
+pub fn apply_pose_to_body_effects(
+    chain: &mut [AppliedFilter],
+    skel: &concat_vision::pose::BodySkeleton,
+) -> bool {
+    let mut updated = false;
+    let eye_cx = f64::from((skel.left_eye.x + skel.right_eye.x) * 50.0).clamp(0.0, 100.0);
+    let eye_cy = f64::from((skel.left_eye.y + skel.right_eye.y) * 50.0).clamp(0.0, 100.0);
+    let eye_spread = f64::from((skel.right_eye.x - skel.left_eye.x).abs() * 100.0).clamp(2.0, 40.0);
+    let halo_x = f64::from(skel.nose.x * 100.0).clamp(0.0, 100.0);
+    let halo_y = f64::from(((skel.bounds[1] + skel.nose.y) * 50.0 - 3.5)).clamp(0.0, 100.0);
+    let hip_cx = f64::from((skel.left_hip.x + skel.right_hip.x) * 50.0).clamp(0.0, 100.0);
+    let hip_cy = f64::from((skel.left_hip.y + skel.right_hip.y) * 50.0).clamp(0.0, 100.0);
+    for fx in chain {
+        match fx.id.as_str() {
+            "concat.laser-eyes" => {
+                fx.params.insert("center_x".to_owned(), eye_cx);
+                fx.params.insert("center_y".to_owned(), eye_cy);
+                fx.params.insert("spread".to_owned(), eye_spread);
+                updated = true;
+            }
+            "concat.head-halo" => {
+                fx.params.insert("center_x".to_owned(), halo_x);
+                fx.params.insert("center_y".to_owned(), halo_y);
+                updated = true;
+            }
+            "concat.shockwave-pulse" => {
+                fx.params.insert("center_x".to_owned(), hip_cx);
+                fx.params.insert("center_y".to_owned(), hip_cy);
+                updated = true;
+            }
+            _ => {}
+        }
+    }
+    updated
 }

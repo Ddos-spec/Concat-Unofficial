@@ -32,12 +32,28 @@ android {
             enableV2Signing = true
             enableV3Signing = true
         }
+        val keystorePath = providers.gradleProperty("concat.keystorePath").orNull
+            ?: System.getenv("CONCAT_KEYSTORE_PATH")
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = providers.gradleProperty("concat.storePassword").orNull
+                    ?: System.getenv("CONCAT_KEYSTORE_PASSWORD")
+                keyAlias = providers.gradleProperty("concat.keyAlias").orNull
+                    ?: System.getenv("CONCAT_KEY_ALIAS")
+                keyPassword = providers.gradleProperty("concat.keyPassword").orNull
+                    ?: System.getenv("CONCAT_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

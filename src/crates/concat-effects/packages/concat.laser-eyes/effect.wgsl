@@ -1,9 +1,12 @@
-struct Params { amount: f32 }
+struct Params { amount: f32, center_x: f32, center_y: f32, spread: f32 }
 
 fn effect(uv: vec2<f32>) -> vec4<f32> {
     let c = sample(uv);
-    let le = vec2<f32>(0.42, 0.34);
-    let re = vec2<f32>(0.58, 0.34);
+    let cx = params.center_x / 100.0;
+    let cy = params.center_y / 100.0;
+    let half_gap = (params.spread / 100.0) * 0.5;
+    let le = vec2<f32>(cx - half_gap, cy);
+    let re = vec2<f32>(cx + half_gap, cy);
     let dl = length(uv - le);
     let dr = length(uv - re);
     let beam = exp(-dl * 28.0) + exp(-dr * 28.0);

@@ -23,6 +23,7 @@
 pub mod ai_suite;
 pub mod analyse;
 pub mod brush;
+pub mod capcut_bridge;
 pub mod cards;
 pub mod consolidate;
 pub mod crash;

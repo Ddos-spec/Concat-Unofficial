@@ -10280,6 +10280,76 @@ impl Studio {
 
     /// Instantiates a saved template into a new project and opens it.
     pub fn use_template(path: String) {
+        if path == "capcut-install" {
+            let _ = crate::platform::open_link(concat_host::capcut_bridge::CAPCUT_DESKTOP_DOWNLOAD_URL);
+            crate::host::Shell::with(|shell, _| {
+                shell.studio.borrow_mut().notify(
+                    "Install CapCut Desktop to access local CapCut templates, audio, and LUTs",
+                    false,
+                );
+            });
+            return;
+        }
+        if path == "capcut-assets" {
+            let Some(inv) = concat_host::capcut_bridge::cached_inventory() else {
+                let _ = crate::platform::open_link(concat_host::capcut_bridge::CAPCUT_DESKTOP_DOWNLOAD_URL);
+                return;
+            };
+            let audio_paths: Vec<std::path::PathBuf> =
+                inv.audio_files.iter().take(25).cloned().collect();
+            let lut_paths: Vec<std::path::PathBuf> = inv
+                .lut_files
+                .iter()
+                .filter(|p| {
+                    p.extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("cube"))
+                })
+                .take(20)
+                .cloned()
+                .collect();
+            let font_paths: Vec<std::path::PathBuf> =
+                inv.font_files.iter().take(20).cloned().collect();
+            let (na, nl, nf) = (audio_paths.len(), lut_paths.len(), font_paths.len());
+            crate::host::Shell::with(|shell, _| {
+                let mut studio = shell.studio.borrow_mut();
+                if na == 0 && nl == 0 && nf == 0 {
+                    studio.notify("CapCut Bridge: no local audio, .cube LUT, or font files found yet", false);
+                    return;
+                }
+                if !audio_paths.is_empty() {
+                    studio.handle(crate::panes::Msg::Sounds(
+                        crate::panes::sounds::SoundsMsg::Import(audio_paths),
+                    ));
+                }
+                if !lut_paths.is_empty() {
+                    studio.import_luts(lut_paths);
+                }
+                if !font_paths.is_empty() {
+                    studio.import_fonts(font_paths);
+                }
+                studio.notify(
+                    &format!("CapCut Bridge imported {na} audio, {nl} LUTs, and {nf} fonts"),
+                    false,
+                );
+            });
+            return;
+        }
+        if let Some(draft_dir) = path.strip_prefix("capcut-draft:") {
+            let draft_path = std::path::PathBuf::from(draft_dir);
+            crate::host::Shell::with(|shell, _| {
+                let mut studio = shell.studio.borrow_mut();
+                let config = studio.host.dirs.config.clone();
+                match concat_host::capcut_bridge::import_draft_as_template(&draft_path, &config) {
+                    Ok(info) => {
+                        studio.refresh_templates();
+                        studio.notify(&format!("Imported CapCut draft '{}' to Templates", info.name), false);
+                    }
+                    Err(err) => studio.notify(&err, true),
+                }
+            });
+            return;
+        }
         if let Some(preset) = path.strip_prefix("builtin:") {
             crate::host::Shell::with(|shell, _| {
                 let mut studio = shell.studio.borrow_mut();
@@ -12710,6 +12780,44 @@ impl Studio {
                         poster: Default::default(),
                     }
                 }))
+                .chain(match concat_host::capcut_bridge::cached_inventory() {
+                    Some(inv) => {
+                        let mut cards: Vec<TemplateCardData> = inv
+                            .drafts
+                            .iter()
+                            .take(12)
+                            .map(|draft| TemplateCardData {
+                                path: format!("capcut-draft:{}", draft.dir.display()).into(),
+                                name: format!("{} (CapCut)", draft.name).into(),
+                                detail: format!("{} × {} · Local CapCut Draft", draft.width, draft.height).into(),
+                                slots: -1,
+                                poster: Default::default(),
+                            })
+                            .collect();
+                        cards.push(TemplateCardData {
+                            path: "capcut-assets".into(),
+                            name: "Import CapCut Local Assets".into(),
+                            detail: format!(
+                                "{} audio · {} LUTs · {} fonts · {} shaders",
+                                inv.audio_files.len(),
+                                inv.lut_files.len(),
+                                inv.font_files.len(),
+                                inv.shader_count
+                            )
+                            .into(),
+                            slots: -1,
+                            poster: Default::default(),
+                        });
+                        cards
+                    }
+                    None => vec![TemplateCardData {
+                        path: "capcut-install".into(),
+                        name: "CapCut Desktop Bridge".into(),
+                        detail: "Install CapCut Desktop to import local drafts, audio & LUTs".into(),
+                        slots: -1,
+                        poster: Default::default(),
+                    }],
+                })
                 .collect(),
         );
 

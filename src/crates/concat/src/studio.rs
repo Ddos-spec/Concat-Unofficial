@@ -8518,7 +8518,7 @@ impl Studio {
                     }
                 };
                 let mut item = summary.to_new_media();
-                item.origin = Some(model::MediaOrigin::Sound);
+                item.origin = Some(model::MediaOrigin::Processed);
                 let created = studio.apply(Command::AddMedia { item });
                 let media_id = created.or_else(|| {
                     studio.project().media.iter().find(|m| m.path == summary.path).map(|m| m.id.clone())
@@ -8904,7 +8904,7 @@ impl Studio {
         };
         let Some(project_dir) = self.session.as_ref().map(|s| std::path::PathBuf::from(s.path())) else { return; };
         let speed = clip.speed.max(0.0625);
-        let source_at = clip.source_start + ((self.playhead - clip.start).clamp(0.0, clip.duration)) * speed;
+        let source_at = clip.source_start + ((f64::from(self.playhead) - clip.start).clamp(0.0, clip.duration)) * speed;
         let request = AnalyseRequest {
             project: project_dir,
             media_path: media.path.clone(),

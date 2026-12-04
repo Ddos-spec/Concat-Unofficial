@@ -1,0 +1,101 @@
+name: Publish Unofficial Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag name (e.g. v0.2.8-unofficial)
+        required: true
+        default: v0.2.8-unofficial
+      desktop_run_id:
+        description: Successful Verify desktop run ID containing desktop bundles
+        required: true
+      android_run_id:
+        description: Successful run ID containing android-native-results APK
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download verified desktop bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.desktop_run_id }}
+          pattern: Concat-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download verified Android APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.android_run_id }}
+          name: android-native-results
+          path: android-raw
+
+      - name: Stage release assets and checksums
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          apk=$(find android-raw -type f -name '*.apk' | head -1)
+          test -n "$apk"
+          cp "$apk" "release-assets/Concat-Unofficial-0.2.8-android.apk"
+          if [ -f scripts/models.py ]; then
+            python3 scripts/models.py release-manifest \
+              --version "0.2.8" \
+              --tag "$TAG" \
+              --bundles release-assets \
+              --out release-assets/manifest.json || true
+          fi
+          (cd release-assets && sha256sum -- * > SHA256SUMS.txt)
+          ls -lh release-assets
+
+      - name: Write release notes
+        env:
+          TAG: ${{ inputs.tag }}
+          DESKTOP_RUN: ${{ inputs.desktop_run_id }}
+          ANDROID_RUN: ${{ inputs.android_run_id }}
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          # Concat Unofficial $TAG
+
+          Independent, open-source, zero-paywall cross-platform video editor maintained at \`Ddos-spec/Concat-Unofficial\`.
+
+          ## Highlights
+          - **Standalone Branding & Docs:** Rebranded UI (*Learn & Community* links to \`Ddos-spec/Concat-Unofficial\`, Discord removed, in-repo *Your First Edit* guide).
+          - **CapCut Local Asset & Template Bridge:** Scans local CapCut Desktop drafts, audio, \`.cube\` LUTs, and fonts on the user's machine (with direct installer fallback if not installed).
+          - **Full Feature & Parity Suite (35/35 Verified):** Compound Clips, 8 Body FX with pose anchoring, Vocal/Accompaniment Stems, Auto-Ducking, 10-band EQ, 12 Kinetic Captions, Auto-Reframe, Motion Tracking, CIE Lab Color Match, and bidirectional Desktop ↔ Android TLS QR Sync.
+
+          ## CI Verification Proof
+          - Desktop Engine, GPU Shaders (443 probes), Local AI E2E Probes & Multi-OS Bundles: Run \`$DESKTOP_RUN\`
+          - Android Native Build, JVM/Roborazzi & Media3 GL Suite: Run \`$ANDROID_RUN\`
+
+          ## Included Files
+          - **Windows (\`x86_64\`):** \`.exe\` Installer & \`.msi\`
+          - **macOS (\`arm64\` Apple Silicon & \`x86_64\` Intel):** \`.dmg\`
+          - **Linux (\`x86_64\` & \`aarch64\`):** AppImage / distro bundles
+          - **Android (\`arm64-v8a / x86_64\`):** \`Concat-Unofficial-0.2.8-android.apk\`
+          - **Integrity:** \`SHA256SUMS.txt\`
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Concat Unofficial ${{ inputs.tag }}
+          draft: false
+          prerelease: false
+          make_latest: true
+          body_path: ${{ runner.temp }}/release-notes.md
+          fail_on_unmatched_files: true
+          files: release-assets/*

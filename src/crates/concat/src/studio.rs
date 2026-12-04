@@ -13043,14 +13043,17 @@ impl Studio {
                     && (clip.kind == model::ClipKind::Video || clip.kind == model::ClipKind::Image),
             ),
             rule(),
-            action(
+        ];
+        if self.selection.len() >= 2 {
+            rows.push(action(
                 "group-compound",
                 "Group into compound clip".to_owned(),
                 Glyph::Merge,
                 "",
-                !locked && !self.selection.is_empty(),
-            ),
-        ];
+                !locked,
+            ));
+            rows.push(rule());
+        }
         if clip.kind == model::ClipKind::Compound {
             rows.push(action("open-compound", "Open compound timeline".to_owned(), Glyph::Frame, "", true));
             rows.push(action("ungroup-compound", "Ungroup compound clip".to_owned(), Glyph::Split, "", !locked));
@@ -13068,7 +13071,22 @@ impl Studio {
         // inspector's two buttons, where a vertical cut is assembled clip
         // by clip.
         if clip.kind.is_visual() {
-            rows.push(action("sync-body-pose", "Anchor Body FX to person pose".to_owned(), Glyph::Sparkle, "", !locked && clip.kind == model::ClipKind::Video));
+            let has_body_fx = clip.kind == model::ClipKind::Video
+                && clip.video_effects.iter().any(|fx| {
+                    matches!(
+                        fx.id.as_str(),
+                        "concat.laser-eyes" | "concat.head-halo" | "concat.shockwave-pulse"
+                    )
+                });
+            if has_body_fx {
+                rows.push(action(
+                    "sync-body-pose",
+                    "Anchor Body FX to person pose".to_owned(),
+                    Glyph::Sparkle,
+                    "",
+                    !locked,
+                ));
+            }
             let frameable = !locked
                 && self
                     .project()

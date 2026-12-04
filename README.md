@@ -3,41 +3,45 @@
 </p>
 
 <h1 align="center">Concat Unofficial</h1>
-<h3 align="center">The 100% Free, Open-Source, Zero-Paywall Video Editor Across Android, Windows, macOS, iOS &amp; Linux.</h3>
+<h3 align="center">Independent, Open-Source, Zero-Paywall Cross-Platform Video Editor for Android, Windows, macOS, iOS &amp; Linux.</h3>
 
 <div align="center">
 
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat--Unofficial-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/main"><img src="https://img.shields.io/badge/Branch-main-2ea44f?style=flat&logo=git&labelColor=212123" alt="Main Branch" /></a>
-  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Parity-35%2F35%20Verified-2ea44f?style=flat&logo=git&labelColor=212123" alt="Branch Parity" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Suite-35%2F35%20Verified-2ea44f?style=flat&logo=git&labelColor=212123" alt="Verified Suite" /></a>
   <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Linux-00C2A8?style=flat&labelColor=212123" alt="Platforms" />
   <img src="https://img.shields.io/badge/Paywall-0%25%20Unlocked-brightgreen?style=flat&labelColor=212123" alt="Zero Paywall" />
   <img src="https://img.shields.io/badge/License-AGPL%20v3-0568FD?style=flat&logo=gnu&labelColor=212123" alt="License: AGPL-3.0-or-later" />
 </p>
 
-### ⚡ Direct Downloads &amp; Cross-Platform Builds
+### ⚡ Platform Versions &amp; Builds
 
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
-    <img src="https://img.shields.io/badge/Windows-CI%20Installer%20%26%20Portable%20(.exe)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows CI Builds" height="40" />
+    <img src="https://img.shields.io/badge/Windows%20(x86__64)-.exe%20%2F%20.msi%20%2F%20Portable-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Build" height="40" />
   </a>
   &nbsp;
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/android-native.yml">
-    <img src="https://img.shields.io/badge/Android-CI%20APK%20(arm64%20%2F%20x86__64)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android CI Builds" height="40" />
+    <img src="https://img.shields.io/badge/Android%20(arm64%20%2F%20x86__64)-Signed%20.apk-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK" height="40" />
   </a>
   &nbsp;
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
-    <img src="https://img.shields.io/badge/macOS-Universal%20(.dmg)%20CI%20Bundles-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Bundles" height="40" />
+    <img src="https://img.shields.io/badge/macOS%20(arm64%20%26%20x86__64)-.dmg%20Bundle-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Bundle" height="40" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
+    <img src="https://img.shields.io/badge/Linux%20(x86__64%20%26%20aarch64)-.AppImage%20%2F%20.tar.zst-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux Bundle" height="40" />
   </a>
   &nbsp;
   <a href="#-ios-apple-metal--native-photos-bridge">
-    <img src="https://img.shields.io/badge/iOS-Rust%20%2B%20Slint%20Metal%20Source%20Build-0D96F6?style=for-the-badge&logo=ios&logoColor=white" alt="iOS Source Build" height="40" />
+    <img src="https://img.shields.io/badge/iOS%20(arm64)-Metal%20Source%20Build-0D96F6?style=for-the-badge&logo=ios&logoColor=white" alt="iOS Source Build" height="40" />
   </a>
 </p>
 
 <p align="center">
-  <sub>Every build is local-first, offline-capable, and ships with all Pro editing, AI, shader, curve, and export capabilities unlocked. No subscriptions, no accounts, zero watermarks.</sub>
+  <sub><strong>Concat Unofficial</strong> is maintained independently at <code>Ddos-spec/Concat-Unofficial</code>. Every build is local-first, offline-capable, and free of subscriptions, accounts, and watermarks.</sub>
 </p>
 
 **English** · [Bahasa Indonesia](docs/README.id.md)
@@ -205,7 +209,7 @@ All core crates, GPU shaders, AI models, and Android targets are continuously ve
 
 | Suite / Pipeline | Verified Result | Scope Covered |
 |---|---|---|
-| **Desktop Rust Engine (`verify`)** | **882 Passed, 0 Failed** | `concat`, `concat-effects`, `concat-export`, `concat-host`, `concat-project`, `concat-server` (`+pair`), `concat-speech`, `concat-text`, `concat-vision`, `concat-media` EQ |
+| **Desktop Rust Engine (`verify`)** | **885 Passed, 0 Failed** | `concat`, `concat-effects`, `concat-export`, `concat-host`, `concat-project`, `concat-server` (`+pair`), `concat-speech`, `concat-text`, `concat-vision`, `concat-media` EQ |
 | **GPU WGSL Shader Probes** | **443/443 Probes Passed** | All built-in shader packages + 8 Body FX shaders validated via `CONCAT_REQUIRE_GPU=1` |
 | **AI Router (`linux` + `windows`)** | **Passed (Both OS)** | HardwareProfile telemetry, SHA-256 cache, spend circuit breaker, fal.ai &amp; OpenRouter clients |
 | **Windows Build &amp; TTS Guard** | **Passed (`verify-windows`)** | Windows quick binaries + `Chatterbox` DirectML provider isolation |
@@ -216,4 +220,4 @@ All core crates, GPU shaders, AI models, and Android targets are continuously ve
 
 ## ⚖️ License &amp; Open-Source Integrity
 
-Concat is free software licensed under the **AGPL-3.0-or-later**.
+Concat Unofficial is free software licensed under the **AGPL-3.0-or-later**.

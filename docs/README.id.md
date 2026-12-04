@@ -3,30 +3,45 @@
 </p>
 
 <h1 align="center">Concat Unofficial</h1>
-<h3 align="center">Editor Video 100% Gratis, Open-Source, Tanpa Batasan Langganan untuk Desktop & Android.</h3>
+<h3 align="center">Editor Video Lintas Platform Independen, Open-Source, 100% Gratis &amp; Tanpa Watermark untuk Android, Windows, macOS, iOS &amp; Linux.</h3>
 
 <div align="center">
 
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat--Unofficial-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/main"><img src="https://img.shields.io/badge/Branch-main-2ea44f?style=flat&logo=git&labelColor=212123" alt="Main Branch" /></a>
-  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Branch-verify%2Fcapcut--parity-2ea44f?style=flat&logo=git&labelColor=212123" alt="Branch Parity" /></a>
-  <img src="https://img.shields.io/badge/Paywall-100%25%20Bebas-brightgreen?style=flat&labelColor=212123" alt="Zero Paywall" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Suite-35%2F35%20Verified-2ea44f?style=flat&logo=git&labelColor=212123" alt="Verified Suite" /></a>
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Linux-00C2A8?style=flat&labelColor=212123" alt="Platforms" />
+  <img src="https://img.shields.io/badge/Paywall-0%25%20Bebas-brightgreen?style=flat&labelColor=212123" alt="Zero Paywall" />
   <img src="https://img.shields.io/badge/Lisensi-AGPL%20v3-0568FD?style=flat&logo=gnu&labelColor=212123" alt="License: AGPL-3.0-or-later" />
 </p>
 
-### ⚡ Build &amp; Artefak Terbaru (GitHub Actions)
+### ⚡ Unduhan &amp; Build per Versi Platform
+
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
-    <img src="https://img.shields.io/badge/Windows%20%26%20Desktop-CI%20Builds-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Desktop CI Builds" height="42" />
+    <img src="https://img.shields.io/badge/Windows%20(x86__64)-.exe%20%2F%20.msi%20%2F%20Portable-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Build" height="40" />
   </a>
-  &nbsp;&nbsp;
+  &nbsp;
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/android-native.yml">
-    <img src="https://img.shields.io/badge/Android-CI%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android CI Builds" height="42" />
+    <img src="https://img.shields.io/badge/Android%20(arm64%20%2F%20x86__64)-Signed%20.apk-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK" height="40" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
+    <img src="https://img.shields.io/badge/macOS%20(arm64%20%26%20x86__64)-.dmg%20Bundle-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Bundle" height="40" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
+    <img src="https://img.shields.io/badge/Linux%20(x86__64%20%26%20aarch64)-.AppImage%20%2F%20.tar.zst-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux Bundle" height="40" />
+  </a>
+  &nbsp;
+  <a href="#-ios-apple-metal--native-photos-bridge">
+    <img src="https://img.shields.io/badge/iOS%20(arm64)-Metal%20Source%20Build-0D96F6?style=for-the-badge&logo=ios&logoColor=white" alt="iOS Source Build" height="40" />
   </a>
 </p>
+
 <p align="center">
-  <sub>Semua file instalasi 100% mandiri, bekerja offline, dan seluruh fitur Pro sudah terbuka tanpa perlu akun, langganan, ataupun watermark.</sub>
+  <sub><strong>Concat Unofficial</strong> dikelola secara independen di <code>Ddos-spec/Concat-Unofficial</code>. Semua build berjalan lokal/offline tanpa akun, tanpa langganan, dan tanpa watermark.</sub>
 </p>
 
 [English](../README.md) · **Bahasa Indonesia**
@@ -35,125 +50,103 @@
 
 ---
 
-## 📸 Tampilan Antarmuka Desktop Concat
+## 📸 Preview Aplikasi Multi-Versi
 
-Berikut adalah tampilan nyata antarmuka ruang kerja Concat Desktop saat digunakan untuk proses editing:
+Tangkapan layar asli dari build desktop (`Windows` / `macOS` / `Linux`), probe GPU compositor otomatis, dan render UI Android 34:
 
-<p align="center">
-  <img src="../assets/app_showcase/desktop_editor_dark.png" alt="Antarmuka Ruang Kerja Concat Desktop" width="100%" />
-</p>
+### 🖥️ Desktop Studio (`Windows · macOS · Linux`)
 
-* **Bilah Atas**: Manajemen proyek, pemilih rasio aspek langsung (`9:16`, `16:9`, `1:1`, `4:5`), dan preset ekspor 4K.
-* **Panel Kiri**: Manajemen aset, katalog filter & shader GPU (`concat-effects`), generator suara AI (`Kokoro`), dan auto-caption (`Whisper`).
-* **Monitor Tengah**: Viewport GPU real-time dengan akselerasi hardware WgpuCompositor tanpa drop-frame.
-* **Timeline Bawah**: Multi-track magnetik, editor kurva keyframe, penanda irama ketukan musik (*beat-sync*), dan spline kecepatan velocity.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="../assets/app_showcase/desktop_editor_dark.png" alt="Concat Unofficial Desktop Dark" width="100%" /><br />
+      <strong>Desktop Studio — Dark Mode</strong><br />
+      <sub>Timeline multi-track video/speech, preview 4K &amp; layer suara Chatterbox</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="../assets/editor-light.png" alt="Concat Unofficial Desktop Light" width="100%" /><br />
+      <strong>Desktop Studio — Light Mode (macOS)</strong><br />
+      <sub>Titlebar native macOS, styling teks caption &amp; waveform audio</sub>
+    </td>
+  </tr>
+</table>
 
----
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <img src="../assets/app_showcase/desktop_beat_timeline.png" alt="Concat Unofficial Beat Sync" width="100%" /><br />
+      <strong>Beat-Sync Waveform</strong><br />
+      <sub>Penanda ketukan musik otomatis langsung di klip audio</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="../assets/app_showcase/desktop_color_adjust.png" alt="Concat Unofficial Color Wheels" width="100%" /><br />
+      <strong>Color Wheels &amp; Karaoke</strong><br />
+      <sub>Roda warna Lift / Gamma / Gain, temperatur &amp; highlight karaoke</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="../assets/app_showcase/desktop_tracking_text.png" alt="Concat Unofficial Tracking & Typography" width="100%" /><br />
+      <strong>Tracking &amp; Tipografi</strong><br />
+      <sub>Keyframe motion tracking affine &amp; panel tipografi lengkap</sub>
+    </td>
+  </tr>
+</table>
 
-## 📱 Tampilan Antarmuka Android Mobile
+### 📱 Android Studio (`Kotlin + Compose + Media3 GL`)
 
-<div align="center">
+<table>
+  <tr>
+    <td width="25%" align="center">
+      <img src="../assets/app_showcase/android_home.png" alt="Concat Unofficial Android Home" width="210" /><br />
+      <strong>Home Hub (Android 34)</strong><br />
+      <sub>Akses cepat Video, Foto, AutoCut &amp; Desktop Sync</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="../assets/app_showcase/android_tools.png" alt="Concat Unofficial Android Tools" width="210" /><br />
+      <strong>Semua Alat</strong><br />
+      <sub>AutoCut, Kurva Kecepatan, Retouch, LUT/SFX, Topeng &amp; Editor Foto</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="../assets/app_showcase/android_desktop_sync.png" alt="Concat Unofficial Android QR Sync" width="210" /><br />
+      <strong>Pairing QR Desktop</strong><br />
+      <sub>Sinkronisasi Wi-Fi TLS via QR, ekspor USB &amp; paket ZIP</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="../assets/app_showcase/android_export.png" alt="Concat Unofficial Android Export" width="210" /><br />
+      <strong>Ekspor 4K Tanpa Watermark</strong><br />
+      <sub>Ekspor langsung 720p–4K / 60fps bersih tanpa watermark</sub>
+    </td>
+  </tr>
+</table>
 
-```
-┌───────────────────────────────────────────────┐
-│ [4K 60FPS • FREE]   (9:16) (16:9) (1:1) (VULKAN)│ ← Bilah Rasio Cepat
-├───────────────────────────────────────────────┤
-│                                               │
-│             MONITOR PREVIEW UTAMA             │
-│            (Viewport GPU Real-Time)           │
-│                                               │
-├───────────────────────────────────────────────┤
-│ [+ Media]  [ ▶ Putar ]   0.50s / 2.00s        │ ← Kontrol Pemutaran
-├───────────────────────────────────────────────┤
-│ ▬▬▬[ Klip 1 ]▬▬▬|▬▬▬[ Klip 2 ]▬▬▬             │ ← Timeline Magnetik
-│  ▲   ▲   ▲   ▲                                │ ← Penanda Ketukan Kuning
-├───────────────────────────────────────────────┤
-│ [Normal] [Montage] [Hero] [Bullet] [Jump Cut] │ ← Kurva Kecepatan Velocity
-├───────────────────────────────────────────────┤
-│ (Curves) (Beat Sync) (AI Retouch) (Templates) │ ← Navigasi Panel Bawah
-└───────────────────────────────────────────────┘
-```
-<sub><b>Arsitektur Android</b>: Antarmuka native Jetpack Compose + jembatan UniFFI ke <code>libconcat_mobile.so</code> dengan rendering <code>SurfaceView</code> GPU Vulkan super mulus.</sub>
-
-</div>
-
----
-
-## ⚡ Misi & Latar Belakang
-
-CapCut sangat populer untuk membuat konten vertikal cepat, tetapi belakangan makin membatasi fitur-fitur esensial di balik sistem langganan berbayar: **fitur Freemium yang terkunci, watermark saat ekspor, kurva kecepatan velocity berbayar, template eksklusif cloud, dan kuota filter AI**.
-
-**Concat Edisi CapCut Pro Terbuka** mentransplantasikan alur kerja kreatif CapCut langsung ke mesin native **Rust 2024** dengan GPU compositor berbasis WebGPU / Vulkan:
-
-- 🚫 **Bebas Freemium, Watermark, & Langganan.** Seluruh fitur Pro terbuka sejak awal.
-- 🔒 **100% Offline & Lokal.** Tidak ada kewajiban upload cloud, tidak perlu login akun, privasi data aman.
-- ⚡ **Kinerja Native Super Cepat.** Scrubbing timeline 60 FPS mulus dan ekspor video 4K tanpa hambatan.
-
----
-
-## 🚀 7 Arsitektur Fitur CapCut yang Ditanamkan
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                   FITUR UNGGULAN CAPCUT 1:1 BEBAS BIAYA                │
-├────────────────────────────────┬───────────────────────────────────────┤
-│ 1. 28 Kurva Kecepatan & Shader │ Montage, Hero, Bullet, Jump Cut, dll. │
-│ 2. Pendeteksi Ketukan Audio    │ Deteksi Beat Drop Bass & Snare Cepat  │
-│ 3. Kokoro TTS Multi-Suara      │ Voice Synthesizer Lokal Zero Latency  │
-│ 4. AI 9:16 Auto-Reframe        │ Pelacakan Subjek Centroid Real-Time   │
-│ 5. Motion Tracking Keyframe    │ Stabilisasi Kamera RANSAC Sub-Piksel  │
-│ 6. Template Viral 1-Klik       │ Preset Bundle Mandiri Bebas Kuota     │
-│ 7. Bypass Gerbang Freemium     │ 100% Fitur Pro Terbuka Permanen       │
-└────────────────────────────────┴───────────────────────────────────────┘
-```
-
-### 1. Kurva Kecepatan Velocity (`concat-effects::speed_ramp`)
-Menggantikan kurva berbayar CapCut dengan interpolasi spline presisi tinggi:
-* **Montage**: Irama ketukan dinamis lambat-cepat-lambat (`0.6x` → `3.0x`).
-* **Hero**: Aksen masuk cepat, momen lambat dramatis di tengah, keluar cepat (`2.5x` → `0.5x` → `2.5x`).
-* **Bullet-Time**: Efek gerak lambat ekstrem gaya Matrix (`3.0x` → `0.2x` → `3.0x`).
-* **Jump Cut**: Sentakan akselerasi cepat untuk video transisi aksi (`1.0x` → `8.0x` → `1.0x`).
-* **Flash In / Flash Out**: Transisi akselerasi pembuka dan penutup video.
-
-### 2. Deteksi Ketukan Irama Musik / Beat-Sync (`concat-speech::beat_sync`)
-Menganalisis sampel audio PCM gelombang suara secara langsung:
-* **Beat 1 (Ketukan Utama)**: Menandai hentakan bass dan awal birama musik.
-* **Beat 2 (Jedag-Jedug Cepat)**: Menandai suara snare, hi-hat, dan irama ketukan cepat.
-* Menampilkan penanda kuning otomatis di timeline untuk mempermudah pemotongan klip magnetis.
-
-### 3. AI 9:16 Auto-Reframe (`concat-vision::reframe`)
-Mengubah video horizontal `16:9` menjadi format vertikal `9:16` secara otomatis:
-* Menghitung titik berat subjek utama (*center-of-mass centroid*) dari matriks probabilitas piksel.
-* Menerapkan pergerakan kamera virtual halus dua arah (forward/backward filter) tanpa jeda fase.
-
-### 4. Retouch Wajah GPU Shader (`concat.face-retouch`)
-Shader native WebGPU WGSL dengan filter bilateral penjaga tepian (*edge-preserving*):
-* Menghaluskan pori-pori dan kerutan kulit secara natural tanpa mengaburkan detail mata, alis, dan bibir.
-* Dijalankan 100% pada GPU lokal tanpa perlu membeli koin AI.
-
-### 5. Template Viral 1-Klik (`concat-effects::templates_capcut`)
-Menggabungkan rasio aspek, kurva kecepatan, dan rangkaian shader GPU dalam sekali sentuh:
-* **Jedag-Jedug Bass**: 9:16 + Kurva Jump Cut + Bass Zoom & Chromatic Aberration.
-* **Velocity Hero**: 9:16 + Kurva Hero + Contrast Pop & Bloom Pulse.
-* **AI Podcast Shorts**: 9:16 + Normal + Face Retouch + Clean Tone.
-* **Bullet-Time 4K**: 16:9 + Kurva Bullet + Cinematic Chrome.
-* **Beauty Glow Daily Vlog**: 9:16 + Kurva Montage + Soft Skin Glow.
+> **Catatan Edisi iOS:** Target iOS ([`src/crates/concat/src/ios.rs`](../src/crates/concat/src/ios.rs)) merender ruang kerja Slint `renderer-skia` + Apple Metal (`unstable-wgpu-30`) yang sama dengan Desktop lengkap dengan bridge Photos native `objc2`, dikompilasi dari source (`aarch64-apple-ios`) di macOS dengan Xcode.
 
 ---
 
-## 🛠️ Ringkasan Pengujian Mesin (335 Tests Passed)
+## 🌐 Arsitektur Lintas Platform
 
-| Paket Crate | Jumlah Uji Lolos | Cakupan Pengujian |
-|---|:---:|---|
-| **`concat-effects`** | **74 Passed** | Monotonisitas kurva velocity, shader WGSL, probe fixtures, registri template |
-| **`concat-vision`** | **54 Passed** | Batasan centroid auto-reframe, stabilisasi kamera RANSAC, kuas AI mask |
-| **`concat-speech`** | **14 Passed** | Deteksi pulsa beat sync, sintesis suara Kokoro TTS, transkripsi Whisper |
-| **`concat-project`** | **191 Passed** | Timeline multi-track, pemotongan kurva speed, ripple edit, history undo/redo |
-| **`concat-mobile`** | **2 Passed** | UniFFI export bridge, pembacaan fraksi framerate, integrasi JNI Android |
-| **Total** | **335 Lolos, 0 Gagal** | **100% Hijau & Terverifikasi** |
+| Platform | Stack UI &amp; Render | Backend GPU / AI | Packaging &amp; Bridge |
+|---|---|---|---|
+| **Android** (`android-native/`) | Kotlin + Jetpack Compose + Material 3 | Media3 Transformer GLES3 + JNI ONNX Runtime + Whisper + RNNoise + Sherpa-ONNX | APK (`arm64-v8a`, `x86_64`), signing keystore v1/v2/v3, UniFFI (`uniffi.concat_rust`) |
+| **Windows** (`src/crates/concat`) | Rust 2024 + Slint (Skia / wgpu 30) | Direct3D 12 / Vulkan wgpu + CPU ONNX Runtime (Kokoro, Pocket, Chatterbox, IS-Net, SlimSAM, Real-ESRGAN) | `.exe` Installer, `.msi`, &amp; Portable (`bundles / windows-x86_64`) |
+| **macOS** (`src/crates/concat`) | Rust 2024 + Slint (Skia / wgpu 30) | Metal wgpu + akselerasi CoreML ANE/GPU + FFmpeg dylib terpaket | `.dmg` (`arm64` Apple Silicon &amp; `x86_64` Intel) |
+| **iOS** (`src/crates/concat/src/ios.rs`) | Rust + Slint (`renderer-skia` / Metal) | Metal (`unstable-wgpu-30`) + bridge Photos `objc2` | Target kompilasi source `aarch64-apple-ios` |
+| **Linux** (`src/crates/concat`) | Rust 2024 + Slint + Wayland/X11 | Vulkan wgpu (RADV / Mesa) + CPU ONNX Runtime + Whisper | `.AppImage` / `.tar.zst` (`x86_64` &amp; `aarch64`) |
+
+---
+
+## 🛠️ Ringkasan Verifikasi &amp; CI
+
+| Suite / Pipeline | Hasil Terverifikasi | Cakupan |
+|---|---|---|
+| **Desktop Rust Engine (`verify`)** | **885 Passed, 0 Failed** | `concat`, `concat-effects`, `concat-export`, `concat-host`, `concat-project`, `concat-server` (`+pair`), `concat-speech`, `concat-text`, `concat-vision`, `concat-media` EQ |
+| **GPU WGSL Shader Probes** | **443/443 Probes Passed** | Seluruh shader bawaan + 8 Body FX divalidasi via `CONCAT_REQUIRE_GPU=1` |
+| **AI Router (`linux` + `windows`)** | **Passed (Kedua OS)** | HardwareProfile telemetry, cache SHA-256, daily spend circuit breaker, client fal.ai &amp; OpenRouter |
+| **Windows Build &amp; TTS Guard** | **Passed (`verify-windows`)** | Binary Windows + isolasi provider DirectML `Chatterbox` |
+| **Local AI E2E Probes** | **Passed (Steps 14–23)** | Screenshot Xvfb UI, Beat markers, HSL compositor, Whisper Karaoke, Kokoro TTS, Person cutout, IS-Net, SlimSAM, Real-ESRGAN, Pocket TTS |
+| **Android JVM &amp; Emulator AVD** | **87 JVM + 3 Device Passed** | Robolectric/Roborazzi UI, Media3 GL export, instrumented tests Android 34 + verifikasi APK release signed v2/v3 |
 
 ---
 
 ## ⚖️ Lisensi
 
-Concat adalah perangkat lunak bebas yang dilisensikan di bawah **AGPL-3.0-or-later**. Seluruh implementasi shader dan kurva bersifat mandiri dan terbuka untuk membebaskan kreator dari skema langganan yang memberatkan.
+**Concat Unofficial** adalah perangkat lunak bebas di bawah lisensi **AGPL-3.0-or-later**.

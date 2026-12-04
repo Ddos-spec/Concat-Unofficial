@@ -9,30 +9,34 @@
 
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial"><img src="https://img.shields.io/badge/Repo-Ddos--spec%2FConcat--Unofficial-0568FD?style=flat&logo=github&labelColor=212123" alt="GitHub Repo" /></a>
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/tag/v0.2.8-unofficial"><img src="https://img.shields.io/badge/Release-v0.2.8--unofficial-brightgreen?style=flat&logo=github&labelColor=212123" alt="Latest Release" /></a>
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/main"><img src="https://img.shields.io/badge/Branch-main-2ea44f?style=flat&logo=git&labelColor=212123" alt="Main Branch" /></a>
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/tree/verify/capcut-parity"><img src="https://img.shields.io/badge/Suite-35%2F35%20Verified-2ea44f?style=flat&logo=git&labelColor=212123" alt="Verified Suite" /></a>
   <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS%20%7C%20Linux-00C2A8?style=flat&labelColor=212123" alt="Platforms" />
-  <img src="https://img.shields.io/badge/Paywall-0%25%20Unlocked-brightgreen?style=flat&labelColor=212123" alt="Zero Paywall" />
   <img src="https://img.shields.io/badge/License-AGPL%20v3-0568FD?style=flat&logo=gnu&labelColor=212123" alt="License: AGPL-3.0-or-later" />
 </p>
 
-### ⚡ Platform Versions &amp; Builds
+### ⚡ Direct 1-Click Downloads (`v0.2.8-unofficial`)
 
 <p align="center">
-  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
-    <img src="https://img.shields.io/badge/Windows%20(x86__64)-.exe%20%2F%20.msi%20%2F%20Portable-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Build" height="40" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-0.2.8-windows-x86_64-setup.exe">
+    <img src="https://img.shields.io/badge/Windows%20x64-Setup%20(.exe)%20%E2%80%94%2086.9%20MB-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Setup" height="40" />
   </a>
   &nbsp;
-  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/android-native.yml">
-    <img src="https://img.shields.io/badge/Android%20(arm64%20%2F%20x86__64)-Signed%20.apk-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK" height="40" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-Unofficial-0.2.8-android.apk">
+    <img src="https://img.shields.io/badge/Android-APK%20%E2%80%94%2022.8%20MB-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" height="40" />
   </a>
   &nbsp;
-  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
-    <img src="https://img.shields.io/badge/macOS%20(arm64%20%26%20x86__64)-.dmg%20Bundle-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Bundle" height="40" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-0.2.8-macos-arm64.dmg">
+    <img src="https://img.shields.io/badge/macOS%20Apple%20Silicon-.dmg%20%E2%80%94%2067.0%20MB-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download macOS Apple Silicon" height="40" />
   </a>
   &nbsp;
-  <a href="https://github.com/Ddos-spec/Concat-Unofficial/actions/workflows/verify-desktop.yml">
-    <img src="https://img.shields.io/badge/Linux%20(x86__64%20%26%20aarch64)-.AppImage%20%2F%20.tar.zst-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux Bundle" height="40" />
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-0.2.8-macos-x86_64.dmg">
+    <img src="https://img.shields.io/badge/macOS%20Intel-.dmg%20%E2%80%94%2098.4%20MB-333333?style=for-the-badge&logo=apple&logoColor=white" alt="Download macOS Intel" height="40" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-0.2.8-x86_64.AppImage">
+    <img src="https://img.shields.io/badge/Linux%20x86__64-.AppImage%20%E2%80%94%20136.7%20MB-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download Linux AppImage" height="40" />
   </a>
   &nbsp;
   <a href="#-ios-apple-metal--native-photos-bridge">
@@ -41,7 +45,7 @@
 </p>
 
 <p align="center">
-  <sub><strong>Concat Unofficial</strong> is maintained independently at <code>Ddos-spec/Concat-Unofficial</code>. Every build is local-first, offline-capable, and free of subscriptions, accounts, and watermarks.</sub>
+  <sub><strong>Concat Unofficial</strong> is maintained independently at <code>Ddos-spec/Concat-Unofficial</code>. Also on the <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/tag/v0.2.8-unofficial">v0.2.8-unofficial Release page</a>: Windows <code>.msi</code>, Linux <code>aarch64.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, <code>.pkg.tar.zst</code>, and <code>SHA256SUMS.txt</code>.</sub>
 </p>
 
 **English** · [Bahasa Indonesia](docs/README.id.md)

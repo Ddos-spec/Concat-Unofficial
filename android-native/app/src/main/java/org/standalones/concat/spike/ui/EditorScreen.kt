@@ -1,6 +1,8 @@
 package org.standalones.concat.spike
 
 import uniffi.concat_mobile.TimelineMath
+import uniffi.concat_mobile.TimelineOps
+import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.FrameCache
@@ -179,8 +181,9 @@ internal fun CapCutStudioEditorScreen(
     onSelectClipMask: (String) -> Unit,
     onSetClipSpeed: (Double, Boolean, Boolean) -> Unit,
     onSelectSpeedPreset: (String) -> Unit,
-    onAddTextOverlay: (String, Int, Double) -> Unit,
-    onUpdateTextOverlay: (String, String, Int, Double) -> Unit,
+    project: EditProject,
+    onEditProject: (Boolean, (EditProject) -> EditProject) -> Unit,
+    onAddOverlay: () -> Unit,
     onDeleteTextOverlay: (String) -> Unit,
     onSetSticker: (String?, StickerPlacement, Double, Double) -> Boolean,
     onInstallDenoisedAudio: (uniffi.concat_mobile.DenoiseClipSpec, File) -> Unit,
@@ -198,8 +201,9 @@ internal fun CapCutStudioEditorScreen(
     val aspect = canvasAspect.coerceIn(0.1f, 10f)
     var zoomDp by rememberSaveable { mutableStateOf(TimelineMath.DEFAULT_ZOOM) }
     var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
-    var showTextDialog by remember { mutableStateOf(false) }
-    var editingTextItem by remember { mutableStateOf<TextOverlayItem?>(null) }
+    // The caption being written; an empty id means it is new, null means the editor is closed.
+    var textDraft by remember { mutableStateOf<TextOverlayItem?>(null) }
+    var selectedElementId by remember { mutableStateOf<String?>(null) }
     var showStickerDialog by remember { mutableStateOf(false) }
     var editingSticker by remember { mutableStateOf<TextOverlayItem?>(null) }
     var stickerStart by remember { mutableStateOf(0.0) }
@@ -213,6 +217,11 @@ internal fun CapCutStudioEditorScreen(
         showStickerDialog = true
     }
 
+    fun openText(item: TextOverlayItem? = null) {
+        engine.pause()
+        textDraft = item ?: TextOverlayItem(id = "", text = "", stylePreset = "Bold", startSec = position, durationSec = 3.0)
+    }
+
     LaunchedEffect(activeTab) {
         if (activeTab == "Stiker") {
             openSticker()
@@ -221,9 +230,11 @@ internal fun CapCutStudioEditorScreen(
     }
 
     val sortedClips = remember(clips) { clips.sortedBy { it.start } }
-    val clipAtPlayhead = sortedClips.firstOrNull { position >= it.start && position < it.start + it.duration }
+    val mainTrack = remember(clips) { TimelineOps.mainClips(clips) }
+    val overlayTrack = remember(clips) { TimelineOps.overlayClips(clips) }
+    val clipAtPlayhead = mainTrack.firstOrNull { position >= it.start && position < it.start + it.duration }
     val previewClip = clipAtPlayhead
-        ?: if (sortedClips.isNotEmpty() && position >= (sortedClips.last().let { it.start + it.duration } - 0.02)) sortedClips.last() else sortedClips.firstOrNull()
+        ?: if (mainTrack.isNotEmpty() && position >= (mainTrack.last().let { it.start + it.duration } - 0.02)) mainTrack.last() else mainTrack.firstOrNull()
     val activeClip = sortedClips.firstOrNull { it.id == selectedClipId } ?: previewClip
     var previewReady by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
@@ -235,19 +246,30 @@ internal fun CapCutStudioEditorScreen(
         }
     }
 
-    if (showTextDialog) {
-        EditorTextDialog(
-            initial = editingTextItem,
-            onDismiss = { showTextDialog = false },
-            onSave = { label, colorArgb, durSec ->
-                val cur = editingTextItem
-                if (cur == null) onAddTextOverlay(label, colorArgb, durSec)
-                else onUpdateTextOverlay(cur.id, label, colorArgb, durSec)
+    textDraft?.let { draft ->
+        val isNew = draft.id.isEmpty()
+        TextEditorDialog(
+            initial = draft,
+            isNew = isNew,
+            canvasAspect = aspect,
+            onDismiss = { textDraft = null },
+            onSave = { edited ->
+                onEditProject(true) { current ->
+                    if (isNew) {
+                        val added = EditOps.addText(current, edited.text, edited.startSec, edited.durationSec, "Bold", edited.colorArgb)
+                        val id = added.texts.last().id
+                        selectedElementId = id
+                        TimelineOps.updateText(added, id) { edited.copy(id = id) }
+                    } else {
+                        // Its place in time may have changed on the timeline since the editor opened.
+                        TimelineOps.updateText(current, edited.id) { edited.copy(startSec = it.startSec) }
+                    }
+                }
             },
-            onDelete = editingTextItem?.let { item ->
+            onDelete = if (isNew) null else {
                 {
-                    showTextDialog = false
-                    onDeleteTextOverlay(item.id)
+                    textDraft = null
+                    onDeleteTextOverlay(draft.id)
                 }
             },
         )
@@ -330,9 +352,9 @@ internal fun CapCutStudioEditorScreen(
             val mirrorX = if (activeMirror == "Horizontal" || activeMirror == "Both") -1f else 1f
             val mirrorY = if (activeMirror == "Vertical" || activeMirror == "Both") -1f else 1f
             val rotDeg = (previewClip?.rotationDeg ?: 0).toFloat()
-            val localSec = if (previewClip != null) (position - previewClip.start).coerceAtLeast(0.0) else 0.0
-            // Same pose the exporters render: placement, In/Out/Combo motion and fades.
-            val pose = previewClip?.let { ClipMotion.sample(it, localSec) } ?: Pose.IDENTITY
+            // Same pose the exporters render: placement, In/Out/Combo motion, fades and transition.
+            val transition = ClipMotion.activeTransition(project, position)
+            val pose = previewClip?.let { ClipMotion.at(it, position, transition) } ?: Pose.IDENTITY
             val photo = previewClip?.takeIf { MediaKind.isPhoto(it.sourcePath) }
             // Video opacity is part of the Media3 effect chain; stills need it applied here.
             val previewAlpha = pose.alpha * (photo?.opacity?.toFloat() ?: 1f)
@@ -398,39 +420,23 @@ internal fun CapCutStudioEditorScreen(
                     }
                 }
 
-                StickerPreviewLayer(stickers, position, Modifier.matchParentSize())
-                val visibleTexts = captions.filter { position >= it.startSec && position <= it.startSec + it.durationSec }
-                if (visibleTexts.isNotEmpty()) {
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 22.dp, start = 16.dp, end = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        for (t in visibleTexts) {
-                            val textAlpha = EditOps.textOpacity(t, position)
-                                .toFloat()
-                                .coerceIn(0f, 1f)
-                            Text(
-                                t.text,
-                                color = Color(t.colorArgb),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = textAlpha }
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0x66000000))
-                                    .clickable {
-                                        editingTextItem = t
-                                        showTextDialog = true
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-                }
+                PreviewCanvas(
+                    project = project,
+                    time = position,
+                    baseClip = previewClip,
+                    baseFlash = pose.white,
+                    selectedElementId = selectedElementId,
+                    selectedClipId = selectedClipId,
+                    onSelectElement = { selectedElementId = it },
+                    onSelectClip = { id ->
+                        onSelectClip(id)
+                        if (activeTab == "Root") onSelectTab("ClipEdit")
+                    },
+                    onOpenElement = { if (it.stickerPlacement != null) openSticker(it) else openText(it) },
+                    onGestureStart = { if (playing) engine.pause() },
+                    onEdit = onEditProject,
+                    modifier = Modifier.matchParentSize(),
+                )
             }
 
             if (!isFullscreenPreview && activeTab != "Root") {
@@ -443,12 +449,12 @@ internal fun CapCutStudioEditorScreen(
             }
 
             val hasExportOnlyPreview = (previewClip?.mask?.isNotBlank() == true && previewClip.mask != "Tidak Ada") ||
-                previewClip?.chroma?.isNotBlank() == true || sortedClips.any { it.lane != 0u } ||
+                previewClip?.chroma?.isNotBlank() == true ||
                 activeEffects.any { it.contains("Halo Blur", true) || it.contains("Bloom Pulse", true) ||
                     it.contains("Neon Glow", true) || it.contains("Retro DV", true) || it.contains("Skin Smooth", true) || it.startsWith("SkinSmooth:", true) }
             val previewWarning = when {
                 previewError.isNotBlank() -> previewError
-                hasExportOnlyPreview -> "Topeng, efek komposisi, dan transisi perlu diperiksa pada hasil ekspor."
+                hasExportOnlyPreview -> "Topeng dan efek komposisi perlu diperiksa pada hasil ekspor."
                 previewClip != null && photo == null && !previewReady -> "Menyiapkan pratinjau Media3"
                 else -> ""
             }
@@ -626,7 +632,7 @@ internal fun CapCutStudioEditorScreen(
                                 val snapTargets = listOf(position, 0.0) +
                                     texts.flatMap { listOf(it.startSec, it.startSec + it.durationSec) } +
                                     audios.flatMap { listOf(it.start, it.start + it.duration) }
-                                for (clip in sortedClips) {
+                                for (clip in mainTrack) {
                                     key(clip.id) {
                                         TimelineClipStrip(
                                             clip = clip,
@@ -649,52 +655,92 @@ internal fun CapCutStudioEditorScreen(
                                 }
                             }
                             Spacer(Modifier.height(6.dp))
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            val barTargets = listOf(position, 0.0) + mainTrack.flatMap { listOf(it.start, it.start + it.duration) }
+                            for ((_, layers) in overlayTrack.groupBy { it.lane }) {
+                                Box(Modifier.fillMaxWidth().height(30.dp)) {
+                                    for (layer in layers) {
+                                        key(layer.id) {
+                                            TimelineBar(
+                                                id = layer.id,
+                                                startSec = layer.start,
+                                                durationSec = layer.duration,
+                                                dpPerSec = dpPerSec,
+                                                color = Color(0xFF6D4AA8),
+                                                label = layer.name,
+                                                description = "overlay ${layer.name}",
+                                                selected = selectedClipId == layer.id,
+                                                snapTargets = barTargets,
+                                                onTap = {
+                                                    selectedElementId = null
+                                                    onSelectClip(layer.id)
+                                                    onSelectTab("ClipEdit")
+                                                },
+                                                onMove = { to -> onEditProject(true) { TimelineOps.moveOverlay(it, layer.id, to) } },
+                                                onTrim = { left, delta -> onEditProject(true) { TimelineOps.trimEdge(it, layer.id, left, delta) } },
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
                             // Text and stickers remain separate so one cannot hide the other's edit control.
                             for ((isSticker, items) in listOf(false to captions, true to stickers)) {
                                 if (items.isEmpty()) continue
                                 Box(Modifier.fillMaxWidth().height(28.dp)) {
                                     for (t in items) {
-                                        Box(
-                                            Modifier
-                                                .offset(x = dpPerSec * t.startSec.toFloat())
-                                                .width((dpPerSec * t.durationSec.toFloat()).coerceAtLeast(52.dp))
-                                                .fillMaxHeight()
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(if (isSticker) Color(0xFF466287) else Color(0xFFA86434))
-                                                .clickable {
-                                                    if (isSticker) openSticker(t)
-                                                    else {
-                                                        editingTextItem = t
-                                                        showTextDialog = true
+                                        key(t.id) {
+                                            TimelineBar(
+                                                id = t.id,
+                                                startSec = t.startSec,
+                                                durationSec = t.durationSec,
+                                                dpPerSec = dpPerSec,
+                                                color = if (isSticker) Color(0xFF466287) else Color(0xFFA86434),
+                                                label = t.text,
+                                                description = "${if (isSticker) "stiker" else "teks"} ${t.text}",
+                                                selected = selectedElementId == t.id,
+                                                snapTargets = barTargets,
+                                                onTap = {
+                                                    if (selectedElementId == t.id) {
+                                                        if (isSticker) openSticker(t) else openText(t)
+                                                    } else {
+                                                        selectedElementId = t.id
+                                                        if (position < t.startSec || position > t.startSec + t.durationSec) {
+                                                            onSeek(t.startSec + minOf(t.durationSec / 2, 0.5))
+                                                        }
                                                     }
-                                                }
-                                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                                        ) {
-                                            Text(t.text, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                },
+                                                onMove = { to -> onEditProject(true) { TimelineOps.moveText(it, t.id, to) } },
+                                                onTrim = { left, delta -> onEditProject(true) { TimelineOps.trimText(it, t.id, left, delta) } },
+                                            )
                                         }
                                     }
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }
-                            // Tappable audio track
+                            // Audio: tap selects, tap again opens the inspector.
                             if (audios.isNotEmpty()) {
                                 Box(Modifier.fillMaxWidth().height(26.dp)) {
                                     for (a in audios) {
                                         val audioTitle = File(a.sourcePath).name.substringAfter("_", File(a.sourcePath).name)
-                                        Box(
-                                            Modifier
-                                                .offset(x = dpPerSec * a.start.toFloat())
-                                                .width((dpPerSec * a.duration.toFloat()).coerceAtLeast(56.dp))
-                                                .fillMaxHeight()
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(Color(0xFF0E7490))
-                                                .clickable {
-                                                    inspectingAudioId = a.id
-                                                    onSelectTab("AudioInspector")
-                                                }
-                                                .padding(horizontal = 6.dp, vertical = 3.dp),
-                                        ) {
-                                            Text(audioTitle, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        key(a.id) {
+                                            TimelineBar(
+                                                id = a.id,
+                                                startSec = a.start,
+                                                durationSec = a.duration,
+                                                dpPerSec = dpPerSec,
+                                                color = Color(0xFF0E7490),
+                                                label = audioTitle,
+                                                description = "audio $audioTitle",
+                                                selected = inspectingAudioId == a.id,
+                                                snapTargets = barTargets,
+                                                onTap = {
+                                                    if (inspectingAudioId == a.id) onSelectTab("AudioInspector")
+                                                    else inspectingAudioId = a.id
+                                                },
+                                                onMove = { to -> onEditProject(true) { TimelineOps.moveAudio(it, a.id, to) } },
+                                                onTrim = { left, delta -> onEditProject(true) { TimelineOps.trimAudio(it, a.id, left, delta) } },
+                                            )
                                         }
                                     }
                                 }
@@ -713,6 +759,7 @@ internal fun CapCutStudioEditorScreen(
                             ) {
                                 Text("+", color = Color.White, fontSize = 14.sp)
                                 Text("Tambahkan audio", color = Color(0xFFD0D2D8), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
                             }
                         }
                         Box(Modifier.width(half).padding(start = 10.dp, top = 22.dp), contentAlignment = Alignment.TopStart) {
@@ -889,22 +936,24 @@ internal fun CapCutStudioEditorScreen(
                 }
             }
             "Transisi" -> ClipTransitionPanel(
-                engine = engine,
-                clips = clips,
+                project = project,
                 position = position,
-                onChanged = onChangeTransition,
+                onEdit = onEditProject,
+                onSeek = onSeek,
                 onDone = { onSelectTab("Root") },
             )
+            "Overlay" -> OverlayPanel(onAdd = onAddOverlay, onDone = { onSelectTab("Root") })
             "SubtitleLokal" -> LocalCaptionPanel(
                 clip = activeClip,
                 engine = engine,
                 onChanged = onChangeTransition,
                 onDone = { onSelectTab("Teks") },
             )
-            "EfekGrid" -> HonestEffectGridPanel(
-                frames = frames,
-                activeEffects = activeEffects,
-                onToggleEffect = onToggleEffect,
+            "EfekGrid" -> EffectPanel(
+                frame = frames.firstOrNull(),
+                effects = activeEffects,
+                onToggle = onToggleEffect,
+                onIntensity = { name, percent -> onEditProject(true) { TimelineOps.setEffectIntensity(it, name, percent) } },
                 onDone = { onSelectTab("Root") },
             )
             "RetouchWajah" -> HonestRetouchPanel(
@@ -1058,6 +1107,13 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Ganti", { CapCutIcons.EditorActionIcon("extract") }) {
                                     activeClip?.let { onReplaceClip(it.id) }
                                 }
+                                val layered = activeClip != null && activeClip.lane != 0u
+                                EditorBarIconItem(if (layered) "Ke utama" else "Jadikan\noverlay", { CapCutIcons.EditorActionIcon("duplicate") }) {
+                                    activeClip?.let { clip ->
+                                        onSelectClip(clip.id)
+                                        onEditProject(true) { TimelineOps.setOverlay(it, clip.id, !layered, clip.start) }
+                                    }
+                                }
                                 EditorBarIconItem("Hapus", { CapCutIcons.TrashBinIcon() }) { onDeleteClip() }
                             }
                             "KecepatanMenu" -> {
@@ -1066,8 +1122,7 @@ internal fun CapCutStudioEditorScreen(
                             }
                             "Teks" -> {
                                 EditorBarIconItem("Tambahkan\nteks", { CapCutIcons.TextAddAIcon() }) {
-                                    editingTextItem = null
-                                    showTextDialog = true
+                                    openText()
                                 }
                                 if (LocalWhisper.available) {
                                     EditorBarIconItem("Subtitle\notomatis", { CapCutIcons.CaptionsCc() }) {
@@ -1096,6 +1151,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Stiker", { CapCutIcons.PeeledStickerIcon() }) { openSticker() }
                                 EditorBarIconItem("Efek", { CapCutIcons.MagicStar() }) { onSelectTab("EfekGrid") }
                                 EditorBarIconItem("Transisi", { ClipTransitionIcon() }) { onSelectTab("Transisi") }
+                                EditorBarIconItem("Overlay", { CapCutIcons.EditorActionIcon("duplicate") }) { onSelectTab("Overlay") }
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Rasio aspek", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Rasio") }

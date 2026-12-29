@@ -561,6 +561,33 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         syncPlayerToPosition(currentPos, forceSeek = false)
     }
 
+    /** Add a video or photo as a picture-in-picture layer at [atSec]; returns the new clip id. */
+    fun addOverlay(path: String, atSec: Double): String {
+        val file = File(path)
+        require(file.isFile) { "Media tidak ditemukan." }
+        val photo = MediaKind.isPhoto(path)
+        val length = if (photo) {
+            requireNotNull(FrameCache.photoSize(path)) { "Foto tidak terbaca." }
+            MediaKind.DEFAULT_PHOTO_SEC
+        } else {
+            probeVideoFile(file).third
+        }
+        val id = "overlay_${SystemClock.elapsedRealtime()}_${System.nanoTime() % 100000}"
+        val clip = ClipView(
+            id = id,
+            name = file.name.substringAfter('_'),
+            lane = 1u,
+            start = 0.0,
+            duration = length,
+            sourcePath = file.absolutePath,
+            sourceOffset = 0.0,
+            sourceDuration = if (photo) 0.0 else length,
+            speedPreset = "Normal",
+        )
+        edit { TimelineOps.addOverlay(it, clip, atSec) }
+        return id
+    }
+
     /** Swap the media of one clip, keeping its timing and look. */
     fun replaceClip(clipId: String, path: String): List<ClipView> {
         val file = File(path)
@@ -1056,7 +1083,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             val (w, h) = if (MediaKind.isPhoto(leadPath)) {
                 FrameCache.photoSize(leadPath) ?: return synchronized(this) { videoInfo.copy() }
             } else {
-                probeVideoFile(File(leadPath)).let { it.first to it.second }
+                runCatching { probeVideoFile(File(leadPath)) }.getOrNull()?.let { it.first to it.second }
+                    ?: return synchronized(this) { videoInfo.copy() }
             }
             return synchronized(this) {
                 pushUndo()
@@ -1108,12 +1136,11 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     @Synchronized
     fun toggleVisualEffect(effectName: String): List<String> {
+        require(effectName.isNotBlank())
         pushUndo()
-        if (activeEffects.contains(effectName)) {
-            activeEffects.remove(effectName)
-        } else {
-            adopt(EditOps.setEffect(snapshot(), effectName))
-        }
+        adopt(TimelineOps.toggleEffect(snapshot(), effectName))
+        // Keep the retouch slider in step when its tag is switched off from the effect grid.
+        if (TimelineOps.effectPercent(activeEffects.toList(), "SkinSmooth") == null) faceSmoothness = 0.0
         syncPlayerToPosition(currentPos, forceSeek = false)
         return activeEffectsList()
     }
@@ -1330,18 +1357,21 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     }
 
     private fun repackTimeline() {
-        var cursor = 0.0
-        for (i in clipList.indices) {
-            val c = clipList[i]
-            clipList[i] = c.copy(start = cursor)
-            cursor += c.duration
+        // Without a main track there is nothing to lay a layer over, so the layers become the track.
+        if (clipList.none { it.lane == 0u }) {
+            for (i in clipList.indices) clipList[i] = clipList[i].copy(lane = 0u, zoom = 1.0, posX = 0.0, posY = 0.0)
         }
+        // Only the main track is gapless; overlay layers keep their own start.
+        val packed = EditOps.repack(clipList.toList())
+        clipList.clear()
+        clipList.addAll(packed)
     }
 
     private fun clipAt(sec: Double): ClipView? {
-        if (clipList.isEmpty()) return null
-        return clipList.firstOrNull { sec >= it.start && sec <= it.start + it.duration }
-            ?: clipList.lastOrNull()
+        // Only the main track plays in the preview decoder; overlays are painted over it.
+        val main = clipList.filter { it.lane == 0u }
+        return main.firstOrNull { sec >= it.start && sec <= it.start + it.duration }
+            ?: main.lastOrNull()
     }
 
     private fun evaluateVelocityMultiplier(preset: String, pos: Double, clip: ClipView?): Double {
@@ -1523,15 +1553,20 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
-            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 1080
+            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val w = width ?: 1080
             val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 1920
             val rot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 5000L
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            // A truncated or still-being-written file has no readable duration. Guessing one
+            // would put a clip on the timeline that the player cannot open (error 2008).
+            require(durMs != null && durMs > 0L && (width != null ||
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"))
             val finalW = if (rot == 90 || rot == 270) h else w
             val finalH = if (rot == 90 || rot == 270) w else h
             Triple(finalW, finalH, max(0.5, durMs / 1000.0))
         } catch (e: Throwable) {
-            Triple(1080, 1920, 5.0)
+            throw IllegalArgumentException("Video tidak terbaca atau belum selesai disimpan: ${file.name.substringAfter('_')}")
         } finally {
             runCatching { retriever.release() }
         }

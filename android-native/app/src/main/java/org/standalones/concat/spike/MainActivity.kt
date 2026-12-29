@@ -184,6 +184,10 @@ class MainActivity : ComponentActivity() {
             stream.use { input ->
                 target.outputStream().use { input.copyTo(it, 1 shl 20) }
             }
+            val expected = contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+            } ?: 0L
+            check(target.length() > 0L && target.length() >= expected) { "Salinan media tidak lengkap. Coba pilih ulang." }
         }.onFailure {
             target.delete()
         }.getOrThrow()

@@ -435,6 +435,7 @@ internal object TimelineExporter {
         val joined = "$named ${clip.adjust} ${effects.joinToString(" ")}"
         val hasGrade = clip.brightness != 0f || clip.contrast != 0f || clip.saturation != 0f || joined.isNotBlank()
         val bw = joined.contains("Mono", true) || joined.contains("B&W", true) || joined.contains("Hitam", true)
+        val bwStrength = effects.firstOrNull { it.startsWith("Hitam Putih", true) }?.let(EffectStrength::of) ?: 1f
         val warm = joined.contains("Hangat", true) || joined.contains("Retro", true)
         val cool = joined.contains("Dingin", true) || joined.contains("Sinematik", true) || joined.contains("Film", true)
         val brightFx = joined.contains("Cerah", true) || joined.contains("Bloom", true)
@@ -457,7 +458,9 @@ internal object TimelineExporter {
                 if (hasGrade) {
                     if (bw) {
                         val lum = (red * 0.299 + green * 0.587 + blue * 0.114).roundToInt()
-                        red = lum; green = lum; blue = lum
+                        red += ((lum - red) * bwStrength).roundToInt()
+                        green += ((lum - green) * bwStrength).roundToInt()
+                        blue += ((lum - blue) * bwStrength).roundToInt()
                     } else {
                         if (abs(satFactor - 1f) > 0.02f) {
                             val lum = (red * 0.299f + green * 0.587f + blue * 0.114f)

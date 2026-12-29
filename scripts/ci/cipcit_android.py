@@ -137,7 +137,7 @@ class Recorder:
             self.count += 1
             started = time.time()
             shell(f"screenrecord --size 720x1600 --bit-rate 2000000 --time-limit 180 "
-                  f"/sdcard/cipcit-screen-{self.count}.mp4", timeout=240, check=False)
+                  f"/data/local/tmp/cipcit-screen-{self.count}.mp4", timeout=240, check=False)
             if time.time() - started < 3:
                 break
 
@@ -149,7 +149,7 @@ class Recorder:
         pulled = 0
         for number in range(1, self.count + 1):
             target = os.path.join(out, f"screen-{number}.mp4")
-            adb("pull", f"/sdcard/cipcit-screen-{number}.mp4", target, check=False)
+            adb("pull", f"/data/local/tmp/cipcit-screen-{number}.mp4", target, check=False)
             pulled += os.path.isfile(target) and os.path.getsize(target) > 0
         report.note(f"screen recording: {pulled} file(s)" if pulled else
                     "no screen recording: the emulator's screenrecord gave none")

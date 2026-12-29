@@ -144,6 +144,8 @@ object EditOps {
         val second = clip.copy(
             id = uniqueId("${clip.id}_b"),
             name = "${clip.name} (2)",
+            // The main track is repacked below; an overlay keeps its own start.
+            start = clip.start + local,
             duration = clip.duration - local,
             sourceOffset = if (clip.reversed) clip.sourceOffset + sourceSpan(clip) - totalSource else clip.sourceOffset + firstSource,
             playbackRate = if (curved) (totalSource - firstSource) / (clip.duration - local) else clip.playbackRate,

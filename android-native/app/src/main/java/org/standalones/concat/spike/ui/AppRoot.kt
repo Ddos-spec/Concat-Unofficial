@@ -568,6 +568,22 @@ internal fun CapCutAppRoot(
             if (tool != null) runEditorTool(tool) else currentScreen = "Editor"
         }
     }
+    val overlayPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = copyIn(uri)
+                    runCatching { engine.addOverlay(file.absolutePath, engine.position()) }.onFailure { file.delete() }.getOrThrow()
+                }
+            }
+            result.onSuccess {
+                selectedClipId = it
+                syncFromEngine()
+                activeEditorTab = "ClipEdit"
+            }.onFailure { Toast.makeText(context, it.message ?: "Overlay gagal ditambahkan.", Toast.LENGTH_LONG).show() }
+        }
+    }
     val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val target = replaceTarget
         replaceTarget = null
@@ -658,8 +674,11 @@ internal fun CapCutAppRoot(
     LaunchedEffect(initialImportPath) {
         if (!initialImportPath.isNullOrBlank()) {
             val f = File(initialImportPath)
-            if (f.exists()) {
-                withContext(Dispatchers.IO) { engine.importVideo(f.absolutePath) }
+            val opened = f.exists() &&
+                withContext(Dispatchers.IO) { runCatching { engine.importVideo(f.absolutePath) } }
+                    .onFailure { Toast.makeText(context, it.message ?: "Media gagal dimuat.", Toast.LENGTH_LONG).show() }
+                    .isSuccess
+            if (opened) {
                 isOriginalAspectChoice = true
                 syncFromEngine()
                 selectedAspect = aspectLabelFor(engine.video())
@@ -679,6 +698,8 @@ internal fun CapCutAppRoot(
 
     LaunchedEffect(draftReady, engineRevision) {
         if (draftReady) {
+            // Dragging on the preview or timeline changes the project many times a second.
+            kotlinx.coroutines.delay(400)
             val snap = engine.exportProject()
             withContext(Dispatchers.IO) { ProjectDraftStore.save(context.filesDir, snap) }
         }
@@ -1256,13 +1277,15 @@ internal fun CapCutAppRoot(
                         engine.setClipSpeedPreset(id, preset)
                         syncFromEngine()
                     },
-                    onAddTextOverlay = { label, colorArgb, durSec ->
-                        engine.addTextOverlay(label, "Bold", colorArgb, durSec)
+                    project = remember(engineRevision) { engine.exportProject() },
+                    onEditProject = { recordUndo, change ->
+                        runCatching { engine.edit(recordUndo, change) }
+                            .onFailure { Toast.makeText(context, it.message ?: "Perubahan gagal.", Toast.LENGTH_LONG).show() }
                         syncFromEngine()
                     },
-                    onUpdateTextOverlay = { id, label, colorArgb, durSec ->
-                        engine.updateTextOverlay(id, label, "Bold", colorArgb, durSec)
-                        syncFromEngine()
+                    onAddOverlay = {
+                        engine.pause()
+                        overlayPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     },
                     onDeleteTextOverlay = { id ->
                         engine.deleteTextOverlay(id)

@@ -115,25 +115,6 @@ internal object SvgStickerGenerator {
 }
 
 @Composable
-internal fun StickerPreviewLayer(items: List<TextOverlayItem>, position: Double, modifier: Modifier = Modifier) {
-    val stickers = remember(items) { items.mapNotNull { item -> item.stickerPlacement?.let { item to it } } }
-    if (stickers.isEmpty()) return
-    Canvas(modifier.clipToBounds()) {
-        for ((item, placement) in stickers) {
-            val opacity = EditOps.textOpacity(item, position).toFloat()
-            StickerAssets.draw(
-                drawContext.canvas.nativeCanvas,
-                placement.asset,
-                size.width * placement.x,
-                size.height * placement.y,
-                size.minDimension * placement.scale,
-                opacity,
-            )
-        }
-    }
-}
-
-@Composable
 private fun StickerArtwork(asset: StickerAsset, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         StickerAssets.draw(drawContext.canvas.nativeCanvas, asset, size.width / 2f, size.height / 2f, size.minDimension, 1f)

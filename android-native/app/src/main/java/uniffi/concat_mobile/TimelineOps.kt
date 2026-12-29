@@ -2,6 +2,7 @@ package uniffi.concat_mobile
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 
 /** Pure maths for the touch timeline. */
@@ -143,6 +144,39 @@ internal object TimelineOps {
         val dropped = clip.copy(lane = 0u, zoom = 1.0, posX = 0.0, posY = 0.0, angle = 0.0)
         val ordered = main.toMutableList().apply { add(index, dropped) }
         return project.copy(clips = EditOps.repack(ordered + rest.filter { it.lane != 0u }))
+    }
+
+    /** Put [clip] on a new overlay lane at [atSec], half size, never running past the main track. */
+    fun addOverlay(project: EditProject, clip: ClipView, atSec: Double): EditProject {
+        require(mainClips(project.clips).isNotEmpty()) { "Tambahkan video utama dulu." }
+        val lane = project.clips.maxOf { it.lane } + 1u
+        val end = duration(project.clips)
+        var start = atSec.coerceIn(0.0, max(0.0, end - MIN_CLIP_SEC))
+        // With the playhead at the very end, step back so the layer is still visible.
+        if (end - start < 0.5) start = max(0.0, end - min(clip.duration, 3.0))
+        val length = min(clip.duration, max(MIN_CLIP_SEC, end - start))
+        val layer = clip.copy(lane = lane, start = start, duration = length, zoom = 0.5)
+        return project.copy(clips = EditOps.repack(project.clips + layer))
+    }
+
+    private fun effectKey(tag: String) = EffectStrength.name(tag).replace(" ", "").lowercase()
+
+    /** The stored form of an effect at [percent]. */
+    fun effectTag(name: String, percent: Int): String =
+        EffectStrength.tag(if (effectKey(name) == "skinsmooth") "SkinSmooth" else name, percent)
+
+    /** Intensity of an active effect in percent, or null when it is off. */
+    fun effectPercent(effects: List<String>, name: String): Int? =
+        effects.lastOrNull { effectKey(it) == effectKey(name) }?.let { (EffectStrength.of(it) * 100f).roundToInt() }
+
+    fun toggleEffect(project: EditProject, name: String): EditProject =
+        if (effectPercent(project.effects, name) == null) project.copy(effects = project.effects + name)
+        else project.copy(effects = project.effects.filterNot { effectKey(it) == effectKey(name) })
+
+    fun setEffectIntensity(project: EditProject, name: String, percent: Int): EditProject {
+        if (effectPercent(project.effects, name) == null) return project
+        val tag = effectTag(name, percent)
+        return project.copy(effects = project.effects.map { if (effectKey(it) == effectKey(name)) tag else it })
     }
 
     /** Swap a clip's media, keeping its timing and look. A shorter source shortens the clip. */

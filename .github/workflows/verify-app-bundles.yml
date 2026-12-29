@@ -2,7 +2,7 @@ name: Verify application bundles
 on:
   workflow_dispatch:
   push:
-    branches: [verify/capcut-parity]
+    branches: [verify/capcut-parity, cipcit-bundles]
     paths:
       - '.github/workflows/verify-app-bundles.yml'
       - '.github/workflows/build-app.yml'

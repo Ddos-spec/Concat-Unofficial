@@ -224,6 +224,29 @@ def dialog(window, title, chord, expect, prefix):
             raise RuntimeError("Escape did not close it")
 
 
+def open_tab(window, label):
+    shot = window.shot("tabs-strip")
+    place = find_phrase(words(shot, region(window, 0, 0, 0.30, 0.11)), label)
+    if place is None:
+        raise RuntimeError(f"the {label} tab is not in the strip")
+    window.click(*place)
+
+
+def pack_shelves(window):
+    """The asset pack's shelves, and the filter cards once they are drawn."""
+    for tab in ("Audio", "Stickers"):
+        with report.step(f"{tab}: the Library shelf with the asset pack"):
+            open_tab(window, tab)
+            before, after = click_label(window, "Library", region(window, 0, 0.05, 0.05, 0.30),
+                                        f"pack-{tab.lower()}-library", wait=8)
+            if changed(before, after) < 0.002:
+                raise RuntimeError("opening the Library shelf changed nothing")
+    with report.step("filter cards after the background drawing"):
+        open_tab(window, "Filters")
+        time.sleep(120)
+        window.shot("pack-filters-cards")
+
+
 def desktop():
     window = Window("start")
     with report.step("start screen"):
@@ -243,6 +266,7 @@ def desktop():
     inspector(window)
     dialog(window, "export", "ctrl+e", "Destination", "")
     dialog(window, "settings", "ctrl+comma", "Settings", "")
+    pack_shelves(window)
     window.close()
 
 

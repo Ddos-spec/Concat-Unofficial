@@ -449,6 +449,8 @@ export component App inherits Window {
     callback captions-cancel();
     callback captions-import-srt();
     callback captions-export-srt();
+    callback captions-template-changed(index: int);
+    callback captions-apply-template();
 
     in property <SpeechSheetData> speech;
     in property <[string]> speech-models;
@@ -872,6 +874,8 @@ export component App inherits Window {
             cancel => { root.captions-cancel(); }
             import-srt => { root.captions-import-srt(); }
             export-srt => { root.captions-export-srt(); }
+            template-changed(index) => { root.captions-template-changed(index); }
+            apply-template => { root.captions-apply-template(); }
         }
 
         SpeechDialog {

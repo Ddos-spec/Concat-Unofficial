@@ -259,9 +259,10 @@ pub fn lay_out(node: &Dock, (x, y, w, h): (f32, f32, f32, f32), out: &mut DockLa
 /// top and the timeline under both of them. The inspector is the tallest
 /// thing in the window - a stack of sections that would otherwise scroll -
 /// and the timeline gives up its right end to it, which is the end with
-/// nothing on it yet. About 0.22 of the width to the inspector and 0.25 to
-/// the library, which is 0.32 of what is left once the inspector has had
-/// its share; the timeline takes the lower 0.4 of the height.
+/// nothing on it yet. About 0.22 of the width to the inspector and 0.36 to
+/// the library, which is 0.46 of what is left once the inspector has had
+/// its share - wide enough at 1366px to name all ten of its pages; the
+/// timeline takes the lower 0.4 of the height.
 pub fn default_dock() -> Dock {
     Dock::Split {
         columns: true,
@@ -271,7 +272,7 @@ pub fn default_dock() -> Dock {
             ratio: 0.6,
             first: Box::new(Dock::Split {
                 columns: true,
-                ratio: 0.32,
+                ratio: 0.46,
                 first: Dock::leaf(PaneKind::Media),
                 second: Dock::leaf(PaneKind::Preview),
             }),

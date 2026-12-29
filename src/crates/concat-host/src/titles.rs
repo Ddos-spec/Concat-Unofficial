@@ -25,10 +25,12 @@ use concat_core::frame::Frame;
 use concat_core::shader::RevealMap;
 
 use concat_export::flatten::export_base;
-use concat_export::{ClipKind, ExportClip};
+use concat_export::{AnimatedStill, ClipKind, ExportClip};
 use concat_project::model::{
     ClipKind as ModelClipKind, KeyProperty, Project, ShapeKind, ShapeStyle, TextAlign, TextStyle,
 };
+use concat_text::animate::Animation;
+use concat_text::kinetic::Preset;
 use concat_text::{Align, Figure, Fonts, TitleRun, TitleStyle, WordRect};
 
 use crate::dirs::AppDirs;
@@ -75,11 +77,22 @@ struct Art {
     reveal: Arc<RevealMap>,
 }
 
+/// Moving titles by key, the most recently asked for last. A handful is
+/// what one instant of a timeline shows; the rest are taken apart again
+/// when the playhead comes back to them.
+type Moving = Vec<(u64, Arc<Animation>)>;
+
+/// How many moving titles are kept taken apart.
+const MOVING_KEPT: usize = 16;
+
 /// The title painter and its cache.
 pub struct Titles {
     dir: PathBuf,
     /// The system's faces plus the project's files, loaded once each.
-    fonts: Mutex<Option<Fonts>>,
+    /// Shared with the moving titles, which paint when first asked.
+    fonts: Arc<Mutex<Option<Fonts>>>,
+    /// The moving titles taken apart most recently; see [`Titles::animated`].
+    moving: Arc<Mutex<Moving>>,
     loaded_files: Mutex<HashSet<String>>,
     /// What is known to be on disk, by key.
     memo: Mutex<HashMap<u64, Art>>,
@@ -201,7 +214,8 @@ impl Titles {
         sweep(&dir, TITLES_KEPT);
         Titles {
             dir,
-            fonts: Mutex::new(None),
+            fonts: Arc::new(Mutex::new(None)),
+            moving: Arc::new(Mutex::new(Vec::new())),
             loaded_files: Mutex::new(HashSet::new()),
             memo: Mutex::new(HashMap::new()),
             live: Mutex::new(LivePaintings::new(LIVE_BYTES, LIVE_CEILING)),
@@ -326,6 +340,12 @@ impl Titles {
                         Painting::Title(_) => Some(Arc::clone(&art.reveal)),
                         Painting::Shape(_) => None,
                     },
+                    animated: match painting {
+                        Painting::Title(text) => {
+                            self.animated(project, text, (width, height), clip.duration)
+                        }
+                        Painting::Shape(_) => None,
+                    },
                     ..ExportClip::blank(ClipKind::Image, clip.start, clip.duration, index)
                 },
                 block: art.block,
@@ -334,6 +354,71 @@ impl Titles {
             });
         }
         out
+    }
+
+    /// The word-by-word motion of a title that has one. Nothing is painted
+    /// here: the title is taken apart the first time a frame of it is asked
+    /// for, so a timeline of captions costs only the ones being shown.
+    fn animated(
+        &self,
+        project: &Project,
+        style: &TextStyle,
+        (width, height): (u32, u32),
+        duration: f64,
+    ) -> Option<AnimatedStill> {
+        let preset = Preset::from_id(style.word_animation.as_deref()?)?;
+        let key = key_of(project, Painting::Title(style), width, height)
+            ^ duration.to_bits().rotate_left(17);
+        // The project's own files have to be in before the closure paints.
+        {
+            let mut fonts = self.fonts.lock().unwrap_or_else(|e| e.into_inner());
+            self.fonts_for(project, &mut fonts);
+        }
+        let fonts = Arc::clone(&self.fonts);
+        let moving = Arc::clone(&self.moving);
+        let title = title_style(style);
+        let spoken = style.spoken.clone();
+        Some(AnimatedStill::new(move |seconds| {
+            let held = {
+                let mut moving = moving.lock().unwrap_or_else(|e| e.into_inner());
+                let found = moving.iter().position(|(held, _)| *held == key);
+                found.map(|at| {
+                    let entry = moving.remove(at);
+                    let animation = Arc::clone(&entry.1);
+                    moving.push(entry);
+                    animation
+                })
+            };
+            let animation = match held {
+                Some(animation) => animation,
+                None => {
+                    let heard: Vec<(f64, f64, &str)> = spoken
+                        .iter()
+                        .map(|word| (word.start, word.end, word.text.as_str()))
+                        .collect();
+                    let painted = {
+                        let mut fonts = fonts.lock().unwrap_or_else(|e| e.into_inner());
+                        let fonts = fonts.get_or_insert_with(Fonts::new);
+                        Animation::new(fonts, &title, width, height, preset, &heard, duration)
+                    };
+                    let animation = match painted {
+                        Ok(animation) => Arc::new(animation),
+                        Err(error) => {
+                            log::warn!("animated title: {error}");
+                            return None;
+                        }
+                    };
+                    let mut moving = moving.lock().unwrap_or_else(|e| e.into_inner());
+                    if moving.len() >= MOVING_KEPT {
+                        moving.remove(0);
+                    }
+                    moving.push((key, Arc::clone(&animation)));
+                    animation
+                }
+            };
+            let (width, height) = animation.size();
+            Frame::from_rgba(width, height, animation.frame(seconds)).map(Arc::new)
+        }))
     }
 
     /// One style at one size, painted in memory: the name the monitor is
@@ -836,6 +921,37 @@ mod tests {
         assert_eq!(painted.content, "STRASSE ROT");
         assert_eq!((painted.runs[0].start, painted.runs[0].end), (8, 11));
         assert_eq!(painted.runs[0].color.as_deref(), Some("#ff0000"));
+        let _ = std::fs::remove_dir_all(dirs.data.parent().expect("a scratch root"));
+    }
+
+    /// A title with word-by-word motion comes back with a picture for each
+    /// instant, on the canvas its still is on, and the two agree once every
+    /// word has arrived.
+    #[test]
+    fn an_animated_title_is_drawn_for_each_instant() {
+        let dirs = scratch("animated");
+        let mut editor = Editor::new();
+        editor
+            .apply(Command::AddTextClip {
+                above: false,
+                track_id: None,
+                start: 1.0,
+                style: Some(TextStyle {
+                    content: "one two three".into(),
+                    word_animation: Some("fade".into()),
+                    ..TextStyle::default()
+                }),
+                duration: Some(4.0),
+                offset_y: None,
+            })
+            .expect("a title is added");
+
+        let out = Titles::new(&dirs).clips(editor.project(), 640, 360);
+        let still = out[0].clip.animated.as_ref().expect("it moves");
+        let early = still.frame(0.05).expect("draws");
+        let late = still.frame(3.0).expect("draws");
+        assert_eq!((early.width(), early.height()), (640, 360));
+        assert!(early.pixels() != late.pixels());
         let _ = std::fs::remove_dir_all(dirs.data.parent().expect("a scratch root"));
     }
 

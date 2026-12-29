@@ -70,6 +70,9 @@ pub struct TextPreset {
     /// Latin and the first two characters of its words for any other
     /// writing, so a Japanese card shows Japanese.
     pub sample: String,
+    /// A caption template: offered on the captions sheet, to be put on
+    /// every caption at once.
+    pub caption: bool,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +92,8 @@ struct PresetFile {
     /// What the card draws; see [`TextPreset::sample`].
     #[serde(default)]
     sample: Option<String>,
+    #[serde(default)]
+    caption: bool,
     #[serde(default)]
     style: PresetStyle,
 }
@@ -117,6 +122,7 @@ struct PresetStyle {
     background_padding_y: Option<f64>,
     line_height: Option<f64>,
     tracking: Option<f64>,
+    word_animation: Option<String>,
     max_width: Option<f64>,
     max_height: Option<f64>,
     /// Some of the words in a look of their own; see `TextStyle::runs`.
@@ -169,6 +175,7 @@ impl PresetStyle {
             max_height: self.max_height.unwrap_or(0.0).max(0.0),
             runs: self.runs.unwrap_or_default(),
             spoken: Vec::new(),
+            word_animation: self.word_animation,
         };
         // A hand-written run past the words, or on top of another, comes
         // out in the shape the editor keeps them in.
@@ -290,6 +297,7 @@ fn parse(text: &str, folder: Option<&Path>) -> Option<(i64, TextPreset)> {
             id,
             style,
             offset_y: file.offset_y,
+            caption: file.caption,
             font,
             language,
             sample,
@@ -411,6 +419,26 @@ mod tests {
             assert!(parse(text, None).is_some(), "does not parse:\n{text}");
         }
         assert_eq!(builtin().len(), embedded::BUILTIN.len());
+    }
+
+    /// Every shipped caption template moves in a way this build knows, or
+    /// not at all.
+    #[test]
+    fn caption_templates_name_real_animations() {
+        let captions: Vec<TextPreset> = builtin()
+            .into_iter()
+            .filter(|preset| preset.caption)
+            .collect();
+        assert!(captions.len() >= 5);
+        for preset in captions {
+            if let Some(id) = &preset.style.word_animation {
+                assert!(
+                    concat_text::kinetic::Preset::from_id(id).is_some(),
+                    "{}: {id}",
+                    preset.id
+                );
+            }
+        }
     }
 
     #[test]

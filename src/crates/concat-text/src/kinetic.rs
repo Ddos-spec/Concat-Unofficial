@@ -1,5 +1,5 @@
 //! Deterministic word animation samples on caption-local time.
-use crate::karaoke::TimedWord;
+use crate::karaoke::{self, TimedWord};
 
 /// Animation preset; callers use the same word timing for preview and export.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +28,77 @@ pub enum Preset {
     Zoom,
     /// Per-word fade.
     Fade,
+}
+
+impl Preset {
+    /// Every preset, in the order a picker shows them.
+    pub const ALL: [Preset; 12] = [
+        Preset::Pop,
+        Preset::Spring,
+        Preset::Typewriter,
+        Preset::Wave,
+        Preset::Karaoke,
+        Preset::Highlight,
+        Preset::Neon,
+        Preset::Slide,
+        Preset::Blur,
+        Preset::Glitch,
+        Preset::Zoom,
+        Preset::Fade,
+    ];
+
+    /// The name a project document keeps the preset under.
+    pub fn id(self) -> &'static str {
+        match self {
+            Preset::Pop => "pop",
+            Preset::Spring => "spring",
+            Preset::Typewriter => "typewriter",
+            Preset::Wave => "wave",
+            Preset::Karaoke => "karaoke",
+            Preset::Highlight => "highlight",
+            Preset::Neon => "neon",
+            Preset::Slide => "slide",
+            Preset::Blur => "blur",
+            Preset::Glitch => "glitch",
+            Preset::Zoom => "zoom",
+            Preset::Fade => "fade",
+        }
+    }
+
+    /// The preset kept under `id`; none for no animation, or for a name
+    /// this build has never heard of.
+    pub fn from_id(id: &str) -> Option<Preset> {
+        Preset::ALL.into_iter().find(|preset| preset.id() == id)
+    }
+
+    /// Whether the preset marks the word being said, so the words are on
+    /// screen before it reaches them and the timing runs the whole title.
+    pub fn follows_speech(self) -> bool {
+        matches!(self, Preset::Karaoke | Preset::Highlight)
+    }
+}
+
+/// When each word of a title moves, on the title's own clock. Words a
+/// transcriber heard keep their times. Otherwise they are spread by their
+/// length: over the whole title for a preset that follows speech, and over
+/// a quick run at the start for an entrance, so a long title is not still
+/// arriving when it ends.
+pub fn word_times(
+    preset: Preset,
+    text: &str,
+    heard: &[(f64, f64, &str)],
+    duration: f64,
+) -> Vec<TimedWord> {
+    if !heard.is_empty() {
+        return karaoke::align(text, heard);
+    }
+    let words = text.split_whitespace().count() as f64;
+    let span = if preset.follows_speech() {
+        duration
+    } else {
+        duration.min(0.3 * words + 0.2)
+    };
+    karaoke::spread(text, 0.0, span)
 }
 
 /// Values are relative to the caller's em size, in normalized units.
@@ -113,6 +184,23 @@ pub fn sample(preset: Preset, word: &TimedWord, time: f64) -> Option<Sample> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ids_round_trip_and_unknown_is_none() {
+        for preset in Preset::ALL {
+            assert_eq!(Preset::from_id(preset.id()), Some(preset));
+        }
+        assert_eq!(Preset::from_id(""), None);
+        assert_eq!(Preset::from_id("bounce"), None);
+    }
+    #[test]
+    fn entrances_run_quickly_and_karaoke_runs_the_whole_title() {
+        let quick = word_times(Preset::Pop, "one two", &[], 10.0);
+        let sung = word_times(Preset::Karaoke, "one two", &[], 10.0);
+        assert!((quick[1].end - 0.8).abs() < 1e-9);
+        assert!((sung[1].end - 10.0).abs() < 1e-9);
+        let heard = word_times(Preset::Pop, "one two", &[(2.0, 3.0, "one")], 10.0);
+        assert_eq!(heard[0].start, 2.0);
+    }
     #[test]
     fn all_twelve_presets_change_and_remain_finite() {
         let w = TimedWord {

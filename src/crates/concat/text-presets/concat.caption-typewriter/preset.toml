@@ -1,0 +1,15 @@
+id = "concat.caption-typewriter"
+name = "Typed captions"
+language = "Latin"
+order = 35
+offsetY = 0.3
+caption = true
+
+[style]
+content = "Typed captions"
+fontFamily = "Hanken Grotesk"
+fontWeight = 600
+fontSize = 0.05
+wordAnimation = "typewriter"
+color = "#ffffff"
+background = "#000000aa"

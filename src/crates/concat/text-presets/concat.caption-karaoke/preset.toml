@@ -1,0 +1,16 @@
+id = "concat.caption-karaoke"
+name = "Karaoke captions"
+language = "Latin"
+order = 33
+offsetY = 0.3
+caption = true
+
+[style]
+content = "Karaoke captions"
+fontFamily = "Montserrat"
+fontWeight = 900
+fontSize = 0.05
+wordAnimation = "karaoke"
+color = "#ffffff"
+strokeColor = "#000000"
+strokeWidth = 0.01

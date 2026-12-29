@@ -3,6 +3,7 @@ name = "Bold caption"
 language = "Latin"
 order = 2
 offsetY = 0.3
+caption = true
 
 [style]
 content = "Bold caption"

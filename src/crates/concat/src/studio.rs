@@ -1223,6 +1223,26 @@ fn char_at(text: &str, byte: i32) -> usize {
     text.char_indices().take_while(|(at, _)| *at < byte).count()
 }
 
+/// The preset the Text tab's animation list shows at `row`; row zero, and
+/// any row past the list, is no animation.
+fn word_animation_at(row: i32) -> Option<String> {
+    let at = usize::try_from(row).ok()?.checked_sub(1)?;
+    concat_text::kinetic::Preset::ALL
+        .get(at)
+        .map(|preset| preset.id().to_owned())
+}
+
+/// The row of that list a title's preset is at; see [`word_animation_at`].
+fn word_animation_row(id: Option<&str>) -> i32 {
+    id.and_then(concat_text::kinetic::Preset::from_id)
+        .and_then(|preset| {
+            concat_text::kinetic::Preset::ALL
+                .iter()
+                .position(|held| *held == preset)
+        })
+        .map_or(0, |at| at as i32 + 1)
+}
+
 /// A title as it is first placed: the embedded face, centred, white.
 fn new_title_style(prefs: &crate::prefs::Preferences) -> TextStyle {
     // The look a title was kept as, when one was (see
@@ -4610,6 +4630,47 @@ impl Studio {
             .or_else(|| self.sole_selection())
     }
 
+    /// Puts the picked cut's transition, its length and knobs, on every
+    /// other cut of that lane where two pictures meet, as one undo step.
+    /// Each cut takes as much of the length as its two clips can carry.
+    pub fn apply_transition_to_all(&mut self) {
+        let Some(clip) = self.transition_target().and_then(|id| self.clip(&id)) else {
+            return;
+        };
+        let Some(transition) = clip.transition_in.clone() else {
+            return;
+        };
+        let spans: Vec<(&str, f64, f64)> = self
+            .timeline()
+            .clips
+            .iter()
+            .filter(|other| other.track_id == clip.track_id && other.kind.is_visual())
+            .map(|other| (other.id.as_str(), other.start, other.duration))
+            .collect();
+        let commands: Vec<Command> =
+            cut_durations(&spans, transition.duration, self.frame_seconds())
+                .into_iter()
+                .filter(|(id, _)| *id != clip.id)
+                .map(|(id, duration)| Command::UpdateClip {
+                    clip_id: id.to_owned(),
+                    patch: ClipPatch {
+                        transition_in: Some(Some(Transition {
+                            duration,
+                            ..transition.clone()
+                        })),
+                        ..ClipPatch::default()
+                    },
+                })
+                .collect();
+        if commands.is_empty() {
+            self.notify(&t("studio.noOtherCuts"), false);
+            return;
+        }
+        let count = commands.len();
+        self.apply(Command::Batch { commands });
+        self.notify(&tf("studio.transitionOnCuts", &[&count]), false);
+    }
+
     /// Takes the transition off its clip, leaving a plain cut.
     pub fn remove_transition(&mut self) {
         let Some(clip_id) = self.transition_target() else {
@@ -5803,6 +5864,7 @@ impl Studio {
                 }
                 ClipField::StrokeWidth => text.stroke_width = value.clamp(0.0, 0.15),
                 ClipField::Shadow => text.shadow = value != 0.0,
+                ClipField::WordAnimation => text.word_animation = word_animation_at(value as i32),
                 ClipField::LineHeight => text.line_height = value.clamp(0.7, 2.5),
                 ClipField::Tracking => text.tracking = value.clamp(-0.05, 0.3),
                 ClipField::TextWidth => text.max_width = value.clamp(0.0, 2.0),
@@ -12850,6 +12912,7 @@ impl Studio {
                 model::TextCase::Lower => 2,
                 model::TextCase::Sentence => 3,
             },
+            word_animation: word_animation_row(text.word_animation.as_deref()),
             fill,
             fill_hex: hex_of(fill).into(),
             align: align_of(text.align),
@@ -14893,6 +14956,27 @@ fn edit_point(spans: &[(f64, f64)], playhead: f32, rate: f32, forward: bool) -> 
     next.map_or(playhead, |point| (point as f64 / fps) as f32)
 }
 
+/// Where a transition of `requested` seconds fits among one lane's clips,
+/// each an id, a start and a length: the incoming clip of every place two
+/// of them meet within half a frame, and the length the pair can carry.
+/// A pair with a clip shorter than a frame has no room and is left out.
+fn cut_durations<'a>(
+    spans: &[(&'a str, f64, f64)],
+    requested: f64,
+    frame: f64,
+) -> Vec<(&'a str, f64)> {
+    spans
+        .iter()
+        .filter_map(|&(id, start, length)| {
+            let &(_, _, before) = spans.iter().find(|&&(other, from, held)| {
+                other != id && (from + held - start).abs() < frame / 2.0
+            })?;
+            let most = before.min(length);
+            (most >= frame).then(|| (id, requested.clamp(frame, most)))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -14900,6 +14984,20 @@ mod tests {
         custom_rate, fps_of, grading_rows, home_folder, key_commands, packed, place_in, shown,
         wheel_partners, write_keyable,
     };
+
+    #[test]
+    fn a_transition_goes_on_every_cut_that_can_carry_it() {
+        // Two cuts that meet, a gap, and a third cut into a sliver.
+        let spans = [
+            ("a", 0.0, 2.0),
+            ("b", 2.0, 0.25),
+            ("c", 2.25, 3.0),
+            ("d", 8.0, 1.0),
+            ("e", 9.0, 0.01),
+        ];
+        let cuts = super::cut_durations(&spans, 0.5, 1.0 / 30.0);
+        assert_eq!(cuts, [("b", 0.25), ("c", 0.25)]);
+    }
 
     /// Up and Down walk the cuts on every lane in order, a playhead a
     /// hair off a cut by rounding counts as on it, and past the last cut

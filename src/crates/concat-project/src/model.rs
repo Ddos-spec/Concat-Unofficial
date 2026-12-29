@@ -1720,6 +1720,14 @@ pub struct TextStyle {
     /// they are there and from the words' length when they are not.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "wire::list")]
     pub spoken: Vec<SpokenWord>,
+    /// How the words arrive and move while the title is on screen, by the
+    /// preset's name (`concat_text::kinetic::Preset::id`). None for a
+    /// still title, and then not written at all.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "wire::maybe"
+    )]
+    pub word_animation: Option<String>,
 }
 
 /// One word a transcriber heard and when: seconds from the start of the
@@ -1801,6 +1809,7 @@ impl Default for TextStyle {
             max_height: 0.0,
             runs: Vec::new(),
             spoken: Vec::new(),
+            word_animation: None,
         }
     }
 }

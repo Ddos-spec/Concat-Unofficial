@@ -89,6 +89,7 @@ export component TextPanel inherits VerticalLayout {
     property <float> offset-x;
     property <float> offset-y;
     property <int> weight-index;
+    property <int> animation-index;
 
     property <[float]> weights: [400, 500, 600, 700];
     /// The label column of the rows whose label is two words.
@@ -116,6 +117,7 @@ export component TextPanel inherits VerticalLayout {
         root.weight-index = root.selected.font-weight >= 700 ? 3
             : root.selected.font-weight >= 600 ? 2
             : root.selected.font-weight >= 500 ? 1 : 0;
+        root.animation-index = root.selected.word-animation;
     }
 
     init => { root.seed(); }
@@ -414,6 +416,36 @@ export component TextPanel inherits VerticalLayout {
                 current <=> root.weight-index;
                 changed(index) => {
                     root.set(ClipField.font-weight, root.weights[index]);
+                    root.commit();
+                }
+            }
+        }
+
+        // How the words arrive, one by one, as they are said or typed.
+        Row {
+            label: I18n.t("textPanel.animation");
+            label-width: root.label-w;
+            Select {
+                // In the order of `concat_text::kinetic::Preset::ALL`,
+                // after "none".
+                options: [
+                    I18n.t("textPanel.animNone"),
+                    I18n.t("textPanel.animPop"),
+                    I18n.t("textPanel.animSpring"),
+                    I18n.t("textPanel.animTypewriter"),
+                    I18n.t("textPanel.animWave"),
+                    I18n.t("textPanel.animKaraoke"),
+                    I18n.t("textPanel.animHighlight"),
+                    I18n.t("textPanel.animNeon"),
+                    I18n.t("textPanel.animSlide"),
+                    I18n.t("textPanel.animBlur"),
+                    I18n.t("textPanel.animGlitch"),
+                    I18n.t("textPanel.animZoom"),
+                    I18n.t("textPanel.animFade"),
+                ];
+                current <=> root.animation-index;
+                changed(index) => {
+                    root.set(ClipField.word-animation, index);
                     root.commit();
                 }
             }

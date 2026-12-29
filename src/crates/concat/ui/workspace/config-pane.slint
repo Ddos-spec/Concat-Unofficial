@@ -220,6 +220,7 @@ export component ConfigPane inherits Rectangle {
     callback clip-enhance-preview();
     callback clip-enhance-run();
     callback transition-remove();
+    callback transition-apply-all();
     callback transition-duration-set(seconds: float);
     callback transition-param-set(key: string, value: float);
 
@@ -595,6 +596,7 @@ export component ConfigPane inherits Rectangle {
                     choices: root.transition-choices;
                     param-set(key, value) => { root.transition-param-set(key, value); }
                     remove => { root.transition-remove(); }
+                    apply-all => { root.transition-apply-all(); }
                     duration-set(seconds) => { root.transition-duration-set(seconds); }
                 }
             }

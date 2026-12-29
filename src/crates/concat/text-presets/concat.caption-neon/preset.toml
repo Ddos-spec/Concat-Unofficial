@@ -1,0 +1,15 @@
+id = "concat.caption-neon"
+name = "Neon captions"
+language = "Latin"
+order = 36
+offsetY = 0.3
+caption = true
+
+[style]
+content = "Neon captions"
+fontFamily = "Hanken Grotesk"
+fontWeight = 700
+fontSize = 0.05
+wordAnimation = "neon"
+color = "#7cf9ff"
+shadow = false

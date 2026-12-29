@@ -1684,6 +1684,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     editor.on_transition_remove(on_window!(|state| {
         state.remove_transition();
     }));
+    editor.on_transition_apply_all(on_window!(|state| {
+        state.apply_transition_to_all();
+    }));
     editor.on_transition_duration_set(on_window!(|state, seconds: f32| {
         state.set_transition_duration(seconds as f64);
     }));
@@ -2281,6 +2284,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     }));
     app.on_captions_export_srt(on_window!(|state| {
         state.handle(Msg::Captions(CaptionsMsg::ExportSrt));
+    }));
+    app.on_captions_template_changed(on_window!(|state, index: i32| {
+        state.handle(Msg::Captions(CaptionsMsg::TemplateChanged(index)));
+    }));
+    app.on_captions_apply_template(on_window!(|state| {
+        state.handle(Msg::Captions(CaptionsMsg::ApplyTemplate));
     }));
     app.on_speech_closed(on_window!(|state| {
         state.handle(Msg::Speech(SpeechMsg::Close));

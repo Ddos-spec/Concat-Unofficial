@@ -1,0 +1,16 @@
+id = "concat.caption-pop"
+name = "Pop captions"
+language = "Latin"
+order = 32
+offsetY = 0.3
+caption = true
+
+[style]
+content = "Pop captions"
+fontFamily = "Inter"
+fontWeight = 700
+fontSize = 0.05
+wordAnimation = "pop"
+color = "#ffffff"
+strokeColor = "#000000"
+strokeWidth = 0.009

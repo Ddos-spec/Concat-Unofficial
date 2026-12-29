@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use concat_project::Command;
+use concat_project::commands::ClipPatch;
 use concat_project::model::{ClipKind, SpokenWord, TextStyle};
 use concat_project::srt;
 use concat_speech::JobStage;
@@ -75,6 +76,10 @@ pub enum CaptionsMsg {
     ExportSrt,
     /// Where they go.
     ExportSrtTo(PathBuf),
+    /// Row in the list of caption templates.
+    TemplateChanged(i32),
+    /// The chosen template on every caption at once.
+    ApplyTemplate,
 }
 
 /// The clip a transcription is running over, as the finished segments
@@ -120,6 +125,8 @@ pub struct CaptionsPane {
     pub placement: usize,
     /// 0 small, 1 medium, 2 large.
     pub size: usize,
+    /// Row in the list of caption templates.
+    pub template: usize,
     pub running: bool,
     /// A per-run token guards preflight and suppresses stale UI callbacks.
     active_cancel: Option<Arc<AtomicBool>>,
@@ -255,6 +262,8 @@ impl CaptionsPane {
             CaptionsMsg::ImportSrtFrom(path) => self.import_srt(studio, &path),
             CaptionsMsg::ExportSrt => self.ask_export_srt(studio),
             CaptionsMsg::ExportSrtTo(path) => self.export_srt(studio, &path),
+            CaptionsMsg::TemplateChanged(index) => self.template = index.max(0) as usize,
+            CaptionsMsg::ApplyTemplate => self.apply_template(studio),
         }
     }
 
@@ -286,6 +295,51 @@ impl CaptionsPane {
         self.open = false;
         studio.apply(Command::Batch { commands });
         studio.notify(&tf("captions.addedCaptions", &[&count]), false);
+    }
+
+    /// Puts the chosen template's look on every caption, as one undo step:
+    /// every title on the captions' lane (see [`export_lane`]) and every
+    /// title a transcriber timed, wherever it was moved to. Words, timing,
+    /// size and place stay each caption's own.
+    fn apply_template(&mut self, studio: &mut Studio) {
+        let Some(preset) = studio
+            .text_presets
+            .iter()
+            .filter(|preset| preset.caption)
+            .nth(self.template)
+        else {
+            return;
+        };
+        let look = preset.style.clone();
+        let font = crate::presets::install_font(&studio.host.dirs, preset);
+        let lane = export_lane(studio).map(|lane| lane.track_id);
+        let mut commands: Vec<Command> = studio
+            .timeline()
+            .clips
+            .iter()
+            .filter(|clip| clip.kind == ClipKind::Text)
+            .filter_map(|clip| {
+                let current = clip.text.as_ref()?;
+                (lane.as_deref() == Some(clip.track_id.as_str()) || !current.spoken.is_empty())
+                    .then(|| Command::UpdateClip {
+                        clip_id: clip.id.clone(),
+                        patch: ClipPatch {
+                            text: Some(Some(restyled(&look, current))),
+                            ..ClipPatch::default()
+                        },
+                    })
+            })
+            .collect();
+        if commands.is_empty() {
+            self.message = t("captions.noCaptionsToStyle");
+            return;
+        }
+        let count = commands.len();
+        if let Some((family, path)) = font {
+            commands.insert(0, Command::AddFont { family, path });
+        }
+        studio.apply(Command::Batch { commands });
+        studio.notify(&tf("captions.styledCaptions", &[&count]), false);
     }
 
     /// Asks where to write the captions, offering the project's folder
@@ -618,7 +672,16 @@ impl CaptionsPane {
             .into_iter()
             .map(|source| source.label.into())
             .collect();
+        let templates: Vec<slint::SharedString> = studio
+            .text_presets
+            .iter()
+            .filter(|preset| preset.caption)
+            .map(|preset| preset.name.as_str().into())
+            .collect();
         CaptionsSheetData {
+            templates: std::rc::Rc::new(slint::VecModel::from(templates)).into(),
+            template: self.template as i32,
+            captioned: self.open && export_lane(studio).is_some(),
             open: self.open,
             from_voice: self.from_voice,
             sources: std::rc::Rc::new(slint::VecModel::from(labels)).into(),
@@ -641,6 +704,23 @@ impl CaptionsPane {
             ready: !installed(&studio.settings.transcribers).is_empty(),
             message: self.message.as_str().into(),
         }
+    }
+}
+
+/// `current` in the look of `template`: the face, colours, plate and motion
+/// are the template's; the words, their timing, their size and the box they
+/// wrap in stay the caption's. Words coloured one by one are recoloured
+/// with the rest.
+fn restyled(template: &TextStyle, current: &TextStyle) -> TextStyle {
+    TextStyle {
+        content: current.content.clone(),
+        spoken: current.spoken.clone(),
+        font_size: current.font_size,
+        align: current.align,
+        max_width: current.max_width,
+        max_height: current.max_height,
+        runs: Vec::new(),
+        ..template.clone()
     }
 }
 
@@ -964,7 +1044,29 @@ fn wrap_caption(sentence: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{script_captions, source_label};
+    use super::{TextStyle, restyled, script_captions, source_label};
+
+    #[test]
+    fn a_template_changes_the_look_and_keeps_the_caption() {
+        let template = TextStyle {
+            content: "Template".into(),
+            color: "#ff0000".into(),
+            font_size: 0.2,
+            word_animation: Some("pop".into()),
+            ..TextStyle::default()
+        };
+        let caption = TextStyle {
+            content: "what was said".into(),
+            font_size: 0.04,
+            max_width: 0.8,
+            ..TextStyle::default()
+        };
+        let styled = restyled(&template, &caption);
+        assert_eq!(styled.content, "what was said");
+        assert_eq!((styled.font_size, styled.max_width), (0.04, 0.8));
+        assert_eq!(styled.color, "#ff0000");
+        assert_eq!(styled.word_animation.as_deref(), Some("pop"));
+    }
 
     #[test]
     fn whisper_segment_words_survive_caption_project_serialization() {

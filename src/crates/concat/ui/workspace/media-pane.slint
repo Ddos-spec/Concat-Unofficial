@@ -99,6 +99,11 @@ component LibraryTab inherits Rectangle {
     /// lines and only ever needed one, so the second is where the mark goes.
     in property <Glyph> glyph;
     in property <bool> current;
+    /// The mark alone, the label in a tooltip: for a strip too narrow to
+    /// name every page.
+    in property <bool> compact;
+    /// What the chip takes with its label showing, whichever it shows now.
+    out property <length> full-width: Math.max(32px, caption.preferred-width + 2px);
 
     callback clicked();
 
@@ -106,8 +111,9 @@ component LibraryTab inherits Rectangle {
     // the way CapCut packs its pages: ten pages have to stand side by side
     // in the pane's usual width, and a wide seat must not spread them into
     // a row of islands.
-    horizontal-stretch: 0;
-    min-width: 36px;
+    horizontal-stretch: root.compact ? 1 : 0;
+    min-width: root.compact ? 22px : 32px;
+    preferred-width: root.compact ? 0px : root.full-width;
     border-radius: Theme.r-sm;
     // The current page is a chip lifted out of the track. Slint has no
     // box-shadow, so the value step carries the lift alone — which is why this
@@ -132,8 +138,8 @@ component LibraryTab inherits Rectangle {
     VerticalLayout {
         padding-top: 6px;
         padding-bottom: 6px;
-        padding-left: 2px;
-        padding-right: 2px;
+        padding-left: 1px;
+        padding-right: 1px;
         spacing: 2px;
         alignment: center;
 
@@ -146,7 +152,9 @@ component LibraryTab inherits Rectangle {
             }
         }
 
-        Text {
+        caption := Text {
+            visible: !root.compact;
+            height: root.compact ? 0px : self.preferred-height;
             text: root.label;
             color: root.tint;
             font-size: Theme.fs-xs;
@@ -154,6 +162,11 @@ component LibraryTab inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
+    }
+
+    Tip {
+        text: root.label;
+        active: root.compact && touch.has-hover;
     }
 
     touch := TouchArea {
@@ -1940,7 +1953,8 @@ export component MediaPane inherits Rectangle {
                         // took the drag would take it off the chips, and
                         // the buttons do the moving.
                         interactive: false;
-                        content-width: Math.max(self.width, chips.preferred-width);
+                        content-width: Math.max(self.width,
+                            strip.compact ? chips.min-width : chips.preferred-width);
                         content-height: self.height;
 
                         animate content-x { duration: 180ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -1952,6 +1966,13 @@ export component MediaPane inherits Rectangle {
                             self.content-x = Math.max(root.strip-floor, Math.min(0px, self.content-x));
                         }
 
+                        property <length> labelled: t1.full-width + t2.full-width + t3.full-width
+                            + t4.full-width + t5.full-width + t6.full-width + t7.full-width
+                            + t8.full-width + t9.full-width + t10.full-width + 13px;
+                        // Short of that, the chips show their marks alone
+                        // and share the strip between them.
+                        property <bool> compact: self.width < self.labelled;
+
                         chips := HorizontalLayout {
                             x: 0;
                             y: 0;
@@ -1959,9 +1980,10 @@ export component MediaPane inherits Rectangle {
                             height: strip.height;
                             padding: 2px;
                             spacing: 1px;
-                            alignment: start;
+                            alignment: strip.compact ? stretch : start;
 
-                        LibraryTab {
+                        t1 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.film;
                             label: I18n.t("common.media");
                             current: root.tab == 0;
@@ -1969,31 +1991,36 @@ export component MediaPane inherits Rectangle {
                         }
                         // Beside Media, where CapCut keeps it: the page
                         // number is the last one handed out, not the place.
-                        LibraryTab {
+                        t2 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.music;
                             label: I18n.t("common.audio");
                             current: root.tab == 8;
                             clicked => { root.tab = 8; }
                         }
-                        LibraryTab {
+                        t3 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.text-mark;
                             label: I18n.t("common.text");
                             current: root.tab == 1;
                             clicked => { root.tab = 1; }
                         }
-                        LibraryTab {
+                        t4 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.sticker;
                             label: I18n.t("mediaPane.stickers");
                             current: root.tab == 2;
                             clicked => { root.tab = 2; }
                         }
-                        LibraryTab {
+                        t5 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.sparkle;
                             label: I18n.t("common.effects");
                             current: root.tab == 4;
                             clicked => { root.tab = 4; }
                         }
-                        LibraryTab {
+                        t6 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.transition;
                             label: I18n.t("mediaPane.transitions");
                             current: root.tab == 3;
@@ -2002,13 +2029,15 @@ export component MediaPane inherits Rectangle {
                         // CapCut's Captions page, between Transitions and
                         // Filters. It opens the captions card, which is
                         // where the work is, rather than a page of its own.
-                        LibraryTab {
+                        t7 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.mic;
                             label: I18n.t("captions.captions");
                             current: root.captions-open;
                             clicked => { root.captions(); }
                         }
-                        LibraryTab {
+                        t8 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.filter;
                             label: I18n.t("mediaPane.filters");
                             current: root.tab == 5;
@@ -2016,13 +2045,15 @@ export component MediaPane inherits Rectangle {
                         }
                         // Beside Filters, where CapCut keeps it: the page
                         // number is the last one handed out, not the place.
-                        LibraryTab {
+                        t9 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.sun;
                             label: I18n.t("mediaPane.adjustments");
                             current: root.tab == 7;
                             clicked => { root.tab = 7; }
                         }
-                        LibraryTab {
+                        t10 := LibraryTab {
+                            compact: strip.compact;
                             glyph: Glyph.slot;
                             label: I18n.t("mediaPane.templates");
                             current: root.tab == 6;

@@ -2322,6 +2322,8 @@ export component TransitionPanel inherits VerticalLayout {
 
     /// Taken off, leaving a plain cut.
     callback remove();
+    /// The same transition on every other cut of the lane.
+    callback apply-all();
     /// Set to a new length - clamped as applying one is, so this can never
     /// ask for more than the cut can give it.
     callback duration-set(seconds: float);
@@ -2387,6 +2389,19 @@ export component TransitionPanel inherits VerticalLayout {
                 default-value: 0.5;
                 fmt: ParamFormat.seconds2;
                 changed(v) => { root.duration-set(v); }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                padding-left: Theme.pad;
+                padding-right: Theme.pad;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                Button {
+                    label: I18n.t("clipInspector.applyToAll");
+                    ghost: true;
+                    clicked => { root.apply-all(); }
+                }
             }
 
             for choice in root.choices: VerticalLayout {

@@ -81,6 +81,30 @@ impl ClipKind {
     }
 }
 
+/// A still whose pixels change over its clip: asked for the frame a number
+/// of seconds into the clip.
+#[derive(Clone)]
+pub struct AnimatedStill(Arc<dyn Fn(f64) -> Option<Arc<Frame>> + Send + Sync>);
+
+impl AnimatedStill {
+    /// A still drawn by `draw`, which is given the seconds into the clip.
+    pub fn new(draw: impl Fn(f64) -> Option<Arc<Frame>> + Send + Sync + 'static) -> Self {
+        AnimatedStill(Arc::new(draw))
+    }
+
+    /// The picture `seconds` into the clip; none when it cannot be drawn,
+    /// and the clip's file is shown instead.
+    pub fn frame(&self, seconds: f64) -> Option<Arc<Frame>> {
+        (self.0)(seconds)
+    }
+}
+
+impl PartialEq for AnimatedStill {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// One clip, as the frontend's flattener describes it.
 #[derive(Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -259,6 +283,12 @@ pub struct ExportClip {
     /// it back through `reveal_order()`.
     #[serde(skip)]
     pub reveal_map: Option<Arc<RevealMap>>,
+    /// The picture at each instant of the clip, for a still that moves - a
+    /// title with word-by-word animation - set by the host, never by the
+    /// wire format. Where present it is drawn in place of the file, which
+    /// holds the finished title for anything that only wants a picture.
+    #[serde(skip)]
+    pub animated: Option<AnimatedStill>,
     /// What fills the frame behind the picture where it does not reach, as
     /// the flattener resolved it - the clip's own background or its
     /// timeline's, for a picture on the lowest picture lane; absent for
@@ -370,6 +400,7 @@ impl ExportClip {
             motion_dir: String::new(),
             highlighted: false,
             reveal_map: None,
+            animated: None,
             backdrop: None,
         }
     }
@@ -1034,6 +1065,10 @@ fn last_frame_held(clip: &ExportClip, start: f64, length: f64, frame: f64) -> Ex
     hold.hold = true;
     hold.start = start;
     hold.duration = length;
+    // A moving still is held as it ends, not as it begins.
+    if clip.animated.is_some() {
+        hold.source_start = clip.source_start + clip.duration;
+    }
     if clip.kind != ClipKind::Image {
         let (played, rate) = match SpeedCurve::new(&clip.speed_curve) {
             Some(curve) => (clip.duration * curve.consumed(1.0), curve.speed_at(1.0)),
@@ -1834,6 +1869,7 @@ fn render_picture(
         stabilized,
         highlight: _,
         backdrops,
+        animated,
     } = build_timeline(request, rate, visible, transitions);
 
     let mut options = EncodeOptions {
@@ -1916,6 +1952,22 @@ fn render_picture(
 
             let mut layers: Vec<PlannedLayer> = Vec::with_capacity(plan.layers.len());
             for layer in &plan.layers {
+                // A moving still is drawn here; no file is read for it.
+                if let Some(frame) = animated
+                    .get(&layer.clip)
+                    .and_then(|still| still.frame(layer.source_time.as_f64()))
+                {
+                    layers.push(filled(
+                        layer,
+                        frame,
+                        tracks.get(&layer.clip).copied().unwrap_or(0),
+                        passes_at(&chains, &reveal_maps, &timeline, layer.clip, time),
+                        geometry.get(&layer.clip),
+                        shapes_at(&shapes, layer, time, rate),
+                        stabilized.get(&layer.clip),
+                    ));
+                    continue;
+                }
                 if !layer.paced {
                     let (decode_width, decode_height) = decode_sizes
                         .get(&layer.clip)
@@ -2561,6 +2613,7 @@ pub fn preview_sources_of(
         stabilized,
         highlight,
         backdrops,
+        animated,
     } = &plan.built;
     let highlight = *highlight;
     let time = quantise(seconds, rate);
@@ -2574,14 +2627,23 @@ pub fn preview_sources_of(
             .copied()
             .unwrap_or((plan.width, plan.height));
         // A source that fails to decode contributes nothing rather than
-        // blanking the monitor - same grace the exporter extends.
-        match pool.frame(&frame_request(
-            plan,
-            layer,
-            (decode_width, decode_height),
-            stills.contains(&layer.clip),
-            proxy,
-        )) {
+        // blanking the monitor - same grace the exporter extends. A moving
+        // still is drawn for the instant instead of read.
+        let pictured = animated
+            .get(&layer.clip)
+            .and_then(|still| still.frame(layer.source_time.as_f64()));
+        match pictured.map_or_else(
+            || {
+                pool.frame(&frame_request(
+                    plan,
+                    layer,
+                    (decode_width, decode_height),
+                    stills.contains(&layer.clip),
+                    proxy,
+                ))
+            },
+            Ok,
+        ) {
             Ok(frame) => {
                 let highlighted = highlight == Some(layer.clip);
                 let frame = match cutouts.get(&layer.clip).and_then(|job| {

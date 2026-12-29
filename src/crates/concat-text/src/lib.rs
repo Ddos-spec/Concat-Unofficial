@@ -38,6 +38,7 @@
 //! stores them, so a title looks the same at 720p and 4K. Everything here
 //! converts to pixels once, at the top.
 
+pub mod animate;
 pub mod karaoke;
 pub mod kinetic;
 
@@ -1500,7 +1501,7 @@ pub fn render(
     width: u32,
     height: u32,
 ) -> Result<Rendered, Error> {
-    let (canvas, block, words) = paint(fonts, style, width, height)?;
+    let (canvas, block, words) = paint(fonts, style, width, height, Layers::All)?;
     let png = canvas
         .encode_png()
         .map_err(|error| Error::Encode(error.to_string()))?;
@@ -1527,7 +1528,7 @@ pub fn render_frame(
     width: u32,
     height: u32,
 ) -> Result<RenderedFrame, Error> {
-    let (canvas, block, words) = paint(fonts, style, width, height)?;
+    let (canvas, block, words) = paint(fonts, style, width, height, Layers::All)?;
     Ok(RenderedFrame {
         rgba: straight_rgba(&canvas),
         width: canvas.width(),
@@ -1600,6 +1601,19 @@ impl Ink {
     }
 }
 
+/// Which of a title's pictures [`paint`] draws. The layout, the canvas and
+/// the word boxes are the same whichever it is, so the two halves lie
+/// exactly over each other.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Layers {
+    /// The whole title.
+    All,
+    /// The background plate alone.
+    Plate,
+    /// The words with their shadow and outline, without the plate.
+    Ink,
+}
+
 /// The canvas with the title on it, the block, and every word's box on the
 /// canvas in reading order.
 fn paint(
@@ -1607,6 +1621,7 @@ fn paint(
     style: &TitleStyle,
     width: u32,
     height: u32,
+    layers: Layers,
 ) -> Result<(Pixmap, Block, Vec<WordRect>), Error> {
     // The frame's canvas, for a title with nothing to paint; one with ink
     // gets a canvas as big as its ink needs, below.
@@ -1920,7 +1935,8 @@ fn paint(
     };
 
     // The plate, first and under everything: the whole box.
-    if let Some(fill) = plate
+    if layers != Layers::Ink
+        && let Some(fill) = plate
         && let Some(rect) = plate_rect
     {
         paint.set_color(fill);
@@ -1930,6 +1946,14 @@ fn paint(
         if let Some(plate_path) = plate_path.finish() {
             canvas.fill_path(&plate_path, &paint, FillRule::Winding, shift, None);
         }
+    }
+
+    if layers == Layers::Plate {
+        return Ok((
+            canvas,
+            (outer_w.round() as u32, outer_h.round() as u32, block_dx, 0),
+            word_rects,
+        ));
     }
 
     // The shadow: the words again, offset down and right, black, blurred on

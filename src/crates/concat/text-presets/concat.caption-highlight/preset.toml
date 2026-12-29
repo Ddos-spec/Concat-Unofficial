@@ -1,0 +1,15 @@
+id = "concat.caption-highlight"
+name = "Highlight captions"
+language = "Latin"
+order = 34
+offsetY = 0.3
+caption = true
+
+[style]
+content = "Highlight captions"
+fontFamily = "Montserrat"
+fontWeight = 800
+fontSize = 0.05
+wordAnimation = "highlight"
+color = "#ffffff"
+shadow = true

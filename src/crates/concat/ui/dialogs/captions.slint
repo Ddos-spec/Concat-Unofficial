@@ -61,6 +61,11 @@ export struct CaptionsSheetData {
     ready: bool,
     /// Why the last run failed, when it did.
     message: string,
+    /// The caption templates by name, the chosen one's row, and whether
+    /// there are captions to put one on.
+    templates: [string],
+    template: int,
+    captioned: bool,
 }
 
 export component CaptionsDialog inherits Modal {
@@ -78,6 +83,8 @@ export component CaptionsDialog inherits Modal {
     callback cancel();
     callback import-srt();
     callback export-srt();
+    callback template-changed(index: int);
+    callback apply-template();
 
     property <bool> from-voice: root.data.from-voice;
 
@@ -344,6 +351,21 @@ export component CaptionsDialog inherits Modal {
                 label: root.from-voice ? I18n.t("captions.generateCaptions") : I18n.t("captions.addCaptions");
                 enabled: root.from-voice ? root.data.ready && root.data.source >= 0 : root.draft != "";
                 clicked => { root.begin(); }
+            }
+
+            // One look for every caption already on the timeline.
+            if !root.data.running && root.data.captioned: DialogRow {
+                label: I18n.t("captions.captionStyle");
+                Select {
+                    options: root.data.templates;
+                    current: root.data.template;
+                    changed(index) => { root.template-changed(index); }
+                }
+                Button {
+                    label: I18n.t("captions.applyToAll");
+                    ghost: true;
+                    clicked => { root.apply-template(); }
+                }
             }
 
             // Captions as a SubRip file: one read in as titles with the

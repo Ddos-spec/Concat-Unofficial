@@ -267,7 +267,7 @@ pub fn installed_as() -> Result<PackageKind, Fixed> {
             linux_kind(
                 std::env::var_os("APPIMAGE").is_some(),
                 std::env::var_os("FLATPAK_ID").is_some(),
-                Path::new("/var/lib/dpkg/info/concat.list").exists(),
+                Path::new("/var/lib/dpkg/info/cipcit.list").exists(),
                 pacman_has_concat(),
                 rpm_has_concat(),
             )
@@ -325,25 +325,25 @@ fn linux_kind(
     }
 }
 
-/// Whether pacman's database lists the `concat` package: a folder named
-/// `concat-<version>-<release>` under its local store.
+/// Whether pacman's database lists the `cipcit` package: a folder named
+/// `cipcit-<version>-<release>` under its local store.
 fn pacman_has_concat() -> bool {
     std::fs::read_dir("/var/lib/pacman/local").is_ok_and(|entries| {
         entries.flatten().any(|entry| {
             let name = entry.file_name();
             let name = name.to_string_lossy();
-            name.strip_prefix("concat-")
+            name.strip_prefix("cipcit-")
                 .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
         })
     })
 }
 
-/// Whether the RPM database lists `concat`. Asked of `rpm` itself, and only
+/// Whether the RPM database lists `cipcit`. Asked of `rpm` itself, and only
 /// where there is a database to ask about.
 fn rpm_has_concat() -> bool {
     Path::new("/var/lib/rpm").exists()
         && Command::new("rpm")
-            .args(["-q", "concat"])
+            .args(["-q", "cipcit"])
             .output()
             .is_ok_and(|output| output.status.success())
 }
@@ -352,7 +352,7 @@ fn rpm_has_concat() -> bool {
 /// hash to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
-    /// Its file name, `Concat-0.2.5-macos-arm64.dmg`.
+    /// Its file name, `CipCit-0.2.5-macos-arm64.dmg`.
     pub file: String,
     /// Where to fetch it.
     pub url: String,
@@ -530,7 +530,7 @@ fn replace_from_dmg(dmg: &Path) -> Result<Installed, String> {
         run(Command::new("open").arg(dmg))?;
         return Ok(Installed::Opened);
     };
-    let mount = std::env::temp_dir().join(format!("concat-update-{}", std::process::id()));
+    let mount = std::env::temp_dir().join(format!("cipcit-update-{}", std::process::id()));
     run(Command::new("hdiutil")
         .args([
             "attach",
@@ -669,7 +669,7 @@ fn detach(command: &mut Command) -> Result<(), String> {
 /// One GET, read whole as text. GitHub wants a user agent and says so with
 /// a 403 otherwise.
 fn get_text(url: &str) -> Result<String, String> {
-    let agent = format!("Concat/{}", Version::current());
+    let agent = format!("CipCit/{}", Version::current());
     let response = crate::net::get(
         url,
         std::time::Duration::from_secs(20),
@@ -779,10 +779,10 @@ mod tests {
     const MANIFEST: &str = r#"{
         "schema": 2, "version": "0.2.6", "tag": "v0.2.6",
         "binaries": {
-            "macos": {"arm64": {"dmg": {"file": "Concat-0.2.6-macos-arm64.dmg", "url": "https://example.test/arm64.dmg", "bytes": 59456586, "sha256": "26cc"}}},
-            "linux": {"x86_64": {"appimage": {"file": "Concat-0.2.6-linux-x86_64.AppImage", "url": "https://example.test/x.AppImage", "bytes": 1, "sha256": "5c75"},
+            "macos": {"arm64": {"dmg": {"file": "CipCit-0.2.6-macos-arm64.dmg", "url": "https://example.test/arm64.dmg", "bytes": 59456586, "sha256": "26cc"}}},
+            "linux": {"x86_64": {"appimage": {"file": "CipCit-0.2.6-linux-x86_64.AppImage", "url": "https://example.test/x.AppImage", "bytes": 1, "sha256": "5c75"},
                                  "deb": {"file": "../evil.deb", "url": "https://example.test/evil", "bytes": 1, "sha256": "00"}}},
-            "windows": {"aarch64": {"setup": {"file": "Concat-0.2.6-windows-aarch64-setup.exe", "url": "https://example.test/setup.exe", "sha256": "7042"}}}
+            "windows": {"aarch64": {"setup": {"file": "CipCit-0.2.6-windows-aarch64-setup.exe", "url": "https://example.test/setup.exe", "sha256": "7042"}}}
         }
     }"#;
 
@@ -790,7 +790,7 @@ mod tests {
     fn the_package_is_found_by_platform_architecture_and_kind() {
         let mac =
             package_from_manifest(MANIFEST, "macos", "aarch64", PackageKind::Dmg).expect("a Mac's");
-        assert_eq!(mac.file, "Concat-0.2.6-macos-arm64.dmg");
+        assert_eq!(mac.file, "CipCit-0.2.6-macos-arm64.dmg");
         assert_eq!(mac.bytes, 59456586);
         assert_eq!(mac.sha256, "26cc");
         let appimage = package_from_manifest(MANIFEST, "linux", "x86_64", PackageKind::AppImage)

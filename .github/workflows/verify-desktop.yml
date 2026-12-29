@@ -137,7 +137,7 @@ jobs:
           CONCAT_REQUIRE_GPU=1 cargo test --profile quick -p concat-render --lib \
             every_package_probe_holds -- --nocapture > ../out/probes.log 2>&1
           code=$?
-          cli=target/quick/concat-cli
+          cli=target/quick/cipcit-cli
           listed=$(echo '{"method":"catalogue.list","kind":"filter"}' | $cli api | python3 ../scripts/ci/find-effect.py concat.hsl)
           {
             echo '### Shader probes of every built-in package, on the GPU'
@@ -165,7 +165,7 @@ jobs:
             -filter_complex "[0][1][2]concat=n=3:v=1:a=0" out/shots.mp4
           ffmpeg -v error -y -f lavfi -i "testsrc2=s=320x180:r=30:d=3" \
             -vf "scale=640:360,crop=320:180:'t*60':90" out/moving.mp4
-          cli=src/target/quick/concat-cli
+          cli=src/target/quick/cipcit-cli
           {
             echo "### New commands"
             echo '```'
@@ -188,10 +188,10 @@ jobs:
             \( -name 'libwhisper.so*' -o -name 'libggml*.so*' \) -exec cp -a {} stage/lib/ \;
           ls stage/lib
           export LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH"
-          src/target/quick/concat --version
+          src/target/quick/cipcit --version
           xvfb-run -a -s "-screen 0 1600x900x24" bash -c '
-            src/target/quick/concat --smoke || echo "smoke exit $?"
-            src/target/quick/concat > out/window.log 2>&1 &
+            src/target/quick/cipcit --smoke || echo "smoke exit $?"
+            src/target/quick/cipcit > out/window.log 2>&1 &
             pid=$!
             sleep 25
             import -window root out/window.png || true
@@ -206,9 +206,9 @@ jobs:
           export LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH"
           here="$PWD"
           rm -rf "$here/out/demo"
-          python3 scripts/ci/make-demo-project.py "$here/src/target/quick/concat-cli" \
+          python3 scripts/ci/make-demo-project.py "$here/src/target/quick/cipcit-cli" \
             "$here/out" "$here/out/shots.mp4" "$here/out/moving.mp4" | tee out/api.log | cut -c1-200
-          bash scripts/ci/drive-editor.sh "$here/src/target/quick/concat" \
+          bash scripts/ci/drive-editor.sh "$here/src/target/quick/cipcit" \
             "$here/out/demo" "$here/out"
           {
             echo "### The clip menus, used in the window"
@@ -224,7 +224,7 @@ jobs:
           set -euo pipefail
           export LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH"
           python3 -m pip install --quiet pillow
-          python3 scripts/ci/beat-visual-proof.py create "$PWD/src/target/quick/concat-cli" "$PWD/out/beat-fixture"
+          python3 scripts/ci/beat-visual-proof.py create "$PWD/src/target/quick/cipcit-cli" "$PWD/out/beat-fixture"
           xvfb-run -a -s "-screen 0 1600x900x24" bash -c '
             "$1" --project "$2" > "$3/beat-editor.log" 2>&1 &
             pid=$!
@@ -232,7 +232,7 @@ jobs:
             sleep 30
             kill -0 "$pid"
             import -window root "$3/beat-timeline.png"
-          ' _ "$PWD/src/target/quick/concat" "$PWD/out/beat-fixture/beat-proof" "$PWD/out"
+          ' _ "$PWD/src/target/quick/cipcit" "$PWD/out/beat-fixture/beat-proof" "$PWD/out"
           python3 scripts/ci/beat-visual-proof.py check out/beat-timeline.png | tee out/beat-visual-proof.txt
 
       - name: HSL on a real frame, through the compositor
@@ -241,7 +241,7 @@ jobs:
           set +e
           export LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH"
           rm -rf out/hslproj
-          report=$(python3 scripts/ci/hsl-render.py "$PWD/src/target/quick/concat-cli" "$PWD/out" "$PWD/out/shots.mp4" 2>&1)
+          report=$(python3 scripts/ci/hsl-render.py "$PWD/src/target/quick/cipcit-cli" "$PWD/out" "$PWD/out/shots.mp4" 2>&1)
           code=$?
           { echo '### HSL on a real frame'; echo '```'; echo "$report"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
@@ -290,8 +290,8 @@ jobs:
           "$ffmpeg" -v error -y -f concat -safe 0 -i out/karaoke-inputs.txt -c copy out/karaoke-speech.wav
           (cd src && CONCAT_TRANSCRIBE_AUDIO="$PWD/../out/karaoke-speech.wav" CONCAT_EXPECT_WORDS="world,green,table,music,light" \
             cargo test --profile quick -p concat-speech --lib -- --ignored downloads_the_model_and_hears_the_words --nocapture > ../out/karaoke-whisper.log 2>&1)
-          python3 scripts/ci/make-whisper-karaoke-project.py "$PWD/src/target/quick/concat-cli" "$PWD/out" "$PWD/out/shots.mp4" "$PWD/out/moving.mp4" "$PWD/out/karaoke-whisper.log"
-          bash scripts/ci/drive-whisper-karaoke.sh "$PWD/src/target/quick/concat" "$PWD/out/whisper-karaoke" "$PWD/out/whisper-karaoke-proof" "$PWD/out/karaoke-whisper.log"
+          python3 scripts/ci/make-whisper-karaoke-project.py "$PWD/src/target/quick/cipcit-cli" "$PWD/out" "$PWD/out/shots.mp4" "$PWD/out/moving.mp4" "$PWD/out/karaoke-whisper.log"
+          bash scripts/ci/drive-whisper-karaoke.sh "$PWD/src/target/quick/cipcit" "$PWD/out/whisper-karaoke" "$PWD/out/whisper-karaoke-proof" "$PWD/out/karaoke-whisper.log"
 
       - name: Kokoro speaks, whisper listens (both models, both local)
         shell: bash
@@ -488,7 +488,7 @@ jobs:
           key: verify-win-quick
           env-vars: CARGO CC CFLAGS CXX CMAKE RUST GGML ORT
 
-      - name: Build Windows concat and concat-cli (quick)
+      - name: Build Windows cipcit and cipcit-cli (quick)
         shell: bash
         working-directory: src
         run: |
@@ -501,8 +501,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out-win, out-win-test | Out-Null
-          Copy-Item "src\target\quick\concat.exe" out-win\
-          Copy-Item "src\target\quick\concat-cli.exe" out-win\
+          Copy-Item "src\target\quick\cipcit.exe" out-win\
+          Copy-Item "src\target\quick\cipcit-cli.exe" out-win\
           Copy-Item "$env:FFMPEG_DIR\bin\*.dll" out-win\
           Copy-Item "$env:SHERPA_DLL_DIR\*.dll" out-win\
           Copy-Item "$env:ORT_DIR\lib\onnxruntime.dll" out-win\
@@ -529,16 +529,16 @@ jobs:
             }
           }
           $env:CONCAT_GPU = "software"
-          .\out-win\concat.exe --version
-          .\out-win\concat.exe --smoke
-          .\out-win\concat-cli.exe --version
+          .\out-win\cipcit.exe --version
+          .\out-win\cipcit.exe --smoke
+          .\out-win\cipcit-cli.exe --version
           & "$env:FFMPEG_DIR\bin\ffmpeg.exe" -v error -y `
             -f lavfi -i "color=c=red:s=320x180:r=30:d=1.5" `
             -f lavfi -i "color=c=green:s=320x180:r=30:d=1.5" `
             -filter_complex "[0][1]concat=n=2:v=1:a=0" out-win-test\shots.mp4
           @'
           import json, os, subprocess
-          cli = os.path.abspath("out-win/concat-cli.exe")
+          cli = os.path.abspath("out-win/cipcit-cli.exe")
           work = os.path.abspath("out-win-test")
           proj = os.path.join(work, "proj")
           shots = os.path.join(work, "shots.mp4")
@@ -561,7 +561,7 @@ jobs:
           added = call({"method": "edit.apply", "path": proj, "command": {"op": "addClipAtFirstFree", "mediaId": "m1", "start": 0}})
           cid = added.get("createdId") or "c3"
           call({"method": "edit.apply", "path": proj, "command": {"op": "updateClip", "clipId": cid, "patch": {"videoEffects": [{"id": "concat.hsl", "params": {"green_sat": -80.0}, "enabled": True}]}}})
-          call({"method": "edit.apply", "path": proj, "command": {"op": "addTextClip", "above": True, "start": 0, "duration": 2.0, "style": {"content": "Concat Win E2E"}}})
+          call({"method": "edit.apply", "path": proj, "command": {"op": "addTextClip", "above": True, "start": 0, "duration": 2.0, "style": {"content": "CipCit Win E2E"}}})
           call({"method": "project.save", "path": proj})
           call({"method": "export.run", "path": proj, "output": export_mp4})
           proc.stdin.close()
@@ -603,7 +603,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: concat-windows-x64
+          name: cipcit-windows-x64
           retention-days: 7
           path: |
             out-win/

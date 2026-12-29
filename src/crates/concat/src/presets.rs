@@ -202,8 +202,20 @@ pub fn builtin() -> Vec<TextPreset> {
 /// The presets in the user's folder. A file that does not parse is
 /// skipped: one broken preset should not empty the page.
 pub fn user(dirs: &AppDirs) -> Vec<TextPreset> {
+    read_folder(&dir(dirs))
+}
+
+/// The presets of the asset pack, when there is one; see
+/// [`concat_host::pack`].
+fn pack(dirs: &AppDirs) -> Vec<TextPreset> {
+    concat_host::pack::locate(dirs)
+        .map(|root| read_folder(&concat_host::pack::text_presets_dir(&root)))
+        .unwrap_or_default()
+}
+
+fn read_folder(folder: &Path) -> Vec<TextPreset> {
     let mut found = Vec::new();
-    let Ok(entries) = std::fs::read_dir(dir(dirs)) else {
+    let Ok(entries) = std::fs::read_dir(folder) else {
         return found;
     };
     let mut paths: Vec<PathBuf> = entries
@@ -290,7 +302,7 @@ fn parse(text: &str, folder: Option<&Path>) -> Option<(i64, TextPreset)> {
 /// overridden without a second card for it.
 pub fn all(dirs: &AppDirs) -> Vec<TextPreset> {
     let mut presets = builtin();
-    for preset in user(dirs) {
+    for preset in pack(dirs).into_iter().chain(user(dirs)) {
         match presets.iter().position(|held| held.id == preset.id) {
             Some(index) => presets[index] = preset,
             None => presets.push(preset),
@@ -323,8 +335,22 @@ pub fn install_font_file(dirs: &AppDirs, source: &Path) -> Option<PathBuf> {
 /// Every family in [`fonts_dir`], with the file that carries it: what the
 /// font picker offers beyond the bundled face and the system's, in the
 /// order the files are found. A file that is not a font is passed over.
+/// The asset pack's faces follow the user's own, for a family they do not
+/// already have.
 pub fn installed_fonts(dirs: &AppDirs) -> Vec<(String, String)> {
-    let Ok(entries) = std::fs::read_dir(fonts_dir(dirs)) else {
+    let mut fonts = families_under(&fonts_dir(dirs));
+    if let Some(root) = concat_host::pack::locate(dirs) {
+        for (family, file) in families_under(&concat_host::pack::fonts_dir(&root)) {
+            if !fonts.iter().any(|(held, _)| *held == family) {
+                fonts.push((family, file));
+            }
+        }
+    }
+    fonts
+}
+
+fn families_under(folder: &Path) -> Vec<(String, String)> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
         return Vec::new();
     };
     let mut paths: Vec<PathBuf> = entries

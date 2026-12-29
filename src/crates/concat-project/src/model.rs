@@ -1327,6 +1327,39 @@ pub struct SpeedPoint {
     pub slope: Option<f64>,
 }
 
+/// Which part of a clip an animation preset moves.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AnimationSlot {
+    /// The way in, at the head of the clip.
+    In,
+    /// The way out, at the tail.
+    Out,
+    /// A motion over the whole clip.
+    Combo,
+}
+
+/// An animation preset on one slot of a clip: its name in
+/// [`crate::animation`] and how long it runs. A Combo runs the clip's whole
+/// length, whatever `duration` says.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipAnimation {
+    /// The preset's name.
+    pub preset: String,
+    /// Seconds.
+    #[serde(default = "default_animation_duration")]
+    pub duration: f64,
+}
+
+/// Half a second: what an animation preset lasts when its entry does not
+/// say.
+fn default_animation_duration() -> f64 {
+    ranges::DEFAULT_ANIMATION
+}
+
 /// A clip's Enhance, once it has a copy: see [`Clip::enhanced`].
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1903,6 +1936,12 @@ pub(crate) mod wire {
 /// [`Clip::tidy`], so a file and an edit can never disagree about what is
 /// in range.
 pub mod ranges {
+    /// What an animation preset lasts when nothing says otherwise.
+    pub const DEFAULT_ANIMATION: f64 = 0.5;
+    /// The shortest an animation preset may run, in seconds.
+    pub const MIN_ANIMATION: f64 = 0.1;
+    /// The longest; a preset longer than its clip is squeezed to it.
+    pub const MAX_ANIMATION: f64 = 10.0;
     /// The shortest a clip can be: one frame at sixty.
     pub const MIN_CLIP_DURATION: f64 = 1.0 / 60.0;
     /// The furthest a clip may start, the longest it may run, and the
@@ -2086,6 +2125,18 @@ pub struct Clip {
     /// On a detached audio clip: the video clip the sound came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detached_from: Option<String>,
+    /// The animation preset on the clip's way in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "wire::maybe")]
+    pub animation_in: Option<ClipAnimation>,
+    /// The animation preset on the clip's way out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "wire::maybe")]
+    pub animation_out: Option<ClipAnimation>,
+    /// The animation preset over the whole clip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "wire::maybe")]
+    pub animation_combo: Option<ClipAnimation>,
     /// The transition on the cut into this clip, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[serde(deserialize_with = "wire::maybe")]
@@ -2217,6 +2268,9 @@ impl Clip {
             audio_stream: None,
             muted: None,
             detached_from: None,
+            animation_in: None,
+            animation_out: None,
+            animation_combo: None,
             transition_in: None,
             enhanced: None,
             text: None,
@@ -2272,6 +2326,16 @@ impl Clip {
         self.cutout = self.cutout.take().map(Cutout::tidy);
         self.mask = self.mask.take().map(ClipMask::tidy);
         self.stabilize = self.stabilize.take().map(Stabilize::tidy);
+        for slot in [
+            &mut self.animation_in,
+            &mut self.animation_out,
+            &mut self.animation_combo,
+        ] {
+            if let Some(set) = slot.as_mut() {
+                set.duration = finite(set.duration, default_animation_duration())
+                    .clamp(MIN_ANIMATION, MAX_ANIMATION);
+            }
+        }
         if let Some(transition) = self.transition_in.as_mut() {
             transition.duration = finite(transition.duration, 1.0).max(MIN_TRANSITION);
             // A knob that is not a number would save as null and make the

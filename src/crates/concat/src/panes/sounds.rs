@@ -39,7 +39,11 @@ const CONCAT: &str = "concat-";
 
 /// The Concat shelf's categories, as the manifest names them; the sidebar
 /// shows them in the interface's language, after All.
-pub const CATEGORIES: [&str; 5] = ["Whoosh", "Impact", "Riser", "Ambience", "Music"];
+/// The asset pack's further ones follow the five the fetched list has.
+pub const CATEGORIES: [&str; 12] = [
+    "Whoosh", "Impact", "Riser", "Ambience", "Music", "Pop", "Click", "UI", "Glitch", "Retro",
+    "Cartoon", "Magic",
+];
 
 /// Where the Concat shelf stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -106,6 +110,8 @@ pub struct SoundsPane {
     /// Concat's sounds, once the manifest has been read, and where the
     /// shelf stands.
     pub catalogue: Catalogue,
+    /// The asset pack's sounds, kept to add to each list as it arrives.
+    pack: Vec<sounds::Listed>,
     pub concat: ConcatState,
     /// The category shown: 0 All, then a row of [`CATEGORIES`].
     pub category: usize,
@@ -129,14 +135,21 @@ impl SoundsPane {
         // The manifest as last fetched, if it ever was: the shelf is
         // there from the first frame, and no request is made for it.
         let catalogue = sounds::cached_catalogue(dirs);
+        let pack = concat_host::pack::locate(dirs)
+            .map(|root| concat_host::pack::sounds(&root))
+            .unwrap_or_default();
         SoundsPane {
             library: Library::open(dirs),
-            concat: if catalogue.is_some() {
+            concat: if catalogue.is_some() || !pack.is_empty() {
                 ConcatState::Ready
             } else {
                 ConcatState::Idle
             },
-            catalogue: catalogue.unwrap_or_default(),
+            catalogue: catalogue.unwrap_or_default().with_pack(&pack),
+            // Every row of All at once is slow to lay out, so a shelf with
+            // the pack on it opens on its first category.
+            category: usize::from(!pack.is_empty()),
+            pack,
             dirs: Some(dirs.clone()),
             ..SoundsPane::default()
         }
@@ -166,12 +179,14 @@ impl SoundsPane {
             }
             SoundsMsg::ConcatLoaded(result) => match result {
                 Ok(Some(catalogue)) => {
-                    self.catalogue = catalogue;
+                    self.catalogue = catalogue.with_pack(&self.pack);
                     self.concat = ConcatState::Ready;
                 }
+                // No published list yet: the pack's sounds still stand.
+                Ok(None) if !self.pack.is_empty() => {}
                 Ok(None) => self.concat = ConcatState::Soon,
                 Err(error) => {
-                    log::info!("sounds: the Concat list could not be fetched: {error}");
+                    log::info!("sounds: the CipCit list could not be fetched: {error}");
                     // A list already on screen stays: the refresh failed,
                     // not the shelf.
                     if self.concat != ConcatState::Ready {
@@ -379,7 +394,9 @@ impl SoundsPane {
                 let card = format!("{CONCAT}{}", sound.id);
                 let progress = self.fetching.get(&card).map_or(-1.0, |(done, _)| *done);
                 SoundCardData {
-                    ready: sounds::cached_file(dirs, sound).is_file(),
+                    // The pack's files were checked as it was read; no need
+                    // to ask the disk again on every publish.
+                    ready: sound.local.is_some() || sounds::cached_file(dirs, sound).is_file(),
                     id: card.into(),
                     name: sound.name.as_str().into(),
                     duration: sound.duration as f32,

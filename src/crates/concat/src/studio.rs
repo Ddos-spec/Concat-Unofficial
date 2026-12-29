@@ -38,7 +38,7 @@ use concat_host::{
     templates,
 };
 use concat_media::{Pyramid, jpeg};
-use concat_project::commands::{ClipMove, ClipPatch, TrackFlag, TrimEdge};
+use concat_project::commands::{ClipMove, ClipPatch, NewMedia, TrackFlag, TrimEdge};
 use concat_project::model::{
     self, AppliedFilter, Clip, Project, TextAlign, TextStyle, Timeline, Track, Transition,
 };
@@ -712,6 +712,9 @@ pub struct Models {
     pub sounds_mine: Rc<VecModel<crate::ui::SoundCardData>>,
     pub voices_saved: Rc<VecModel<crate::ui::VoiceCardData>>,
     pub sounds_concat: Rc<VecModel<crate::ui::SoundCardData>>,
+    /// The Stickers page's library: its categories and the picked one.
+    pub sticker_groups: Rc<VecModel<SharedString>>,
+    pub stickers: Rc<VecModel<crate::ui::PackStickerData>>,
     pub voices_builtin: Rc<VecModel<crate::ui::VoiceCardData>>,
     pub voice_styles: Rc<VecModel<crate::ui::VoiceCardData>>,
     pub transcribers: Rc<VecModel<ModelData>>,
@@ -793,6 +796,8 @@ impl Models {
             sounds_mine: Rc::new(VecModel::default()),
             voices_saved: Rc::new(VecModel::default()),
             sounds_concat: Rc::new(VecModel::default()),
+            sticker_groups: Rc::new(VecModel::default()),
+            stickers: Rc::new(VecModel::default()),
             voices_builtin: Rc::new(VecModel::default()),
             voice_styles: Rc::new(VecModel::default()),
             transcribers: Rc::new(VecModel::default()),
@@ -1050,6 +1055,8 @@ pub struct Studio {
     pub speech: crate::panes::speech::SpeechPane,
     /// The library's Audio page: the user's own sounds.
     pub sounds: crate::panes::sounds::SoundsPane,
+    /// The library's Stickers page: the asset pack's pictures.
+    pub stickers: crate::panes::stickers::StickerShelf,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -1293,9 +1300,13 @@ fn same_folder(a: &str, b: &str) -> bool {
 
 /// A look made from a table - an imported `.cube`, or any package that
 /// carries a `[lut]` - which the Adjustments page's LUTs shelf lists and
-/// the Filters page does not.
+/// the Filters page does not. The asset pack's looks are tables too, but
+/// there to be browsed by category like the built-in ones, so they stay on
+/// Filters.
 fn is_lut(package: &concat_effects::catalogue::Package) -> bool {
-    package.kind() == PackageKind::Filter && package.lut().is_some()
+    package.kind() == PackageKind::Filter
+        && package.lut().is_some()
+        && !package.id().starts_with("openpack.")
 }
 
 /// One kind's shelves for the inspector: the shelf labels, in catalogue
@@ -1401,6 +1412,7 @@ fn commit_key(commands: &[Command]) -> String {
             Command::SetClipCutout { .. } => "cutout".to_owned(),
             Command::SetClipSpeed { .. } => "speed".to_owned(),
             Command::SetClipSpeedCurve { .. } => "curve".to_owned(),
+            Command::SetClipAnimation { slot, .. } => format!("animation-{slot:?}"),
             Command::UpdateClip { patch, .. } => {
                 let mut fields = Vec::new();
                 if patch.name.is_some() {
@@ -1470,6 +1482,12 @@ struct ShelfStamp {
 
 /// The built-in colour package's id; see `adjust_rows` and `Studio::adjust_set`.
 const ADJUST_ID: &str = "concat.adjust";
+
+/// The file extensions the import and Replace clip dialogs offer.
+pub(crate) const MEDIA_EXTENSIONS: &[&str] = &[
+    "mp4", "mov", "mkv", "webm", "avi", "m4v", "mp3", "wav", "aac", "m4a", "flac", "ogg", "png",
+    "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "svg",
+];
 
 /// The kinds the colour panel grades: a picture, and a layer, which grades
 /// everything beneath it - an adjustment layer is a layer whose chain
@@ -1552,6 +1570,69 @@ fn knob_range(property: model::KeyProperty) -> (f64, f64) {
         model::KeyProperty::MaskWidth | model::KeyProperty::MaskHeight => (0.01, 4.0),
         model::KeyProperty::MaskRotation => (-180.0, 180.0),
         model::KeyProperty::MaskRoundness | model::KeyProperty::MaskFeather => (0.0, 1.0),
+    }
+}
+
+/// Where a clip's preset sits in its slot's list, -1 for none.
+fn preset_place(slot: model::AnimationSlot, held: &Option<model::ClipAnimation>) -> i32 {
+    held.as_ref()
+        .and_then(|held| concat_project::animation::index_of(slot, &held.preset))
+        .map_or(-1, |place| place as i32)
+}
+
+/// How long a slot's preset takes; the default where none is on.
+fn preset_seconds(held: &Option<model::ClipAnimation>) -> f32 {
+    held.as_ref()
+        .map_or(model::ranges::DEFAULT_ANIMATION, |held| held.duration) as f32
+}
+
+/// The inspector's preset pick on the echo: the preset's place in its slot,
+/// or below zero for none, keeping the seconds already set. A Combo and an
+/// In or an Out do not stack, as `Command::SetClipAnimation` has it, and
+/// only a clip with a picture of its own takes one.
+fn write_animation(clip: &mut Clip, slot: model::AnimationSlot, index: f64) {
+    if !matches!(
+        clip.kind,
+        model::ClipKind::Video
+            | model::ClipKind::Image
+            | model::ClipKind::Text
+            | model::ClipKind::Shape
+    ) {
+        return;
+    }
+    let preset = (index >= 0.0)
+        .then(|| {
+            concat_project::animation::names(slot)
+                .get(index as usize)
+                .copied()
+        })
+        .flatten();
+    if preset.is_some() {
+        if slot == model::AnimationSlot::Combo {
+            clip.animation_in = None;
+            clip.animation_out = None;
+        } else {
+            clip.animation_combo = None;
+        }
+    }
+    let held = match slot {
+        model::AnimationSlot::In => &mut clip.animation_in,
+        model::AnimationSlot::Out => &mut clip.animation_out,
+        model::AnimationSlot::Combo => &mut clip.animation_combo,
+    };
+    let duration = held
+        .as_ref()
+        .map_or(model::ranges::DEFAULT_ANIMATION, |held| held.duration);
+    *held = preset.map(|preset| model::ClipAnimation {
+        preset: preset.to_owned(),
+        duration,
+    });
+}
+
+/// The seconds of a preset that is on; nothing where none is.
+fn write_animation_seconds(held: &mut Option<model::ClipAnimation>, seconds: f64) {
+    if let Some(held) = held.as_mut() {
+        held.duration = seconds.clamp(model::ranges::MIN_ANIMATION, model::ranges::MAX_ANIMATION);
     }
 }
 
@@ -1661,6 +1742,36 @@ fn clip_commands(id: &str, before: &Clip, after: &Clip, magnetic: bool) -> Vec<C
             clip_id: id.to_owned(),
             stabilize: after.stabilize,
         });
+    }
+    let slots = [
+        (
+            model::AnimationSlot::In,
+            &before.animation_in,
+            &after.animation_in,
+        ),
+        (
+            model::AnimationSlot::Out,
+            &before.animation_out,
+            &after.animation_out,
+        ),
+        (
+            model::AnimationSlot::Combo,
+            &before.animation_combo,
+            &after.animation_combo,
+        ),
+    ];
+    // Removals first: setting one side takes the other off by itself.
+    for removing in [true, false] {
+        commands.extend(
+            slots
+                .iter()
+                .filter(|(_, was, now)| was != now && now.is_none() == removing)
+                .map(|(slot, _, now)| Command::SetClipAnimation {
+                    clip_id: id.to_owned(),
+                    slot: *slot,
+                    animation: (*now).clone(),
+                }),
+        );
     }
     if after.speed_curve != before.speed_curve {
         // A curve, changed or new, is one command; a curve taken away is
@@ -2458,6 +2569,7 @@ impl Studio {
             captions: crate::panes::captions::CaptionsPane::default(),
             speech: crate::panes::speech::SpeechPane::with_saved(&host.dirs),
             sounds: crate::panes::sounds::SoundsPane::open(&host.dirs),
+            stickers: crate::panes::stickers::StickerShelf::open(&host.dirs),
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),
@@ -2863,7 +2975,7 @@ impl Studio {
     /// [`Studio::apply`] as one move of an inspector gesture: the same
     /// bookkeeping, but the editor folds it into the gesture's undo step
     /// and the coalescing window stays open for the next move.
-    fn apply_within(&mut self, gesture: &str, command: Command) -> Option<String> {
+    pub(crate) fn apply_within(&mut self, gesture: &str, command: Command) -> Option<String> {
         // A knob's gesture, folded into one step; said at Debug, since a
         // dial turned is many of these.
         log::debug!("edit: {} ({gesture})", command_name(&command));
@@ -5590,6 +5702,21 @@ impl Studio {
                 ClipField::Volume => {
                     write_keyable(clip, model::KeyProperty::Volume, value.max(0.0), at)
                 }
+                ClipField::AnimationIn => {
+                    write_animation(clip, model::AnimationSlot::In, value);
+                }
+                ClipField::AnimationOut => {
+                    write_animation(clip, model::AnimationSlot::Out, value);
+                }
+                ClipField::AnimationCombo => {
+                    write_animation(clip, model::AnimationSlot::Combo, value);
+                }
+                ClipField::AnimationInSeconds => {
+                    write_animation_seconds(&mut clip.animation_in, value);
+                }
+                ClipField::AnimationOutSeconds => {
+                    write_animation_seconds(&mut clip.animation_out, value);
+                }
                 ClipField::Speed => {
                     // A rate set by hand is a constant rate: the curve goes,
                     // as SetClipSpeed takes it.
@@ -5872,7 +5999,15 @@ impl Studio {
         let Some((_, path)) = self.installed_fonts.iter().find(|(held, _)| held == family) else {
             return;
         };
-        let (family, path) = (family.to_owned(), path.clone());
+        let (family, mut path) = (family.to_owned(), path.clone());
+        // One of the asset pack's is copied into the app's fonts first, so
+        // the project does not depend on where the pack sits. A face that
+        // is there already stays as it is.
+        if let Some(installed) =
+            presets::install_font_file(&self.host.dirs, std::path::Path::new(&path))
+        {
+            path = installed.to_string_lossy().into_owned();
+        }
         self.apply(Command::AddFont { family, path });
     }
 
@@ -8552,6 +8687,58 @@ impl Studio {
         self.notify(&format!("Cut at {} beats", times.len()), false);
     }
 
+    /// "Replace clip": asks for a file and puts it behind clip `id`, keeping
+    /// the cut and everything done to it. See [`Command::ReplaceClip`].
+    pub fn replace_clip(&mut self, id: &str) {
+        let Some(clip) = self.clip(id) else {
+            return;
+        };
+        if self.locked(&clip.track_id) {
+            return;
+        }
+        let id = id.to_owned();
+        crate::host::pick_files_then(
+            t("studio.replaceClip"),
+            Some((t("common.media"), MEDIA_EXTENSIONS)),
+            move |_, _, _, paths| {
+                let Some(path) = paths.into_iter().next() else {
+                    return;
+                };
+                crate::host::spawn_in_project(
+                    move || media::probe(&path.to_string_lossy()),
+                    move |studio, _, _, result| match result {
+                        Ok(summary) => studio.take_replacement(&id, summary.to_new_media()),
+                        Err(error) => {
+                            studio.notify(&tf("studio.couldNotReplace", &[&error]), true);
+                        }
+                    },
+                );
+            },
+        );
+    }
+
+    /// The probed file of a "Replace clip", laid behind clip `id`.
+    fn take_replacement(&mut self, id: &str, item: NewMedia) {
+        let Some(before) = self.clip(id).map(|clip| clip.duration) else {
+            return;
+        };
+        let applied = self.apply(Command::ReplaceClip {
+            clip_id: id.to_owned(),
+            item,
+        });
+        if applied.is_none() {
+            self.notify(&t("studio.replaceWrongKind"), true);
+            return;
+        }
+        if self
+            .clip(id)
+            .is_some_and(|clip| clip.duration < before - f64::from(MIN_DURATION))
+        {
+            self.notify(&t("studio.replacedShorter"), false);
+        }
+        self.request_preview();
+    }
+
     /// Turns the title `id` into a karaoke caption: it is cut into one
     /// piece per word, timed by when each was said where the caption carries
     /// that (a transcribed one) and by the words' length across its span
@@ -9571,7 +9758,7 @@ impl Studio {
                 return Err(t("studio.projectOpenThroughRemote"));
             }
             // Another process has it - a second window, an agent's
-            // `concat --mcp`, the CLI - and two saving one folder lose
+            // `cipcit --mcp`, the CLI - and two saving one folder lose
             // each other's work.
             Err(concat_api::Refusal::Elsewhere(owner)) => {
                 let pid = owner
@@ -10088,6 +10275,10 @@ impl Studio {
         // it (audit 2026-10-04, #6). A dead one is replaced for the next.
         let monitor = &self.host.monitor;
         let mut trialist = None;
+        // The asset pack's transitions, effects and filters, when it is here.
+        if let Some(root) = concat_host::pack::locate(&self.host.dirs) {
+            Catalogue::add_shipped_dir(concat_host::pack::effects_dir(&root));
+        }
         let errors = Catalogue::install_with(&dir, &mut |package| {
             for pass in package.trial_passes() {
                 if trialist.is_none() {
@@ -12293,6 +12484,11 @@ impl Studio {
             cutout_progress: analysis.map(|(_, fraction)| fraction).unwrap_or(-1.0),
             cutout_fetching: analysis.is_some_and(|(fetching, _)| fetching),
             cutout_empty: self.cutout_empty(clip),
+            animation_in: preset_place(model::AnimationSlot::In, &clip.animation_in),
+            animation_out: preset_place(model::AnimationSlot::Out, &clip.animation_out),
+            animation_combo: preset_place(model::AnimationSlot::Combo, &clip.animation_combo),
+            animation_in_seconds: preset_seconds(&clip.animation_in),
+            animation_out_seconds: preset_seconds(&clip.animation_out),
             stabilize: clip.stabilize.is_some(),
             stabilize_smoothness: clip.stabilize.unwrap_or_default().smoothness as f32,
             stabilize_max_zoom: clip.stabilize.unwrap_or_default().max_zoom as f32,
@@ -12938,6 +13134,17 @@ impl Studio {
         // The Audio page.
         sync(&models.sounds_mine, self.sounds.mine());
         sync(&models.sounds_concat, self.sounds.concat_rows());
+        sync(
+            &models.sticker_groups,
+            self.stickers
+                .groups
+                .iter()
+                .map(|group| SharedString::from(group.as_str()))
+                .collect(),
+        );
+        sync(&models.stickers, self.stickers.rows.clone());
+        app.global::<crate::ui::PackStickers>()
+            .set_group(self.stickers.group as i32);
         {
             use crate::panes::sounds::ConcatState;
             let page = app.global::<crate::ui::Sounds>();
@@ -13149,6 +13356,18 @@ impl Studio {
                 "",
                 !locked
                     && (clip.kind == model::ClipKind::Video || clip.kind == model::ClipKind::Image),
+            ),
+            // Another file behind the same cut, keeping what was done to it.
+            action(
+                "replace",
+                t("studio.replaceClip"),
+                Glyph::Film,
+                "",
+                !locked
+                    && matches!(
+                        clip.kind,
+                        model::ClipKind::Video | model::ClipKind::Image | model::ClipKind::Audio
+                    ),
             ),
             rule(),
         ];
@@ -14018,6 +14237,7 @@ impl Studio {
                 self.ungroup_compound_selected();
             }
             "karaoke" => self.karaoke_clip(id),
+            "replace" => self.replace_clip(id),
             "colour-match" => self.match_colour(id),
             "track" => self.follow_clip(id),
             // The clip right-clicked, or the selection when it is one of
@@ -14542,8 +14762,8 @@ mod tests {
     #[test]
     fn home_folder_is_under_home_with_native_separators() {
         let home = std::env::home_dir().expect("a home directory");
-        let folder = std::path::PathBuf::from(home_folder("Desktop/Concat"));
-        assert_eq!(folder, home.join("Desktop").join("Concat"));
+        let folder = std::path::PathBuf::from(home_folder("Desktop/CipCit"));
+        assert_eq!(folder, home.join("Desktop").join("CipCit"));
         #[cfg(windows)]
         assert!(!folder.to_string_lossy().contains('/'));
     }

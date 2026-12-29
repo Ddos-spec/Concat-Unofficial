@@ -1,0 +1,528 @@
+name: CipCit verify
+
+# Builds CipCit for every platform and uses it where a runner can: the
+# desktop window is photographed, the Android app is driven on an emulator
+# through to an exported video, the iOS app is started on a Simulator, and an
+# AI client edits and exports over MCP. Nothing is published. The drivers are
+# scripts/ci/cipcit_*; each writes what it checked to the step summary.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cipcit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cipcit-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  ORT_VERSION: 1.28.0
+  GGML_NATIVE: "OFF"
+
+jobs:
+  # The owner's machine has no Rust toolchain, so formatting is done here:
+  # the job fails on unformatted code and hands back the patch to apply.
+  format:
+    name: cargo fmt
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The pinned toolchain
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (v1), 2026-10-09
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          components: rustfmt
+      - name: Format and collect the patch
+        working-directory: src
+        run: |
+          cargo fmt --all
+          git diff --binary > "$GITHUB_WORKSPACE/fmt.patch"
+          echo "files needing format: $(git diff --name-only | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+          test ! -s "$GITHUB_WORKSPACE/fmt.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: cipcit-fmt-patch
+          path: fmt.patch
+
+  # One Linux build, handed to the two jobs that run it.
+  linux-build:
+    name: Linux build (quick)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      GGML_BACKEND_DL: "ON"
+      GGML_CPU_ALL_VARIANTS: "ON"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The pinned toolchain
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (v1), 2026-10-09
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libgl1-mesa-dev \
+            libgtk-3-dev libasound2-dev libclang-dev cmake
+      - name: FFmpeg, ONNX Runtime and sherpa-onnx
+        run: |
+          set -euo pipefail
+          scripts/ci/fetch.sh ffmpeg-linux64 ffmpeg.tar.xz
+          mkdir -p ffmpeg-dev
+          tar -xf ffmpeg.tar.xz -C ffmpeg-dev --strip-components=1
+          ort="onnxruntime-linux-x64-$ORT_VERSION"
+          scripts/ci/fetch.sh --ort onnxruntime-linux-x64 "$ort"
+          version=$(grep -A1 'name = "sherpa-onnx-sys"' src/Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
+          scripts/ci/fetch.sh sherpa-onnx-linux-x64-static-lib sherpa.tar.bz2
+          mkdir -p sherpa
+          tar -xjf sherpa.tar.bz2 -C sherpa
+          {
+            echo "FFMPEG_DIR=$PWD/ffmpeg-dev"
+            echo "ORT_LIB_LOCATION=$PWD/$ort/lib"
+            echo "ORT_PREFER_DYNAMIC_LINK=1"
+            echo "SHERPA_ONNX_LIB_DIR=$PWD/sherpa/sherpa-onnx-v$version-linux-x64-static-lib/lib"
+            echo "LD_LIBRARY_PATH=$PWD/ffmpeg-dev/lib:$PWD/$ort/lib"
+            echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$PWD/ffmpeg-dev/lib -C link-arg=-Wl,--disable-new-dtags"
+          } >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src
+          key: cipcit-quick
+          env-vars: CARGO CC CFLAGS CXX CMAKE RUST GGML ORT
+      - name: Which crates build cipcit and cipcit-cli
+        id: packages
+        run: python3 scripts/ci/cipcit_packages.py
+      - name: Build
+        run: |
+          cargo build --manifest-path src/Cargo.toml --profile quick \
+            -p "${{ steps.packages.outputs.app }}" -p "${{ steps.packages.outputs.cli }}" 2>&1 | tee build.log
+      - name: Stage the binaries with their libraries
+        run: |
+          set -euo pipefail
+          mkdir -p stage/lib stage/bin
+          cp src/target/quick/cipcit src/target/quick/cipcit-cli stage/
+          cp -a ffmpeg-dev/lib/*.so* stage/lib/
+          cp ffmpeg-dev/bin/ffmpeg ffmpeg-dev/bin/ffprobe stage/bin/
+          cp -a "$ORT_LIB_LOCATION"/libonnxruntime* stage/lib/
+          find src/target/quick/build -path '*whisper-rs-sys-*' \
+            \( -name 'libwhisper.so*' -o -name 'libggml*.so*' \) -exec cp -a {} stage/lib/ \;
+          LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH" stage/cipcit --version
+          LD_LIBRARY_PATH="$PWD/stage/lib:$LD_LIBRARY_PATH" stage/cipcit-cli --version
+          test -f stage/lib/libggml-cpu-x64.so || { echo "::error::whisper's CPU modules were not staged"; exit 1; }
+          # tar keeps the execute bits and the library symlinks.
+          tar -czf cipcit-linux.tar.gz stage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cipcit-linux-quick
+          path: cipcit-linux.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+      - name: Summary
+        if: always()
+        run: |
+          echo "### Linux build (quick profile): ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ job.status }}" = failure ] && [ -f build.log ]; then
+            { echo '```'; tail -n 120 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  linux-ui:
+    name: Linux screens (Xvfb)
+    needs: linux-build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cipcit-linux-quick
+      - name: Display, software GPU and OCR
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth x11-utils xdotool imagemagick tesseract-ocr \
+            libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 libegl1 libgl1 libfontconfig1 libfreetype6 \
+            libxkbcommon0 libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 libxi6 libgtk-3-0 libasound2
+          python3 -m pip install --quiet pillow
+          tar -xzf cipcit-linux.tar.gz
+          echo "LD_LIBRARY_PATH=$PWD/stage/lib" >> "$GITHUB_ENV"
+          echo "$PWD/stage/bin" >> "$GITHUB_PATH"
+      - name: A project to open
+        run: python3 scripts/ci/cipcit_demo.py stage/cipcit-cli out
+      - name: Every screen, tab and dialog
+        timeout-minutes: 20
+        run: |
+          xvfb-run -a -s "-screen 0 2880x1620x24" \
+            python3 scripts/ci/cipcit_linux_ui.py "$PWD/stage/cipcit" "$PWD/out/demo" "$PWD/shots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cipcit-screens-linux
+          path: shots/
+          if-no-files-found: error
+      - name: Summary
+        if: always()
+        run: echo "Job result, Linux screens - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
+  ai-cli:
+    name: AI client over MCP
+    needs: linux-build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cipcit-linux-quick
+      - name: Software GPU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dri mesa-vulkan-drivers libvulkan1 libegl1 libgl1 \
+            libfontconfig1 libfreetype6 libxkbcommon0 libgtk-3-0 libasound2
+          python3 -m pip install --quiet pillow
+          tar -xzf cipcit-linux.tar.gz
+          echo "LD_LIBRARY_PATH=$PWD/stage/lib" >> "$GITHUB_ENV"
+          echo "$PWD/stage/bin" >> "$GITHUB_PATH"
+      - name: Create, split, title, effect, export
+        timeout-minutes: 20
+        run: python3 scripts/ci/cipcit_ai_e2e.py stage/cipcit out-ai
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cipcit-ai-e2e
+          path: out-ai/
+          if-no-files-found: error
+      - name: Summary
+        if: always()
+        run: echo "Job result, AI client over MCP - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    name: Windows build and screens
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      GGML_BACKEND_DL: "OFF"
+      GGML_CPU_ALL_VARIANTS: "OFF"
+      GGML_AVX2: "OFF"
+      GGML_FMA: "OFF"
+      GGML_F16C: "OFF"
+      GGML_BMI2: "OFF"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The pinned toolchain
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (v1), 2026-10-09
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+      - name: LLVM, FFmpeg, ONNX Runtime and sherpa-onnx
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bash = "$env:ProgramFiles\Git\bin\bash.exe"
+          function Get-Pinned([string[]] $arguments) {
+            & $bash scripts/ci/fetch.sh @arguments
+            if ($LASTEXITCODE -ne 0) { throw "download failed: $arguments" }
+          }
+          Get-Pinned 'llvm-win64', 'llvm.exe'
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install to C:\llvm" }
+          Get-Pinned 'ffmpeg-win64', 'ffmpeg-win.zip'
+          Expand-Archive ffmpeg-win.zip -DestinationPath ffdl
+          $ffmpeg = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          $ort = "$PWD\onnxruntime-win-x64-$env:ORT_VERSION"
+          Get-Pinned '--ort', 'onnxruntime-win-x64', "onnxruntime-win-x64-$env:ORT_VERSION"
+          & scripts/ci/ort-import-lib.ps1 "$ort\lib" x64
+          $version = (Select-String -Path src\Cargo.lock -Pattern 'name = "sherpa-onnx-sys"' -Context 0,1).Context.PostContext[0] -replace '.*"(.*)".*', '$1'
+          Get-Pinned 'sherpa-onnx-win-x64-shared-MT-Release-lib', 'sherpa.tar.bz2'
+          python -c "import tarfile; t = tarfile.open('sherpa.tar.bz2'); t.extractall(**({'filter': 'data'} if hasattr(tarfile, 'data_filter') else {}))"
+          $sherpa = "sherpa-onnx-v$version-win-x64-shared-MT-Release-lib"
+          New-Item -ItemType Directory -Force sherpa-libs, sherpa-dlls | Out-Null
+          Copy-Item "$sherpa\lib\sherpa-onnx-*.lib" sherpa-libs\
+          Copy-Item "$sherpa\lib\sherpa-onnx-*.dll" sherpa-dlls\
+          @("LIBCLANG_PATH=C:\llvm\bin", "FFMPEG_DIR=$ffmpeg", "ORT_DIR=$ort", "ORT_LIB_LOCATION=$ort\lib",
+            "ORT_PREFER_DYNAMIC_LINK=1", "SHERPA_ONNX_LIB_DIR=$PWD\sherpa-libs") |
+            Out-File -FilePath $env:GITHUB_ENV -Append
+          @("C:\llvm\bin", "$ffmpeg\bin") | Out-File -FilePath $env:GITHUB_PATH -Append
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src
+          key: cipcit-win-quick
+          env-vars: CARGO CC CFLAGS CXX CMAKE RUST GGML ORT
+      - name: Which crates build cipcit and cipcit-cli
+        id: packages
+        run: python scripts/ci/cipcit_packages.py
+      - name: Build
+        run: |
+          cargo build --manifest-path src/Cargo.toml --profile quick \
+            -p "${{ steps.packages.outputs.app }}" -p "${{ steps.packages.outputs.cli }}" 2>&1 | tee build.log
+      - name: Stage beside the DLLs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out-win | Out-Null
+          Copy-Item src\target\quick\cipcit.exe, src\target\quick\cipcit-cli.exe out-win\
+          Copy-Item "$env:FFMPEG_DIR\bin\*.dll" out-win\
+          Copy-Item sherpa-dlls\*.dll out-win\
+          Copy-Item "$env:ORT_DIR\lib\onnxruntime.dll" out-win\
+          $whisper = Get-ChildItem "src\target\quick\build\whisper-rs-sys-*\out\bin\*.dll" -ErrorAction SilentlyContinue
+          if ($whisper) { $whisper | Copy-Item -Destination out-win\ }
+      - name: A project to open
+        run: python scripts/ci/cipcit_demo.py out-win/cipcit-cli.exe out "$FFMPEG_DIR/bin/ffmpeg.exe"
+      - name: Start it and photograph it
+        shell: pwsh
+        timeout-minutes: 15
+        run: scripts/ci/cipcit_windows_shot.ps1 -App out-win\cipcit.exe -Project out\demo -Out shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cipcit-screens-windows
+          path: shots/
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: |
+          echo "Job result, Windows - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ job.status }}" = failure ] && [ -f build.log ] && [ ! -d shots ]; then
+            { echo '```'; tail -n 120 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  macos:
+    name: macOS build and screens
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      GGML_BACKEND_DL: "OFF"
+      GGML_CPU_ALL_VARIANTS: "OFF"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The pinned toolchain
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (v1), 2026-10-09
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: FFmpeg, CMake and sherpa-onnx
+        run: |
+          set -euo pipefail
+          brew install ffmpeg cmake
+          python3 -m pip install --quiet pillow
+          version=$(grep -A1 'name = "sherpa-onnx-sys"' src/Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')
+          scripts/ci/fetch.sh sherpa-onnx-osx-arm64-static-lib sherpa.tar.bz2
+          mkdir -p sherpa
+          tar -xjf sherpa.tar.bz2 -C sherpa
+          {
+            echo "FFMPEG_DIR=$(brew --prefix ffmpeg)"
+            echo "SHERPA_ONNX_LIB_DIR=$PWD/sherpa/sherpa-onnx-v$version-osx-arm64-static-lib/lib"
+            echo "RUSTFLAGS=-C link-arg=$(xcrun clang --print-file-name=libclang_rt.osx.a)"
+          } >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src
+          key: cipcit-macos-quick
+          env-vars: CARGO CC CFLAGS CXX CMAKE RUST GGML ORT
+      - name: Which crates build cipcit and cipcit-cli
+        id: packages
+        run: python3 scripts/ci/cipcit_packages.py
+      - name: Build
+        run: |
+          cargo build --manifest-path src/Cargo.toml --profile quick \
+            -p "${{ steps.packages.outputs.app }}" -p "${{ steps.packages.outputs.cli }}" 2>&1 | tee build.log
+      - name: A project to open
+        run: python3 scripts/ci/cipcit_demo.py src/target/quick/cipcit-cli out
+      - name: Start it and photograph it
+        timeout-minutes: 20
+        run: python3 scripts/ci/cipcit_macos_shot.py src/target/quick/cipcit out/demo shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cipcit-screens-macos
+          path: shots/
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: |
+          echo "Job result, macOS - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ job.status }}" = failure ] && [ -f build.log ] && [ ! -d shots ]; then
+            { echo '```'; tail -n 120 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  android:
+    name: Android emulator, home to export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GRADLE_USER_HOME: /tmp/cipcit-gradle
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: ffmpeg, Pillow and the launcher icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python3 -m pip install --disable-pip-version-check 'Pillow==12.2.0'
+          python3 generate_cipcit_icons.py --android-only
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.GRADLE_USER_HOME }}/caches
+            ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: cipcit-gradle-${{ runner.os }}-${{ hashFiles('android-native/**/*.gradle.kts', 'android-native/gradle/wrapper/gradle-wrapper.properties') }}
+      # As android-native.yml does, for the emulator's ABI only.
+      - name: Local speech and denoise libraries
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/rnnoise.tar.gz"
+          curl --fail --location --retry 3 --output "$archive" https://codeload.github.com/xiph/rnnoise/tar.gz/6cbfd53eb348a8d394e0757b4025c6ded34eb2b6
+          echo "5900832175a507e1ee5d4d596ff2c2b3a4eb66c59d2a12d33095c79e673e953d  $archive" | sha256sum --check --strict
+          export RNNOISE_SOURCE_DIR="$RUNNER_TEMP/rnnoise-source"
+          mkdir -p "$RNNOISE_SOURCE_DIR" android-native/app/src/main/assets/licenses
+          tar -xzf "$archive" --strip-components=1 -C "$RNNOISE_SOURCE_DIR"
+          cp "$RNNOISE_SOURCE_DIR/COPYING" android-native/app/src/main/assets/licenses/rnnoise.txt
+          sdkmanager 'ndk;27.3.13750724'
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
+          bash android-native/build-local-models.sh x86_64
+      - name: Build the APK
+        working-directory: android-native
+        run: ./gradlew assembleDebug -Pconcat.abis=x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g
+      - name: Let the runner's user use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use the app on an emulator
+        timeout-minutes: 45
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: python3 scripts/ci/cipcit_android.py android-native/app/build/outputs/apk/debug/app-debug.apk out-android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cipcit-android-run
+          path: |
+            out-android/
+            android-native/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: echo "Job result, Android emulator - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
+  ios:
+    name: iOS Simulator
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The pinned toolchain
+        id: toolchain
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master (v1), 2026-10-09
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          targets: aarch64-apple-ios-sim
+      - run: brew install cmake
+      - name: FFmpeg for the iOS Simulator (cached)
+        id: ffmpeg
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/vendor/ffmpeg/aarch64-apple-ios-sim
+          key: ffmpeg-aarch64-apple-ios-sim-${{ hashFiles('src/scripts/ffmpeg-mobile.sh') }}
+      - name: FFmpeg for the iOS Simulator
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        run: src/scripts/ffmpeg-mobile.sh aarch64-apple-ios-sim
+      - name: FFmpeg for the iOS Simulator (save)
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/vendor/ffmpeg/aarch64-apple-ios-sim
+          key: ${{ steps.ffmpeg.outputs.cache-primary-key }}
+      - name: sherpa-onnx for the iOS Simulator
+        run: |
+          set -euo pipefail
+          src/scripts/sherpa-mobile.sh aarch64-apple-ios
+          framework=$(find src/vendor/sherpa-onnx/ios -maxdepth 2 -name '*.xcframework' | head -1)
+          binary=$PWD/$framework/ios-arm64_x86_64-simulator/SherpaOnnxC.framework/SherpaOnnxC
+          [ -f "$binary" ] || { echo "::error::no simulator slice in $framework"; exit 1; }
+          mkdir -p src/vendor/sherpa-onnx/ios/lib-sim
+          ln -sf "$binary" src/vendor/sherpa-onnx/ios/lib-sim/libsherpa-onnx-c-api.dylib
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src
+          key: cipcit-ios-sim
+      - name: Which crate builds cipcit
+        id: packages
+        run: python3 scripts/ci/cipcit_packages.py
+      - name: Build
+        working-directory: src
+        timeout-minutes: 90
+        run: |
+          export FFMPEG_DIR="$PWD/vendor/ffmpeg/aarch64-apple-ios-sim"
+          export SHERPA_ONNX_LIB_DIR="$PWD/vendor/sherpa-onnx/ios/lib-sim"
+          export IPHONEOS_DEPLOYMENT_TARGET=15.0
+          export CMAKE_OSX_SYSROOT=iphonesimulator
+          cargo build --release -p "${{ steps.packages.outputs.app }}" --target aarch64-apple-ios-sim 2>&1 | tee ../build.log
+      - name: Bundle
+        run: src/scripts/ios-app.sh aarch64-apple-ios-sim release
+      - name: Install, start and photograph it
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          app=$(find src/target/aarch64-apple-ios-sim/release -maxdepth 1 -name '*.app' | head -1)
+          [ -n "$app" ] || { echo "::error::ios-app.sh left no .app"; exit 1; }
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          [ "$id" = app.cipcit.editor ] || { echo "::error::bundle id is $id, not app.cipcit.editor"; exit 1; }
+          scripts/ci/smoke-ios.sh --out shots --wait 45 "$app"
+      - name: The screenshot shows something
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          PYTHONPATH=scripts/ci python3 -c 'import sys; from cipcit_common import colours
+          n = colours("shots/screen.png"); print(f"{n} colours in shots/screen.png")
+          sys.exit(0 if n > 20 else "::error::the simulator screenshot is blank")'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: cipcit-screens-ios-simulator
+          path: shots/
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: |
+          echo "Job result, iOS Simulator - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ job.status }}" = failure ] && [ -f build.log ] && [ ! -d shots ]; then
+            { echo '```'; tail -n 120 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi

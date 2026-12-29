@@ -1,0 +1,4942 @@
+{
+ "version": 1,
+ "comment": "Third-party files, downloaded when the pack is built and never committed. Pinned to commits; a file whose sha256 differs is refused.",
+ "sources": [
+  {
+   "name": "Google Fonts",
+   "url": "https://github.com/google/fonts",
+   "commit": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+   "licence": "OFL-1.1 or Apache-2.0, per family"
+  },
+  {
+   "name": "Twemoji",
+   "url": "https://github.com/jdecked/twemoji",
+   "commit": "b6b55fef1e8636b540a6d016a4729ca8cdf2e60b",
+   "licence": "CC-BY-4.0 (graphics)",
+   "attribution": "Twemoji graphics by Twitter, Inc and other contributors, licensed under CC-BY 4.0"
+  },
+  {
+   "name": "Fluent Emoji",
+   "url": "https://github.com/microsoft/fluentui-emoji",
+   "commit": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+   "licence": "MIT",
+   "attribution": "Fluent Emoji, Copyright (c) Microsoft Corporation"
+  }
+ ],
+ "files": [
+  {
+   "path": "fonts/AlfaSlabOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/alfaslabone/AlfaSlabOne-Regular.ttf",
+   "sha256": "28664afa698a3393bd5a29eec750230a0645c5301d62200e5f2d3a027fb2299d",
+   "bytes": 97376,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Alfa Slab One",
+   "weight": 400,
+   "attribution": "Copyright 2016 The Alfa Slab One Project Authors (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name \"Alfa Slab\"."
+  },
+  {
+   "path": "fonts/licenses/alfaslabone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/alfaslabone/OFL.txt",
+   "sha256": "e315abc82a78710c7242e2f2e6529651fd631d4d50e6ad98ea194f9b54c3d701",
+   "bytes": 4523,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Righteous-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/righteous/Righteous-Regular.ttf",
+   "sha256": "2ffb3fe5c27d7e6571210b800448c4e234e651b46c6b4426c1bb567e5341348a",
+   "bytes": 43104,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Righteous",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)"
+  },
+  {
+   "path": "fonts/licenses/righteous-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/righteous/OFL.txt",
+   "sha256": "1c5bc055869d5e9151ec7774082727db720ec4293c65be67f91a4bdcaeb02998",
+   "bytes": 4432,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Shrikhand-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/shrikhand/Shrikhand-Regular.ttf",
+   "sha256": "8ba32f6d6a96fb8dbc92fc1acfbc4d2123d5348063d89b2c3dd784e7afcb81af",
+   "bytes": 220804,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Shrikhand",
+   "weight": 400,
+   "attribution": "Copyright (c) 2015 Jonny Pinhorn (jonpinhorn.typedesign@gmail.com)"
+  },
+  {
+   "path": "fonts/licenses/shrikhand-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/shrikhand/OFL.txt",
+   "sha256": "325e890b8b26fe0a683c3ba24c506d902bdd7034d9c47bd7fa2bb72b5433b9c9",
+   "bytes": 4463,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Monoton-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/monoton/Monoton-Regular.ttf",
+   "sha256": "951c4cea65ffede784a7c9672feec5d329a7e1e12216c42d53ecf36c90d04dea",
+   "bytes": 51604,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Monoton",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk),"
+  },
+  {
+   "path": "fonts/licenses/monoton-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/monoton/OFL.txt",
+   "sha256": "585c6d2da8bcd8ffa651e0016f2e992a6891b625143a46a1dacf00699a817d9a",
+   "bytes": 4401,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/PressStart2P-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/pressstart2p/PressStart2P-Regular.ttf",
+   "sha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d",
+   "bytes": 118204,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Press Start 2P",
+   "weight": 400,
+   "attribution": "Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name \"Press Start 2P\"."
+  },
+  {
+   "path": "fonts/licenses/pressstart2p-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/pressstart2p/OFL.txt",
+   "sha256": "705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0",
+   "bytes": 4413,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Creepster-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/creepster/Creepster-Regular.ttf",
+   "sha256": "402aeb734586c74aecd3dbdc454589b1fb12e2e1c71f782fd019ae68066d9f44",
+   "bytes": 62724,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Creepster",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011, Font Diner, Inc (diner@fontdiner.com),"
+  },
+  {
+   "path": "fonts/licenses/creepster-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/creepster/OFL.txt",
+   "sha256": "c09e3b81d9cfeec46bc29a3374000e8ad013d694bdf24a288088491dd4cd5c69",
+   "bytes": 4399,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Sacramento-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sacramento/Sacramento-Regular.ttf",
+   "sha256": "9341fda10adbfeb7efc94302b34507a3e227d7e7f5c432df3f5ac8753ff73d24",
+   "bytes": 79696,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Sacramento",
+   "weight": 400,
+   "attribution": "Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names 'Sacramento'"
+  },
+  {
+   "path": "fonts/licenses/sacramento-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sacramento/OFL.txt",
+   "sha256": "2e2cb5a98da665f2ab82a9fd01fb18c2337f845761b0c163f690ed65f3b94677",
+   "bytes": 4431,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/GreatVibes-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/greatvibes/GreatVibes-Regular.ttf",
+   "sha256": "8d509802186f1b51572531ecf313e8098f9a5bfdfaca93f0c9b34467f9982d15",
+   "bytes": 457588,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Great Vibes",
+   "weight": 400,
+   "attribution": "Copyright 2015 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)"
+  },
+  {
+   "path": "fonts/licenses/greatvibes-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/greatvibes/OFL.txt",
+   "sha256": "61093a21f5e63dedf54222b3c09997e54c0fe43e3851d21386e02ddcbc246d49",
+   "bytes": 4399,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/AmaticSC-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/amaticsc/AmaticSC-Bold.ttf",
+   "sha256": "d367beadee66efbb657d24d3d8f30f3b60633e9d5c8ded7385541cf775cabb4d",
+   "bytes": 156180,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Amatic SC",
+   "weight": 700,
+   "attribution": "Copyright 2015 The Amatic SC Project Authors (https://github.com/googlefonts/AmaticSC)"
+  },
+  {
+   "path": "fonts/licenses/amaticsc-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/amaticsc/OFL.txt",
+   "sha256": "301f77908df2b00141b4dcea50cc1a586c3afcee78843bd811088e8263623f9d",
+   "bytes": 4390,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/TitanOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/titanone/TitanOne-Regular.ttf",
+   "sha256": "563ff6de179bbd44bcd7d2a6c448d6dc3bf935834237cf1250e506e65cd86ff1",
+   "bytes": 55712,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Titan One",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011, Rodrigo Fuenzalida (www.rfuenzalida.com|hello@rfuenzalida.com),"
+  },
+  {
+   "path": "fonts/licenses/titanone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/titanone/OFL.txt",
+   "sha256": "61be7c29f4835e2be7243db12213d75d53ff028f29f4b493212a1688b1d3a1ba",
+   "bytes": 4418,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/PassionOne-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/passionone/PassionOne-Bold.ttf",
+   "sha256": "3a7249909b2e56e831f8a357a4ee549e9c5945cd003f0e5e3bd8791a76d98b7e",
+   "bytes": 24716,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Passion One",
+   "weight": 700,
+   "attribution": "Copyright (c) 2011 Fontstage (info@fontstage.com), with Reserved Font Names, 'Passion'"
+  },
+  {
+   "path": "fonts/licenses/passionone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/passionone/OFL.txt",
+   "sha256": "36c285c5472c625901d4a13da7e31c5ea6126678d31d56cf95572c49f27c8950",
+   "bytes": 4390,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/RussoOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/russoone/RussoOne-Regular.ttf",
+   "sha256": "bc0abcc660bd8b7ad3000ecb2898a27c58a29a50f7ec81652fa12e75148d09df",
+   "bytes": 39124,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Russo One",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name \"Russo\""
+  },
+  {
+   "path": "fonts/licenses/russoone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/russoone/OFL.txt",
+   "sha256": "3ac1301549523d9861fedca12871f24e575fbd26d520632fc00ba849b471d275",
+   "bytes": 4390,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Audiowide-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/audiowide/Audiowide-Regular.ttf",
+   "sha256": "c7c0f2b0f6fad8c623e31772ce79f94a4edb9321ffce9fce978ea892d20ae730",
+   "bytes": 69916,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Audiowide",
+   "weight": 400,
+   "attribution": "Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names \"Audiowide\""
+  },
+  {
+   "path": "fonts/licenses/audiowide-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/audiowide/OFL.txt",
+   "sha256": "4fe01b13ffb41faa8f030d84843a95dab32792dfeeca7c072abbfd3f4d6896ad",
+   "bytes": 4430,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/RubikGlitch-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rubikglitch/RubikGlitch-Regular.ttf",
+   "sha256": "260245012483d56956269100ebece747aa95b4b67e5a9411a81a36e91f55e653",
+   "bytes": 407304,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Rubik Glitch",
+   "weight": 400,
+   "attribution": "Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)"
+  },
+  {
+   "path": "fonts/licenses/rubikglitch-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rubikglitch/OFL.txt",
+   "sha256": "f9e2d4498ea80d38bac7b8841d68af68c132fa67e1552e7c05717e6987de1d74",
+   "bytes": 4406,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/RubikWetPaint-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rubikwetpaint/RubikWetPaint-Regular.ttf",
+   "sha256": "3f35d1c77219c5219826b23c2f0c72dd0eed46425a0d4fff21b8827cdce61693",
+   "bytes": 442628,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Rubik Wet Paint",
+   "weight": 400,
+   "attribution": "Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)"
+  },
+  {
+   "path": "fonts/licenses/rubikwetpaint-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rubikwetpaint/OFL.txt",
+   "sha256": "f9e2d4498ea80d38bac7b8841d68af68c132fa67e1552e7c05717e6987de1d74",
+   "bytes": 4406,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Nosifer-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/nosifer/Nosifer-Regular.ttf",
+   "sha256": "09c5ac35e34dc7a397d5f698b703c5640b59cf93d4d343ebae4f16f3859d09b8",
+   "bytes": 43272,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Nosifer",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011, Typomondo,"
+  },
+  {
+   "path": "fonts/licenses/nosifer-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/nosifer/OFL.txt",
+   "sha256": "b41b99f35b507564e54f6b2f5162ad1c21f94a16837c632da6632b376a341f42",
+   "bytes": 4369,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/FasterOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/fasterone/FasterOne-Regular.ttf",
+   "sha256": "382877a3a497c42bfeadfbb6e1b939d5b0f3f5cfd6c1a566c0c0d3d1f9b4bcb5",
+   "bytes": 94044,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Faster One",
+   "weight": 400,
+   "attribution": "Copyright 2012 The Faster Project Authors (https://github.com/etunni/faster), with Reserved Font Name 'Faster'"
+  },
+  {
+   "path": "fonts/licenses/fasterone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/fasterone/OFL.txt",
+   "sha256": "4da248dc81a7ea4cf5b23f9cf7a0f8cad900875b3f52a928befb5c51e82e9438",
+   "bytes": 4508,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/BowlbyOneSC-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bowlbyonesc/BowlbyOneSC-Regular.ttf",
+   "sha256": "dc9f2325fb6bab327c26619a752b274b8f0f4022756d896450911e885609f071",
+   "bytes": 55200,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Bowlby One SC",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk),"
+  },
+  {
+   "path": "fonts/licenses/bowlbyonesc-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bowlbyonesc/OFL.txt",
+   "sha256": "f3ee3eb20a9d565bee2bbc0d616de382a113327d7506565b2f3d3bee5f489375",
+   "bytes": 4433,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/LilitaOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lilitaone/LilitaOne-Regular.ttf",
+   "sha256": "f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59",
+   "bytes": 28092,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Lilita One",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz),"
+  },
+  {
+   "path": "fonts/licenses/lilitaone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lilitaone/OFL.txt",
+   "sha256": "255d5debbb80eb2ea762644311f266a279e8778f00156655a516e2b7781a63e1",
+   "bytes": 4392,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/IndieFlower-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/indieflower/IndieFlower-Regular.ttf",
+   "sha256": "ccc94b22b156e9c5dfe50fd051f01b097600b252c24473e624bb43a143140a94",
+   "bytes": 108196,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Indie Flower",
+   "weight": 400,
+   "attribution": "Copyright 2010 The Indie Flower Authors (kimberlygeswein.com),"
+  },
+  {
+   "path": "fonts/licenses/indieflower-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/indieflower/OFL.txt",
+   "sha256": "d9cdb075679d15a99bab2a8541b9c4fdc71347502111fbe9affd1d462219d96b",
+   "bytes": 4366,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/GloriaHallelujah.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/gloriahallelujah/GloriaHallelujah.ttf",
+   "sha256": "eb59f2762ce8785a292bebb2af3b3e6aa21454913d791f5f25441d1d57ead9fc",
+   "bytes": 59812,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Gloria Hallelujah",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)"
+  },
+  {
+   "path": "fonts/licenses/gloriahallelujah-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/gloriahallelujah/OFL.txt",
+   "sha256": "0e441ae9f18ad0c294cc5b6ae3974c2db1614cab220598578b1b58c4cc334485",
+   "bytes": 4362,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Courgette-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courgette/Courgette-Regular.ttf",
+   "sha256": "099739d22e66ee2b80656bba63847f9ed419ad7e3969ba2c1d3c437c0d08f3e3",
+   "bytes": 122072,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Courgette",
+   "weight": 400,
+   "attribution": "Copyright (c) 2012 by Sorkin Type Co (www.sorkintype.com), with Reserved Font Name \"Courgette\"."
+  },
+  {
+   "path": "fonts/licenses/courgette-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/courgette/OFL.txt",
+   "sha256": "0836fd874230b17f840efcf7d3bb529f5a7b5befbfeef94478519cfe2d8551c2",
+   "bytes": 4399,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Allura-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/allura/Allura-Regular.ttf",
+   "sha256": "9c142b2e515832c0dfc4ff8b8ea18f40314943bf937b72e2b23c4661bac14cc6",
+   "bytes": 246632,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Allura",
+   "weight": 400,
+   "attribution": "Copyright 2010 The Allura Project Authors (https://github.com/googlefonts/allura)"
+  },
+  {
+   "path": "fonts/licenses/allura-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/allura/OFL.txt",
+   "sha256": "c8cb4c94a558b6cb82ac5dc981a73a0b8aee35a5c52c8a7832fc0280c289ad49",
+   "bytes": 4478,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/PoiretOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/poiretone/PoiretOne-Regular.ttf",
+   "sha256": "457f2d03263f58e5a6dbcc1b607b10dff6581e7cf9c4ebdf330ec3e6772a3558",
+   "bytes": 130176,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Poiret One",
+   "weight": 400,
+   "attribution": "Copyright 2011 The Poiret One Project Authors (https://github.com/alexeiva/poiretone)"
+  },
+  {
+   "path": "fonts/licenses/poiretone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/poiretone/OFL.txt",
+   "sha256": "708e33bed791c40638926a7577bcef8ff8748f84045f3825277540cbb8d483ba",
+   "bytes": 4389,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/JuliusSansOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/juliussansone/JuliusSansOne-Regular.ttf",
+   "sha256": "b540bcad9283f58955a8db82d8103b1fd356378f55ec764cdb20d9f5ae749f23",
+   "bytes": 42288,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Julius Sans One",
+   "weight": 400,
+   "attribution": "Copyright (c) 2012, LatinoType (luciano@latinotype.com), with Reserved Font Names 'Julius'"
+  },
+  {
+   "path": "fonts/licenses/juliussansone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/juliussansone/OFL.txt",
+   "sha256": "955655cafa13f187f45a79dcf451942fd1118a8426abc5a25ffc5dbb00709da6",
+   "bytes": 4394,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Limelight-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/limelight/Limelight-Regular.ttf",
+   "sha256": "f5bf8a9159adfc5b9c756c85d812a4fd1299b8916fefdf39ad4b24ade6d8d0cf",
+   "bytes": 132292,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Limelight",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com),"
+  },
+  {
+   "path": "fonts/licenses/limelight-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/limelight/OFL.txt",
+   "sha256": "6b53fb03a50914cc382f4d025ee595c17c43f24ae870f840bc51969d3e316c7e",
+   "bytes": 4399,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/FascinateInline-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/fascinateinline/FascinateInline-Regular.ttf",
+   "sha256": "413101810fe420520122880404d1f8e892269e6a6afa2e00e980f65ef632ee3b",
+   "bytes": 59604,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Fascinate Inline",
+   "weight": 900,
+   "attribution": "Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)"
+  },
+  {
+   "path": "fonts/licenses/fascinateinline-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/fascinateinline/OFL.txt",
+   "sha256": "a7fe1f3d23034092b015aaeb53d2ecbc9e592be96b10bdfbcf8700ec6a6ffc97",
+   "bytes": 4455,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Rye-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rye/Rye-Regular.ttf",
+   "sha256": "b7edee5e615ae1b6b07e9d030c1309152bf3672a0e8a2a46293e273730f5adba",
+   "bytes": 183244,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Rye",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com),"
+  },
+  {
+   "path": "fonts/licenses/rye-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rye/OFL.txt",
+   "sha256": "399b33eb38cdfc76b8665defa5f81d52e8193d630ad5858c893db6bc20031bc9",
+   "bytes": 4393,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/CinzelDecorative-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cinzeldecorative/CinzelDecorative-Bold.ttf",
+   "sha256": "e854e68a388aa50d742a4415c1ae5c17a617ef7956c95a70021d0a4a44f20518",
+   "bytes": 62300,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Cinzel Decorative",
+   "weight": 700,
+   "attribution": "Copyright (c) 2012 Natanael Gama (info@ndiscovered.com), with Reserved Font Name 'Cinzel'"
+  },
+  {
+   "path": "fonts/licenses/cinzeldecorative-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cinzeldecorative/OFL.txt",
+   "sha256": "1e5d6660366ddcfca4f2fc10e2acfba9fa4d97d40aec80d7dbfd41d730a420ae",
+   "bytes": 4393,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/ConcertOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/concertone/ConcertOne-Regular.ttf",
+   "sha256": "54e934724b90a9c20d53b25a8d17574a7631f8461e29c8462bd7b36d49fc1e78",
+   "bytes": 71028,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Concert One",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 Johan Kallas (johankallas@gmail.com),"
+  },
+  {
+   "path": "fonts/licenses/concertone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/concertone/OFL.txt",
+   "sha256": "162a3b5c72cba845280a6f887c11d02984540b924510138c8b1eb473bcdafb6a",
+   "bytes": 4473,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/PaytoneOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/paytoneone/PaytoneOne-Regular.ttf",
+   "sha256": "1c07073b0b578199b54c7866d55e2b631d285e8aa4bb4fbc08809d980cd49b14",
+   "bytes": 114648,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Paytone One",
+   "weight": 400,
+   "attribution": "Copyright 2011 The Paytone Project Authors (https://github.com/googlefonts/paytoneFont),"
+  },
+  {
+   "path": "fonts/licenses/paytoneone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/paytoneone/OFL.txt",
+   "sha256": "12404fcefccc3cb964cb2406510ba679b30f7d7ae689db08df5b455ae24b3feb",
+   "bytes": 4446,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/SigmarOne-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sigmarone/SigmarOne-Regular.ttf",
+   "sha256": "0817eb698a5c4aac2c07bb84be1ead806494c489da468db23f5ffd9bcf3f0970",
+   "bytes": 172512,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Sigmar One",
+   "weight": 400,
+   "attribution": "Copyright 2011 The Sigmar One Project Authors (contact@sansoxygen.com)"
+  },
+  {
+   "path": "fonts/licenses/sigmarone-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sigmarone/OFL.txt",
+   "sha256": "2db02cb5d05d5f8a003ffefce36a32a16520ad4cab9ed90635ff953b583e4e82",
+   "bytes": 4374,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Modak-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/modak/Modak-Regular.ttf",
+   "sha256": "9a96ba056ddcbb7d0c937c52f744ff5d71004a97689b1fd2cdbd678f314db245",
+   "bytes": 650188,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Modak",
+   "weight": 400,
+   "attribution": "Copyright (c) 2015 Ek Type (www.ektype.in)"
+  },
+  {
+   "path": "fonts/licenses/modak-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/modak/OFL.txt",
+   "sha256": "5fb0694694dc307d1eb0121689395e634b6329ff545acc53f55ad66a716b3cf1",
+   "bytes": 4346,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/BubblegumSans-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bubblegumsans/BubblegumSans-Regular.ttf",
+   "sha256": "db8d1c71c398266ecabe9ae4923c4feb1323441a4f056a9339e41d8f847bd0c0",
+   "bytes": 38844,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Bubblegum Sans",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 Angel Koziupa (sudtipos@sudtipos.com),"
+  },
+  {
+   "path": "fonts/licenses/bubblegumsans-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bubblegumsans/OFL.txt",
+   "sha256": "26daffa24723bb188643085cfc5423f9d78d22a395df4a7928380e430545a201",
+   "bytes": 4463,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Sriracha-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sriracha/Sriracha-Regular.ttf",
+   "sha256": "c3128c30cb21e8724b792586c87059d1b5eceae10d9957ba2ab26c80bbed3669",
+   "bytes": 319896,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Sriracha",
+   "weight": 400,
+   "attribution": "Copyright (c) 2015, Cadson Demak (info@cadsondemak.com), Copyright (c) 2014, Pablo Impallari (www.impallari.com|impallari@gmail.com)"
+  },
+  {
+   "path": "fonts/licenses/sriracha-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/sriracha/OFL.txt",
+   "sha256": "1f00d1f970b4ea469b6936e599b599bb217edaab792e586658ef2e71cf438685",
+   "bytes": 4436,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Kalam-Bold.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/kalam/Kalam-Bold.ttf",
+   "sha256": "2f6576601db015d4f6c08678120277fc8510b98c06e932ce7a6a9cbff4cbdded",
+   "bytes": 460896,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Kalam",
+   "weight": 700,
+   "attribution": "Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)."
+  },
+  {
+   "path": "fonts/licenses/kalam-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/kalam/OFL.txt",
+   "sha256": "f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f",
+   "bytes": 4373,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/PatrickHand-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/patrickhand/PatrickHand-Regular.ttf",
+   "sha256": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc",
+   "bytes": 214772,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Patrick Hand",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)"
+  },
+  {
+   "path": "fonts/licenses/patrickhand-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/patrickhand/OFL.txt",
+   "sha256": "377f4f9c19e935228552478eb68cc2ed82910988a60ba60e2ac73b09f32d02d1",
+   "bytes": 4376,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/ReenieBeanie.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/reeniebeanie/ReenieBeanie.ttf",
+   "sha256": "0ea608aa325bf9e11c9590cc0b63dcf7cd215e270784f1ebbe6fad4927b31ff8",
+   "bytes": 147036,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Reenie Beanie",
+   "weight": 500,
+   "attribution": "Copyright (c) 2010, James Grieshaber (james@typeco.com)"
+  },
+  {
+   "path": "fonts/licenses/reeniebeanie-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/reeniebeanie/OFL.txt",
+   "sha256": "fbb941b371c6348ee2572ce8c78fb66128a61885f960dec1906c4e44ca4b4d3c",
+   "bytes": 4452,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/VT323-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/vt323/VT323-Regular.ttf",
+   "sha256": "cf4de751ada78ceac033dbe16a687742939995b77bc2a052ae17a4957958594d",
+   "bytes": 153116,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "VT323",
+   "weight": 400,
+   "attribution": "Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)"
+  },
+  {
+   "path": "fonts/licenses/vt323-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/vt323/OFL.txt",
+   "sha256": "27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298",
+   "bytes": 4367,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Silkscreen-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/silkscreen/Silkscreen-Regular.ttf",
+   "sha256": "c845473330b94c2079ce9af01c51ac8ba2d99c24f4d14c039843bbb8e642ebd8",
+   "bytes": 32220,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Silkscreen",
+   "weight": 400,
+   "attribution": "Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen)"
+  },
+  {
+   "path": "fonts/licenses/silkscreen-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/silkscreen/OFL.txt",
+   "sha256": "86c5e9c9382cdcc5948704fdfe60f2aa164a719746931219a42736ecd9cefbd3",
+   "bytes": 4394,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/MajorMonoDisplay-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/majormonodisplay/MajorMonoDisplay-Regular.ttf",
+   "sha256": "3f2ee71c2b8464f065bf960a148be81d68fcc13385df87737928f948208dffc6",
+   "bytes": 126788,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Major Mono Display",
+   "weight": 400,
+   "attribution": "Copyright 2018 The Major Mono Project Authors (https://github.com/googlefonts/majormono)"
+  },
+  {
+   "path": "fonts/licenses/majormonodisplay-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/majormonodisplay/OFL.txt",
+   "sha256": "616e75d879831bedfa7725c078e09bb56f8a17f40b194e16691b12251bb42b3e",
+   "bytes": 4485,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Monofett-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/monofett/Monofett-Regular.ttf",
+   "sha256": "1483f18841a24238172d6f3462a3ea790b7a3e6ca8bb55d404dede93669238d5",
+   "bytes": 72328,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Monofett",
+   "weight": 400,
+   "attribution": "Copyright 2010 The Monofett Project Authors (https://github.com/googlefonts/monofett), with Reserved Font Name Monofett."
+  },
+  {
+   "path": "fonts/licenses/monofett-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/monofett/OFL.txt",
+   "sha256": "a6695ce9e8a5a86bfa3a55b65c3be569a0eca8dbf4c38bae323ac2433008916b",
+   "bytes": 4425,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/BungeeShade-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bungeeshade/BungeeShade-Regular.ttf",
+   "sha256": "665c626082682b462f4e696308eafa7071c114da8f8ff3fb73a289c7ff7df482",
+   "bytes": 304936,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Bungee Shade",
+   "weight": 400,
+   "attribution": "Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)"
+  },
+  {
+   "path": "fonts/licenses/bungeeshade-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bungeeshade/OFL.txt",
+   "sha256": "d5787a50dde5be6c6daecab9ed459939b1bc37cff0d0e00257eaf1ec2cf4c16c",
+   "bytes": 4473,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/BungeeInline-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bungeeinline/BungeeInline-Regular.ttf",
+   "sha256": "5a07361627376971fa195e8500ec0fc5e0daf7df2f94ba8eb30d1b10ed7e0375",
+   "bytes": 152376,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Bungee Inline",
+   "weight": 400,
+   "attribution": "Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)"
+  },
+  {
+   "path": "fonts/licenses/bungeeinline-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bungeeinline/OFL.txt",
+   "sha256": "d5787a50dde5be6c6daecab9ed459939b1bc37cff0d0e00257eaf1ec2cf4c16c",
+   "bytes": 4473,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Poppins-Black.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/poppins/Poppins-Black.ttf",
+   "sha256": "d82aaaf98a9283f9a8edd24e51173337d8eaf09e25cd3d98831f8ec8461748a1",
+   "bytes": 153440,
+   "kind": "font",
+   "license": "OFL-1.1",
+   "family": "Poppins",
+   "weight": 900,
+   "attribution": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)"
+  },
+  {
+   "path": "fonts/licenses/poppins-OFL.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/poppins/OFL.txt",
+   "sha256": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
+   "bytes": 4385,
+   "kind": "license",
+   "license": "OFL-1.1"
+  },
+  {
+   "path": "fonts/Ultra-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/ultra/Ultra-Regular.ttf",
+   "sha256": "9ee63cffbc379e5d4eb5fed6a0b94b770da919497e5cba4a227a6393dae0939e",
+   "bytes": 52472,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Ultra",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved. Available under the Apache 2.0 licence. http://www.apache.org/licenses/LICENSE-2.0.html"
+  },
+  {
+   "path": "fonts/licenses/ultra-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/ultra/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "fonts/LuckiestGuy-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/luckiestguy/LuckiestGuy-Regular.ttf",
+   "sha256": "cfbdd68a039f92df51cf3721506af6242e64594c6325fe0bedbeff3fe385d980",
+   "bytes": 73320,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Luckiest Guy",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved. Available under the Apache 2.0 licence. http://www.apache.org/licenses/LICENSE-2.0.html"
+  },
+  {
+   "path": "fonts/licenses/luckiestguy-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/luckiestguy/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "fonts/Chewy-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/chewy/Chewy-Regular.ttf",
+   "sha256": "7cf75ea288f82fd20badea8ab4da7a656a96a7277c170811e813b3d3d6294147",
+   "bytes": 41248,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Chewy",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010 by Font Diner, Inc DBA Sideshow. All rights reserved."
+  },
+  {
+   "path": "fonts/licenses/chewy-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/chewy/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "fonts/Satisfy-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/satisfy/Satisfy-Regular.ttf",
+   "sha256": "55bb141a0a23a32278d5fa7fd2e853824faa173b94774660ebeddb106be07c80",
+   "bytes": 47928,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Satisfy",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by Font Diner, Inc. All rights reserved."
+  },
+  {
+   "path": "fonts/licenses/satisfy-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/satisfy/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "fonts/Yellowtail-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/yellowtail/Yellowtail-Regular.ttf",
+   "sha256": "3e06841b13000975f3cc38aa84e326e601a4378a4c52d50b5e9fee3598c5d236",
+   "bytes": 62216,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Yellowtail",
+   "weight": 400,
+   "attribution": "Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved. Available under the Apache 2.0 licence. http://www.apache.org/licenses/LICENSE-2.0.html"
+  },
+  {
+   "path": "fonts/licenses/yellowtail-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/yellowtail/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "fonts/RockSalt-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/rocksalt/RockSalt-Regular.ttf",
+   "sha256": "c5421d1ced1949488f29d11b75b7ef967abe2d870f816246bf18fdc0f3e29c96",
+   "bytes": 124372,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Rock Salt",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010 by Font Diner, Inc DBA Sideshow. All rights reserved."
+  },
+  {
+   "path": "fonts/licenses/rocksalt-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/rocksalt/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "fonts/HomemadeApple-Regular.ttf",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/homemadeapple/HomemadeApple-Regular.ttf",
+   "sha256": "dd1baaca3cde1b1f8415aed3b0aea6808655c9d9ca5a99c7282d9accc16c1a58",
+   "bytes": 110004,
+   "kind": "font",
+   "license": "Apache-2.0",
+   "family": "Homemade Apple",
+   "weight": 400,
+   "attribution": "Copyright (c) 2010 by Font Diner, Inc. All rights reserved."
+  },
+  {
+   "path": "fonts/licenses/homemadeapple-LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/apache/homemadeapple/LICENSE.txt",
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "bytes": 11358,
+   "kind": "license",
+   "license": "Apache-2.0"
+  },
+  {
+   "path": "emoji/twemoji/1f600.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f600.svg",
+   "sha256": "41478e547c5b6ad66bfcf91ead5350fa0bc247956c3ff912020327e3e9ad0d2b",
+   "bytes": 450,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f600"
+  },
+  {
+   "path": "emoji/twemoji/1f603.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f603.svg",
+   "sha256": "064de246adc3045a5f072834a0a9c108c890a08eaca2804afd5652fca6c58eea",
+   "bytes": 526,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f603"
+  },
+  {
+   "path": "emoji/twemoji/1f604.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f604.svg",
+   "sha256": "aa02ba3edc78a206b1d9851b16f2d97eb5943c6405fbec0893d52f3d5144aa2b",
+   "bytes": 920,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f604"
+  },
+  {
+   "path": "emoji/twemoji/1f601.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f601.svg",
+   "sha256": "590acfc514de2929a27b078ddb0fbd161f5a172c3d6bf0a9fb527c17de627ffc",
+   "bytes": 1129,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f601"
+  },
+  {
+   "path": "emoji/twemoji/1f606.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f606.svg",
+   "sha256": "03369a3f14fa25bdc157d4c47b61d644a38f0188dd11ca5aefdbebdcfbd8a0df",
+   "bytes": 1058,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f606"
+  },
+  {
+   "path": "emoji/twemoji/1f605.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f605.svg",
+   "sha256": "40395bdb81af23f2e14100230843c31cd3169b24ed0ad1a7ee5b726bdb97f41a",
+   "bytes": 1010,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f605"
+  },
+  {
+   "path": "emoji/twemoji/1f923.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f923.svg",
+   "sha256": "cbd192d59e571778d577df96be003f18e5520c355a0d8d48576aa83a040d3e10",
+   "bytes": 1658,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f923"
+  },
+  {
+   "path": "emoji/twemoji/1f602.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f602.svg",
+   "sha256": "1752c287f6fbbb65e1c982399584bbc9b1e0c46f0dc181cda9b8028dc60c4c01",
+   "bytes": 1668,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f602"
+  },
+  {
+   "path": "emoji/twemoji/1f642.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f642.svg",
+   "sha256": "943c44a0f3dc1aba84f5fbe8465baadbb90af66cd7be9f37ca07a39260357ad2",
+   "bytes": 525,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f642"
+  },
+  {
+   "path": "emoji/twemoji/1f643.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f643.svg",
+   "sha256": "61043862bfca6af330c3434cbf67360d72e2b11192f86b69321fe68f216c70f2",
+   "bytes": 538,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f643"
+  },
+  {
+   "path": "emoji/twemoji/1f609.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f609.svg",
+   "sha256": "2468609517599c10415c9c9b65024cf697b747dbb837d07d0ea12130f224c65f",
+   "bytes": 1183,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f609"
+  },
+  {
+   "path": "emoji/twemoji/1f60a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f60a.svg",
+   "sha256": "bda4e6d76f6b82b87f43755d551b36dd7cfb0d0117fb798435270e7c1127a87e",
+   "bytes": 1055,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f60a"
+  },
+  {
+   "path": "emoji/twemoji/1f607.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f607.svg",
+   "sha256": "25ddfbc097fee531aa50961ad8df7e9237b585a41ef158007fc338fdf775d563",
+   "bytes": 2126,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f607"
+  },
+  {
+   "path": "emoji/twemoji/1f970.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f970.svg",
+   "sha256": "303d516f1985e3bc62aa92d1a55c2140a14435b255a32b4c3bc776a2395f056d",
+   "bytes": 2384,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f970"
+  },
+  {
+   "path": "emoji/twemoji/1f60d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f60d.svg",
+   "sha256": "e17d4d0339ce34ba1ee3274fdc98a1bd5ca4a8f309861b63b746970a609d7d63",
+   "bytes": 941,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f60d"
+  },
+  {
+   "path": "emoji/twemoji/1f929.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f929.svg",
+   "sha256": "2ab3b3a3394fa7f9e81996884447f0c4bcfecb002514328cbbc85e913ac8eb72",
+   "bytes": 1270,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f929"
+  },
+  {
+   "path": "emoji/twemoji/1f618.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f618.svg",
+   "sha256": "52741c0837915c2af0469345fda5a6e62b31f56c22efda6005cbcd52deb24285",
+   "bytes": 2224,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f618"
+  },
+  {
+   "path": "emoji/twemoji/1f617.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f617.svg",
+   "sha256": "04fbf5986100e8bcf302530970534be854c2da7bff4cd2e55c3732ed5eca833c",
+   "bytes": 1115,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f617"
+  },
+  {
+   "path": "emoji/twemoji/1f61a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f61a.svg",
+   "sha256": "a5ae9792151b20421fca32324fe97001f02acfb071008ab21a0eac1c7db93977",
+   "bytes": 1902,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f61a"
+  },
+  {
+   "path": "emoji/twemoji/1f619.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f619.svg",
+   "sha256": "957f39f49ce14d84fcc199f875f4e7fee6f7d0212d4f8c3d62dbd0da174291d7",
+   "bytes": 1523,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f619"
+  },
+  {
+   "path": "emoji/twemoji/1f60b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f60b.svg",
+   "sha256": "3b03d641e48bf8cead60cac644c92c6184cd83e663420f0f90527306fce8bf2b",
+   "bytes": 1384,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f60b"
+  },
+  {
+   "path": "emoji/twemoji/1f61b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f61b.svg",
+   "sha256": "b5df5c8ea5019f4f1c8d162fa037b9be2fa6b1347d9553bfed77558e6b37c878",
+   "bytes": 665,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f61b"
+  },
+  {
+   "path": "emoji/twemoji/1f61c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f61c.svg",
+   "sha256": "8b1388387cb1fab940562e017f9281baf4d1cb59977fd6bef3d76d444f32e227",
+   "bytes": 990,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f61c"
+  },
+  {
+   "path": "emoji/twemoji/1f92a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f92a.svg",
+   "sha256": "fae89768b8f292558aa096c58cd9995c2601df28a88de775586f26859a155b54",
+   "bytes": 1326,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f92a"
+  },
+  {
+   "path": "emoji/twemoji/1f61d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f61d.svg",
+   "sha256": "c5f4ca4764cc99f7630886806dbcc54a10d30337597bc0bf09f1ed548da676fd",
+   "bytes": 1170,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f61d"
+  },
+  {
+   "path": "emoji/twemoji/1f911.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f911.svg",
+   "sha256": "cf3cee22c8db46b0bb32815b28fa6b4582bc7d92150d49cf62ae4260979bc718",
+   "bytes": 2186,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f911"
+  },
+  {
+   "path": "emoji/twemoji/1f917.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f917.svg",
+   "sha256": "b54b9c6db7ef1328acb939f4d5fe03040f6d28fd6a706180278d2a51e9a0435d",
+   "bytes": 2570,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f917"
+  },
+  {
+   "path": "emoji/twemoji/1f92d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f92d.svg",
+   "sha256": "f73a409b6e52aca14b578d2c7926e5b3acdcef93979c32a155e424d0e92eef4a",
+   "bytes": 1388,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f92d"
+  },
+  {
+   "path": "emoji/twemoji/1f92b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f92b.svg",
+   "sha256": "20f6d2ef69472403c3083ad86346e2583a9fc197eb92cabd3750be478587e0df",
+   "bytes": 2124,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f92b"
+  },
+  {
+   "path": "emoji/twemoji/1f914.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f914.svg",
+   "sha256": "3a19c77ff33f8ea325055b8563e7415ffd2ae37f0bb50a12898801613037721e",
+   "bytes": 1573,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f914"
+  },
+  {
+   "path": "emoji/twemoji/1f910.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f910.svg",
+   "sha256": "b3708639679db0867bf0fa5393cd49f34fe8796380f98cfb8b30aebd5fdf8d4e",
+   "bytes": 819,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f910"
+  },
+  {
+   "path": "emoji/twemoji/1f928.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f928.svg",
+   "sha256": "f1fedf26fb3889324e41f1b76ed68e1e15e29e5beadbe65f5d2b85a6520d214b",
+   "bytes": 883,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f928"
+  },
+  {
+   "path": "emoji/twemoji/1f610.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f610.svg",
+   "sha256": "0814064e227c96db27c5428d3a4922425b4ba68661d6a590c34fb0b79b8f59b3",
+   "bytes": 411,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f610"
+  },
+  {
+   "path": "emoji/twemoji/1f611.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f611.svg",
+   "sha256": "445fb63109b1ab7398574826369e0eec08603028f860294ad30d5c25e6d258aa",
+   "bytes": 427,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f611"
+  },
+  {
+   "path": "emoji/twemoji/1f636.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f636.svg",
+   "sha256": "e6836051761a43fa3f7f8969ecad0ffcb1b9e8556c36614a22dfee6da0b53ce7",
+   "bytes": 311,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f636"
+  },
+  {
+   "path": "emoji/twemoji/1f60f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f60f.svg",
+   "sha256": "9b365ccd80dfed36f75598c5c06251b56764fde6914bed50a8ec3b43285c35e0",
+   "bytes": 1389,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f60f"
+  },
+  {
+   "path": "emoji/twemoji/1f612.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f612.svg",
+   "sha256": "d23a75bbd01678b950bb8f2673b417a3fdde803ea6a12428685192d5d6f5630c",
+   "bytes": 1222,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f612"
+  },
+  {
+   "path": "emoji/twemoji/1f644.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f644.svg",
+   "sha256": "4b8b6a46e16fcee41fa308ae59d18df5c0d74ed7dcc65661fabe17770a743155",
+   "bytes": 744,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f644"
+  },
+  {
+   "path": "emoji/twemoji/1f62c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f62c.svg",
+   "sha256": "fd3ab312532ffd52536ff820ef39c172ee25831d2921c4196e3bd77363668350",
+   "bytes": 817,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f62c"
+  },
+  {
+   "path": "emoji/twemoji/1f925.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f925.svg",
+   "sha256": "726e095bc55734785cc6a8901b88f0f33336b38a3da54564f64c87b020a7fada",
+   "bytes": 655,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f925"
+  },
+  {
+   "path": "emoji/twemoji/1f60c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f60c.svg",
+   "sha256": "957a957def203e442cfc1db84436fb025626da93b24a53bfac0139cba5379526",
+   "bytes": 1339,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f60c"
+  },
+  {
+   "path": "emoji/twemoji/1f614.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f614.svg",
+   "sha256": "fa01d001fa44498bc5809fa7431b6142207c5c2fd8737c24a5b27c2c628da270",
+   "bytes": 1085,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f614"
+  },
+  {
+   "path": "emoji/twemoji/1f62a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f62a.svg",
+   "sha256": "dcab0e444b46804b5ef8317dc39d2a0130618fd52ca58d95fdd834c320abf0ec",
+   "bytes": 1389,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f62a"
+  },
+  {
+   "path": "emoji/twemoji/1f924.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f924.svg",
+   "sha256": "181b19ccdbdd81e932997da79e6fb850e8cb2075b9e466d4b1d476cdf4c5193f",
+   "bytes": 1259,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f924"
+  },
+  {
+   "path": "emoji/twemoji/1f634.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f634.svg",
+   "sha256": "f3f17ba0097e1445616e4540132d3f7ef3c203936cb250de9228aec8234630a3",
+   "bytes": 2636,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f634"
+  },
+  {
+   "path": "emoji/twemoji/1f637.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f637.svg",
+   "sha256": "b6b82ff7c5a0f36570f4da2b5fd36619d25b63a17652b8825ba2ed09fce480f4",
+   "bytes": 920,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f637"
+  },
+  {
+   "path": "emoji/twemoji/1f912.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f912.svg",
+   "sha256": "3e4dd97115116cf8dcf5f1b792d550d499e5879a7c902fd26106786d6bc17f10",
+   "bytes": 1801,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f912"
+  },
+  {
+   "path": "emoji/twemoji/1f915.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f915.svg",
+   "sha256": "a3fce3c870c7d045d145625760f200fb266331c89701a1302e58359fc7c9874f",
+   "bytes": 2182,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f915"
+  },
+  {
+   "path": "emoji/twemoji/1f922.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f922.svg",
+   "sha256": "093db3b8c3faab1fdec14c2bd67b5fb13d7230adad3fb9ed9e6fee287d3f7cdb",
+   "bytes": 1311,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f922"
+  },
+  {
+   "path": "emoji/twemoji/1f92e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f92e.svg",
+   "sha256": "a137037b7d374e2572ff214bd863675c2e1dcb35e03f1122b9a74fdda7ba7755",
+   "bytes": 1590,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f92e"
+  },
+  {
+   "path": "emoji/twemoji/1f927.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f927.svg",
+   "sha256": "e547e7bb01dd06876f82dd6ec7460f346f06c27d57d8d535b96fd530362db18c",
+   "bytes": 1663,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f927"
+  },
+  {
+   "path": "emoji/twemoji/1f975.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f975.svg",
+   "sha256": "2b91a8995577f8db77fd3cf3b9570839b62ca8969ab15b7fea1a4dcff58137d3",
+   "bytes": 1454,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f975"
+  },
+  {
+   "path": "emoji/twemoji/1f976.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f976.svg",
+   "sha256": "48acd5f29354232fb5a1d21686f612d435cde0b366cd130b8092f6900bcdefba",
+   "bytes": 2960,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f976"
+  },
+  {
+   "path": "emoji/twemoji/1f974.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f974.svg",
+   "sha256": "8659ec286016c189adc732bd98721bda771299dd21255629676d94757ce23e9e",
+   "bytes": 1308,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f974"
+  },
+  {
+   "path": "emoji/twemoji/1f635.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f635.svg",
+   "sha256": "2855e7fe4a56e8cb37719c984ca30399fc2f8321e5e1f408c9192db4ebda9f9d",
+   "bytes": 1340,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f635"
+  },
+  {
+   "path": "emoji/twemoji/1f92f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f92f.svg",
+   "sha256": "a78d1df06565c8669b4b38e7e2e6e137e3efe80196d48f6f2d4e29e903967a8f",
+   "bytes": 3078,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f92f"
+  },
+  {
+   "path": "emoji/twemoji/1f920.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f920.svg",
+   "sha256": "a1012781611009a61e6a0b5e0ba1eca82993f989446f30c9eba42856f4a5024f",
+   "bytes": 1291,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f920"
+  },
+  {
+   "path": "emoji/twemoji/1f973.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f973.svg",
+   "sha256": "5198b19dace96c24b864a00d646ebaf1b666f0e6cc1a7a4f97b84c0eeb159d6d",
+   "bytes": 2487,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f973"
+  },
+  {
+   "path": "emoji/twemoji/1f60e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f60e.svg",
+   "sha256": "d32bd9f51b2a54f620f9693e833935c5e2cb2304cbf89aab75fd10f054711ce5",
+   "bytes": 997,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f60e"
+  },
+  {
+   "path": "emoji/twemoji/1f913.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f913.svg",
+   "sha256": "03e8f504da3811ab61db6e40c38fb467da15ea0413ef5ebc6ce746b77eaf0c9c",
+   "bytes": 2608,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f913"
+  },
+  {
+   "path": "emoji/twemoji/1f9d0.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f9d0.svg",
+   "sha256": "0805fa46a5ed3f4da936ef86d38dc7124827e4e926d00d429cbe87a5ea7c361e",
+   "bytes": 1695,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f9d0"
+  },
+  {
+   "path": "emoji/twemoji/1f615.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f615.svg",
+   "sha256": "5194c12a05e2318686b334801c12287607b5ce7184a4b23d8cd97dc52a0603a1",
+   "bytes": 372,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f615"
+  },
+  {
+   "path": "emoji/twemoji/1f61f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f61f.svg",
+   "sha256": "a11eeae26f41f7608002bfa82f7c33e678ecf44c7cf0da098ccb7bbb09ba1afe",
+   "bytes": 876,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f61f"
+  },
+  {
+   "path": "emoji/twemoji/1f641.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f641.svg",
+   "sha256": "87bcc22d43cfa00bd1cf5e3a35aad79150b4ce804899db3ea93efe57eeb6dbf7",
+   "bytes": 512,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f641"
+  },
+  {
+   "path": "emoji/twemoji/1f62e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f62e.svg",
+   "sha256": "4050b8f2a75f5e63a120d6337befbf184490bb39498d3fb66f70f15d4a921691",
+   "bytes": 341,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f62e"
+  },
+  {
+   "path": "emoji/twemoji/1f62f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f62f.svg",
+   "sha256": "1921a1160fc4241aa7442382a01d684048e031ab2f7632554105a921aa68bbad",
+   "bytes": 749,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f62f"
+  },
+  {
+   "path": "emoji/twemoji/1f632.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f632.svg",
+   "sha256": "ea995ff7ebdb828a5faf3a8c52e64c61bb4c47bbac7f31d38865a2347add2c03",
+   "bytes": 840,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f632"
+  },
+  {
+   "path": "emoji/twemoji/1f633.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f633.svg",
+   "sha256": "0c5aae3ba86d0fb371d8017bb174b6359e6dfb55daf42b74f3ff5f80f34ac6fa",
+   "bytes": 959,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f633"
+  },
+  {
+   "path": "emoji/twemoji/1f97a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f97a.svg",
+   "sha256": "49e7c94a207a015e7b8092c75846aec1987161a6a2b7cd72cbce661a7f13f7d9",
+   "bytes": 1428,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f97a"
+  },
+  {
+   "path": "emoji/twemoji/1f626.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f626.svg",
+   "sha256": "54a4ec8324e38e3f66f4d15092dd479a5ef5de651fc3bdde3e9daf23d8c1beed",
+   "bytes": 593,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f626"
+  },
+  {
+   "path": "emoji/twemoji/1f627.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f627.svg",
+   "sha256": "32f1a5666aa844de1331148d163a6184dac7386e9b91fab9465183167b8cea86",
+   "bytes": 969,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f627"
+  },
+  {
+   "path": "emoji/twemoji/1f628.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f628.svg",
+   "sha256": "2f26227b248722d35de6e2fb1c4453ccf6d96e3495dfaefcf85349fd86497c02",
+   "bytes": 1166,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f628"
+  },
+  {
+   "path": "emoji/twemoji/1f630.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f630.svg",
+   "sha256": "c5f5535f429ac5a4a500bacef0bf5ca414d2ed0fdd43957003bbe74e1e2719c4",
+   "bytes": 1212,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f630"
+  },
+  {
+   "path": "emoji/twemoji/1f625.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f625.svg",
+   "sha256": "2dcbeb9d4e94eea22108a4d537788e0e4794c62c51d9619b6b970a7efed8efa8",
+   "bytes": 1024,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f625"
+  },
+  {
+   "path": "emoji/twemoji/1f622.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f622.svg",
+   "sha256": "5527ea193cb91de1cea4f3e273eb53b029afc536f1bc79c7ce38e95e658e006e",
+   "bytes": 1056,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f622"
+  },
+  {
+   "path": "emoji/twemoji/1f62d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f62d.svg",
+   "sha256": "d0333b5cb416ad6545055766fc8128566874ab5ead272e5a691a24704048f077",
+   "bytes": 1318,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f62d"
+  },
+  {
+   "path": "emoji/twemoji/1f631.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f631.svg",
+   "sha256": "c050671286ff22d29215d2ecf081a85337b164bdc007e6d342b47f39ef11a339",
+   "bytes": 1577,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f631"
+  },
+  {
+   "path": "emoji/twemoji/1f616.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f616.svg",
+   "sha256": "3ea499a6a5c6890cd2d45cb5cccde7d02ca65820a00760e0ac8dcb3f7d58a926",
+   "bytes": 1657,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f616"
+  },
+  {
+   "path": "emoji/twemoji/1f623.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f623.svg",
+   "sha256": "04b3d865ce727c0a876103fe37cf2c0040772f409352abe0c6f80250c197419b",
+   "bytes": 1393,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f623"
+  },
+  {
+   "path": "emoji/twemoji/1f61e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f61e.svg",
+   "sha256": "d2dabb0602abf9d73c780572f5f475da8f1ed7e7fdcc42ef70b278b54b3fffe3",
+   "bytes": 1078,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f61e"
+  },
+  {
+   "path": "emoji/twemoji/1f613.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f613.svg",
+   "sha256": "d362c32cd1bc4c3c7401b82d5f584e0c81440d715b51f830db9b0ab623633fc3",
+   "bytes": 866,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f613"
+  },
+  {
+   "path": "emoji/twemoji/1f629.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f629.svg",
+   "sha256": "9f4f6bb459316967d9a05c62a1e57d9a0ffbc91780930a2f74bb90e7cf04642a",
+   "bytes": 1444,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f629"
+  },
+  {
+   "path": "emoji/twemoji/1f62b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f62b.svg",
+   "sha256": "b568c7f790139cbccf0fcf211045ef1bd50577c3eaa1394038033f0fbfa79a7c",
+   "bytes": 1477,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f62b"
+  },
+  {
+   "path": "emoji/twemoji/1f624.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f624.svg",
+   "sha256": "cb7afd3340f443e389fe3e11f0deacd2e60e79506c8e70aa5b7d03485b187fd2",
+   "bytes": 2140,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f624"
+  },
+  {
+   "path": "emoji/twemoji/1f621.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f621.svg",
+   "sha256": "26ff86c1655b7c86feda5a7ce77d55cbebfd346fcc341e8184f702e49eb36314",
+   "bytes": 1070,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f621"
+  },
+  {
+   "path": "emoji/twemoji/1f620.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f620.svg",
+   "sha256": "ab384dce4b5cb724343b2f9dfdd1355fd15a4ace721e9c787812745980a7c9b7",
+   "bytes": 1070,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f620"
+  },
+  {
+   "path": "emoji/twemoji/1f92c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f92c.svg",
+   "sha256": "c5031363fdf4aa386c3ea6dffe265708033e6d3af74a8bb0a6c3dd03cb2045a1",
+   "bytes": 3567,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f92c"
+  },
+  {
+   "path": "emoji/twemoji/1f608.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f608.svg",
+   "sha256": "47e8dcd1b8d55a6fb6a29061b4254030ebd346d76cc725aea29831b68c5d5f8e",
+   "bytes": 1417,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f608"
+  },
+  {
+   "path": "emoji/twemoji/1f47f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f47f.svg",
+   "sha256": "743ccef11b2f73ad1e4ba0f704010d4f7143e9f2769a808361f6be7ea3d3d55c",
+   "bytes": 1285,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f47f"
+  },
+  {
+   "path": "emoji/twemoji/1f480.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f480.svg",
+   "sha256": "5b60b847389fd7e41afd366c679320a8eb234ea95333e2d803230d93205aee52",
+   "bytes": 760,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f480"
+  },
+  {
+   "path": "emoji/twemoji/1f4a9.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a9.svg",
+   "sha256": "e729acce7a8174bec95ad834a7b0bedce757881f000134ee6aceb8b10e4a685b",
+   "bytes": 1194,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a9"
+  },
+  {
+   "path": "emoji/twemoji/1f921.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f921.svg",
+   "sha256": "af994faab9784136d88fe8ed524dabd98062143cbd87314eec1a14d8f967637c",
+   "bytes": 1159,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f921"
+  },
+  {
+   "path": "emoji/twemoji/1f47b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f47b.svg",
+   "sha256": "ee4d2dd709cbc10144ebc970d0d67f011b415cd9dee8ac8676625b1336ca10a9",
+   "bytes": 729,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f47b"
+  },
+  {
+   "path": "emoji/twemoji/1f47d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f47d.svg",
+   "sha256": "bbf1271e53bd11b2bd29b696e72d9b1bac3d8712a55eed300a510b05137e7b84",
+   "bytes": 736,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f47d"
+  },
+  {
+   "path": "emoji/twemoji/1f916.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f916.svg",
+   "sha256": "20e5f9466f9c909d9cdf67a83af252df198ba686c57cfc0271afab9d48cee699",
+   "bytes": 1558,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f916"
+  },
+  {
+   "path": "emoji/twemoji/1f63a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f63a.svg",
+   "sha256": "daaf1d1ab727e2cf75742454e5e79cffa83e01b9b64f6a69b75d07c416235722",
+   "bytes": 2063,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f63a"
+  },
+  {
+   "path": "emoji/twemoji/1f638.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f638.svg",
+   "sha256": "c23a21b136b5d7ae2a82cd985e2e5298cf5bda0c62b076c9618871402c81250d",
+   "bytes": 2875,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f638"
+  },
+  {
+   "path": "emoji/twemoji/1f639.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f639.svg",
+   "sha256": "136b10b43f0f2ca57786a86ea52520d9a54e2183a190d58c9e116f8ef60577b3",
+   "bytes": 2992,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f639"
+  },
+  {
+   "path": "emoji/twemoji/1f63b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f63b.svg",
+   "sha256": "2a3dac02c3cd22028c9aeaab8ae1ffc066ffaf9fb1eac721865e44f51727faf6",
+   "bytes": 2519,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f63b"
+  },
+  {
+   "path": "emoji/twemoji/2764.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2764.svg",
+   "sha256": "09a743ee0c32ca57c9be64b13b29c396310d1dd309cb4d7d3be722e47db95f27",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2764"
+  },
+  {
+   "path": "emoji/twemoji/1f9e1.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f9e1.svg",
+   "sha256": "fe2e02935144ec1d4768e0322153899587b1e005100a3d455131636efe0e6657",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f9e1"
+  },
+  {
+   "path": "emoji/twemoji/1f49b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f49b.svg",
+   "sha256": "e0ddd13f3b241f80fb2990df48d67d628de79514c712a48eaea8c77767196ad4",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f49b"
+  },
+  {
+   "path": "emoji/twemoji/1f49a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f49a.svg",
+   "sha256": "1aae46e2790e4c3d5eaf2d588b7d91f667d10e90e090f8d08867dafce808974e",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f49a"
+  },
+  {
+   "path": "emoji/twemoji/1f499.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f499.svg",
+   "sha256": "44cb18486c627b7e38f3d6fd9bb5c3609ef8193d66046933230ec104420bf314",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f499"
+  },
+  {
+   "path": "emoji/twemoji/1f49c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f49c.svg",
+   "sha256": "8b9e2ea52d39785bade667af9bdb0363fb5f949a413805ccb297c7be44a9b9cd",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f49c"
+  },
+  {
+   "path": "emoji/twemoji/1f5a4.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f5a4.svg",
+   "sha256": "b62f7722682ea02e27f0bea9890cac30581dbc00c265620c6930f04cd6b248cd",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f5a4"
+  },
+  {
+   "path": "emoji/twemoji/1f90d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f90d.svg",
+   "sha256": "51a00ee7247f707d292238195dee7683340b034c7843a9e6297d395bda0ee941",
+   "bytes": 368,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f90d"
+  },
+  {
+   "path": "emoji/twemoji/1f494.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f494.svg",
+   "sha256": "67f6421806614da4a3eea025f84af6da69da2c43b640c89ae964a1940755e6c0",
+   "bytes": 626,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f494"
+  },
+  {
+   "path": "emoji/twemoji/1f495.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f495.svg",
+   "sha256": "3195319076d73360822f6a169fb1f5b88dc8d52b64e60471b804fa51079f252c",
+   "bytes": 630,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f495"
+  },
+  {
+   "path": "emoji/twemoji/1f49e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f49e.svg",
+   "sha256": "b068bf206d3161460332327c615f491b6524bd91cb9fcc9d2832d9fa90e33828",
+   "bytes": 960,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f49e"
+  },
+  {
+   "path": "emoji/twemoji/1f493.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f493.svg",
+   "sha256": "7e61107adf2c38be158a785007c396dab9b2cf3661a2809f501f69fe37ad3ca9",
+   "bytes": 1275,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f493"
+  },
+  {
+   "path": "emoji/twemoji/1f497.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f497.svg",
+   "sha256": "f39702a0255aed4c54ae8a673e5bbc296018567a21a96b716ffcd6f0c1c9ac14",
+   "bytes": 955,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f497"
+  },
+  {
+   "path": "emoji/twemoji/1f496.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f496.svg",
+   "sha256": "7c8e5bf3548debdb0c58e2ccf3be92fb508c8334620139f5635caac252aa05b1",
+   "bytes": 1018,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f496"
+  },
+  {
+   "path": "emoji/twemoji/1f498.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f498.svg",
+   "sha256": "72de9ee8d35db48ba6e14d27a6adc17e55fc73dace5557e618505f5f6da2d960",
+   "bytes": 1589,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f498"
+  },
+  {
+   "path": "emoji/twemoji/1f49d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f49d.svg",
+   "sha256": "98a62dc9daea2e487587d31c4823262e716b225a1b8e21d707cb628a68d2a9b7",
+   "bytes": 736,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f49d"
+  },
+  {
+   "path": "emoji/twemoji/1f4af.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4af.svg",
+   "sha256": "a54c7a6df9d88bbd31edebbd5281e7152c6374fdabbf3f67185210cb3dd7eada",
+   "bytes": 1808,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4af"
+  },
+  {
+   "path": "emoji/twemoji/1f4a2.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a2.svg",
+   "sha256": "f6e6b73d469392d97924fabac2778be128faafeb73a2caf9183d113b28d28a2f",
+   "bytes": 994,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a2"
+  },
+  {
+   "path": "emoji/twemoji/1f4a5.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a5.svg",
+   "sha256": "d700b57f2d2a20509c05ba3130977df9b7ca52f89aa886a5d7e49c7a7a44b91a",
+   "bytes": 842,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a5"
+  },
+  {
+   "path": "emoji/twemoji/1f4ab.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4ab.svg",
+   "sha256": "bdb9814ea0040dd485357741b3e0eadd3ad5d0b89244644f29be42c7b9e2f1af",
+   "bytes": 931,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4ab"
+  },
+  {
+   "path": "emoji/twemoji/1f4a6.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a6.svg",
+   "sha256": "17ab064814a33763fc58aca9e62a5d93078e45e0f4a10e6baf402d5396833397",
+   "bytes": 517,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a6"
+  },
+  {
+   "path": "emoji/twemoji/1f4a8.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a8.svg",
+   "sha256": "4dd300ab85fbd2862bf1de5566a344ad61076de4262c85d7bc497cbe3b1e3356",
+   "bytes": 625,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a8"
+  },
+  {
+   "path": "emoji/twemoji/1f4ac.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4ac.svg",
+   "sha256": "3cd2e0204c15fc63a774987307640088a7125ff99ac5748776ffabc0531ee466",
+   "bytes": 423,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4ac"
+  },
+  {
+   "path": "emoji/twemoji/1f4ad.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4ad.svg",
+   "sha256": "50fab866e91a749c62d543d606b71564c47ea23cb971aa979a5b380ee77fd906",
+   "bytes": 490,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4ad"
+  },
+  {
+   "path": "emoji/twemoji/1f4a4.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a4.svg",
+   "sha256": "889a5e070b0d77fe812ab6daeb779c466d1e9e754e837c42c6fcd841c1bfa25f",
+   "bytes": 650,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a4"
+  },
+  {
+   "path": "emoji/twemoji/1f44d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f44d.svg",
+   "sha256": "0f2b2ef249afadcfcd3cd9e1dcc7ba612f595135cd70c6663267380ea4d3331e",
+   "bytes": 1663,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f44d"
+  },
+  {
+   "path": "emoji/twemoji/1f44e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f44e.svg",
+   "sha256": "8afcfeb5ae49b2f31c3cd56504e8bf56d13441c3fdb03667e149663882cbc307",
+   "bytes": 1645,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f44e"
+  },
+  {
+   "path": "emoji/twemoji/1f44f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f44f.svg",
+   "sha256": "9c38198544d25668f7e68c0fbd77a35cb3dfa6ae38df6760ab7616c111a7e007",
+   "bytes": 2721,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f44f"
+  },
+  {
+   "path": "emoji/twemoji/1f64c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f64c.svg",
+   "sha256": "a0a2d0a480c0a1d11deb8abc7199c9a225294b11686a7d07816b187f66ecdb69",
+   "bytes": 2210,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f64c"
+  },
+  {
+   "path": "emoji/twemoji/1f450.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f450.svg",
+   "sha256": "e84df587b0113210cce198d5c96e53806a69a7f0a064a7f62d72d9be9026301c",
+   "bytes": 2200,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f450"
+  },
+  {
+   "path": "emoji/twemoji/1f91d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f91d.svg",
+   "sha256": "41fabf139814bb8c223b4b2c45187ad55c92515cc4c63659deaaf7f8775e4a0c",
+   "bytes": 2982,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f91d"
+  },
+  {
+   "path": "emoji/twemoji/1f64f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f64f.svg",
+   "sha256": "8507d163d2a5c3e4ae298f241d74883e6481b720e78543c08291102ec738b433",
+   "bytes": 1519,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f64f"
+  },
+  {
+   "path": "emoji/twemoji/270c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/270c.svg",
+   "sha256": "bf5cd27ad2de2853e5acd001e17f3f5d550061007c9ca0584b5a40d6b4072fb4",
+   "bytes": 1640,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 270c"
+  },
+  {
+   "path": "emoji/twemoji/1f91e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f91e.svg",
+   "sha256": "1850790e91b2d3a49f55d6a79940f3704e938b9714127bf9930c94cf9590dbeb",
+   "bytes": 1783,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f91e"
+  },
+  {
+   "path": "emoji/twemoji/1f91f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f91f.svg",
+   "sha256": "aa790dd14a9695a277ac8d4a37bf5dd5dcd245a3f664664a11a5bd0f77a56186",
+   "bytes": 1296,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f91f"
+  },
+  {
+   "path": "emoji/twemoji/1f918.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f918.svg",
+   "sha256": "7747173ae0867afea05aba24e5cdeccb30d438445577780791b4cb3348436f8b",
+   "bytes": 1193,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f918"
+  },
+  {
+   "path": "emoji/twemoji/1f44c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f44c.svg",
+   "sha256": "7f3e89c0a159b68c9f83bbbee96909699bd6c38e19cd7c5196709de4b94f52b7",
+   "bytes": 1117,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f44c"
+  },
+  {
+   "path": "emoji/twemoji/1f448.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f448.svg",
+   "sha256": "4a1b6dc2f5a2d982076bb9749027da81c6c24bad4d6ee899e0aabd627031cb44",
+   "bytes": 571,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f448"
+  },
+  {
+   "path": "emoji/twemoji/1f449.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f449.svg",
+   "sha256": "41578770d740012d57be1d400db47fdba90631e27363a4877af6cc54a032ad10",
+   "bytes": 563,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f449"
+  },
+  {
+   "path": "emoji/twemoji/1f446.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f446.svg",
+   "sha256": "9c58aa99b797ee49463b6f02116b63bd1628bbebbd076cb672315402ce23476e",
+   "bytes": 553,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f446"
+  },
+  {
+   "path": "emoji/twemoji/1f447.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f447.svg",
+   "sha256": "ea5cb5c192a3478fe2766d2401fa6bd46a6fe23b9bfc2034d0a54c9fd3088a39",
+   "bytes": 558,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f447"
+  },
+  {
+   "path": "emoji/twemoji/261d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/261d.svg",
+   "sha256": "cf39cb22502e5bb7e8d340f30cf84fb5b8b8e477e9e0b4578caeb4b704afec2d",
+   "bytes": 1556,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 261d"
+  },
+  {
+   "path": "emoji/twemoji/270b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/270b.svg",
+   "sha256": "76637c8dd1c4dbfb6ead5b20a79244fd94e38b7ce90a1f728ff647ac46d88ec9",
+   "bytes": 984,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 270b"
+  },
+  {
+   "path": "emoji/twemoji/1f44b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f44b.svg",
+   "sha256": "1c8231e24838de4ad2d966d5cb48563a2a6e540a15848d337fa3c466d0730775",
+   "bytes": 1618,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f44b"
+  },
+  {
+   "path": "emoji/twemoji/1f4aa.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4aa.svg",
+   "sha256": "9abe6b1f8f8e8903d93e62630394568dbbd09e4fdad84026e2374f3935d5d25f",
+   "bytes": 1205,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4aa"
+  },
+  {
+   "path": "emoji/twemoji/1f440.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f440.svg",
+   "sha256": "d3256511e2a292691206b9899f7dffb667362f9eb15153bbf1ca275f1fd5c31b",
+   "bytes": 1060,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f440"
+  },
+  {
+   "path": "emoji/twemoji/1f451.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f451.svg",
+   "sha256": "3916390d4395ed16641c0e23d5e5a1bef9de6ce71b02c3941c0ee6f2d899c806",
+   "bytes": 1311,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f451"
+  },
+  {
+   "path": "emoji/twemoji/1f48e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f48e.svg",
+   "sha256": "6e7a1458d222e42798409e0e827860aa1cdff49188b5fd8bb249eae14d38e532",
+   "bytes": 301,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f48e"
+  },
+  {
+   "path": "emoji/twemoji/1f525.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f525.svg",
+   "sha256": "4fa646a4dbc10513ddeb70561789483638faf456e15186f4eb7291c5c455cbb6",
+   "bytes": 822,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f525"
+  },
+  {
+   "path": "emoji/twemoji/2728.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2728.svg",
+   "sha256": "9271962e9fc8257ce9e008bde83ac1408a2f196db6142548769f290873b70b93",
+   "bytes": 1052,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2728"
+  },
+  {
+   "path": "emoji/twemoji/1f31f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f31f.svg",
+   "sha256": "417f2724229cce0e9f529aab4634f23e7d2a2fc517ac7c2dd63962f529759d2d",
+   "bytes": 1288,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f31f"
+  },
+  {
+   "path": "emoji/twemoji/2b50.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2b50.svg",
+   "sha256": "2bf5907894a70b877089c24817fcc65db655cfed28840aa16c8f3810cd412620",
+   "bytes": 554,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2b50"
+  },
+  {
+   "path": "emoji/twemoji/1f320.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f320.svg",
+   "sha256": "8b5adbebfdb8c2709a59d7f370e6f0ec3decfccbfbf5d27d2ebecab9dab8ffeb",
+   "bytes": 861,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f320"
+  },
+  {
+   "path": "emoji/twemoji/1f308.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f308.svg",
+   "sha256": "555858f907bda45e059201a8a3d8910876ef8d830b9b82cfc0ca9aa55c7b029a",
+   "bytes": 733,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f308"
+  },
+  {
+   "path": "emoji/twemoji/2600.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2600.svg",
+   "sha256": "8f08ac47cae81db8f28d8845c09d0dade8c42d152449a0e11de302e6b2f17661",
+   "bytes": 759,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2600"
+  },
+  {
+   "path": "emoji/twemoji/26a1.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/26a1.svg",
+   "sha256": "d3a6d0c18f6887f771aa3cd51db375e7a9588e1af63801cc100cd9bcc5bccaac",
+   "bytes": 451,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 26a1"
+  },
+  {
+   "path": "emoji/twemoji/2744.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2744.svg",
+   "sha256": "9d51dd37d9ca180799c29c8a14e2079d01d2d3b576a096f3edcabe8bb8bcde0d",
+   "bytes": 1445,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2744"
+  },
+  {
+   "path": "emoji/twemoji/1f319.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f319.svg",
+   "sha256": "aafb5b77ba9325aa6139eb5229ed862fd93b44bfc91e34801998c1dd9fde72d8",
+   "bytes": 622,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f319"
+  },
+  {
+   "path": "emoji/twemoji/1f30a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f30a.svg",
+   "sha256": "3252aa28182eb0dffdeb9a6abe7b106177aa4508997bc83754850bc8d53d9923",
+   "bytes": 687,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f30a"
+  },
+  {
+   "path": "emoji/twemoji/1f338.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f338.svg",
+   "sha256": "ff7f12f30aa1e6821bbbd96871fcda9b7f581bd30dad075171a82a328b111fe7",
+   "bytes": 3827,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f338"
+  },
+  {
+   "path": "emoji/twemoji/1f339.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f339.svg",
+   "sha256": "e4811c2a5e7af97359c718a20571660a462910f79d2da7e57cec571b24262048",
+   "bytes": 905,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f339"
+  },
+  {
+   "path": "emoji/twemoji/1f33b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f33b.svg",
+   "sha256": "a8fc55b2149272c096cde2ed6c1481e7a2b6c8d20ae7657bf39c6f4117dd2f2a",
+   "bytes": 1424,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f33b"
+  },
+  {
+   "path": "emoji/twemoji/1f340.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f340.svg",
+   "sha256": "762a21a73ce5607534f037e439debaf601dc84f319a5c318d1a71c855c3bb0fc",
+   "bytes": 1058,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f340"
+  },
+  {
+   "path": "emoji/twemoji/1f341.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f341.svg",
+   "sha256": "511e2c451e8e463b177f49fa1dc4b06d42a823cdc43e291b4c13039b9f677f46",
+   "bytes": 755,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f341"
+  },
+  {
+   "path": "emoji/twemoji/1f334.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f334.svg",
+   "sha256": "9ee6223f478c4fd2e9dfe2b4b7ced5c3d52c0711215f111a4853830465dc4ca0",
+   "bytes": 2846,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f334"
+  },
+  {
+   "path": "emoji/twemoji/1f335.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f335.svg",
+   "sha256": "afd54f75d4bbb47593548f756b0ff8c4612fef66b7f8a6cfd6128b7fa28aa194",
+   "bytes": 890,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f335"
+  },
+  {
+   "path": "emoji/twemoji/1f436.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f436.svg",
+   "sha256": "52acbb8b0f2d817937b6de1581e298217887e62fb1265055fdcbacae10c669c3",
+   "bytes": 1817,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f436"
+  },
+  {
+   "path": "emoji/twemoji/1f431.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f431.svg",
+   "sha256": "a7f61fb700b3a7d3cd6b6839e8574c330fe7baff59f0a964614a2cb324f95abf",
+   "bytes": 3340,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f431"
+  },
+  {
+   "path": "emoji/twemoji/1f42d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f42d.svg",
+   "sha256": "e0cd07ccfa1798bc34bed1b77c0f8ef6492b9578c2805bac75d89b7a8a608c68",
+   "bytes": 1758,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f42d"
+  },
+  {
+   "path": "emoji/twemoji/1f439.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f439.svg",
+   "sha256": "de2c5a5ca1be8fa8f768efee6b1ced41e7c6152671a207d58f077a24ecfa0cb3",
+   "bytes": 2683,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f439"
+  },
+  {
+   "path": "emoji/twemoji/1f430.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f430.svg",
+   "sha256": "19f213da129217b424595228e6f25eadf8c737a6128827a1e36058fba237f1d2",
+   "bytes": 1247,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f430"
+  },
+  {
+   "path": "emoji/twemoji/1f98a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98a.svg",
+   "sha256": "5b5b42dd21db3a10ad01b079ccd22da94aa5a00a216fcef3052020354f6a5580",
+   "bytes": 2153,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f98a"
+  },
+  {
+   "path": "emoji/twemoji/1f43b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f43b.svg",
+   "sha256": "01203c85604edcc900adab2c45324174e6771db767345d53aebd0469a4c21a5a",
+   "bytes": 791,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f43b"
+  },
+  {
+   "path": "emoji/twemoji/1f43c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f43c.svg",
+   "sha256": "f62d0a2b082c192743e4ea6e3ec841c76efb17fe882c068e00d5264e9ad42128",
+   "bytes": 1040,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f43c"
+  },
+  {
+   "path": "emoji/twemoji/1f428.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f428.svg",
+   "sha256": "3248d764a53f410897bd0742e4e87603e122d9130b1d54a2fdba36f001970be5",
+   "bytes": 1063,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f428"
+  },
+  {
+   "path": "emoji/twemoji/1f42f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f42f.svg",
+   "sha256": "7a07089eeed2d819b151171845cb6f62f9e601b95c5e4793e7f08fb6a6d9b833",
+   "bytes": 1545,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f42f"
+  },
+  {
+   "path": "emoji/twemoji/1f981.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f981.svg",
+   "sha256": "bd269f15a1e303fda5c87a4ff92f3e981a4ed5c4eab175393a73897d714c5f84",
+   "bytes": 2913,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f981"
+  },
+  {
+   "path": "emoji/twemoji/1f42e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f42e.svg",
+   "sha256": "44edfb30db3862e85ff4ae355a52706030b446b0fd75783e3e3882f00d696fb0",
+   "bytes": 849,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f42e"
+  },
+  {
+   "path": "emoji/twemoji/1f437.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f437.svg",
+   "sha256": "ea4dc77fdf5e91c1cac823dc7dc7108bf7cf08c4fa44ccf9492ebd332be0af01",
+   "bytes": 1121,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f437"
+  },
+  {
+   "path": "emoji/twemoji/1f438.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f438.svg",
+   "sha256": "82f93e8eec264c4c0f1c932e61b80735904d8f853cbfabd80965576deb827d41",
+   "bytes": 800,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f438"
+  },
+  {
+   "path": "emoji/twemoji/1f435.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f435.svg",
+   "sha256": "55809bf65ad9a14eabacbe3a52952f2257c9e16ab81a7cd059996222e4fab7d3",
+   "bytes": 1395,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f435"
+  },
+  {
+   "path": "emoji/twemoji/1f648.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f648.svg",
+   "sha256": "1397f316a2c4fb5739978e67b08a57ff8527c39228f68219f51a998b891f48ed",
+   "bytes": 5419,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f648"
+  },
+  {
+   "path": "emoji/twemoji/1f649.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f649.svg",
+   "sha256": "d7d58e05ef1c60cbce21d76fd8163abc6209a38d430e1a99ca7883123176a5d1",
+   "bytes": 3351,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f649"
+  },
+  {
+   "path": "emoji/twemoji/1f64a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f64a.svg",
+   "sha256": "e37d24a9c36f46af7f3e55ea806468ac451c194a595cd7d184f93a3444e7a37f",
+   "bytes": 5198,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f64a"
+  },
+  {
+   "path": "emoji/twemoji/1f414.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f414.svg",
+   "sha256": "38184b07b552b5f7bf76cad78bf4dab2a9fcc16800c51596a1a93f9b2abc03a3",
+   "bytes": 1076,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f414"
+  },
+  {
+   "path": "emoji/twemoji/1f427.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f427.svg",
+   "sha256": "68dc119e054a8660c1d0e7ee999b649be22309e050a7f68ba9458f36eb2db489",
+   "bytes": 1254,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f427"
+  },
+  {
+   "path": "emoji/twemoji/1f984.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f984.svg",
+   "sha256": "6063b1ca7021881784eb5a8110997357026fb7376785e639850335a9c422a639",
+   "bytes": 2417,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f984"
+  },
+  {
+   "path": "emoji/twemoji/1f41d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41d.svg",
+   "sha256": "462a19f9db69d8938155c589be0aeed4ce3538ea734c2d3278b205c83932de3d",
+   "bytes": 1768,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f41d"
+  },
+  {
+   "path": "emoji/twemoji/1f98b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg",
+   "sha256": "6ce1f664bbdfbcf69732b00f55cc257469a26c115b8891526193e0ea837f836a",
+   "bytes": 5042,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f98b"
+  },
+  {
+   "path": "emoji/twemoji/1f422.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f422.svg",
+   "sha256": "c79bb7aa13c847aead252a730ab44f5e631d8409569717b963d1f0f476252342",
+   "bytes": 1164,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f422"
+  },
+  {
+   "path": "emoji/twemoji/1f419.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f419.svg",
+   "sha256": "92d125d9c4c2d7e7d8ff450d0fb1cd80c089804fa06663cf1e12ac29ed173c54",
+   "bytes": 843,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f419"
+  },
+  {
+   "path": "emoji/twemoji/1f433.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f433.svg",
+   "sha256": "28d63fec48ab0c89355c23de6727b6fe04de522a4760f9cfa8361f7de40a745d",
+   "bytes": 789,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f433"
+  },
+  {
+   "path": "emoji/twemoji/1f42c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f42c.svg",
+   "sha256": "94eba04777cdb147a9359132effa6bf8b0ebccd8c08ba1a6eec4e17e5acd2ac6",
+   "bytes": 969,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f42c"
+  },
+  {
+   "path": "emoji/twemoji/1f34e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f34e.svg",
+   "sha256": "b55a6ab3403f37e8404dab174ed26b5997f48a67df2ac317c442b86916343d3e",
+   "bytes": 446,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f34e"
+  },
+  {
+   "path": "emoji/twemoji/1f34c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f34c.svg",
+   "sha256": "27f2f433eb1084f3728a430bd72c8891819a45396354d89ab496a5afce76e6e4",
+   "bytes": 1106,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f34c"
+  },
+  {
+   "path": "emoji/twemoji/1f349.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f349.svg",
+   "sha256": "33c1d59d27324b861d394eaac4cdb6eb5f4d8b12b9e442f4bbf3653a5946bea8",
+   "bytes": 1166,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f349"
+  },
+  {
+   "path": "emoji/twemoji/1f353.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f353.svg",
+   "sha256": "8fc89f2be1a50a72d5c44f28d2f84b642f7065bc4f97c6540ee3ae86d2eda2fc",
+   "bytes": 2157,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f353"
+  },
+  {
+   "path": "emoji/twemoji/1f352.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f352.svg",
+   "sha256": "55169c27fc03a0e20bec5144194584685bbc44f4bd92ce6be21e5aa429c7b137",
+   "bytes": 706,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f352"
+  },
+  {
+   "path": "emoji/twemoji/1f351.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f351.svg",
+   "sha256": "e61b5a90bacb2e21ac945fd311a1e54926745c60e5d1cc9993983a58d77d0fb5",
+   "bytes": 875,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f351"
+  },
+  {
+   "path": "emoji/twemoji/1f34d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f34d.svg",
+   "sha256": "e27f52c7e0cbe83939a6a52e9eb9385f938c8ef8ab129d01ab7221cbd5537ed9",
+   "bytes": 2159,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f34d"
+  },
+  {
+   "path": "emoji/twemoji/1f951.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f951.svg",
+   "sha256": "ecb631c1bcb4d79eb88aa0a49d6f5393d088770c04cb96a0c07ace0ce5d69803",
+   "bytes": 1150,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f951"
+  },
+  {
+   "path": "emoji/twemoji/1f355.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f355.svg",
+   "sha256": "38fedd10ba8a4fb9f35fc2d5b82d3af638c35f7f846ca904f06d0969815e6103",
+   "bytes": 1018,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f355"
+  },
+  {
+   "path": "emoji/twemoji/1f354.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f354.svg",
+   "sha256": "1b4dd5c3ef3320cfe96b6040a7ccff367f4e7dd19d2236e3360bc5aaa6d04816",
+   "bytes": 2509,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f354"
+  },
+  {
+   "path": "emoji/twemoji/1f35f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f35f.svg",
+   "sha256": "668e2da996600cbe8fdd691f02b8efb397cbe14d36b7a61c22eb7aff29aafe10",
+   "bytes": 2037,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f35f"
+  },
+  {
+   "path": "emoji/twemoji/1f32d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f32d.svg",
+   "sha256": "470f3434143e11712ff1f57a122c195a7f587b69b3923f28bf60f1d7b76bcdcb",
+   "bytes": 1610,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f32d"
+  },
+  {
+   "path": "emoji/twemoji/1f32e.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f32e.svg",
+   "sha256": "ae04ce8e3774d9bd22cff144df60ae9a1e91aee60cdda002410c4d62d2763d2a",
+   "bytes": 4038,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f32e"
+  },
+  {
+   "path": "emoji/twemoji/1f363.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f363.svg",
+   "sha256": "6f8dc879ec056e39b57abdbbf32ca455dd9f1f0b47778d9194ea1983e4c37e3e",
+   "bytes": 3945,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f363"
+  },
+  {
+   "path": "emoji/twemoji/1f35c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f35c.svg",
+   "sha256": "ca3c9d33c09d268774a9f1aae62f7b8bdf5dc0c2c71634bca20931e413c4b073",
+   "bytes": 3537,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f35c"
+  },
+  {
+   "path": "emoji/twemoji/1f366.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f366.svg",
+   "sha256": "d7ac9b50cc187c218801caddbc1a9b728022c5c00f44a3bd2cd0920af808bc5f",
+   "bytes": 1822,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f366"
+  },
+  {
+   "path": "emoji/twemoji/1f369.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f369.svg",
+   "sha256": "396a0bcd67359b5b022a36879f3e04ca070ec267beedcc72474739de7b53fd2a",
+   "bytes": 3174,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f369"
+  },
+  {
+   "path": "emoji/twemoji/1f36a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f36a.svg",
+   "sha256": "88724da3173eaf855fc8b8094480d1d923f69c420107501da8d40b503163bcf2",
+   "bytes": 1779,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f36a"
+  },
+  {
+   "path": "emoji/twemoji/1f382.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f382.svg",
+   "sha256": "ad38cf5ad3543ba3fe2e12df581ca0362ff9ba7c588eed5f8dda9d4999da7bd6",
+   "bytes": 2045,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f382"
+  },
+  {
+   "path": "emoji/twemoji/1f370.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f370.svg",
+   "sha256": "ab54ce36cb1dc1395ca8aeacff356a78e8dc82f854fa0275fb4f963b434f5b12",
+   "bytes": 1448,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f370"
+  },
+  {
+   "path": "emoji/twemoji/1f36b.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f36b.svg",
+   "sha256": "722690e067662a1d548507f54afcbb9e05b1bd85e7a8a8215d38398e5c2e1e27",
+   "bytes": 905,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f36b"
+  },
+  {
+   "path": "emoji/twemoji/1f37f.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f37f.svg",
+   "sha256": "98d91b4a1d0d2d429ad8723cac4f9dfffea426e1dd694513f1f6fe942c991b05",
+   "bytes": 2595,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f37f"
+  },
+  {
+   "path": "emoji/twemoji/2615.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2615.svg",
+   "sha256": "8b8afd8f60833ca51907899d4a3279cdfd355282858ba8a73cd1034d2a1e31ff",
+   "bytes": 1294,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2615"
+  },
+  {
+   "path": "emoji/twemoji/1f37a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f37a.svg",
+   "sha256": "932fecac8ca9b6aedf87e7afa950a73319a23d0f11f6293b114b16b7fc016387",
+   "bytes": 1214,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f37a"
+  },
+  {
+   "path": "emoji/twemoji/1f942.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f942.svg",
+   "sha256": "7b4eac0591ab31e4231a9783803f7800870ed2f46acd9f0cbdef9ec36568f542",
+   "bytes": 2945,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f942"
+  },
+  {
+   "path": "emoji/twemoji/1f964.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f964.svg",
+   "sha256": "df58aa30f583cad12635c66e84a19e735536dc8b400fc8f6cb0a9e24e9e53df4",
+   "bytes": 2616,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f964"
+  },
+  {
+   "path": "emoji/twemoji/1f389.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f389.svg",
+   "sha256": "194de9942601b9a42cc9ea79663aaca170816cfc07cbe8b2a568852427fa7088",
+   "bytes": 3153,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f389"
+  },
+  {
+   "path": "emoji/twemoji/1f38a.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f38a.svg",
+   "sha256": "dfb19110b437ed30143169445062a18fb6e0973dd800f2f7416a494125213f69",
+   "bytes": 2877,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f38a"
+  },
+  {
+   "path": "emoji/twemoji/1f388.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f388.svg",
+   "sha256": "57ccb51903834dfeedd2809b2ae4775eb0751945d3f75ab2e5942b5c25b2aa27",
+   "bytes": 698,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f388"
+  },
+  {
+   "path": "emoji/twemoji/1f381.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f381.svg",
+   "sha256": "05a6562177e8e5f89852e08f7bbd6b62597b35d70c92238fcab4d6674ec76048",
+   "bytes": 656,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f381"
+  },
+  {
+   "path": "emoji/twemoji/1f3c6.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3c6.svg",
+   "sha256": "7510cc92013c2cd6c8271e3435539d9870044945e4a50151a50b18e61ee4ba83",
+   "bytes": 1237,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3c6"
+  },
+  {
+   "path": "emoji/twemoji/1f947.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f947.svg",
+   "sha256": "b7c6c3f1a8ec2cc0fa7f9f5ac785bb8b7d4cb30d7b76d5aab1fffcbfdb0c77ff",
+   "bytes": 665,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f947"
+  },
+  {
+   "path": "emoji/twemoji/1f3af.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3af.svg",
+   "sha256": "e6c11ef16f86c3c06a36ce4e3af7bd3ec27b7a8f1791f510b0e7a1638edbfca2",
+   "bytes": 1029,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3af"
+  },
+  {
+   "path": "emoji/twemoji/1f3ae.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3ae.svg",
+   "sha256": "eb9b8da31ca230a280bcb5f66143b1580ad722527cd9d9820e523cc33bb88b3c",
+   "bytes": 1382,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3ae"
+  },
+  {
+   "path": "emoji/twemoji/1f3b2.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3b2.svg",
+   "sha256": "ee7c99b0f55d18bd845daa7335f47634fbb4fcb065014089ef9386a3c06c6396",
+   "bytes": 2662,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3b2"
+  },
+  {
+   "path": "emoji/twemoji/26bd.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/26bd.svg",
+   "sha256": "52471c703b0e0c88c386be97d17eac544c0a98fe40e2c84ba4086a3343c7cd39",
+   "bytes": 3238,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 26bd"
+  },
+  {
+   "path": "emoji/twemoji/1f3c0.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3c0.svg",
+   "sha256": "956533d7bc8de6d0203726dce0bacf79ab40d1818f36fa82b2e3068dfeb48897",
+   "bytes": 617,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3c0"
+  },
+  {
+   "path": "emoji/twemoji/1f3b5.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3b5.svg",
+   "sha256": "953dde59b0af98f950dd4a4afdb38b554fcb65fdf23448dd39e615663f5e16da",
+   "bytes": 373,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3b5"
+  },
+  {
+   "path": "emoji/twemoji/1f3b6.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3b6.svg",
+   "sha256": "8a22d751082241aa367ecce906f579cb2e8e0c7f97d67c0ea702052209f34b90",
+   "bytes": 871,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3b6"
+  },
+  {
+   "path": "emoji/twemoji/1f3a4.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3a4.svg",
+   "sha256": "8435a7c9462d723e4a7ee598bf0525393b078204da122ee8631524f70b3e47dd",
+   "bytes": 961,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3a4"
+  },
+  {
+   "path": "emoji/twemoji/1f3a7.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3a7.svg",
+   "sha256": "c42f819447dd37c4e596f14d0090e3479e7dfd28f78c510c887baa1ae779b00c",
+   "bytes": 966,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3a7"
+  },
+  {
+   "path": "emoji/twemoji/1f3b8.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3b8.svg",
+   "sha256": "36e9714514fd8865b90db1c186d0070571682a7a6f3be7a530b52757aba19d4c",
+   "bytes": 2412,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3b8"
+  },
+  {
+   "path": "emoji/twemoji/1f3ac.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3ac.svg",
+   "sha256": "a63d5d97190e1857f79c79076b09cd670c2a3974a4c9032a02c7e13255bd9242",
+   "bytes": 622,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3ac"
+  },
+  {
+   "path": "emoji/twemoji/1f4f7.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4f7.svg",
+   "sha256": "d53afdbf8189af1d63c0b666b339e3d1116503eef12f9319278f7243c38bcb1d",
+   "bytes": 511,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4f7"
+  },
+  {
+   "path": "emoji/twemoji/1f4f8.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4f8.svg",
+   "sha256": "5df9c9de7a24e3fdcd2d08744ba586a66a4b138b63cdef6979dda1852f8e5039",
+   "bytes": 496,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4f8"
+  },
+  {
+   "path": "emoji/twemoji/1f4f1.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4f1.svg",
+   "sha256": "331d62f00a03f10e07dc3a7660891469b6b76e57d78b57a865645a5ae5378486",
+   "bytes": 184,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4f1"
+  },
+  {
+   "path": "emoji/twemoji/1f4bb.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4bb.svg",
+   "sha256": "d79848b4a09f0c1ea74b7cef8c3296593d60788a32d0edde3177a492c39b61b3",
+   "bytes": 1188,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4bb"
+  },
+  {
+   "path": "emoji/twemoji/1f4a1.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4a1.svg",
+   "sha256": "2cd037cce2c3c16c3d33b1fbe4d9d46206633af2f8b4e082cea209c56a3e8b56",
+   "bytes": 1078,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4a1"
+  },
+  {
+   "path": "emoji/twemoji/1f4b0.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4b0.svg",
+   "sha256": "100ecea07468a02c810a78e200b9e7e874d508e859d3106aa19260bebc46c88b",
+   "bytes": 1314,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4b0"
+  },
+  {
+   "path": "emoji/twemoji/1f4b8.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4b8.svg",
+   "sha256": "ba092715bd6bd22a504e8b81116bfa85f85f5b1987800fcfcd36ddc63bc9fce0",
+   "bytes": 4954,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4b8"
+  },
+  {
+   "path": "emoji/twemoji/1f6d2.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f6d2.svg",
+   "sha256": "28c4d030b552ee0bd9d39f6a90192fd74ba9433d9eb332d569e43f14f9888898",
+   "bytes": 1305,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f6d2"
+  },
+  {
+   "path": "emoji/twemoji/1f4cc.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4cc.svg",
+   "sha256": "227d1b1d41bb4059230bd8400e89f73ce79d7cb3fc35dd471a40683ba3a1d6fc",
+   "bytes": 640,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4cc"
+  },
+  {
+   "path": "emoji/twemoji/1f4cd.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4cd.svg",
+   "sha256": "adaeabf73cbaaec23155f6a4e50cbe06fa22e25e62a42b2a62611410809b35cd",
+   "bytes": 277,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4cd"
+  },
+  {
+   "path": "emoji/twemoji/1f4e2.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4e2.svg",
+   "sha256": "b8fd5d13b84d5f3e43e800f3bbc3fe0e362b9f062690ee944c48c5ce7994474b",
+   "bytes": 584,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4e2"
+  },
+  {
+   "path": "emoji/twemoji/1f4e3.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4e3.svg",
+   "sha256": "d54e9bc9bba49d0fbeeb0a47349c430e3e66b0731bc642cce0e1e5691d185d02",
+   "bytes": 404,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4e3"
+  },
+  {
+   "path": "emoji/twemoji/1f514.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f514.svg",
+   "sha256": "5f70fb8150f0a1f184b40f86d012db040d229056b9b0d8c681f08987cb124e5f",
+   "bytes": 314,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f514"
+  },
+  {
+   "path": "emoji/twemoji/1f512.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f512.svg",
+   "sha256": "da529c0b4b9c509eda412f434fae8c4a950cd11c0da7906b4e0bfaabb6d9d869",
+   "bytes": 276,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f512"
+  },
+  {
+   "path": "emoji/twemoji/1f511.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f511.svg",
+   "sha256": "8134ea8a0d84b021a3d597d6a697139a78dc31250de036432f23e2207a7fb3d2",
+   "bytes": 684,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f511"
+  },
+  {
+   "path": "emoji/twemoji/1f50d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f50d.svg",
+   "sha256": "426d4db7bb4ca89f374e8c1b85807741e44b26a8d1691517f670256125624134",
+   "bytes": 460,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f50d"
+  },
+  {
+   "path": "emoji/twemoji/1f680.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f680.svg",
+   "sha256": "3892ef66f49ce43d49c8719e9277da0e0e821059f0cc239a549f6629cc12b3cf",
+   "bytes": 677,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f680"
+  },
+  {
+   "path": "emoji/twemoji/2708.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2708.svg",
+   "sha256": "7bd37697525860cea3841d9a6e52bb978539c927d9bace4cbfce5639d923ae78",
+   "bytes": 909,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2708"
+  },
+  {
+   "path": "emoji/twemoji/1f697.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f697.svg",
+   "sha256": "f17319080b26c48c6aa2c89a42455035b58ed99a412ca18dbb25b559258a5bb7",
+   "bytes": 526,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f697"
+  },
+  {
+   "path": "emoji/twemoji/1f3e0.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f3e0.svg",
+   "sha256": "914fdd0d0eecc2c3c9a1c960a44201845256498e236e1dfadb109b14e6cf0097",
+   "bytes": 935,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f3e0"
+  },
+  {
+   "path": "emoji/twemoji/1f30d.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f30d.svg",
+   "sha256": "593d59f9f319875b02111ac46a9f70df2c1e0f3a5fd92810c3f5ddbb598ca62c",
+   "bytes": 1156,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f30d"
+  },
+  {
+   "path": "emoji/twemoji/23f0.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/23f0.svg",
+   "sha256": "9261f80678e69407d7626915cbff3020581891e16c039fc7aa207228a21b2832",
+   "bytes": 1479,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 23f0"
+  },
+  {
+   "path": "emoji/twemoji/23f3.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/23f3.svg",
+   "sha256": "2a7a5ec4c9338fb81c3ea9026463b56c4efda965b915d30341944691f0023370",
+   "bytes": 548,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 23f3"
+  },
+  {
+   "path": "emoji/twemoji/1f4c5.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f4c5.svg",
+   "sha256": "4e4fa511bde5a54622dd99247d66babce99acad2810ce3c1755981eaed0d88ed",
+   "bytes": 1923,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f4c5"
+  },
+  {
+   "path": "emoji/twemoji/2705.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2705.svg",
+   "sha256": "1f026beb67630abcdbc341651b1c17591aa76261296a9fb118793765964eb4e9",
+   "bytes": 482,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2705"
+  },
+  {
+   "path": "emoji/twemoji/274c.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/274c.svg",
+   "sha256": "27f8ab7873cee2b392d76fa453d5c3cc1c4166dbb8d7734ff491dced2f84c7f1",
+   "bytes": 491,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 274c"
+  },
+  {
+   "path": "emoji/twemoji/2753.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2753.svg",
+   "sha256": "c5dcee581f8c61de91f96e6260db49d3c4bc49522ff6f23bd1efaee225678cc8",
+   "bytes": 388,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2753"
+  },
+  {
+   "path": "emoji/twemoji/2757.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2757.svg",
+   "sha256": "e2e68e97593beb78225af7f9edc7624c19cd84ebfeb07dcbc4b06fb9f49d0526",
+   "bytes": 231,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 2757"
+  },
+  {
+   "path": "emoji/twemoji/26a0.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/26a0.svg",
+   "sha256": "03382ac2fd7fe0d58ae2f81964b332bd34dfc9cc5145a10e61cb5e776aef5e2b",
+   "bytes": 548,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 26a0"
+  },
+  {
+   "path": "emoji/twemoji/1f6ab.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f6ab.svg",
+   "sha256": "944021b82910d817ea42325845115eb9041a254936fa4374df83b12830f2e43c",
+   "bytes": 363,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f6ab"
+  },
+  {
+   "path": "emoji/twemoji/1f195.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f195.svg",
+   "sha256": "88a48e506a27a7159cef47338bd1ec946f6125de092d0ba32b47b0bbeb03e15d",
+   "bytes": 1290,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f195"
+  },
+  {
+   "path": "emoji/twemoji/1f193.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f193.svg",
+   "sha256": "b78a17c62d3951c18c622efc6b7d9315bcdb8c6b057252f92975b7820302746c",
+   "bytes": 1461,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f193"
+  },
+  {
+   "path": "emoji/twemoji/1f192.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f192.svg",
+   "sha256": "70f48c6b3cd86c7ff39f419c5dd6a4242e53f4b5acc7e73609e2395fed468641",
+   "bytes": 1251,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f192"
+  },
+  {
+   "path": "emoji/twemoji/1f197.svg",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f197.svg",
+   "sha256": "e1f21b0d83d6d0dafa97f96eca25ba78cb39c56710832bbc0f3fc0789997e839",
+   "bytes": 860,
+   "kind": "emoji",
+   "license": "CC-BY-4.0",
+   "set": "Twemoji",
+   "name": "Twemoji 1f197"
+  },
+  {
+   "path": "emoji/fluent/alarm-clock.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Alarm%20clock/3D/alarm_clock_3d.png",
+   "sha256": "1aa6929e1baa440db535fd321868dc76ddd888bf3e4f4333d37800ff2ec41c74",
+   "bytes": 42751,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Alarm clock"
+  },
+  {
+   "path": "emoji/fluent/alien.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Alien/3D/alien_3d.png",
+   "sha256": "7b2318a60f36814c289e92643cbfa8d72caac26d98e955d8cae196d3db9abddf",
+   "bytes": 38905,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Alien"
+  },
+  {
+   "path": "emoji/fluent/artist-palette.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Artist%20palette/3D/artist_palette_3d.png",
+   "sha256": "147e62f6523e7e923add4ed5497bf90982d22e04eb2e65ab916b743de2dbe1d2",
+   "bytes": 36311,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Artist palette"
+  },
+  {
+   "path": "emoji/fluent/automobile.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Automobile/3D/automobile_3d.png",
+   "sha256": "0fabb870cfe90fb7ba7cebfa689a0e62012ff5658fd6cab05898573d9d268b73",
+   "bytes": 33889,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Automobile"
+  },
+  {
+   "path": "emoji/fluent/avocado.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Avocado/3D/avocado_3d.png",
+   "sha256": "526f16895dee591111aa502e6a07e3a8cd6262b4189be7f670c82a76e702f4d2",
+   "bytes": 37151,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Avocado"
+  },
+  {
+   "path": "emoji/fluent/balloon.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Balloon/3D/balloon_3d.png",
+   "sha256": "1f3ae11652b440750cfd3e724888b3827d8e9349367cea80e57e33fd45588215",
+   "bytes": 23640,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Balloon"
+  },
+  {
+   "path": "emoji/fluent/banana.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Banana/3D/banana_3d.png",
+   "sha256": "b82cd3cc7e56e70026b599aeec5d811568b507adc96473bf854096f5e67d92a5",
+   "bytes": 25891,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Banana"
+  },
+  {
+   "path": "emoji/fluent/basketball.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Basketball/3D/basketball_3d.png",
+   "sha256": "cdca1c9b81130ab7b1f8da385984bfaba3f577176bb84b927ad70cfe367cecff",
+   "bytes": 45127,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Basketball"
+  },
+  {
+   "path": "emoji/fluent/beating-heart.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Beating%20heart/3D/beating_heart_3d.png",
+   "sha256": "968b7b230e29fa9aec58b525b8c38035fb5c4a93300953127bfa0527605589e9",
+   "bytes": 34602,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Beating heart"
+  },
+  {
+   "path": "emoji/fluent/bell.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Bell/3D/bell_3d.png",
+   "sha256": "e1c9efed838326cb746462b824456ef382742237017871f4d0fe54c407a9d5bf",
+   "bytes": 25849,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Bell"
+  },
+  {
+   "path": "emoji/fluent/birthday-cake.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Birthday%20cake/3D/birthday_cake_3d.png",
+   "sha256": "5c5d6961fde0fa82d1aa2242f938ff10b0327e791674c625c912f13ff206933b",
+   "bytes": 41229,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Birthday cake"
+  },
+  {
+   "path": "emoji/fluent/blossom.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Blossom/3D/blossom_3d.png",
+   "sha256": "2ff4c5405a79e81d134fa27e563e9a381a8bcae7e46c014f1ac3401f5342c850",
+   "bytes": 30424,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Blossom"
+  },
+  {
+   "path": "emoji/fluent/books.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Books/3D/books_3d.png",
+   "sha256": "36f75eaa1e1a849fc950f43962b447c206d96244858468240a6a81beaa97f7be",
+   "bytes": 26332,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Books"
+  },
+  {
+   "path": "emoji/fluent/bouquet.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Bouquet/3D/bouquet_3d.png",
+   "sha256": "9673da01196b0c84f2574986422478ac3225518405f2efa2935638bd9cf74290",
+   "bytes": 39985,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Bouquet"
+  },
+  {
+   "path": "emoji/fluent/bubble-tea.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Bubble%20tea/3D/bubble_tea_3d.png",
+   "sha256": "a641ba6510d10b00d861406412a3e72eecec2ad78b00dfbe570e441a54a22377",
+   "bytes": 24622,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Bubble tea"
+  },
+  {
+   "path": "emoji/fluent/bug.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Bug/3D/bug_3d.png",
+   "sha256": "f8fca56bd7f689e758c7de388c343acecf1c40cc09e666e6fcc99c2e38df0031",
+   "bytes": 29533,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Bug"
+  },
+  {
+   "path": "emoji/fluent/butterfly.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Butterfly/3D/butterfly_3d.png",
+   "sha256": "2ee52f94c6383dafdd29f471d04c17141563d7fff790d33e16781a751f72b397",
+   "bytes": 60804,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Butterfly"
+  },
+  {
+   "path": "emoji/fluent/cactus.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cactus/3D/cactus_3d.png",
+   "sha256": "29b605a5fe3559f5830192a5d73df0685f7b3961c49a2df1150880444f99f436",
+   "bytes": 38825,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cactus"
+  },
+  {
+   "path": "emoji/fluent/camera.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Camera/3D/camera_3d.png",
+   "sha256": "1b16f78a3feb212e66c0263b81d651347d702383e4a23f6e0211f83c79d3c7e3",
+   "bytes": 35211,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Camera"
+  },
+  {
+   "path": "emoji/fluent/camera-with-flash.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Camera%20with%20flash/3D/camera_with_flash_3d.png",
+   "sha256": "fabe124e007add8f59f1312760b0f634deafe039e81a640f91e9dba3582d7a80",
+   "bytes": 40783,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Camera with flash"
+  },
+  {
+   "path": "emoji/fluent/candy.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Candy/3D/candy_3d.png",
+   "sha256": "79607ed1b5a0b96117723261fb9c79db77e63b154cebbd9af42ee8ddb6776fb9",
+   "bytes": 34780,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Candy"
+  },
+  {
+   "path": "emoji/fluent/cat-face.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cat%20face/3D/cat_face_3d.png",
+   "sha256": "d930f2aee8ae47cb3ca26f2594ddd15df42345d952b5903b776adf4a728860b5",
+   "bytes": 37653,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cat face"
+  },
+  {
+   "path": "emoji/fluent/cherries.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cherries/3D/cherries_3d.png",
+   "sha256": "3ebbdc0c13ab42cdf9b5ed27f444b17e92a01b08eac76a4c893c2210e86bca73",
+   "bytes": 35858,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cherries"
+  },
+  {
+   "path": "emoji/fluent/cherry-blossom.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cherry%20blossom/3D/cherry_blossom_3d.png",
+   "sha256": "e911aad0884966bbeb2a3feda131d5b5aa2fb3d70284e97b9cc1e94a75f953c0",
+   "bytes": 35200,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cherry blossom"
+  },
+  {
+   "path": "emoji/fluent/chocolate-bar.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Chocolate%20bar/3D/chocolate_bar_3d.png",
+   "sha256": "cc1d1cf934113021204000db8e42574f243ebd668d5490c8242bb4263e79faee",
+   "bytes": 34131,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Chocolate bar"
+  },
+  {
+   "path": "emoji/fluent/christmas-tree.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Christmas%20tree/3D/christmas_tree_3d.png",
+   "sha256": "79cc3bb2f59d01c050776511fec403ad87fa4ed181c0efc4b91e16be5c3898b5",
+   "bytes": 27181,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Christmas tree"
+  },
+  {
+   "path": "emoji/fluent/clapper-board.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Clapper%20board/3D/clapper_board_3d.png",
+   "sha256": "1a6e2d6681865c8834b29576398f82045b170177e4e745d7bce210e80cc98561",
+   "bytes": 29193,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Clapper board"
+  },
+  {
+   "path": "emoji/fluent/cloud.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cloud/3D/cloud_3d.png",
+   "sha256": "a4d4629711661a80f6b6b0081c0f84e65352518b2bf23f4c1bec55e297a9fafc",
+   "bytes": 18854,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cloud"
+  },
+  {
+   "path": "emoji/fluent/cloud-with-rain.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cloud%20with%20rain/3D/cloud_with_rain_3d.png",
+   "sha256": "75dd1e6fc5f6b92cbc222ab0b9c10e60f889af2b82453ba784ba0517ffd690b4",
+   "bytes": 30509,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cloud with rain"
+  },
+  {
+   "path": "emoji/fluent/coin.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Coin/3D/coin_3d.png",
+   "sha256": "17e2a0c226342fe2cdd2612c56f5dd188870d1435076f47600313c04876f843b",
+   "bytes": 35502,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Coin"
+  },
+  {
+   "path": "emoji/fluent/collision.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Collision/3D/collision_3d.png",
+   "sha256": "124ac1fc19f11512b0370197e6ddbd7b035f193df52c75e569f8e9059b7ccc13",
+   "bytes": 30796,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Collision"
+  },
+  {
+   "path": "emoji/fluent/confetti-ball.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Confetti%20ball/3D/confetti_ball_3d.png",
+   "sha256": "92dc91f0566a3e103c71bf8e96ef693aa7509cf810b239203ae2d8b66a11bf0b",
+   "bytes": 40564,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Confetti ball"
+  },
+  {
+   "path": "emoji/fluent/cookie.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cookie/3D/cookie_3d.png",
+   "sha256": "d3c5f5e2864d3178bf2033074c0cf679b067192fa9b5e1aa136267c7ac95d376",
+   "bytes": 38365,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cookie"
+  },
+  {
+   "path": "emoji/fluent/crown.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Crown/3D/crown_3d.png",
+   "sha256": "817095bb1423468afa155317ba04ca333957d51757a8d3326856ee8707c0edd6",
+   "bytes": 32050,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Crown"
+  },
+  {
+   "path": "emoji/fluent/crystal-ball.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Crystal%20ball/3D/crystal_ball_3d.png",
+   "sha256": "f42c5484bea4f33f7ba8ee2b5c7e2a51d17a9fcec36f2ba92334f62b7f95eb43",
+   "bytes": 35475,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Crystal ball"
+  },
+  {
+   "path": "emoji/fluent/cupcake.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Cupcake/3D/cupcake_3d.png",
+   "sha256": "1d39177c541e5a3253922f88fc8c33aae4e8ad26d13a4f2272f830d168c02289",
+   "bytes": 41614,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Cupcake"
+  },
+  {
+   "path": "emoji/fluent/dizzy.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Dizzy/3D/dizzy_3d.png",
+   "sha256": "e32cf2e338b41862c0e8e4e60e198cc19146b9ae55e2d78f05b778aeaed594b5",
+   "bytes": 23205,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Dizzy"
+  },
+  {
+   "path": "emoji/fluent/dog-face.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Dog%20face/3D/dog_face_3d.png",
+   "sha256": "7db4c311218a47053e490ec53e7b3995bb83246b0d6992e135868a5220bb32e7",
+   "bytes": 43188,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Dog face"
+  },
+  {
+   "path": "emoji/fluent/doughnut.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Doughnut/3D/doughnut_3d.png",
+   "sha256": "5527fa6a366ad366a45f84b71432e8a54aa502debea3b53d3926c2823fcdf986",
+   "bytes": 42247,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Doughnut"
+  },
+  {
+   "path": "emoji/fluent/dragon.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Dragon/3D/dragon_3d.png",
+   "sha256": "c29e7f01b3a376bdb2ce55e2b631fa00395a3ea9d0d4870b8475d494ba760f34",
+   "bytes": 40277,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Dragon"
+  },
+  {
+   "path": "emoji/fluent/droplet.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Droplet/3D/droplet_3d.png",
+   "sha256": "e5d71667f30307af984a42f204871b8eef0d3c3af7501e637b50472822c994da",
+   "bytes": 19579,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Droplet"
+  },
+  {
+   "path": "emoji/fluent/egg.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Egg/3D/egg_3d.png",
+   "sha256": "efc307f317a1b758eb43152e1354fb407b3cb587f849db15c9ac0f9fcb025400",
+   "bytes": 19920,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Egg"
+  },
+  {
+   "path": "emoji/fluent/envelope.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Envelope/3D/envelope_3d.png",
+   "sha256": "9671859aa64b65b6977b7ab6adc2e64220e75edf531a8e67c4b76e01ace04230",
+   "bytes": 27845,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Envelope"
+  },
+  {
+   "path": "emoji/fluent/eyes.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Eyes/3D/eyes_3d.png",
+   "sha256": "b3049f399cb0947b423610f5876077efa86bc640fba5cb9d138b149773d4c793",
+   "bytes": 38982,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Eyes"
+  },
+  {
+   "path": "emoji/fluent/fire.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Fire/3D/fire_3d.png",
+   "sha256": "d56355132d73df1741edcf37cb4e21ad54f1c46eeb76fa17224607abf4128c3f",
+   "bytes": 26826,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Fire"
+  },
+  {
+   "path": "emoji/fluent/fireworks.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Fireworks/3D/fireworks_3d.png",
+   "sha256": "25838694c923a57e5c7912af18893d7eb031da0b1591a1c3e648a3e7807bfd2c",
+   "bytes": 55306,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Fireworks"
+  },
+  {
+   "path": "emoji/fluent/four-leaf-clover.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Four%20leaf%20clover/3D/four_leaf_clover_3d.png",
+   "sha256": "37b310abbb0914050cb033ffcb99fe25b09c4e47d1d0ef93988f60f6fd849d07",
+   "bytes": 37574,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Four leaf clover"
+  },
+  {
+   "path": "emoji/fluent/fox.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Fox/3D/fox_3d.png",
+   "sha256": "1a3bc43212405fb03d8d2bcc709c7f39c99d4a19af06d406cae4724e5fe2b0ad",
+   "bytes": 41966,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Fox"
+  },
+  {
+   "path": "emoji/fluent/french-fries.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/French%20fries/3D/french_fries_3d.png",
+   "sha256": "b151bcc12de63b16a4cdb57a2cd71b7d3421d64550fb361bb849a3562ddedc52",
+   "bytes": 38649,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "French fries"
+  },
+  {
+   "path": "emoji/fluent/frog.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Frog/3D/frog_3d.png",
+   "sha256": "c7926ce26b08536982d021237b10024fd5dd0153fd8bd0334a4eb8e457fb2111",
+   "bytes": 38651,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Frog"
+  },
+  {
+   "path": "emoji/fluent/game-die.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Game%20die/3D/game_die_3d.png",
+   "sha256": "454d51562973cf3af447db64832905d8f3fc3bbc7508c5a8bf79d2771edbbe4c",
+   "bytes": 37318,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Game die"
+  },
+  {
+   "path": "emoji/fluent/gem-stone.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Gem%20stone/3D/gem_stone_3d.png",
+   "sha256": "50dd4109b524203fc9e208e24498f6f468c54f104b4eb41e914dec203e841820",
+   "bytes": 18806,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Gem stone"
+  },
+  {
+   "path": "emoji/fluent/ghost.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Ghost/3D/ghost_3d.png",
+   "sha256": "2a07c00a4af13532717a201e201b7219f02ce91232ea86abd7e74cbf1b5fb42f",
+   "bytes": 33215,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Ghost"
+  },
+  {
+   "path": "emoji/fluent/glowing-star.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Glowing%20star/3D/glowing_star_3d.png",
+   "sha256": "a8041e122bfebbc72ff85c294568561ae77dc97ae322f747292c082901a3bef7",
+   "bytes": 28165,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Glowing star"
+  },
+  {
+   "path": "emoji/fluent/graduation-cap.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Graduation%20cap/3D/graduation_cap_3d.png",
+   "sha256": "af7b4d07c067b9cdb4fa7b717c1c2bcb716a893e6b134c0f33ddeefd86f0be55",
+   "bytes": 28922,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Graduation cap"
+  },
+  {
+   "path": "emoji/fluent/guitar.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Guitar/3D/guitar_3d.png",
+   "sha256": "a993e9066855f890c1c89eaa0295e75fbc5a1accb17db41fcb3b05c888fb9b27",
+   "bytes": 25002,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Guitar"
+  },
+  {
+   "path": "emoji/fluent/hamburger.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Hamburger/3D/hamburger_3d.png",
+   "sha256": "5a078744b30da58e854ab7700c501180e0b11337c9d64e33b70585c8b98088a5",
+   "bytes": 36673,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Hamburger"
+  },
+  {
+   "path": "emoji/fluent/headphone.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Headphone/3D/headphone_3d.png",
+   "sha256": "e7c26d433340b1706f20c733558da412cbf70b1a95048d51a80eb0ed2c0a02c9",
+   "bytes": 27986,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Headphone"
+  },
+  {
+   "path": "emoji/fluent/heart-with-arrow.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Heart%20with%20arrow/3D/heart_with_arrow_3d.png",
+   "sha256": "c77ac23723a738b4c2c289dc9c3ea2f36453075edaf1c08a94004ba73d648640",
+   "bytes": 35217,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Heart with arrow"
+  },
+  {
+   "path": "emoji/fluent/heart-with-ribbon.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Heart%20with%20ribbon/3D/heart_with_ribbon_3d.png",
+   "sha256": "12d143337d7cf23ab0c08d2afa6e479c2ba51334f179169fc763f0ec15f48c58",
+   "bytes": 33642,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Heart with ribbon"
+  },
+  {
+   "path": "emoji/fluent/herb.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Herb/3D/herb_3d.png",
+   "sha256": "d3067e96989cb432c525c47c9e79f4facc3c85b1b52651737b698fe4131e9f92",
+   "bytes": 28828,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Herb"
+  },
+  {
+   "path": "emoji/fluent/high-voltage.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/High%20voltage/3D/high_voltage_3d.png",
+   "sha256": "f8f9d3ed8a6f350f1e3f009fb8b3f3bcc20276c008b2ce391bef057ea062ca71",
+   "bytes": 15517,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "High voltage"
+  },
+  {
+   "path": "emoji/fluent/hot-beverage.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Hot%20beverage/3D/hot_beverage_3d.png",
+   "sha256": "edeaa3fca5eace5f2546efcd3b3e42ef1fd389a0c51d374dbf7863731db8f314",
+   "bytes": 44337,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Hot beverage"
+  },
+  {
+   "path": "emoji/fluent/hourglass-done.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Hourglass%20done/3D/hourglass_done_3d.png",
+   "sha256": "3b5e903ed916a692cdb7db131d43f6fc6040ea21303809fd1bfc148cf4af531a",
+   "bytes": 33015,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Hourglass done"
+  },
+  {
+   "path": "emoji/fluent/ice-cream.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Ice%20cream/3D/ice_cream_3d.png",
+   "sha256": "cbe49b092b8e38d86e353595c8c1ccfc8d7b9803307e893b43cfb970c113275f",
+   "bytes": 34802,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Ice cream"
+  },
+  {
+   "path": "emoji/fluent/jack-o-lantern.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Jack-o-lantern/3D/jack-o-lantern_3d.png",
+   "sha256": "8a50525726bf64ba78f853f244857a1cfc3207be4d6b47da4bba823f67b6dbbf",
+   "bytes": 33675,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Jack-o-lantern"
+  },
+  {
+   "path": "emoji/fluent/joystick.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Joystick/3D/joystick_3d.png",
+   "sha256": "bd09340c1f65269351e469798f30124902785b128073d86e2c20e7945f56b3c2",
+   "bytes": 35777,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Joystick"
+  },
+  {
+   "path": "emoji/fluent/key.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Key/3D/key_3d.png",
+   "sha256": "ae59ce2b8dcfaa1afcdfe91bde7cc88cf06a8493686a6676706d1c891bb349eb",
+   "bytes": 22458,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Key"
+  },
+  {
+   "path": "emoji/fluent/light-bulb.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Light%20bulb/3D/light_bulb_3d.png",
+   "sha256": "df7b09aa18301507e6fb8c279df66d9afa465b6fed3e63d2efa84dacebdbbf79",
+   "bytes": 22450,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Light bulb"
+  },
+  {
+   "path": "emoji/fluent/locked.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Locked/3D/locked_3d.png",
+   "sha256": "8c8e9209b8420ac7caf8c94fde6586044d9b91e85728aaaf4b98c2482761ea16",
+   "bytes": 30342,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Locked"
+  },
+  {
+   "path": "emoji/fluent/lollipop.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Lollipop/3D/lollipop_3d.png",
+   "sha256": "7ef53e6ecee64e3f032d4a6dca45f4ab6ee32df95c8d2911f934cc9d53767ee0",
+   "bytes": 28602,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Lollipop"
+  },
+  {
+   "path": "emoji/fluent/loudspeaker.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Loudspeaker/3D/loudspeaker_3d.png",
+   "sha256": "e09f1d2d3327377cff3da41d6e324e17c7a0baf35caacfc99d76de90acd87db1",
+   "bytes": 26298,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Loudspeaker"
+  },
+  {
+   "path": "emoji/fluent/magic-wand.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Magic%20wand/3D/magic_wand_3d.png",
+   "sha256": "ba15c729deed09fc6d51114ab14356135e08e8562cb82d040dfe601594138308",
+   "bytes": 18117,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Magic wand"
+  },
+  {
+   "path": "emoji/fluent/magnifying-glass-tilted-left.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Magnifying%20glass%20tilted%20left/3D/magnifying_glass_tilted_left_3d.png",
+   "sha256": "e8fea91e4652a36486aa9392a67873c987a13389afdae06bbcdae78ab30b4f4f",
+   "bytes": 35247,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Magnifying glass tilted left"
+  },
+  {
+   "path": "emoji/fluent/megaphone.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Megaphone/3D/megaphone_3d.png",
+   "sha256": "78fd3bd1d93600888d4b06e157672c2dfb8058aaeb0f924fc461ca6af6e44c29",
+   "bytes": 35931,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Megaphone"
+  },
+  {
+   "path": "emoji/fluent/microphone.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Microphone/3D/microphone_3d.png",
+   "sha256": "99ccf1ae9f0df5a0449441da687cd5337581c029f452db8ed135f14c6a6e0121",
+   "bytes": 25256,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Microphone"
+  },
+  {
+   "path": "emoji/fluent/money-bag.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Money%20bag/3D/money_bag_3d.png",
+   "sha256": "cec19b9cf0beac5bbd27a07dcbe1e68c54b04112b4641165705ccb920f230292",
+   "bytes": 34132,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Money bag"
+  },
+  {
+   "path": "emoji/fluent/money-with-wings.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Money%20with%20wings/3D/money_with_wings_3d.png",
+   "sha256": "fbc654b97fd38b9599e300bd2ba6c032a744a01ebc16e7f71484d4b89f6041ab",
+   "bytes": 35163,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Money with wings"
+  },
+  {
+   "path": "emoji/fluent/movie-camera.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Movie%20camera/3D/movie_camera_3d.png",
+   "sha256": "1a62dfdbca5a6a9e90aeacd9a0b3781ff588f4cb96025155fb55829f4020dd0c",
+   "bytes": 34661,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Movie camera"
+  },
+  {
+   "path": "emoji/fluent/mushroom.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Mushroom/3D/mushroom_3d.png",
+   "sha256": "cd3d240093294db7a66b3aa9570b558405d0d31dc31604fe1be46c9b4e0f836a",
+   "bytes": 23272,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Mushroom"
+  },
+  {
+   "path": "emoji/fluent/musical-note.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Musical%20note/3D/musical_note_3d.png",
+   "sha256": "24f7ec2e5cdf032c3605ec8c57399f72b96585ea6495f8da59695f5ea86da2ff",
+   "bytes": 31724,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Musical note"
+  },
+  {
+   "path": "emoji/fluent/musical-notes.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Musical%20notes/3D/musical_notes_3d.png",
+   "sha256": "72bd5c2870b7bcad31bb591a789107c92825b7dd844006366e6fc4e1fa31ab36",
+   "bytes": 29610,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Musical notes"
+  },
+  {
+   "path": "emoji/fluent/panda.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Panda/3D/panda_3d.png",
+   "sha256": "31524ed035f8d769bc7d437268f30a65eb309ea216e84c09823d4f36c2f97070",
+   "bytes": 43603,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Panda"
+  },
+  {
+   "path": "emoji/fluent/party-popper.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Party%20popper/3D/party_popper_3d.png",
+   "sha256": "70a8e2f9daf1646be9e773751b7f3b6b281a2415cf29c3c3aeebd9c923cdc3e0",
+   "bytes": 42512,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Party popper"
+  },
+  {
+   "path": "emoji/fluent/paw-prints.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Paw%20prints/3D/paw_prints_3d.png",
+   "sha256": "4332fe23d9d3c6f0c5a91b26bc835b972301d9b50031a7365c176d3c5afbbf51",
+   "bytes": 26997,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Paw prints"
+  },
+  {
+   "path": "emoji/fluent/peach.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Peach/3D/peach_3d.png",
+   "sha256": "16c8580f3d7e81234fb8dc0e2a56853efc2735d851ad26f55fba94d13341753a",
+   "bytes": 31635,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Peach"
+  },
+  {
+   "path": "emoji/fluent/pencil.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Pencil/3D/pencil_3d.png",
+   "sha256": "c33b52acc157fe010851709a6ba06ee7b9e107f9e421436c97fd4404c25dec3f",
+   "bytes": 21796,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Pencil"
+  },
+  {
+   "path": "emoji/fluent/penguin.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Penguin/3D/penguin_3d.png",
+   "sha256": "c513a326631f3758e3ef9729ed2aa3bba46432340657ae63f32fd0332f648341",
+   "bytes": 32955,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Penguin"
+  },
+  {
+   "path": "emoji/fluent/pizza.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Pizza/3D/pizza_3d.png",
+   "sha256": "beb2d1ac000003d96711ea8364815641442523285fa59007dd5b589059c74b9a",
+   "bytes": 31368,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Pizza"
+  },
+  {
+   "path": "emoji/fluent/popcorn.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Popcorn/3D/popcorn_3d.png",
+   "sha256": "28ef7634d377bd78856b9ce45ba252e4455bf82988ce7e468a89042a4d805f6c",
+   "bytes": 35200,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Popcorn"
+  },
+  {
+   "path": "emoji/fluent/pushpin.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Pushpin/3D/pushpin_3d.png",
+   "sha256": "116ad83b2a124f7b86a663f34610e3cd48539a1fa1db213e047230a6486507b3",
+   "bytes": 26476,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Pushpin"
+  },
+  {
+   "path": "emoji/fluent/rabbit-face.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Rabbit%20face/3D/rabbit_face_3d.png",
+   "sha256": "49e3894d0e17c2eeea2b81f50d36ff407731d8b1983f3b5d71a7f7304dcbd5b3",
+   "bytes": 31679,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Rabbit face"
+  },
+  {
+   "path": "emoji/fluent/rainbow.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Rainbow/3D/rainbow_3d.png",
+   "sha256": "81c60a96369047dd287b9fb54d02d29fe1e9b7fe3f00924330037e861b1fbd81",
+   "bytes": 34967,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Rainbow"
+  },
+  {
+   "path": "emoji/fluent/red-heart.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Red%20heart/3D/red_heart_3d.png",
+   "sha256": "7218cb9f08ed1ef38fcd83fe699a1125d07f50725f4c87a68cb7c9f4efb3c32b",
+   "bytes": 29389,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Red heart"
+  },
+  {
+   "path": "emoji/fluent/ringed-planet.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Ringed%20planet/3D/ringed_planet_3d.png",
+   "sha256": "e810d03a3d347da5d0cf50cace209c413c963bae9a3c72d7e396ef858574087d",
+   "bytes": 30147,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Ringed planet"
+  },
+  {
+   "path": "emoji/fluent/robot.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Robot/3D/robot_3d.png",
+   "sha256": "3f9b5a00b53c8bddda36b6a3f68d00718d9d7d8c04f986a3248e55ae93a7961b",
+   "bytes": 43362,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Robot"
+  },
+  {
+   "path": "emoji/fluent/rocket.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Rocket/3D/rocket_3d.png",
+   "sha256": "4636925a1dfc76a45dc83c08b983699d39143a0978f794a4e2dfb6cbffdcd7ab",
+   "bytes": 36274,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Rocket"
+  },
+  {
+   "path": "emoji/fluent/rose.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Rose/3D/rose_3d.png",
+   "sha256": "24a9794f108eb27d8d51ac8fc1898f8cee20e19f1b4e8c063efec5215d28d947",
+   "bytes": 24568,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Rose"
+  },
+  {
+   "path": "emoji/fluent/seedling.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Seedling/3D/seedling_3d.png",
+   "sha256": "b16c51b1b36c68b87bc05b92841d3cbd25d93919911057bb0eb3648717615cc1",
+   "bytes": 25324,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Seedling"
+  },
+  {
+   "path": "emoji/fluent/shooting-star.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Shooting%20star/3D/shooting_star_3d.png",
+   "sha256": "780df133da58745c45b7da2f61e5fadba3c7eeb39ac8372d6703fd01190b47eb",
+   "bytes": 40888,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Shooting star"
+  },
+  {
+   "path": "emoji/fluent/skull.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Skull/3D/skull_3d.png",
+   "sha256": "9920d9e79017306b7af9eef09117070ff7fde28d7711fdb4861c14c446b5bf45",
+   "bytes": 32764,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Skull"
+  },
+  {
+   "path": "emoji/fluent/snowflake.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Snowflake/3D/snowflake_3d.png",
+   "sha256": "82f12779eb8658ebd4bae02c8136c4588bea55cdf60536d4d88f5eb530e7cb90",
+   "bytes": 40903,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Snowflake"
+  },
+  {
+   "path": "emoji/fluent/snowman.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Snowman/3D/snowman_3d.png",
+   "sha256": "a974301ed9abc99340d1b73331957ffda8e2ea78635ed540bc7020f14e26a678",
+   "bytes": 41494,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Snowman"
+  },
+  {
+   "path": "emoji/fluent/soccer-ball.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Soccer%20ball/3D/soccer_ball_3d.png",
+   "sha256": "bf8597110e987c13b8a3ac0c317d6903cef29499faa04de695b5fc37dbb5a053",
+   "bytes": 47205,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Soccer ball"
+  },
+  {
+   "path": "emoji/fluent/sparkles.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sparkles/3D/sparkles_3d.png",
+   "sha256": "e4490c9ff74a3fd73a8f99c760d65b6ed51b8a3e4ad28da137fec050b77e1058",
+   "bytes": 21948,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Sparkles"
+  },
+  {
+   "path": "emoji/fluent/sparkling-heart.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sparkling%20heart/3D/sparkling_heart_3d.png",
+   "sha256": "c458860ef79e7baedd7346104fb1f6cd27f2be165200c94fb3d7781c75269ae7",
+   "bytes": 36392,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Sparkling heart"
+  },
+  {
+   "path": "emoji/fluent/speech-balloon.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Speech%20balloon/3D/speech_balloon_3d.png",
+   "sha256": "b9bdb19ef2e550923bc4f541de049f1633883619564b2aa140a968eaf1d69a0d",
+   "bytes": 19211,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Speech balloon"
+  },
+  {
+   "path": "emoji/fluent/star.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Star/3D/star_3d.png",
+   "sha256": "b935cdf502b69054bc2b08e7ba4e4eaba6499564a2041dd77d6291e21bf8cfe8",
+   "bytes": 24449,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Star"
+  },
+  {
+   "path": "emoji/fluent/star-struck.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Star-struck/3D/star-struck_3d.png",
+   "sha256": "89a14e242892cbe067095b75eb51cd55692841bceb384a45a90f8f3f8b9b2e9b",
+   "bytes": 45284,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Star-struck"
+  },
+  {
+   "path": "emoji/fluent/strawberry.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Strawberry/3D/strawberry_3d.png",
+   "sha256": "446d640c24e146d03e8382c61ae52862848b11aadf74e7b47d200bc44d2f0223",
+   "bytes": 29831,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Strawberry"
+  },
+  {
+   "path": "emoji/fluent/sun.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sun/3D/sun_3d.png",
+   "sha256": "c9bb15d03d4b1e6151d97e12119ac93bbd2bcb5e713a49c1fcfc11ece54caec1",
+   "bytes": 34812,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Sun"
+  },
+  {
+   "path": "emoji/fluent/sunflower.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sunflower/3D/sunflower_3d.png",
+   "sha256": "14eb41f2cb9afa1387e9b925a9458d8fc768be3bd32210e3064fb7f320e123ca",
+   "bytes": 35269,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Sunflower"
+  },
+  {
+   "path": "emoji/fluent/teddy-bear.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Teddy%20bear/3D/teddy_bear_3d.png",
+   "sha256": "149fc51d489ec22d2054576293a1135d5c86efcd7cbc262b55cdb94d569d0a23",
+   "bytes": 44142,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Teddy bear"
+  },
+  {
+   "path": "emoji/fluent/thought-balloon.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Thought%20balloon/3D/thought_balloon_3d.png",
+   "sha256": "8b1fded1c65b158264ca52b1ceec39e3f903f0af5171d779763ab3dd00b6816a",
+   "bytes": 24491,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Thought balloon"
+  },
+  {
+   "path": "emoji/fluent/trophy.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Trophy/3D/trophy_3d.png",
+   "sha256": "7c4a9805f354eb2aec35063a95a4043306efc726324c0d128883f24497857bbc",
+   "bytes": 31910,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Trophy"
+  },
+  {
+   "path": "emoji/fluent/tulip.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Tulip/3D/tulip_3d.png",
+   "sha256": "dbf0252b8c748da89c3436e109926979167ce9225c0b999823ef32b5a973bda5",
+   "bytes": 29367,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Tulip"
+  },
+  {
+   "path": "emoji/fluent/umbrella.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Umbrella/3D/umbrella_3d.png",
+   "sha256": "2c5f9e611931a759211f0d1879a229f577936c5830ec88cbbc5626f3706e79a4",
+   "bytes": 24770,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Umbrella"
+  },
+  {
+   "path": "emoji/fluent/unicorn.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Unicorn/3D/unicorn_3d.png",
+   "sha256": "7d4a8a3e1040e9ba2b5a562413e258ebacc812e5c6d87946b3de53a66d1736b4",
+   "bytes": 35413,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Unicorn"
+  },
+  {
+   "path": "emoji/fluent/video-game.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Video%20game/3D/video_game_3d.png",
+   "sha256": "4b01e22089defe553717d49624e673cb5492ecdd9c6a8eddb7e6ba12d400c0da",
+   "bytes": 31507,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Video game"
+  },
+  {
+   "path": "emoji/fluent/watermelon.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Watermelon/3D/watermelon_3d.png",
+   "sha256": "00bacc111ae855cf0621d35ba987d519c07fb4103500edc4af2152fa6d27177e",
+   "bytes": 29186,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Watermelon"
+  },
+  {
+   "path": "emoji/fluent/wrapped-gift.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Wrapped%20gift/3D/wrapped_gift_3d.png",
+   "sha256": "fc9c446401c9fb347f4e9f47e6023247208126047d9ec32059d5e14e127fb562",
+   "bytes": 31757,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "Wrapped gift"
+  },
+  {
+   "path": "emoji/fluent/1st-place-medal.png",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/1st%20place%20medal/3D/1st_place_medal_3d.png",
+   "sha256": "3f4dc5626b0e9f62585d317572e9c11d8ec64856c3e82f03c16c40be3a31dae5",
+   "bytes": 30635,
+   "kind": "emoji",
+   "license": "MIT",
+   "set": "Fluent Emoji 3D",
+   "name": "1st place medal"
+  },
+  {
+   "path": "emoji/twemoji/LICENSE-GRAPHICS.txt",
+   "url": "https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/LICENSE-GRAPHICS",
+   "sha256": "8ae9438818c26e4873b91d8c6ad620526c011e27e125677f13031eda903f007c",
+   "bytes": 18524,
+   "kind": "license",
+   "license": "CC-BY-4.0"
+  },
+  {
+   "path": "emoji/fluent/LICENSE.txt",
+   "url": "https://raw.githubusercontent.com/microsoft/fluentui-emoji/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+   "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+   "bytes": 1141,
+   "kind": "license",
+   "license": "MIT"
+  }
+ ]
+}

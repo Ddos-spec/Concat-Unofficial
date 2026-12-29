@@ -9,7 +9,7 @@
 //! else first, or the wrong token, is answered with an `unauthorized` error
 //! and the connection is closed. `auth` is the transport's word, not the
 //! API's: it never reaches the hub. The wire after it is exactly what
-//! `concat-cli api` reads and writes; see `concat_api::rpc`.
+//! `cipcit-cli api` reads and writes; see `concat_api::rpc`.
 //!
 //! A caller that has not presented its token yet holds as little as it
 //! can: one thread and the socket it arrived on, for at most

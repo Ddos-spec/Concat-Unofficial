@@ -6,16 +6,18 @@ on:
   pull_request:
     paths:
       - 'android-native/**'
-      - 'assets/icons/concat_logo_512.png'
-      - 'generate_concat_icons.py'
+      - 'generate_cipcit_icons.py'
+      - 'scripts/assets/**'
+      - 'assets/cipcit-pack/**'
       - 'scripts/ci/check-16k-pages.py'
       - '.github/workflows/android-native.yml'
   push:
     branches: [main, verify/capcut-parity]
     paths:
       - 'android-native/**'
-      - 'assets/icons/concat_logo_512.png'
-      - 'generate_concat_icons.py'
+      - 'generate_cipcit_icons.py'
+      - 'scripts/assets/**'
+      - 'assets/cipcit-pack/**'
       - 'scripts/ci/check-16k-pages.py'
       - '.github/workflows/android-native.yml'
 
@@ -39,8 +41,13 @@ jobs:
           python-version: '3.12'
       - name: Generate launcher icons
         run: |
-          python3 -m pip install --disable-pip-version-check 'Pillow==12.2.0' 'numpy==2.4.4'
-          python3 generate_concat_icons.py
+          python3 -m pip install --disable-pip-version-check 'Pillow==12.2.0'
+          python3 generate_cipcit_icons.py --android-only
+      - name: Build the asset pack's sounds into the APK's assets
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update; sudo apt-get install --yes ffmpeg; }
+          python3 -m pip install --disable-pip-version-check 'numpy==2.4.4'
+          python3 scripts/assets/build_pack.py --android android-native/app/build/cipcit-pack-assets
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -78,6 +85,7 @@ jobs:
           test -s android-native/app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 android-native/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/concat-apk-files.txt"
           grep -Fx 'assets/licenses/rnnoise.txt' "$RUNNER_TEMP/concat-apk-files.txt"
+          grep -Fx 'assets/pack-audio/manifest.json' "$RUNNER_TEMP/concat-apk-files.txt"
           for abi in arm64-v8a x86_64; do
             for lib in concat_whisper concat_rnnoise; do
               grep -Fx "lib/$abi/lib$lib.so" "$RUNNER_TEMP/concat-apk-files.txt"

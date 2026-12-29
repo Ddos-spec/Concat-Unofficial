@@ -327,6 +327,10 @@ pub struct Listed {
     /// Lowercase hex: what the download must match.
     #[serde(default)]
     pub sha256: String,
+    /// The file itself, for a sound that came with the asset pack and so is
+    /// never downloaded; see [`crate::pack::sounds`].
+    #[serde(skip)]
+    pub local: Option<PathBuf>,
 }
 
 impl Listed {
@@ -357,6 +361,19 @@ impl Catalogue {
             sound.sha256.make_ascii_lowercase();
         }
         Ok(catalogue)
+    }
+
+    /// This list with the asset pack's sounds after it. A sound the list
+    /// already names keeps its own entry.
+    pub fn with_pack(mut self, pack: &[Listed]) -> Catalogue {
+        let held: std::collections::HashSet<String> =
+            self.sounds.iter().map(|sound| sound.id.clone()).collect();
+        self.sounds.extend(
+            pack.iter()
+                .filter(|sound| !held.contains(&sound.id))
+                .cloned(),
+        );
+        self
     }
 
     /// The sound by its id.
@@ -415,6 +432,9 @@ pub fn fetch_catalogue(dirs: &AppDirs) -> Result<Option<Catalogue>, String> {
 /// Where `sound` is kept once downloaded: its digest's head in the name,
 /// so new bytes under the same name are a new file.
 pub fn cached_file(dirs: &AppDirs, sound: &Listed) -> PathBuf {
+    if let Some(local) = &sound.local {
+        return local.clone();
+    }
     let prefix = sound.sha256.get(..12).unwrap_or(&sound.sha256);
     cache_dir(dirs).join(format!("{prefix}-{}", sound.file))
 }

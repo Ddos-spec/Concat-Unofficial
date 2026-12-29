@@ -75,7 +75,7 @@ def main() -> None:
                 try:
                     with tempfile.NamedTemporaryFile(dir=args.directory, prefix="probe-", suffix=".part", delete=False) as out:
                         tmp = Path(out.name)
-                        request = urllib.request.Request(url, headers={"User-Agent": "Concat-model-probe/1.0"})
+                        request = urllib.request.Request(url, headers={"User-Agent": "CipCit-model-probe/1.0"})
                         with urllib.request.urlopen(request, timeout=90) as stream:
                             while block := stream.read(1024 * 1024):
                                 out.write(block)

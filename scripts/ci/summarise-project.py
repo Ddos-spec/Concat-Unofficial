@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints what a saved Concat project holds, in numbers: the clips of each
+"""Prints what a saved CipCit project holds, in numbers: the clips of each
 timeline by kind, the words on each title, the keyed properties, and the
 effects on each video clip.
 

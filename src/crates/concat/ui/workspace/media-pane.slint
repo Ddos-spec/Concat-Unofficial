@@ -14,6 +14,7 @@ import { Wave } from "../primitives/wave.slint";
 import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
 import { SourcePreview } from "source-preview.slint";
 import { Sounds, SoundList, VoiceList } from "audio-page.slint";
+import { PackStickers, PackStickerGrid } from "pack-stickers.slint";
 
 export { SourcePreview }
 
@@ -101,11 +102,12 @@ component LibraryTab inherits Rectangle {
 
     callback clicked();
 
-    // flex-auto, not flex-1: the label is the basis and only the surplus is
-    // shared, so "Transitions" is never crammed to make room for padding
-    // around "Text". A Slint layout distributes spare width on top of each
-    // child's own preferred width, which is the same rule.
-    horizontal-stretch: 1;
+    // A chip is as wide as its own label and no wider, packed from the left
+    // the way CapCut packs its pages: ten pages have to stand side by side
+    // in the pane's usual width, and a wide seat must not spread them into
+    // a row of islands.
+    horizontal-stretch: 0;
+    min-width: 36px;
     border-radius: Theme.r-sm;
     // The current page is a chip lifted out of the track. Slint has no
     // box-shadow, so the value step carries the lift alone — which is why this
@@ -130,8 +132,8 @@ component LibraryTab inherits Rectangle {
     VerticalLayout {
         padding-top: 6px;
         padding-bottom: 6px;
-        padding-left: 6px;
-        padding-right: 6px;
+        padding-left: 2px;
+        padding-right: 2px;
         spacing: 2px;
         alignment: center;
 
@@ -147,7 +149,7 @@ component LibraryTab inherits Rectangle {
         Text {
             text: root.label;
             color: root.tint;
-            font-size: Theme.fs-sm;
+            font-size: Theme.fs-xs;
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;
@@ -1832,8 +1834,9 @@ export component MediaPane inherits Rectangle {
     /// The Audio page is up, or not: a drop of sound files on the window
     /// goes into the library while it is.
     changed tab => { Sounds.shown(root.tab == 8); }
-    /// The Audio page's shelf: 0 = Mine, 10 = Voices, 11 = Styles. 1 was
-    /// Concat's own sounds, off the page until their list is published (#60).
+    /// The Audio page's shelf: 0 = Mine, 1 = the library (the asset pack's
+    /// sounds and the published list's, once there are any), 10 = Voices,
+    /// 11 = Styles.
     property <int> audio-category;
     property <bool> sounds-open: true;
     property <bool> voices-open: true;
@@ -1846,6 +1849,8 @@ export component MediaPane inherits Rectangle {
     /// 0 = Styles, 1 = Languages
     property <int> text-category;
     property <bool> stickers-open: true;
+    /// 0 = Shapes, 1 = the asset pack's pictures
+    property <int> stickers-category;
     property <bool> transitions-open: true;
     property <bool> effects-open: true;
     property <bool> filters-open: true;
@@ -1861,7 +1866,7 @@ export component MediaPane inherits Rectangle {
     property <int> effects-shelf: root.audio-shelf ? 2 : 1;
 
     /// The category column. In-out, because it is dragged.
-    in-out property <length> sidebar-w: 104px;
+    in-out property <length> sidebar-w: 116px;
     /// Narrow enough to be a real squeeze, wide enough that a category name
     /// still says which category.
     in property <length> min-sidebar: 76px;
@@ -1907,9 +1912,9 @@ export component MediaPane inherits Rectangle {
                 // shares with the other panes' headers.
                 padding-top: 4px;
                 padding-bottom: 4px;
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 8px;
+                padding-left: 4px;
+                padding-right: 6px;
+                spacing: 4px;
 
                 // The chips sit straight on the header, in its own colour:
                 // no sunken track and no border, so the strip reads as the
@@ -1919,9 +1924,9 @@ export component MediaPane inherits Rectangle {
                     border-radius: Theme.r;
                     clip: true;
 
-                    // The chips share the track's width while they fit, and
-                    // run past its end when they do not: seven pages in a
-                    // narrow seat would otherwise be seven labels elided to
+                    // The chips are packed from the left while they fit, and
+                    // run past the track's end when they do not: ten pages in
+                    // a narrow seat would otherwise be ten labels elided to
                     // nothing. What runs past is reached by the two end
                     // buttons below, not a scrollbar - a bar under a row of
                     // chips 40px tall is a second row where there is no room
@@ -1953,7 +1958,8 @@ export component MediaPane inherits Rectangle {
                             width: strip.content-width;
                             height: strip.height;
                             padding: 2px;
-                            spacing: 2px;
+                            spacing: 1px;
+                            alignment: start;
 
                         LibraryTab {
                             glyph: Glyph.film;
@@ -1982,18 +1988,18 @@ export component MediaPane inherits Rectangle {
                             clicked => { root.tab = 2; }
                         }
                         LibraryTab {
-                            glyph: Glyph.transition;
-                            label: I18n.t("mediaPane.transitions");
-                            current: root.tab == 3;
-                            clicked => { root.tab = 3; }
-                        }
-                        LibraryTab {
                             glyph: Glyph.sparkle;
                             label: I18n.t("common.effects");
                             current: root.tab == 4;
                             clicked => { root.tab = 4; }
                         }
-                        // CapCut's Captions page, between Effects and
+                        LibraryTab {
+                            glyph: Glyph.transition;
+                            label: I18n.t("mediaPane.transitions");
+                            current: root.tab == 3;
+                            clicked => { root.tab = 3; }
+                        }
+                        // CapCut's Captions page, between Transitions and
                         // Filters. It opens the captions card, which is
                         // where the work is, rather than a page of its own.
                         LibraryTab {
@@ -2203,6 +2209,12 @@ export component MediaPane inherits Rectangle {
                             current: root.audio-category == 0;
                             clicked => { root.audio-category = 0; }
                         }
+                        if root.sounds-open && Sounds.concat-state == 2: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("paneSwitcher.library");
+                            current: root.audio-category == 1;
+                            clicked => { root.audio-category = 1; }
+                        }
                         CategoryHeading {
                             height: 26px;
                             title: I18n.t("voices.voices");
@@ -2247,9 +2259,8 @@ export component MediaPane inherits Rectangle {
                         }
                     }
 
-                    // Stickers: the one shelf there is, Shapes, so its row
-                    // is always the current one. Pictures and animated
-                    // stickers are shelves for another day.
+                    // Stickers: Shapes, and beside it the asset pack's
+                    // pictures when there is a pack.
                     if root.tab == 2: VerticalLayout {
                         spacing: 1px;
                         CategoryHeading {
@@ -2261,7 +2272,17 @@ export component MediaPane inherits Rectangle {
                         if root.stickers-open: CategoryRow {
                             height: 24px;
                             label: I18n.t("mediaPane.shapes");
-                            current: true;
+                            current: root.stickers-category == 0 || PackStickers.groups.length == 0;
+                            clicked => { root.stickers-category = 0; }
+                        }
+                        if root.stickers-open && PackStickers.groups.length > 0: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("paneSwitcher.library");
+                            current: root.stickers-category == 1;
+                            clicked => {
+                                root.stickers-category = 1;
+                                PackStickers.group-picked(PackStickers.group);
+                            }
                         }
                     }
 
@@ -2587,6 +2608,25 @@ export component MediaPane inherits Rectangle {
                     }
                 }
 
+                // The library's sounds, one category at a time: the names
+                // are in the order of `panes::sounds::CATEGORIES`.
+                if root.tab == 8 && root.audio-category == 1: VerticalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+
+                    Select {
+                        options: [I18n.t("common.all"), I18n.t("sounds.catWhoosh"),
+                            I18n.t("sounds.catImpact"), I18n.t("sounds.catRiser"),
+                            I18n.t("sounds.catAmbience"), I18n.t("sounds.catMusic"),
+                            "Pop", "Click", "UI", "Glitch", "Retro", "Cartoon", "Magic"];
+                        current: Sounds.concat-category;
+                        changed(index) => { Sounds.concat-category-changed(index); }
+                    }
+                    SoundList {
+                        items: Sounds.concat;
+                    }
+                }
+
                 // Voices: the user's saved clones and the models' own
                 // speakers, or the styles; a click opens Text to speech
                 // on one.
@@ -2636,13 +2676,25 @@ export component MediaPane inherits Rectangle {
 
                 // The figures. Each card is one shape, placed at the
                 // playhead on a click or dragged onto a lane.
-                if root.tab == 2: HorizontalLayout {
+                if root.tab == 2 && (root.stickers-category == 0 || PackStickers.groups.length == 0): HorizontalLayout {
                     padding: 8px;
 
                     ShapeGrid {
                         horizontal-stretch: 1;
                         placed(shape, label) => { root.add-shape(shape, label); }
                     }
+                }
+
+                if root.tab == 2 && root.stickers-category == 1 && PackStickers.groups.length > 0: VerticalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+
+                    Select {
+                        options: PackStickers.groups;
+                        current: PackStickers.group;
+                        changed(index) => { PackStickers.group-picked(index); }
+                    }
+                    PackStickerGrid { }
                 }
 
                 if root.tab == 3: VerticalLayout {

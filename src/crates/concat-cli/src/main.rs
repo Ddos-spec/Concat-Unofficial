@@ -28,7 +28,7 @@ use concat_media::{EncodeOptions, Encoder, FrameSink, ReaderPool};
 use concat_render::{Compositor, WgpuCompositor, plan_frame};
 
 #[derive(Parser)]
-#[command(name = "concat-cli", version, about = "Concat engine command line")]
+#[command(name = "cipcit-cli", version, about = "CipCit engine command line")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -143,7 +143,7 @@ enum Command {
     /// Draw one effect's card - a still through the package's own shader
     /// on the GPU, at its defaults or its manifest's `[card]` settings,
     /// the way the window draws the catalogue's - and write it as a JPEG:
-    /// `concat-cli preview still.jpg out.jpg --effect concat.vignette`.
+    /// `cipcit-cli preview still.jpg out.jpg --effect concat.vignette`.
     Preview {
         /// A still, or the first frame of a video.
         input: PathBuf,
@@ -305,28 +305,28 @@ fn serve(
     let server = concat_server::Server::start(config, concat_api::Api::new)?;
     if let Some(address) = server.json_addr() {
         println!(
-            "Concat API {}: JSON-RPC on {address}",
+            "CipCit API {}: JSON-RPC on {address}",
             concat_api::API_VERSION
         );
     }
     if let Some(path) = server.socket_path() {
         println!(
-            "Concat API {}: JSON-RPC on {}",
+            "CipCit API {}: JSON-RPC on {}",
             concat_api::API_VERSION,
             path.display()
         );
     }
     if let Some(address) = server.grpc_addr() {
-        println!("Concat API {}: gRPC on {address}", concat_api::API_VERSION);
+        println!("CipCit API {}: gRPC on {address}", concat_api::API_VERSION);
     }
     println!(
-        "Concat API {}: token {}",
+        "CipCit API {}: token {}",
         concat_api::API_VERSION,
         server.token()
     );
     let roots = server.roots();
     println!(
-        "Concat API {}: writes under {}",
+        "CipCit API {}: writes under {}",
         concat_api::API_VERSION,
         if roots.is_empty() {
             "anywhere".to_owned()
@@ -345,7 +345,7 @@ fn serve(
     };
     #[cfg(not(feature = "pair"))]
     if pair.is_some() {
-        return Err("this build has no pairing: build concat-cli with --features pair".into());
+        return Err("this build has no pairing: build cipcit-cli with --features pair".into());
     }
     loop {
         std::thread::park();
@@ -370,7 +370,7 @@ fn open_pairing(
         .next()
         .ok_or("no home folder to keep the pairing certificate in")?;
     let identity = pair::Identity::load_or_create(&home.join(".concat"))?;
-    let inbox = inbox.unwrap_or_else(|| home.join("Concat").join("Inbox"));
+    let inbox = inbox.unwrap_or_else(|| home.join("CipCit").join("Inbox"));
     let door = pair::Pairing::start(
         &identity,
         pair::Config {
@@ -393,7 +393,7 @@ fn open_pairing(
     println!("
 {picture}
 ");
-    println!("Scan with Concat on the phone (same Wi-Fi): Saya > Editor desktop > Pindai QR");
+    println!("Scan with CipCit on the phone (same Wi-Fi): Saya > Editor desktop > Pindai QR");
     println!("Pairing URL: {url}");
     println!("Projects from the phone land in {}", inbox.display());
     Ok(door)

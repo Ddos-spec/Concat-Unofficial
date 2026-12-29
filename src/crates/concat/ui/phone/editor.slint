@@ -19,6 +19,7 @@ import {
     SpeedPanel, VideoPanel,
 } from "../inspector/clip-inspector.slint";
 import { TextPanel } from "../inspector/text-panel.slint";
+import { AnimationPanel } from "../inspector/animation-panel.slint";
 import { RoundButton, ToolItem, ToolStrip } from "controls.slint";
 import { PhoneSheet } from "sheet.slint";
 import { PhoneCanvas } from "canvas.slint";
@@ -443,6 +444,7 @@ export component PhoneEditor inherits Rectangle {
             : name == "clip-enhance" ? I18n.t("common.enhance")
             : name == "clip-layer" ? I18n.t("configPane.filter")
             : name == "clip-mask" ? I18n.t("mask.title")
+            : name == "clip-animation" ? I18n.t("configPane.animation")
             : "";
     }
 
@@ -1061,6 +1063,12 @@ export component PhoneEditor inherits Rectangle {
                 current: root.sheet == "clip-text";
                 clicked => { root.show("clip-text", true); }
             }
+            if root.is-picture || root.is-shape || root.is-text: ToolItem {
+                glyph: Glyph.circle-play;
+                label: I18n.t("configPane.animation");
+                current: root.sheet == "clip-animation";
+                clicked => { root.show("clip-animation", true); }
+            }
             if root.is-layer: ToolItem {
                 glyph: Glyph.filter;
                 label: I18n.t("configPane.filter");
@@ -1524,6 +1532,12 @@ export component PhoneEditor inherits Rectangle {
             cutout-painting(on) => { Editor.cutout-painting(on); }
             cutout-subject(index) => { Editor.cutout-subject(index); }
             cutout-clear => { Editor.cutout-clear(); }
+        }
+
+        if root.sheet == "clip-animation": AnimationPanel {
+            selected: Editor.selected-clip;
+            set(field, value) => { Editor.clip-set(field, value); }
+            commit => { Editor.clip-commit(); }
         }
 
         if root.sheet == "clip-speed": SpeedPanel {

@@ -965,7 +965,7 @@ export component SettingsDialog inherits Modal {
 
                     if root.data.download-source == 4: Field {
                         value: root.data.download-base;
-                        placeholder: "https://models.example.com/concat";
+                        placeholder: "https://models.example.com/cipcit";
                         technical: true;
                         edited(text) => { root.download-base-edited(text); }
                     }
@@ -1513,7 +1513,7 @@ export component SettingsDialog inherits Modal {
 
                 DialogSection {
                     title: "Phone pairing (Wi-Fi QR)";
-                    hint: "On Android Concat: Saya -> Editor desktop -> Pindai QR desktop (same Wi-Fi).";
+                    hint: "On Android CipCit: Saya -> Editor desktop -> Pindai QR desktop (same Wi-Fi).";
                     switchable: true;
                     on: root.data.pairing-active;
                     switched(on) => { root.phone-pairing-changed(on); }
@@ -1710,11 +1710,23 @@ export component SettingsDialog inherits Modal {
                     first: true;
                     title: I18n.t("settings.about");
 
-                    Text {
-                        text: I18n.t1("settings.concat", "\{root.data.version}");
-                        color: Theme.fg;
-                        font-size: Theme.fs-lg;
-                        font-weight: Theme.weight-title;
+                    VerticalLayout {
+                        spacing: 4px;
+
+                        Text {
+                            text: I18n.t1("settings.concat", "\{root.data.version}");
+                            color: Theme.fg;
+                            font-size: Theme.fs-lg;
+                            font-weight: Theme.weight-title;
+                        }
+
+                        // The upstream credit the licence asks to keep in sight.
+                        Text {
+                            text: "CipCit is based on Concat by Jareer Abdullah, AGPL-3.0";
+                            color: Theme.fg-muted;
+                            font-size: Theme.fs-sm;
+                            wrap: word-wrap;
+                        }
                     }
                 }
 

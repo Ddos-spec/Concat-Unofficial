@@ -1,9 +1,10 @@
 <p align="center">
-  <img src="assets/concat-mark-dark.png" alt="Concat Unofficial" width="100" />
+  <img src="assets/icons/cipcit_logo_512.png" alt="CipCit" width="100" />
 </p>
 
-<h1 align="center">Concat Unofficial</h1>
+<h1 align="center">CipCit</h1>
 <h3 align="center">Independent, Open-Source, Zero-Paywall Cross-Platform Video Editor for Android, Windows, macOS, iOS &amp; Linux.</h3>
+<p align="center"><strong>CipCit is based on Concat by Jareer Abdullah, AGPL-3.0</strong></p>
 
 <div align="center">
 
@@ -17,6 +18,8 @@
 </p>
 
 ### ⚡ Direct 1-Click Downloads (`v0.2.8-unofficial`)
+
+> `v0.2.8-unofficial` was built before the rename, so its files and the app inside them are still called Concat. Files named CipCit come with the next release.
 
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-0.2.8-windows-x86_64-setup.exe">
@@ -45,7 +48,7 @@
 </p>
 
 <p align="center">
-  <sub><strong>Concat Unofficial</strong> is maintained independently at <code>Ddos-spec/Concat-Unofficial</code>. Also on the <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/tag/v0.2.8-unofficial">v0.2.8-unofficial Release page</a>: Windows <code>.msi</code>, Linux <code>aarch64.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, <code>.pkg.tar.zst</code>, and <code>SHA256SUMS.txt</code>.</sub>
+  <sub><strong>CipCit</strong> is maintained independently at <code>Ddos-spec/Concat-Unofficial</code>. Also on the <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/tag/v0.2.8-unofficial">v0.2.8-unofficial Release page</a>: Windows <code>.msi</code>, Linux <code>aarch64.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, <code>.pkg.tar.zst</code>, and <code>SHA256SUMS.txt</code>.</sub>
 </p>
 
 **English** · [Bahasa Indonesia](docs/README.id.md)
@@ -56,19 +59,19 @@
 
 ## 📸 Multi-Version Application Preview
 
-Real, unedited captures from Concat's desktop builds (`Windows` / `macOS` / `Linux`), automated GPU compositor probes, and Android 34 UI renders:
+Real, unedited captures from CipCit's desktop builds (`Windows` / `macOS` / `Linux`), automated GPU compositor probes, and Android 34 UI renders:
 
 ### 🖥️ Desktop Studio (`Windows · macOS · Linux`)
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="assets/app_showcase/desktop_editor_dark.png" alt="Concat Desktop Dark Theme" width="100%" /><br />
+      <img src="assets/app_showcase/desktop_editor_dark.png" alt="CipCit Desktop Dark Theme" width="100%" /><br />
       <strong>Desktop Studio — Dark Mode</strong><br />
       <sub>Multi-track video/speech timeline, 4K preview &amp; Chatterbox voice layers</sub>
     </td>
     <td width="50%" align="center">
-      <img src="assets/editor-light.png" alt="Concat Desktop Light Theme" width="100%" /><br />
+      <img src="assets/editor-light.png" alt="CipCit Desktop Light Theme" width="100%" /><br />
       <strong>Desktop Studio — Light Mode (macOS)</strong><br />
       <sub>Traffic-light titlebar overlay, caption styling &amp; waveform tracks</sub>
     </td>
@@ -78,17 +81,17 @@ Real, unedited captures from Concat's desktop builds (`Windows` / `macOS` / `Lin
 <table>
   <tr>
     <td width="33%" align="center">
-      <img src="assets/app_showcase/desktop_beat_timeline.png" alt="Concat Beat Sync Timeline" width="100%" /><br />
+      <img src="assets/app_showcase/desktop_beat_timeline.png" alt="CipCit Beat Sync Timeline" width="100%" /><br />
       <strong>Beat-Sync Waveform</strong><br />
       <sub>Live transient beat markers directly on audio clips</sub>
     </td>
     <td width="33%" align="center">
-      <img src="assets/app_showcase/desktop_color_adjust.png" alt="Concat Color Grading Wheels" width="100%" /><br />
+      <img src="assets/app_showcase/desktop_color_adjust.png" alt="CipCit Color Grading Wheels" width="100%" /><br />
       <strong>Color Wheels &amp; Karaoke</strong><br />
       <sub>Lift / Gamma / Gain wheels, temperature &amp; live karaoke highlight</sub>
     </td>
     <td width="33%" align="center">
-      <img src="assets/app_showcase/desktop_tracking_text.png" alt="Concat Motion Tracking & Typography" width="100%" /><br />
+      <img src="assets/app_showcase/desktop_tracking_text.png" alt="CipCit Motion Tracking & Typography" width="100%" /><br />
       <strong>Tracking &amp; Typography</strong><br />
       <sub>Affine motion keyframe diamond tracks &amp; text layout controls</sub>
     </td>
@@ -100,29 +103,29 @@ Real, unedited captures from Concat's desktop builds (`Windows` / `macOS` / `Lin
 <table>
   <tr>
     <td width="25%" align="center">
-      <img src="assets/app_showcase/android_home.png" alt="Concat Android 34 Home Hub" width="210" /><br />
+      <img src="assets/app_showcase/android_home.png" alt="CipCit Android 34 Home Hub" width="210" /><br />
       <strong>Home Hub (Android 34)</strong><br />
       <sub>Quick launch for Video, Photo, AutoCut &amp; Desktop Sync</sub>
     </td>
     <td width="25%" align="center">
-      <img src="assets/app_showcase/android_tools.png" alt="Concat Android All Tools Drawer" width="210" /><br />
+      <img src="assets/app_showcase/android_tools.png" alt="CipCit Android All Tools Drawer" width="210" /><br />
       <strong>All Tools Matrix</strong><br />
       <sub>AutoCut, Speed Curve, Retouch, LUT/SFX, Masks &amp; Photo Editor</sub>
     </td>
     <td width="25%" align="center">
-      <img src="assets/app_showcase/android_desktop_sync.png" alt="Concat Android Desktop QR Sync" width="210" /><br />
+      <img src="assets/app_showcase/android_desktop_sync.png" alt="CipCit Android Desktop QR Sync" width="210" /><br />
       <strong>Desktop QR Pairing</strong><br />
       <sub>Bidirectional TLS Wi-Fi QR sync, USB export &amp; ZIP bundle</sub>
     </td>
     <td width="25%" align="center">
-      <img src="assets/app_showcase/android_export.png" alt="Concat Android Zero-Watermark Export" width="210" /><br />
+      <img src="assets/app_showcase/android_export.png" alt="CipCit Android Zero-Watermark Export" width="210" /><br />
       <strong>4K Clean Export Sheet</strong><br />
       <sub>720p–4K / 60fps direct gallery export with zero watermarks</sub>
     </td>
   </tr>
 </table>
 
-> **iOS Edition Note:** Concat's iOS target ([`src/crates/concat/src/ios.rs`](src/crates/concat/src/ios.rs)) renders the same Slint `renderer-skia` + Apple Metal (`unstable-wgpu-30`) workspace as Desktop with native `objc2` Photos integration, compiled from source for `aarch64-apple-ios` on macOS with Xcode.
+> **iOS Edition Note:** CipCit's iOS target ([`src/crates/concat/src/ios.rs`](src/crates/concat/src/ios.rs)) renders the same Slint `renderer-skia` + Apple Metal (`unstable-wgpu-30`) workspace as Desktop with native `objc2` Photos integration, compiled from source for `aarch64-apple-ios` on macOS with Xcode.
 
 ---
 
@@ -131,10 +134,10 @@ Real, unedited captures from Concat's desktop builds (`Windows` / `macOS` / `Lin
 | Platform | UI &amp; Rendering Stack | GPU / AI Backend | Packaging &amp; Bridge |
 |---|---|---|---|
 | **Android** (`android-native/`) | Kotlin + Jetpack Compose + Material 3 | Media3 Transformer GLES3 (`GlShaderEffects`) + JNI ONNX Runtime + Whisper + RNNoise + Sherpa-ONNX | APK (`arm64-v8a`, `x86_64`), v1/v2/v3 keystore signing, UniFFI (`uniffi.concat_rust`) |
-| **Windows** (`src/crates/concat`) | Rust 2024 + Slint (Skia / wgpu 30) | Direct3D 12 / Vulkan wgpu compositor + CPU-isolated ONNX Runtime (Kokoro, Pocket, Chatterbox, IS-Net, SlimSAM, Real-ESRGAN) | `Concat-*-windows-x86_64-setup.exe` (`bundles / windows-x86_64`) |
-| **macOS** (`src/crates/concat`) | Rust 2024 + Slint (Skia / wgpu 30) | Metal wgpu compositor + CoreML ANE/GPU acceleration + bundled FFmpeg dylibs | `Concat-*.dmg` (`arm64` Apple Silicon &amp; `x86_64` Intel, `MACOSX_DEPLOYMENT_TARGET=12.0`) |
+| **Windows** (`src/crates/concat`) | Rust 2024 + Slint (Skia / wgpu 30) | Direct3D 12 / Vulkan wgpu compositor + CPU-isolated ONNX Runtime (Kokoro, Pocket, Chatterbox, IS-Net, SlimSAM, Real-ESRGAN) | `CipCit-*-windows-x86_64-setup.exe` (`bundles / windows-x86_64`) |
+| **macOS** (`src/crates/concat`) | Rust 2024 + Slint (Skia / wgpu 30) | Metal wgpu compositor + CoreML ANE/GPU acceleration + bundled FFmpeg dylibs | `CipCit-*.dmg` (`arm64` Apple Silicon &amp; `x86_64` Intel, `MACOSX_DEPLOYMENT_TARGET=12.0`) |
 | **iOS** (`src/crates/concat/src/ios.rs`) | Rust + Slint (`backend-winit` / `renderer-skia` / Metal) | Metal (`unstable-wgpu-30`) + Objective-C Photos library &amp; export bridge (`objc2`, `objc2-foundation`) | Cross-compiled `aarch64-apple-ios` native library |
-| **Linux** (`src/crates/concat`) | Rust 2024 + Slint + Wayland/X11 native drop | Vulkan wgpu compositor (RADV / Mesa) + CPU ONNX Runtime + Whisper | `Concat-*.AppImage` / `.tar.zst` (`x86_64` &amp; `aarch64`) |
+| **Linux** (`src/crates/concat`) | Rust 2024 + Slint + Wayland/X11 native drop | Vulkan wgpu compositor (RADV / Mesa) + CPU ONNX Runtime + Whisper | `CipCit-*.AppImage` / `.tar.zst` (`x86_64` &amp; `aarch64`) |
 
 ---
 
@@ -168,11 +171,11 @@ cd android-native
 - **Platform-Specific Highlights:**
   - **Windows:** Automated InnoSetup installer, Ivy Bridge x86_64 compatibility scan, isolated ONNX Execution Provider guard preventing DirectML crashes on multi-graph TTS models (`Chatterbox`).
   - **macOS:** Dedicated Apple Silicon (`arm64`) &amp; Intel (`x86_64`) `.dmg` bundles via [`.github/workflows/build-app.yml`](.github/workflows/build-app.yml), CoreML acceleration (`accelerated()` in `concat-speech`), traffic-light titlebar overlay.
-  - **Linux:** Zero-install bundles (`x86_64`, `aarch64`), Wayland drag-and-drop pipe handling (`wayland_drop.rs`), headless CLI &amp; MCP server (`concat --mcp`, see [docs/MCP.md](docs/MCP.md)).
+  - **Linux:** Zero-install bundles (`x86_64`, `aarch64`), Wayland drag-and-drop pipe handling (`wayland_drop.rs`), headless CLI &amp; MCP server (`cipcit --mcp`, see [docs/MCP.md](docs/MCP.md)).
 
 ```bash
 cd src
-# Desktop editor + CLI + MCP
+# Desktop editor (cipcit) + CLI (cipcit-cli) + MCP
 cargo build --release -p concat -p concat-cli
 ```
 
@@ -180,7 +183,7 @@ cargo build --release -p concat -p concat-cli
 
 ## 🍎 iOS (Apple Metal &amp; Native Photos Bridge)
 
-Concat includes dedicated iOS windowing and Photos framework integration in [`src/crates/concat/src/ios.rs`](src/crates/concat/src/ios.rs) and [`src/crates/concat/Cargo.toml`](src/crates/concat/Cargo.toml):
+CipCit includes dedicated iOS windowing and Photos framework integration in [`src/crates/concat/src/ios.rs`](src/crates/concat/src/ios.rs) and [`src/crates/concat/Cargo.toml`](src/crates/concat/Cargo.toml):
 - Renders via Slint `renderer-skia` + `unstable-wgpu-30` (Metal) over `winit`.
 - Connects natively to iOS media pickers and Photos export sheets through `objc2` / `objc2-foundation` (`NSArray`, `NSString`, `NSURL`, `NSError`).
 
@@ -224,4 +227,6 @@ All core crates, GPU shaders, AI models, and Android targets are continuously ve
 
 ## ⚖️ License &amp; Open-Source Integrity
 
-Concat Unofficial is free software licensed under the **AGPL-3.0-or-later**.
+CipCit is free software licensed under the **AGPL-3.0-or-later**.
+
+CipCit is based on Concat by Jareer Abdullah, AGPL-3.0 ([upstream project](https://github.com/jub0t/Concat)). The upstream copyright notices stay in the sources and in [LICENSE](LICENSE). The CipCit name and icon are this fork's own.

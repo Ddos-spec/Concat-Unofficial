@@ -93,6 +93,22 @@ pub struct ExportPane {
     started_at: Option<std::time::Instant>,
 }
 
+/// The Videos folder Windows names, wherever the person has moved it.
+#[cfg(target_os = "windows")]
+fn windows_videos() -> String {
+    dirs::video_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_else(|| home_folder("Videos"))
+}
+
+/// Never reached off Windows. It is here because `cfg!` still compiles the
+/// branch that calls it, and `dirs` is a desktop-only dependency: naming it
+/// there stopped both phone builds.
+#[cfg(not(target_os = "windows"))]
+fn windows_videos() -> String {
+    home_folder("Videos")
+}
+
 impl Default for ExportPane {
     fn default() -> Self {
         Self {
@@ -104,9 +120,7 @@ impl Default for ExportPane {
             folder: if cfg!(target_os = "ios") {
                 home_folder("Documents/Exports")
             } else if cfg!(target_os = "windows") {
-                dirs::video_dir()
-                    .map(|dir| dir.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| home_folder("Videos"))
+                windows_videos()
             } else {
                 home_folder("Movies")
             },

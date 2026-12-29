@@ -22,7 +22,7 @@ pub unsafe extern "system" fn Java_org_standalones_concat_spike_ConcatNative_ini
         android_logger::init_once(
             android_logger::Config::default()
                 .with_max_level(log::LevelFilter::Info)
-                .with_tag("concat-spike"),
+                .with_tag("cipcit"),
         );
         // SAFETY: env is the calling thread's JNIEnv, valid for this call.
         unsafe {

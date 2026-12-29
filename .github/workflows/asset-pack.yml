@@ -1,0 +1,66 @@
+name: Asset pack
+
+# Builds the asset pack (scripts/assets/build_pack.py) and tests its
+# manifests. The zip is kept on the run, and attached to a release once a
+# person has published it, so it never races release.yml's draft.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing release to attach the pack to (optional)
+        required: false
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - 'assets/cipcit-pack/**'
+      - 'scripts/assets/**'
+      - '.github/workflows/asset-pack.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+          python3 -m pip install --disable-pip-version-check 'numpy==2.4.4'
+      - name: Manifest tests
+        run: python3 -m unittest discover -s scripts/assets -p 'test_*.py'
+      - name: Build
+        run: >-
+          python3 scripts/assets/build_pack.py
+          --out "$RUNNER_TEMP/pack"
+          --zip "$RUNNER_TEMP/cipcit-pack.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cipcit-pack
+          path: ${{ runner.temp }}/cipcit-pack.zip
+          if-no-files-found: error
+
+  attach:
+    needs: build
+    if: github.event_name == 'release' || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cipcit-pack
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" cipcit-pack.zip --clobber

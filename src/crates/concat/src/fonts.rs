@@ -104,6 +104,24 @@ pub fn register() {
     log::debug!("fonts: {} fallback families registered", registered.len());
 }
 
+/// Registers the font files in `folder` with the window's text renderer:
+/// the asset pack's. A folder that is not there, or a file that will not
+/// read, adds nothing.
+pub fn register_folder(folder: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let mut collection = slint::fontique_011::shared_collection();
+    for path in entries.flatten().map(|entry| entry.path()) {
+        let font = path
+            .extension()
+            .is_some_and(|extension| extension == "ttf" || extension == "otf");
+        if font && let Ok(bytes) = std::fs::read(&path) {
+            collection.register_fonts(fontique::Blob::new(Arc::new(bytes)), None);
+        }
+    }
+}
+
 /// Registers the base fonts with `collection`, and puts Inter on the
 /// Cyrillic and Greek fallback lists, behind whatever the machine has.
 /// What was added: each family with its faces, once per file.

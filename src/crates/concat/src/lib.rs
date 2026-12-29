@@ -315,6 +315,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
 
     // The base fonts, so the preset cards can be drawn in them.
     fonts::register();
+    // And the asset pack's, so its title looks' cards are drawn in theirs.
+    if let Some(root) = concat_host::pack::locate(&host.dirs) {
+        fonts::register_folder(&concat_host::pack::fonts_dir(&root));
+    }
     let app = App::new()?;
     app.set_macos(platform::MACOS);
     // A phone wears the phone shell - see ui/phone/ - and its lanes keep
@@ -443,6 +447,18 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         let ramp = app.global::<SpeedRamp>();
         ramp.set_points(ModelRc::from(models.speed_points.clone()));
         ramp.set_presets(ModelRc::from(models.speed_presets.clone()));
+        let names = |slot: concat_project::model::AnimationSlot| {
+            ModelRc::new(VecModel::from(
+                concat_project::animation::names(slot)
+                    .into_iter()
+                    .map(SharedString::from)
+                    .collect::<Vec<_>>(),
+            ))
+        };
+        let animations = app.global::<AnimationCatalogue>();
+        animations.set_in_names(names(concat_project::model::AnimationSlot::In));
+        animations.set_out_names(names(concat_project::model::AnimationSlot::Out));
+        animations.set_combo_names(names(concat_project::model::AnimationSlot::Combo));
         editor.set_key_marks(ModelRc::from(models.key_marks.clone()));
         app.global::<Library>()
             .set_views(ModelRc::from(models.library_views.clone()));
@@ -462,6 +478,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             .set_voices_saved(ModelRc::from(models.voices_saved.clone()));
         app.global::<Sounds>()
             .set_concat(ModelRc::from(models.sounds_concat.clone()));
+        app.global::<ui::PackStickers>()
+            .set_groups(ModelRc::from(models.sticker_groups.clone()));
+        app.global::<ui::PackStickers>()
+            .set_items(ModelRc::from(models.stickers.clone()));
         app.global::<Sounds>()
             .set_voices_builtin(ModelRc::from(models.voices_builtin.clone()));
         app.global::<Sounds>()
@@ -905,14 +925,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             }
             host::pick_files_then(
                 i18n::t("lib.importMedia"),
-                Some((
-                    i18n::t("common.media"),
-                    &[
-                        "mp4", "mov", "mkv", "webm", "avi", "m4v", "mp3", "wav", "aac", "m4a",
-                        "flac", "ogg", "png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff",
-                        "svg",
-                    ],
-                )),
+                Some((i18n::t("common.media"), studio::MEDIA_EXTENSIONS)),
                 |studio, _, _, paths| studio.handle(Msg::Media(MediaMsg::Import(paths))),
             );
         });
@@ -1487,6 +1500,16 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.global::<SourcePreview>().on_closed(on_window!(|state| {
         state.close_source();
     }));
+
+    // ── the library's Stickers page: the asset pack's pictures ──
+    app.global::<ui::PackStickers>()
+        .on_group_picked(on_window!(|state, index: i32| {
+            state.stickers.pick(index.max(0) as usize);
+        }));
+    app.global::<ui::PackStickers>()
+        .on_placed(on_window!(|state, id: SharedString| {
+            state.place_sticker(id.as_str());
+        }));
 
     // ── the library's Audio page ──
     {
@@ -2806,7 +2829,7 @@ fn safe_start() -> (Option<concat_host::jobs::Tripwire>, bool) {
     (Some(concat_host::jobs::Tripwire::arm(&mark)), safe)
 }
 
-/// `concat --software`: Settings > General's GPU switch turned off before
+/// `cipcit --software`: Settings > General's GPU switch turned off before
 /// the window opens, so this launch and every one after it draws in
 /// software - the way into a window that a driver draws as coloured
 /// squares, where the switch itself cannot be seen. The switch turns it
@@ -2835,7 +2858,7 @@ pub fn draw_in_software() {
 /// handlers under those threads, and they are not written for it - most
 /// likely Mesa's llvmpipe, tearing its LLVM down while its rasteriser
 /// threads are still drawing. On an arm64 machine with no GPU,
-/// v0.2.7-rc.2's `concat --smoke` logged "smoke: ok" and then died of a
+/// v0.2.7-rc.2's `cipcit --smoke` logged "smoke: ok" and then died of a
 /// segmentation fault on its way out; a person closing the window there
 /// would have had the same crash. Nothing those handlers do is anything
 /// a closing app needs: the log is flushed here, and the files a project

@@ -21,6 +21,7 @@
 //! document model needs serde, and concat-core's zero-dependency rule is worth
 //! more than the adjacency.
 
+pub mod animation;
 pub mod commands;
 pub mod doc;
 pub mod editor;
@@ -831,6 +832,83 @@ mod tests {
             .created_id
             .expect("id");
         (editor, media_id, clip_id)
+    }
+
+    fn replacement(
+        path: &str,
+        kind: MediaKind,
+        duration: Option<f64>,
+        has_audio: bool,
+    ) -> NewMedia {
+        NewMedia {
+            path: path.into(),
+            name: path.trim_start_matches('/').into(),
+            duration,
+            kind,
+            width: Some(1280),
+            height: Some(720),
+            frame_rate: None,
+            frame_rate_fraction: None,
+            video_codec: None,
+            audio_codec: None,
+            has_audio,
+            audio_tracks: Vec::new(),
+            origin: None,
+            color_space: Default::default(),
+        }
+    }
+
+    #[test]
+    fn replace_clip_keeps_the_cut_and_takes_the_new_file() {
+        let (mut editor, _, clip_id) = fixture();
+        editor
+            .apply(Command::UpdateClip {
+                clip_id: clip_id.clone(),
+                patch: ClipPatch {
+                    opacity: Some(0.5),
+                    ..Default::default()
+                },
+            })
+            .expect("dims");
+        let outcome = editor
+            .apply(Command::ReplaceClip {
+                clip_id: clip_id.clone(),
+                item: replacement("/b.png", MediaKind::Image, None, false),
+            })
+            .expect("replaces");
+        assert!(outcome.applied);
+        let clip = editor.project().active().clip(&clip_id).expect("kept");
+        assert_eq!(clip.kind, ClipKind::Image);
+        assert_eq!(clip.name, "b.png");
+        assert_eq!(clip.duration, 10.0, "a still fills the whole cut");
+        assert_eq!(clip.opacity, 0.5);
+        assert_eq!(clip.source_start, 0.0);
+        assert_eq!(Some(clip.media_id.clone()), outcome.created_id);
+        assert!(editor.undo());
+        let clip = editor.project().active().clip(&clip_id).expect("back");
+        assert_eq!(clip.kind, ClipKind::Video);
+    }
+
+    #[test]
+    fn replace_clip_shortens_for_a_short_file_and_refuses_the_wrong_kind() {
+        let (mut editor, _, clip_id) = fixture();
+        let refused = editor
+            .apply(Command::ReplaceClip {
+                clip_id: clip_id.clone(),
+                item: replacement("/song.mp3", MediaKind::Audio, Some(60.0), true),
+            })
+            .expect("a no-op");
+        assert!(!refused.applied);
+        assert_eq!(editor.project().media.len(), 1, "a refused file is not added");
+        editor
+            .apply(Command::ReplaceClip {
+                clip_id: clip_id.clone(),
+                item: replacement("/short.mp4", MediaKind::Video, Some(4.0), false),
+            })
+            .expect("replaces");
+        let clip = editor.project().active().clip(&clip_id).expect("kept");
+        assert_eq!(clip.duration, 4.0);
+        assert_eq!(clip.kind, ClipKind::Video);
     }
 
     /// Clips of `media_id`, ten seconds each, at these starts on this
@@ -5631,7 +5709,7 @@ mod tests {
             .expect("clips");
         assert!(clips.len() >= 3, "{clips:?}");
         clips[0]["reverse"] = serde_json::json!(true);
-        clips[1]["animationIn"] = serde_json::json!({"name": "bounce", "duration": 0.5});
+        clips[1]["animationLoop"] = serde_json::json!({"preset": "Spin", "duration": 0.5});
         clips[2]["reverse"] = serde_json::json!(false);
         clips[2]["animationLoop"] = serde_json::Value::Null;
         let names: Vec<String> = clips
@@ -5644,7 +5722,7 @@ mod tests {
         assert_eq!(retired.reversed, vec![names[0].clone()]);
         assert_eq!(retired.animated, vec![names[1].clone()]);
         for clip in &reopened.project().active().clips {
-            for key in ["reverse", "animationIn", "animationLoop"] {
+            for key in ["reverse", "animationLoop"] {
                 assert!(!clip.extra.contains_key(key), "{key} on {}", clip.name);
             }
         }

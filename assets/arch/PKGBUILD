@@ -1,10 +1,10 @@
 # Maintainer: noxygalaxy <noxycraftyt@gmail.com>
-pkgname=concat
+pkgname=cipcit
 pkgver=${CONCAT_VERSION:?CONCAT_VERSION must be set}
 pkgrel=1
-pkgdesc="Free and open source video editor"
+pkgdesc="Free and open source video editor, based on Concat by Jareer Abdullah"
 arch=('x86_64' 'aarch64')
-url="https://github.com/jub0t/Concat"
+url="https://github.com/Ddos-spec/Concat-Unofficial"
 license=('AGPL-3.0-or-later')
 depends=('glibc' 'gtk3' 'fontconfig' 'freetype2' 'libxkbcommon' 'mesa' 'alsa-lib')
 options=('!strip' '!debug')
@@ -13,17 +13,17 @@ source=()
 stage=${CONCAT_STAGE:?CONCAT_STAGE must point at the staged folder}
 
 package() {
-  install -Dm755 "$stage/concat" "$pkgdir/opt/concat/concat"
-  install -d "$pkgdir/opt/concat/lib"
-  cp -a "$stage"/lib/. "$pkgdir/opt/concat/lib/"
+  install -Dm755 "$stage/cipcit" "$pkgdir/opt/cipcit/cipcit"
+  install -d "$pkgdir/opt/cipcit/lib"
+  cp -a "$stage"/lib/. "$pkgdir/opt/cipcit/lib/"
 
   install -d "$pkgdir/usr/bin"
-  printf '#!/bin/sh\nexec /opt/concat/concat "$@"\n' > "$pkgdir/usr/bin/concat"
-  chmod 755 "$pkgdir/usr/bin/concat"
-  install -Dm644 "$stage/concat.desktop" "$pkgdir/usr/share/applications/concat.desktop"
-  sed -i 's|^Exec=concat|Exec=/opt/concat/concat %U|' "$pkgdir/usr/share/applications/concat.desktop"
-  install -Dm644 "$stage/concat.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/concat.png"
+  printf '#!/bin/sh\nexec /opt/cipcit/cipcit "$@"\n' > "$pkgdir/usr/bin/cipcit"
+  chmod 755 "$pkgdir/usr/bin/cipcit"
+  install -Dm644 "$stage/cipcit.desktop" "$pkgdir/usr/share/applications/cipcit.desktop"
+  sed -i 's|^Exec=cipcit|Exec=/opt/cipcit/cipcit %U|' "$pkgdir/usr/share/applications/cipcit.desktop"
+  install -Dm644 "$stage/cipcit.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/cipcit.png"
 
-  install -Dm644 "$stage/LICENSE" "$pkgdir/usr/share/licenses/concat/LICENSE"
-  install -Dm644 "$stage/THIRD_PARTY_NOTICES.md" "$pkgdir/usr/share/licenses/concat/THIRD_PARTY_NOTICES.md"
+  install -Dm644 "$stage/LICENSE" "$pkgdir/usr/share/licenses/cipcit/LICENSE"
+  install -Dm644 "$stage/THIRD_PARTY_NOTICES.md" "$pkgdir/usr/share/licenses/cipcit/THIRD_PARTY_NOTICES.md"
 }

@@ -1,6 +1,6 @@
-# Your First Edit — Concat Unofficial
+# Your First Edit — CipCit
 
-Welcome to **Concat Unofficial** (`Ddos-spec/Concat-Unofficial`), a local-first, zero-paywall cross-platform video editor built with Rust, Slint, WebGPU (`wgpu`), FFmpeg, and ONNX Runtime.
+Welcome to **CipCit** (`Ddos-spec/Concat-Unofficial`), a local-first, zero-paywall cross-platform video editor built with Rust, Slint, WebGPU (`wgpu`), FFmpeg, and ONNX Runtime. CipCit is based on Concat by Jareer Abdullah, AGPL-3.0.
 
 ## 1. Create or Open a Project
 1. On the Start screen, click **New Project** (or drag and drop any video/audio/image directly onto the window).

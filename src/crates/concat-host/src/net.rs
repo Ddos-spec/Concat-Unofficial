@@ -80,9 +80,9 @@ impl Cause {
     /// language from the cause itself.
     pub fn describe(self) -> String {
         match self {
-            Cause::Blocked => "something on this computer blocked Concat from the network - \
+            Cause::Blocked => "something on this computer blocked CipCit from the network - \
                                a firewall, an antivirus or a VPN; the browser may be allowed \
-                               where Concat is not"
+                               where CipCit is not"
                 .to_owned(),
             Cause::Offline => "this computer is not connected to the internet".to_owned(),
             Cause::Dns => "the server's name could not be looked up".to_owned(),
@@ -320,7 +320,7 @@ fn roots() -> rustls::RootCertStore {
         log::debug!("network: the system's root certificates were not all read: {error}");
     }
     let (added, _) = roots.add_parsable_certificates(system.certs);
-    log::debug!("network: {added} of the system's root certificates trusted beside Concat's");
+    log::debug!("network: {added} of the system's root certificates trusted beside CipCit's");
     roots
 }
 
@@ -388,8 +388,10 @@ mod tests {
             .port();
         let failure = get(
             &format!("http://127.0.0.1:{port}/model.bin"),
-            Duration::from_secs(2),
-            Duration::from_secs(2),
+            // Windows retries a refused SYN for about two seconds before it
+            // says so; a limit that short reports a timeout instead.
+            Duration::from_secs(10),
+            Duration::from_secs(10),
             Trust::System,
             &|request| request,
         )

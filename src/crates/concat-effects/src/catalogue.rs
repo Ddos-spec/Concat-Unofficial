@@ -101,7 +101,7 @@ pub struct Fixture {
 /// to a picture of another, at one point of it. Every colour is in the
 /// compositor's working space - linear light, 1.0 the white of an SDR
 /// picture - and the check is made on a GPU, where the shader runs:
-/// concat-render's suite for the built-ins, `concat-cli check` for
+/// concat-render's suite for the built-ins, `cipcit-cli check` for
 /// anyone's.
 #[derive(Deserialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
@@ -206,7 +206,7 @@ impl Package {
         if manifest.effect.kind.is_visual() {
             if !manifest.scene_linear() {
                 return Err(invalid(
-                    "a picture package written for format 1, which this Concat no longer \
+                    "a picture package written for format 1, which this CipCit no longer \
                      draws: it needs `format = 2` and a shader (see the package guide)"
                         .to_owned(),
                 ));
@@ -793,7 +793,7 @@ impl Package {
 
     /// Everything wrong with the package in `folder`, one line each, or
     /// nothing: the check an author runs before sharing a package, and
-    /// what `concat-cli check` prints. The folder is loaded the way the
+    /// what `cipcit-cli check` prints. The folder is loaded the way the
     /// window loads it, so a manifest, template or shader fault comes out
     /// here rather than in someone else's log; its id and aliases are held
     /// against `taken`, the catalogue it would join; and its fixtures run.
@@ -910,6 +910,10 @@ fn check_names(expr: &Expr, known: &[String]) -> Result<(), String> {
 /// The catalogue every caller reads; see `Catalogue::builtin`.
 static CURRENT: RwLock<Option<&'static Catalogue>> = RwLock::new(None);
 
+/// Folders of packages that ship beside the app rather than inside it: the
+/// asset pack's. See [`Catalogue::add_shipped_dir`].
+static SHIPPED: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
+
 /// Every package the app knows.
 #[derive(Clone, Debug, Default)]
 pub struct Catalogue {
@@ -949,6 +953,19 @@ impl Catalogue {
         Self::install_with(dir, &mut |_| Ok(()))
     }
 
+    /// Names a folder of packages that ships beside the app, read by every
+    /// install from then on, ahead of the user's own folder. They are part
+    /// of the app's installation rather than something a person dropped in,
+    /// so no vet is run on them: several hundred trial draws would hold the
+    /// window up at every start. They are parsed and validated like any
+    /// other package.
+    pub fn add_shipped_dir(dir: PathBuf) {
+        let mut shipped = SHIPPED.write().expect("catalogue lock");
+        if !shipped.contains(&dir) {
+            shipped.push(dir);
+        }
+    }
+
     /// [`Catalogue::install`], with every package the folder holds put to
     /// `vet` before it is offered: one the vet refuses is left out and
     /// reported the way one that failed to parse is. The window's vet runs
@@ -960,15 +977,24 @@ impl Catalogue {
         vet: &mut dyn FnMut(&Package) -> Result<(), String>,
     ) -> Vec<Error> {
         let mut catalogue = Catalogue::compiled_in();
-        let mut errors = if dir.is_dir() {
-            catalogue.load_dir(dir)
-        } else {
-            Vec::new()
-        };
+        let mut errors = Vec::new();
+        for shipped in SHIPPED.read().expect("catalogue lock").iter() {
+            if shipped.is_dir() {
+                errors.extend(catalogue.load_dir(shipped));
+            }
+        }
+        let trusted: std::collections::HashSet<String> = catalogue
+            .packages
+            .iter()
+            .map(|package| package.id().to_owned())
+            .collect();
+        if dir.is_dir() {
+            errors.extend(catalogue.load_dir(dir));
+        }
         let refused: Vec<(String, String)> = catalogue
             .packages
             .iter()
-            .filter(|package| package.folder.is_some())
+            .filter(|package| package.folder.is_some() && !trusted.contains(package.id()))
             .filter_map(|package| vet(package).err().map(|why| (package.id().to_owned(), why)))
             .collect();
         for (id, message) in refused {

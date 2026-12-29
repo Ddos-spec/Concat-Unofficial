@@ -153,7 +153,7 @@ fn build(source: &Path, output: &Path, source_rate: FrameRate, target: u32,
                 let frame = Frame::from_rgba(width, height, pixels).ok_or("invalid interpolated frame")?;
                 encoder.write_frame(&frame).map_err(|e| e.to_string())?;
                 written += 1;
-                if written % 16 == 0 && output.metadata().is_ok_and(|m| m.len() > byte_budget) {
+                if written.is_multiple_of(16) && output.metadata().is_ok_and(|m| m.len() > byte_budget) {
                     return Err("interpolation cache budget exceeded".into());
                 }
             }

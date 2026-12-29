@@ -30,7 +30,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.desktop_run_id }}
-          pattern: Concat-*
+          pattern: CipCit-*
           path: release-assets
           merge-multiple: true
 
@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           apk=$(find android-raw -type f -name '*.apk' | head -1)
           test -n "$apk"
-          cp "$apk" "release-assets/Concat-Unofficial-0.2.8-android.apk"
+          cp "$apk" "release-assets/CipCit-0.2.8-android.apk"
           if [ -f scripts/models.py ]; then
             python3 scripts/models.py release-manifest \
               --version "0.2.8" \
@@ -67,12 +67,13 @@ jobs:
           ANDROID_RUN: ${{ inputs.android_run_id }}
         run: |
           cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          # Concat Unofficial $TAG
+          # CipCit $TAG
 
           Independent, open-source, zero-paywall cross-platform video editor maintained at \`Ddos-spec/Concat-Unofficial\`.
+          CipCit is based on Concat by Jareer Abdullah, AGPL-3.0.
 
           ## Highlights
-          - **Standalone Branding & Docs:** Rebranded UI (*Learn & Community* links to \`Ddos-spec/Concat-Unofficial\`, Discord removed, in-repo *Your First Edit* guide).
+          - **Standalone Branding & Docs:** Its own name and icon (*Learn & Community* links to \`Ddos-spec/Concat-Unofficial\`, Discord removed, in-repo *Your First Edit* guide).
           - **CapCut Local Asset & Template Bridge:** Scans local CapCut Desktop drafts, audio, \`.cube\` LUTs, and fonts on the user's machine (with direct installer fallback if not installed).
           - **Full Feature & Parity Suite (35/35 Verified):** Compound Clips, 8 Body FX with pose anchoring, Vocal/Accompaniment Stems, Auto-Ducking, 10-band EQ, 12 Kinetic Captions, Auto-Reframe, Motion Tracking, CIE Lab Color Match, and bidirectional Desktop ↔ Android TLS QR Sync.
 
@@ -84,7 +85,7 @@ jobs:
           - **Windows (\`x86_64\`):** \`.exe\` Installer & \`.msi\`
           - **macOS (\`arm64\` Apple Silicon & \`x86_64\` Intel):** \`.dmg\`
           - **Linux (\`x86_64\` & \`aarch64\`):** AppImage / distro bundles
-          - **Android (\`arm64-v8a / x86_64\`):** \`Concat-Unofficial-0.2.8-android.apk\`
+          - **Android (\`arm64-v8a / x86_64\`):** \`CipCit-0.2.8-android.apk\`
           - **Integrity:** \`SHA256SUMS.txt\`
           EOF
 
@@ -92,7 +93,7 @@ jobs:
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           tag_name: ${{ inputs.tag }}
-          name: Concat Unofficial ${{ inputs.tag }}
+          name: CipCit ${{ inputs.tag }}
           draft: false
           prerelease: false
           make_latest: true

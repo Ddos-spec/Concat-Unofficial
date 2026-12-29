@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>CipCit</title>
+  <rect width="1024" height="1024" rx="225" fill="#0D0E15"/>
+  <g transform="translate(512 512) scale(0.94) translate(-545 -530)">
+    <path d="M318 316 C270 282 262 232 292 204 C336 226 366 262 372 296 Z" fill="#FFB52E"/>
+    <path d="M366 298 C362 244 388 198 434 186 C450 228 446 266 424 296 Z" fill="#FFB52E"/>
+    <circle cx="392" cy="548" r="262" fill="#FFD447"/>
+    <ellipse cx="362" cy="652" rx="62" ry="40" fill="#FF9466"/>
+    <circle cx="452" cy="462" r="50" fill="#0D0E15"/>
+    <circle cx="470" cy="444" r="17" fill="#FFFFFF"/>
+    <path d="M540 500 C576 554 604 584 640 608 C732 670 830 748 936 848 C900 720 800 620 672 548 C632 526 596 498 572 468 C552 452 524 478 540 500 Z" fill="#F2661B"/>
+    <path d="M540 620 C576 566 604 536 640 512 C732 450 830 372 936 272 C900 400 800 500 672 572 C632 594 596 622 572 652 C552 668 524 642 540 620 Z" fill="#FF8A2A"/>
+    <circle cx="622" cy="560" r="32" fill="#0D0E15"/>
+    <circle cx="622" cy="560" r="13" fill="#FFF3C4"/>
+    <line x1="748" y1="560" x2="788" y2="560" stroke="#5EF2C2" stroke-width="24" stroke-linecap="round"/>
+    <line x1="830" y1="560" x2="870" y2="560" stroke="#5EF2C2" stroke-width="24" stroke-linecap="round"/>
+    <line x1="912" y1="560" x2="952" y2="560" stroke="#5EF2C2" stroke-width="24" stroke-linecap="round"/>
+  </g>
+</svg>

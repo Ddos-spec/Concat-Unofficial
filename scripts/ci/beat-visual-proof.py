@@ -30,7 +30,7 @@ def create(cli, location):
     def call(obj):
         proc.stdin.write(json.dumps(obj) + '\n'); proc.stdin.flush()
         line = proc.stdout.readline()
-        if not line: raise RuntimeError('Concat API exited without response')
+        if not line: raise RuntimeError('CipCit API exited without response')
         response = json.loads(line)
         if response.get('error'): raise RuntimeError(str(response['error']))
         return response.get('result', {})
@@ -46,7 +46,7 @@ def create(cli, location):
         print(f'created {project} with {len(markers)} synthetic markers')
     finally:
         proc.stdin.close()
-        if proc.wait(timeout=30): raise RuntimeError('Concat API failed')
+        if proc.wait(timeout=30): raise RuntimeError('CipCit API failed')
 
 
 def check(path):

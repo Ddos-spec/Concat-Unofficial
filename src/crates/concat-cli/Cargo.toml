@@ -4,11 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Command line driver for the Concat engine."
+description = "Command line driver for the CipCit engine."
 
-# `concat` is the editor window's binary; the driver gets the suffix.
+# `cipcit` is the editor window's binary; the driver gets the suffix.
 [[bin]]
-name = "concat-cli"
+name = "cipcit-cli"
 path = "src/main.rs"
 
 [dependencies]

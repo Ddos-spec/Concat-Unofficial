@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
+
+// The clip's animation presets: how it comes in, how it goes out, or how it
+// moves for its whole length. One slot up at a time, its presets as tiles,
+// and for In and Out how long it takes.
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { SegmentedControl } from "../primitives/segmented-control.slint";
+import { Param, ParamFormat } from "controls.slint";
+import { ClipField, SelectedClipData } from "../timeline/model.slint";
+
+/// The preset names per slot, in the order the document's indices count;
+/// set once from `concat_project::animation`.
+export global AnimationCatalogue {
+    in property <[string]> in-names;
+    in property <[string]> out-names;
+    in property <[string]> combo-names;
+}
+
+component PresetTile inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    callback clicked();
+
+    border-radius: Theme.r;
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen ? Theme.accent : Theme.line;
+    background: touch.has-hover ? Theme.field-hover : Theme.well;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Text {
+        x: 4px;
+        width: parent.width - 8px;
+        height: parent.height;
+        text: root.label;
+        color: root.chosen ? Theme.fg : Theme.fg-muted;
+        font-size: Theme.fs-sm;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AnimationPanel inherits VerticalLayout {
+    in property <SelectedClipData> selected;
+
+    callback set(field: ClipField, value: float);
+    callback commit();
+
+    /// Which slot is up: In, Out, Combo.
+    in-out property <int> slot;
+    property <[string]> names: root.slot == 0 ? AnimationCatalogue.in-names
+        : root.slot == 1 ? AnimationCatalogue.out-names
+        : AnimationCatalogue.combo-names;
+    property <int> chosen: root.slot == 0 ? root.selected.animation-in
+        : root.slot == 1 ? root.selected.animation-out
+        : root.selected.animation-combo;
+    property <ClipField> field: root.slot == 0 ? ClipField.animation-in
+        : root.slot == 1 ? ClipField.animation-out
+        : ClipField.animation-combo;
+
+    // Seeded rather than bound: the slider writes its own value as it is
+    // dragged.
+    property <float> in-seconds;
+    property <float> out-seconds;
+    function seed() {
+        root.in-seconds = root.selected.animation-in-seconds;
+        root.out-seconds = root.selected.animation-out-seconds;
+    }
+    init => { root.seed(); }
+    changed selected => { root.seed(); }
+
+    function pick(index: int) {
+        root.set(root.field, index);
+        root.commit();
+    }
+
+    alignment: start;
+    padding-top: 10px;
+    padding-bottom: 12px;
+    spacing: 10px;
+
+    HorizontalLayout {
+        padding-left: Theme.pad;
+        padding-right: Theme.pad;
+        SegmentedControl {
+            options: [I18n.t("animation.in"), I18n.t("animation.out"), I18n.t("animation.combo")];
+            current: root.slot;
+            changed(index) => { root.slot = index; }
+        }
+    }
+
+    // Tiles in as many columns as fit, "None" first.
+    HorizontalLayout {
+        padding-left: Theme.pad;
+        padding-right: Theme.pad;
+
+        grid := Rectangle {
+            property <length> gap: 6px;
+            property <length> tile-h: 44px;
+            property <int> columns: Math.max(2, Math.floor((self.width + self.gap) / 90px));
+            property <length> tile-w: (self.width - (self.columns - 1) * self.gap) / self.columns;
+            property <int> rows: Math.ceil((root.names.length + 1) / self.columns);
+            horizontal-stretch: 1;
+            height: self.rows * (self.tile-h + self.gap) - self.gap;
+
+            PresetTile {
+                x: 0;
+                y: 0;
+                width: grid.tile-w;
+                height: grid.tile-h;
+                label: I18n.t("animation.none");
+                chosen: root.chosen < 0;
+                clicked => { root.pick(-1); }
+            }
+
+            for name[index] in root.names: PresetTile {
+                x: Math.mod(index + 1, grid.columns) * (grid.tile-w + grid.gap);
+                y: Math.floor((index + 1) / grid.columns) * (grid.tile-h + grid.gap);
+                width: grid.tile-w;
+                height: grid.tile-h;
+                label: name;
+                chosen: root.chosen == index;
+                clicked => { root.pick(index); }
+            }
+        }
+    }
+
+    if root.slot == 0 && root.selected.animation-in >= 0: Param {
+        label: I18n.t("common.duration");
+        rail: true;
+        value <=> root.in-seconds;
+        minimum: 0.1;
+        maximum: Math.max(0.1, Math.min(10, root.selected.duration));
+        step: 0.1;
+        default-value: 0.5;
+        fmt: ParamFormat.seconds;
+        changed(v) => { root.set(ClipField.animation-in-seconds, v); root.commit(); }
+    }
+
+    if root.slot == 1 && root.selected.animation-out >= 0: Param {
+        label: I18n.t("common.duration");
+        rail: true;
+        value <=> root.out-seconds;
+        minimum: 0.1;
+        maximum: Math.max(0.1, Math.min(10, root.selected.duration));
+        step: 0.1;
+        default-value: 0.5;
+        fmt: ParamFormat.seconds;
+        changed(v) => { root.set(ClipField.animation-out-seconds, v); root.commit(); }
+    }
+}

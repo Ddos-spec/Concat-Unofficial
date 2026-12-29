@@ -261,7 +261,7 @@ impl Default for ServerPrefs {
 }
 
 /// Where the window's server listens unless told otherwise: loopback, on
-/// the port `concat-cli serve` uses too.
+/// the port `cipcit-cli serve` uses too.
 pub const DEFAULT_LISTEN: &str = "127.0.0.1:7420";
 /// Preferred LAN TLS pairing port so saved mobile desktop entries reconnect across restarts.
 pub const DEFAULT_PAIR_PORT: u16 = 7421;

@@ -1,14 +1,22 @@
 # Third-party notices
 
+## Concat
+
+CipCit is based on Concat by Jareer Abdullah, AGPL-3.0
+(https://github.com/jub0t/Concat). The upstream copyright notices are kept in
+the source files and in `LICENSE`. "Concat" and its logo are the upstream
+project's and are not used as CipCit's name or icon (see `TRADEMARK.md`, the
+upstream policy).
+
 ## FFmpeg
 
-Concat links FFmpeg's libraries - libavformat, libavcodec, libavfilter,
+CipCit links FFmpeg's libraries - libavformat, libavcodec, libavfilter,
 libavdevice, libavutil, libswscale and libswresample - through the
 `ffmpeg-the-third` crate. The Slint app spawns no `ffmpeg` or `ffprobe`
 process.
 
 FFmpeg is licensed under the LGPL-2.1-or-later; builds that include x264
-(which the H.264 export uses) are GPL-2.0-or-later. Concat's own sources are
+(which the H.264 export uses) are GPL-2.0-or-later. CipCit's own sources are
 AGPL-3.0-or-later, and section 13 of the GPL-3.0 and AGPL-3.0 expressly
 permits linking the two, so a distributed build may be conveyed on those
 terms. Which FFmpeg a binary carries depends on the machine that built it:
@@ -22,11 +30,11 @@ FFmpeg source code: https://ffmpeg.org/download.html
 
 Transcription compiles whisper.cpp (https://github.com/ggml-org/whisper.cpp,
 MIT) and ggml into the app through the `whisper-rs` crate. Whisper models
-originate at https://huggingface.co/ggerganov/whisper.cpp (MIT); Concat
+originate at https://huggingface.co/ggerganov/whisper.cpp (MIT); CipCit
 mirrors them and downloads them on demand from that mirror, and never
 bundles them. See "The model mirror" below.
 
-The one model Concat does bundle is Silero VAD v6.2.0 in whisper.cpp's
+The one model CipCit does bundle is Silero VAD v6.2.0 in whisper.cpp's
 format (`ggml-silero-v6.2.0.bin`, from https://huggingface.co/ggml-org/whisper-vad,
 MIT; Silero VAD itself is MIT, https://github.com/snakers4/silero-vad,
 Copyright (c) 2020-present Silero Team). It finds where the speech is, so
@@ -39,11 +47,11 @@ The `concat` crate (`src/crates/concat`) builds against
 **any one** of three licences, at the user's choice: a Royalty-free licence, a
 paid commercial licence, or **GNU GPL-3.0-only**.
 
-**Concat uses Slint under the GPL-3.0-only option.** That choice is deliberate
+**CipCit uses Slint under the GPL-3.0-only option.** That choice is deliberate
 and it is recorded here because nothing in the source tree would otherwise say
 which of the three applies. The Royalty-free and commercial options are not
 used: both are aimed at shipping proprietary applications, and neither can
-grant downstream recipients the freedoms Concat's own licence promises them.
+grant downstream recipients the freedoms CipCit's own licence promises them.
 
 Section 13 of the GPL-3.0 exists for exactly this combination:
 
@@ -53,10 +61,10 @@ Section 13 of the GPL-3.0 exists for exactly this combination:
 > the resulting work.
 
 So the combined binary is conveyable. Slint's portion remains GPL-3.0-only,
-Concat's portion remains AGPL-3.0-or-later, and the AGPL's section 13 network
-requirement applies to the combination as a whole. Anyone forking Concat who
+CipCit's portion remains AGPL-3.0-or-later, and the AGPL's section 13 network
+requirement applies to the combination as a whole. Anyone forking CipCit who
 would rather not be bound by the GPL must take Slint under one of its other
-two licences and remove or replace Concat's AGPL-licensed code accordingly;
+two licences and remove or replace CipCit's AGPL-licensed code accordingly;
 the two cannot be mixed.
 
 Slint pulls in its Skia renderer (see `src/crates/concat/Cargo.toml`) along
@@ -146,14 +154,14 @@ the prebuilt shared libraries k2-fsa publishes. It carries onnxruntime
 (**GPL-3.0-or-later**, https://github.com/espeak-ng/espeak-ng) for
 grapheme-to-phoneme conversion. Because espeak-ng is compiled into the app
 binary or into the sherpa-onnx libraries shipped with it, distributed builds
-must comply with the GPL-3.0 for that combined work. Concat's own sources are AGPL-3.0-or-later; section 13 of both GPL-3.0
+must comply with the GPL-3.0 for that combined work. CipCit's own sources are AGPL-3.0-or-later; section 13 of both GPL-3.0
 and AGPL-3.0 expressly permits that combination, so the combined binary may be
 conveyed on those terms.
 
 Kokoro voice model bundles (Apache-2.0,
 https://huggingface.co/hexgrad/Kokoro-82M) originate in the sherpa-onnx
-releases - including espeak-ng's data files. Concat mirrors those bundles
-and downloads them on demand from that mirror, and never bundles them with
+releases - including espeak-ng's data files. The upstream Concat project
+mirrors those bundles; CipCit downloads them on demand from that mirror, and never bundles them with
 the app. See "The model mirror" below.
 
 The Pocket TTS bundle is Kyutai's Pocket TTS (CC-BY-4.0,
@@ -163,7 +171,7 @@ CC-BY-4.0) and packaged in the sherpa-onnx releases, with two sample
 recordings from Kyutai's delayed-streams-modeling repository as its named
 voices. It is downloaded on demand like the Kokoro bundles. Reading in the
 voice of a recording is a use the person doing it is answerable for:
-Concat offers it for the narrator's own voice, and Kyutai asks that no
+CipCit offers it for the narrator's own voice, and Kyutai asks that no
 one's voice be cloned without their consent.
 
 Chatterbox Turbo (MIT, https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX,
@@ -171,7 +179,7 @@ Resemble AI) is driven through ONNX Runtime directly, from Resemble's own
 ONNX export, downloaded on demand like the other voices. Its GPT-2
 tokenizer is read by the tokenizers crate (Apache-2.0). Resemble's Python
 package stamps a Perth watermark on what it speaks; the ONNX pipeline
-carries no such step and Concat adds none, which MIT permits and which
+carries no such step and CipCit adds none, which MIT permits and which
 anyone passing the sound off as a person's should know is not there.
 
 ## ONNX Runtime
@@ -183,7 +191,7 @@ the phones it is linked into the app from pyke's builds of it; an Intel
 Mac's bundle carries Microsoft's last shared build for that machine in
 `Contents/Frameworks`. The Linux and Windows bundles ship Microsoft's own
 shared build of ONNX Runtime 1.28.0 beside the binary - `lib/libonnxruntime.so.1.28.0` on Linux,
-`onnxruntime.dll` beside `concat.exe` on Windows, one runtime that the
+`onnxruntime.dll` beside `cipcit.exe` on Windows, one runtime that the
 `ort` crate and sherpa-onnx share - unmodified, as Microsoft publishes it
 at https://github.com/microsoft/onnxruntime/releases/tag/v1.28.0. Its
 licence (MIT, Copyright (c) Microsoft Corporation) and third-party
@@ -196,8 +204,8 @@ DLLs the program and its DLLs import - `vcruntime140.dll`,
 `vcruntime140_1.dll`, `msvcp140.dll` and their kin, whichever the build
 finds imported - copied unmodified from the redistributable folder of the
 Visual Studio that built the release (`VC\Redist\MSVC\<version>\<arch>\
-Microsoft.VC14x.CRT`). They are Microsoft's, not Concat's, and are not
-covered by Concat's licence: they are redistributed under the terms
+Microsoft.VC14x.CRT`). They are Microsoft's, not CipCit's, and are not
+covered by CipCit's licence: they are redistributed under the terms
 Microsoft sets for them, the Microsoft Software License Terms for Visual
 Studio and its list of distributable code (for Visual Studio 2022,
 https://learn.microsoft.com/visualstudio/releases/2022/redistribution),
@@ -227,8 +235,8 @@ except the first:
   (Apache-2.0), downloaded on first use. The brushes' model.
 
 Downloaded models live in the app's data directory under `cutout-models`
-and are never bundled; the three that are downloaded come from Concat's own
-mirror of the sources named above, described below. They are all run by
+and are never bundled; the three that are downloaded come from the upstream
+Concat project's mirror of the sources named above, described below. They are all run by
 ONNX Runtime
 (https://github.com/microsoft/onnxruntime, MIT) through the `ort` crate
 (https://github.com/pykeio/ort, MIT OR Apache-2.0), with the platform's
@@ -238,8 +246,8 @@ iOS, NNAPI on Android. How each platform carries the runtime is under
 
 ## The model mirror
 
-Every downloaded model named above is mirrored onto a release of Concat's own
-repository, and the app fetches it from there; the upstream each was
+Every downloaded model named above is mirrored onto a release of the upstream
+Concat repository, and the app fetches it from there; the upstream each was
 obtained from is the fallback and is named above in every case. The table of
 what is mirrored, and the digest each download is checked against, is
 `models/manifest.toml`; `.github/workflows/models.yml` is what fills the
@@ -251,7 +259,7 @@ for Pocket TTS, BSD-3-Clause for Real-ESRGAN, MIT for Chatterbox Turbo and
 the whisper conversions, GPL-3.0 for Robust Video Matting. Those terms are met
 by the attributions above and by the licence files each mirrored archive
 carries; a mirrored file is a verbatim copy, never a modification. Nothing
-in the mirror is bundled with the app, and Concat claims no rights over any
+in the mirror is bundled with the app, and CipCit claims no rights over any
 of it.
 
 ## Effect preview photograph
@@ -262,3 +270,12 @@ https://unsplash.com/photos/2v921tlqdXE), used under the Unsplash License. The s
 and is embedded in the app; each card is the effect's own shader run over
 it on the GPU when the app first needs the card (`concat-host`'s
 `cards.rs`).
+
+## The asset pack
+
+The sounds, music loops, colour tables, transitions, video effects, title
+looks and most stickers of the asset pack are generated by the scripts in
+`scripts/assets/` and released under CC0-1.0. The fonts (OFL-1.1 and
+Apache-2.0), Twemoji graphics (CC-BY-4.0) and Fluent Emoji (MIT) it also
+carries are downloaded when the pack is built, each pinned by hash; every
+file, licence and attribution is listed in `assets/cipcit-pack/LICENSES.md`.

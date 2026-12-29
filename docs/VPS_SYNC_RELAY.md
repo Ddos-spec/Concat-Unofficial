@@ -1,6 +1,6 @@
 # Optional Self-Hosted Wi-Fi / WAN Sync Relay (Cgroups-Capped)
 
-Concat's Desktop <-> Mobile project sync (`concat-server/src/pair.rs` & Android `DesktopLink.kt`) works directly over local Wi-Fi using ephemeral self-signed TLS and QR certificate fingerprint pinning.
+CipCit's Desktop <-> Mobile project sync (`concat-server/src/pair.rs` & Android `DesktopLink.kt`) works directly over local Wi-Fi using ephemeral self-signed TLS and QR certificate fingerprint pinning.
 
 For cross-network ("relay") sync when the phone and workstation are behind separate NATs, you can optionally run a minimal TLS TCP forwarder on an existing VPS (such as a constrained 4–8 GB host sharing Coolify/Traefik) with strict Docker cgroups resource limits so it cannot trigger OOM kills against core services.
 
@@ -10,7 +10,7 @@ Never run an uncapped relay container on a shared host:
 
 ```bash
 docker run -d \
-  --name concat-sync-relay \
+  --name cipcit-sync-relay \
   --restart unless-stopped \
   --memory=512m \
   --memory-swap=512m \

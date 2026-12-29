@@ -2,7 +2,7 @@
 """Reads one `catalogue.list` response on stdin and says whether the effect
 package named on the command line is in it, with how many knobs it has.
 
-    echo '{"method":"catalogue.list","kind":"effect"}' | concat-cli api | find-effect.py concat.hsl
+    echo '{"method":"catalogue.list","kind":"effect"}' | cipcit-cli api | find-effect.py concat.hsl
 """
 import json
 import sys

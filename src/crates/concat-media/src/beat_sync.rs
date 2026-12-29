@@ -88,7 +88,7 @@ pub fn detect_audio_beats(
             let time_sec = (i * win_len) as f64 / (sample_rate as f64);
             if time_sec - last_beat_time >= min_gap_sec {
                 let strength = (flux[i] / max_flux).clamp(0.0, 1.0);
-                let is_downbeat = beat_counter % 4 == 0 || strength > 0.78;
+                let is_downbeat = beat_counter.is_multiple_of(4) || strength > 0.78;
                 markers.push(BeatMarker {
                     time_sec,
                     strength,

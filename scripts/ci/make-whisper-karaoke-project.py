@@ -58,7 +58,7 @@ def main() -> int:
         proc.stdin.flush()
         line = proc.stdout.readline()
         if not line:
-            raise RuntimeError("Concat API closed without a response")
+            raise RuntimeError("CipCit API closed without a response")
         response = json.loads(line)
         if response.get("error"):
             raise RuntimeError(f"{request['method']} failed: {response['error']}")
@@ -84,9 +84,9 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-            raise RuntimeError("Concat API did not exit")
+            raise RuntimeError("CipCit API did not exit")
         if code:
-            raise RuntimeError(f"Concat API exited {code}")
+            raise RuntimeError(f"CipCit API exited {code}")
     return 0
 
 

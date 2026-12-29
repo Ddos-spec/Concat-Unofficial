@@ -13,10 +13,10 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::model::{
-    AppliedFilter, AudioTrack, Background, BeatMarker, Clip, ClipKind, ClipMask, ColorRange, ColorSpace, Crop,
-    CustomFont, Cutout, CutoutMode, Enhanced, Framing, KeyEase, KeyProperty, MediaItem, MediaKind,
-    MediaOrigin, Project, RunStyle, ShapeStyle, SpeedPoint, Stabilize, Stroke, TextStyle, Timeline,
-    Track, Transition, VideoSettings,
+    AnimationSlot, AppliedFilter, AudioTrack, Background, BeatMarker, Clip, ClipAnimation, ClipKind,
+    ClipMask, ColorRange, ColorSpace, Crop, CustomFont, Cutout, CutoutMode, Enhanced, Framing,
+    KeyEase, KeyProperty, MediaItem, MediaKind, MediaOrigin, Project, RunStyle, ShapeStyle,
+    SpeedPoint, Stabilize, Stroke, TextStyle, Timeline, Track, Transition, VideoSettings,
 };
 
 mod audio;
@@ -38,8 +38,8 @@ const DEFAULT_LAYER_DURATION: f64 = 5.0;
 /// Default hold for a freeze frame when the caller omits duration.
 const DEFAULT_FREEZE_DURATION: f64 = 1.0;
 pub(crate) use crate::model::ranges::{
-    MAX_OFFSET, MAX_SCALE, MAX_SPEED, MAX_STRETCH, MIN_CLIP_DURATION, MIN_SCALE, MIN_SPEED,
-    MIN_STRETCH, wrap_rotation,
+    MAX_ANIMATION, MAX_OFFSET, MAX_SCALE, MAX_SPEED, MAX_STRETCH, MIN_ANIMATION, MIN_CLIP_DURATION,
+    MIN_SCALE, MIN_SPEED, MIN_STRETCH, wrap_rotation,
 };
 
 /// Which end of a clip a trim drags. The two are not symmetric: see
@@ -462,6 +462,18 @@ pub enum Command {
         /// The clip it is made like.
         like: Box<Clip>,
     },
+    /// Sets or clears the animation preset on one slot of a clip. A preset
+    /// the slot does not know takes the slot's off; the seconds are clamped.
+    /// Only a clip with a picture of its own - video, a still, a title or a
+    /// shape - can be animated; anything else is a no-op.
+    SetClipAnimation {
+        /// The clip.
+        clip_id: String,
+        /// Which end, or the whole.
+        slot: AnimationSlot,
+        /// The shape and its seconds, or None to take it off.
+        animation: Option<ClipAnimation>,
+    },
     /// Puts a key on one property at one point of a clip, replacing
     /// whichever key on that property was already within a hair of it.
     ///
@@ -646,6 +658,21 @@ pub enum Command {
         /// then the clip's in-point in the copy.
         #[serde(default)]
         offset: f64,
+    },
+    /// Puts another file behind a clip the user picked - "Replace clip":
+    /// the clip keeps its place, length, transform, looks, fades,
+    /// animations and keys, and shows the new file from its start. A
+    /// picture clip takes a video or a still, and becomes whichever it is;
+    /// a sound clip takes audio, or a video that has sound. A file too
+    /// short to fill the clip shortens it rather than holding a frame. The
+    /// file is added to the bin first when it is not there. Anything else -
+    /// an unknown clip, a title, a layer, a file of the wrong kind - is a
+    /// no-op.
+    ReplaceClip {
+        /// The clip to re-point.
+        clip_id: String,
+        /// The probed file, as described by the host.
+        item: NewMedia,
     },
     /// Shows a clip's enhanced copy, or its original again. A no-op for a
     /// clip Enhance has not made a copy for.
@@ -1114,6 +1141,7 @@ impl Command {
             Command::Batch { commands } => commands.iter().any(Command::has_non_finite),
             Command::AddMedia { item }
             | Command::FillSlot { item, .. }
+            | Command::ReplaceClip { item, .. }
             | Command::ConsolidateClips { item, .. } => bad(item.duration) || bad(item.frame_rate),
             Command::AddClip { start, .. }
             | Command::AddClipAtFirstFree { start, .. }
@@ -1160,6 +1188,9 @@ impl Command {
                 .iter()
                 .flatten()
                 .flat_map(|point| [point.at, point.speed])),
+            Command::SetClipAnimation { animation, .. } => {
+                bad(animation.iter().map(|animation| animation.duration))
+            }
             Command::SetClipKey {
                 at, value, ease, ..
             }
@@ -1324,6 +1355,7 @@ pub fn apply(
         | Command::SplitClips { .. }
         | Command::FreezeFrame { .. }
         | Command::ReplaceClipMedia { .. }
+        | Command::ReplaceClip { .. }
         | Command::SetClipEnhanced { .. }
         | Command::MergeClips { .. }
         | Command::ConsolidateClips { .. }
@@ -1338,6 +1370,7 @@ pub fn apply(
         | Command::SetClipCutout { .. }
         | Command::AddCutoutStroke { .. }
         | Command::SetClipStabilize { .. }
+        | Command::SetClipAnimation { .. }
         | Command::SetClipKey { .. }
         | Command::ClearClipKey { .. }
         | Command::ClearClipKeys { .. }

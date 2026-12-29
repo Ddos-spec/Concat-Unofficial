@@ -53,7 +53,7 @@ mod activity {
         let logcat = android_logger::AndroidLogger::new(
             android_logger::Config::default()
                 .with_max_level(log::LevelFilter::Info)
-                .with_tag("concat"),
+                .with_tag("cipcit"),
         );
         concat::open_logging(Some(Box::new(logcat)));
         forward_stderr();
@@ -352,7 +352,7 @@ mod publisher {
         });
     }
 
-    /// `ConcatFiles.publishedFolder`: "Movies/Concat", or nothing.
+    /// `ConcatFiles.publishedFolder`: "Movies/CipCit", or nothing.
     fn published_folder(app: &AndroidApp) -> jni::errors::Result<Option<String>> {
         super::java::with_class(app, |env, _activity, class| {
             let answer = env
@@ -389,7 +389,7 @@ mod publisher {
     }
 
     /// `ConcatFiles.publishDocument`: the file's path under the phone's
-    /// storage once it is in Download/Concat, or why it could not be moved.
+    /// storage once it is in Download/CipCit, or why it could not be moved.
     fn publish_document(app: &AndroidApp, path: &Path, mime: &str) -> Result<String, String> {
         answer(super::java::with_class(app, |env, activity, class| {
             let path = env.new_string(path.to_string_lossy())?;
@@ -515,7 +515,7 @@ fn android_main(app: slint::android::AndroidApp) {
     // Directories first: the log file is written into one of them.
     activity::name_directories(&app);
     activity::open_log();
-    log::info!("Concat {} starting", env!("CARGO_PKG_VERSION"));
+    log::info!("CipCit {} starting", env!("CARGO_PKG_VERSION"));
     if let Err(error) = slint::android::init(app.clone()) {
         log::error!("could not start the Android backend: {error}");
         return;

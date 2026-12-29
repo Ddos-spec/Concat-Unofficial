@@ -312,18 +312,44 @@ pub fn export_base(clip: &concat_project::model::Clip, property: KeyProperty) ->
     }
 }
 
-/// The keys the engine plays: the clip's own, property by property.
+/// The keys the engine plays: the clip's own where it has them, and its
+/// animation presets - laid out over its current length - everywhere it does
+/// not. See `concat_project::animation`.
+///
+/// A property the user has keyed does not also get its preset's track: two
+/// sets of keys on one property is a question with no good answer, and the
+/// hand-set ones are the ones being looked at.
 pub fn export_keys(clip: &concat_project::model::Clip) -> Vec<ExportKey> {
+    let presets = concat_project::animation::animation_of(clip);
     let mut out = Vec::new();
     for property in KeyProperty::ALL {
-        if !clip.is_keyed(property) {
+        if clip.is_keyed(property) {
+            out.extend(clip.keys_on(property).map(|key| ExportKey {
+                property: property.name().to_owned(),
+                at: key.at,
+                value: key.value,
+                ease: key.ease.sane().0,
+            }));
             continue;
         }
-        out.extend(clip.keys_on(property).map(|key| ExportKey {
+        let Some(animation) = presets.as_ref() else {
+            continue;
+        };
+        let track = match property {
+            KeyProperty::Scale => &animation.scale,
+            KeyProperty::OffsetX => &animation.offset_x,
+            KeyProperty::OffsetY => &animation.offset_y,
+            KeyProperty::Rotation => &animation.rotation,
+            KeyProperty::Opacity => &animation.opacity,
+            // Presets are picture placement only: gain and the mask are
+            // never theirs.
+            _ => continue,
+        };
+        out.extend(track.keys().iter().map(|key| ExportKey {
             property: property.name().to_owned(),
             at: key.at,
             value: key.value,
-            ease: key.ease.sane().0,
+            ease: [key.ease.x1, key.ease.y1, key.ease.x2, key.ease.y2],
         }));
     }
     out
@@ -384,6 +410,42 @@ mod tests {
             .created_id
             .expect("mints an id");
         (editor, media_id, clip_id)
+    }
+
+    #[test]
+    fn a_preset_animation_travels_as_keys_and_yields_to_the_users_own() {
+        use concat_project::model::{AnimationSlot, ClipAnimation, KeyEase, KeyProperty};
+        let (mut editor, _, clip_id) = project_with_clip();
+        editor
+            .apply(Command::SetClipAnimation {
+                clip_id: clip_id.clone(),
+                slot: AnimationSlot::In,
+                animation: Some(ClipAnimation {
+                    preset: "Zoom In".into(),
+                    duration: 1.0,
+                }),
+            })
+            .expect("animates");
+        let count = |editor: &Editor, property: &str| {
+            flatten_timeline(editor.project(), None)[0]
+                .animation
+                .iter()
+                .filter(|key| key.property == property)
+                .count()
+        };
+        assert_eq!(count(&editor, "scale"), 2);
+        assert_eq!(count(&editor, "opacity"), 2);
+        editor
+            .apply(Command::SetClipKey {
+                clip_id,
+                property: KeyProperty::Scale,
+                at: 0.5,
+                value: 2.0,
+                ease: KeyEase::default(),
+            })
+            .expect("keys");
+        assert_eq!(count(&editor, "scale"), 1, "the hand-set key wins");
+        assert_eq!(count(&editor, "opacity"), 2);
     }
 
     #[test]

@@ -781,7 +781,7 @@ impl SettingsPane {
                 let config = concat_server::Config {
                     json: Some(address),
                     token: Some(prefs.token.clone()).filter(|token| !token.is_empty()),
-                    // Where `concat --mcp`, started by an agent, finds this
+                    // Where `cipcit --mcp`, started by an agent, finds this
                     // server rather than opening projects behind its back.
                     discovery: Some(concat_server::discovery::path_in(&dirs.config)),
                     ..concat_server::Config::default()
@@ -818,7 +818,7 @@ impl SettingsPane {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         {
             if let Some(home) = concat_server::home_root().into_iter().next() {
-                return home.join("Concat").join("Inbox");
+                return home.join("CipCit").join("Inbox");
             }
         }
         std::path::PathBuf::from("Inbox")
@@ -901,7 +901,7 @@ impl SettingsPane {
             .next()
             .ok_or_else(|| "No home directory for the pairing certificate.".to_owned())?;
         let identity = pair::Identity::load_or_create(&home.join(".concat"))?;
-        let inbox = home.join("Concat").join("Inbox");
+        let inbox = home.join("CipCit").join("Inbox");
         let _ = std::fs::create_dir_all(&inbox);
         let make_config = |port: u16| pair::Config {
             listen: std::net::SocketAddr::from(([0, 0, 0, 0], port)),

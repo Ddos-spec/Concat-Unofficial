@@ -1,9 +1,10 @@
 <p align="center">
-  <img src="../assets/concat-mark-dark.png" alt="Concat Unofficial" width="100" />
+  <img src="../assets/icons/cipcit_logo_512.png" alt="CipCit" width="100" />
 </p>
 
-<h1 align="center">Concat Unofficial</h1>
+<h1 align="center">CipCit</h1>
 <h3 align="center">Editor Video Lintas Platform Independen, Open-Source, 100% Gratis &amp; Tanpa Watermark untuk Android, Windows, macOS, iOS &amp; Linux.</h3>
+<p align="center"><strong>CipCit is based on Concat by Jareer Abdullah, AGPL-3.0</strong></p>
 
 <div align="center">
 
@@ -17,6 +18,8 @@
 </p>
 
 ### ⚡ Unduhan Langsung 1-Klik (`v0.2.8-unofficial`)
+
+> `v0.2.8-unofficial` dibuild sebelum ganti nama, jadi file dan aplikasi di dalamnya masih bernama Concat. File bernama CipCit datang di rilis berikutnya.
 
 <p align="center">
   <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/download/v0.2.8-unofficial/Concat-0.2.8-windows-x86_64-setup.exe">
@@ -45,7 +48,7 @@
 </p>
 
 <p align="center">
-  <sub><strong>Concat Unofficial</strong> dikelola independen di <code>Ddos-spec/Concat-Unofficial</code>. Paket lain di <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/tag/v0.2.8-unofficial">halaman Release v0.2.8-unofficial</a>: Windows <code>.msi</code>, Linux <code>aarch64.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, <code>.pkg.tar.zst</code>, dan <code>SHA256SUMS.txt</code>.</sub>
+  <sub><strong>CipCit</strong> dikelola independen di <code>Ddos-spec/Concat-Unofficial</code>. Paket lain di <a href="https://github.com/Ddos-spec/Concat-Unofficial/releases/tag/v0.2.8-unofficial">halaman Release v0.2.8-unofficial</a>: Windows <code>.msi</code>, Linux <code>aarch64.AppImage</code>, <code>.deb</code>, <code>.rpm</code>, <code>.pkg.tar.zst</code>, dan <code>SHA256SUMS.txt</code>.</sub>
 </p>
 
 [English](../README.md) · **Bahasa Indonesia**
@@ -63,12 +66,12 @@ Tangkapan layar asli dari build desktop (`Windows` / `macOS` / `Linux`), probe G
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="../assets/app_showcase/desktop_editor_dark.png" alt="Concat Unofficial Desktop Dark" width="100%" /><br />
+      <img src="../assets/app_showcase/desktop_editor_dark.png" alt="CipCit Desktop Dark" width="100%" /><br />
       <strong>Desktop Studio — Dark Mode</strong><br />
       <sub>Timeline multi-track video/speech, preview 4K &amp; layer suara Chatterbox</sub>
     </td>
     <td width="50%" align="center">
-      <img src="../assets/editor-light.png" alt="Concat Unofficial Desktop Light" width="100%" /><br />
+      <img src="../assets/editor-light.png" alt="CipCit Desktop Light" width="100%" /><br />
       <strong>Desktop Studio — Light Mode (macOS)</strong><br />
       <sub>Titlebar native macOS, styling teks caption &amp; waveform audio</sub>
     </td>
@@ -78,17 +81,17 @@ Tangkapan layar asli dari build desktop (`Windows` / `macOS` / `Linux`), probe G
 <table>
   <tr>
     <td width="33%" align="center">
-      <img src="../assets/app_showcase/desktop_beat_timeline.png" alt="Concat Unofficial Beat Sync" width="100%" /><br />
+      <img src="../assets/app_showcase/desktop_beat_timeline.png" alt="CipCit Beat Sync" width="100%" /><br />
       <strong>Beat-Sync Waveform</strong><br />
       <sub>Penanda ketukan musik otomatis langsung di klip audio</sub>
     </td>
     <td width="33%" align="center">
-      <img src="../assets/app_showcase/desktop_color_adjust.png" alt="Concat Unofficial Color Wheels" width="100%" /><br />
+      <img src="../assets/app_showcase/desktop_color_adjust.png" alt="CipCit Color Wheels" width="100%" /><br />
       <strong>Color Wheels &amp; Karaoke</strong><br />
       <sub>Roda warna Lift / Gamma / Gain, temperatur &amp; highlight karaoke</sub>
     </td>
     <td width="33%" align="center">
-      <img src="../assets/app_showcase/desktop_tracking_text.png" alt="Concat Unofficial Tracking & Typography" width="100%" /><br />
+      <img src="../assets/app_showcase/desktop_tracking_text.png" alt="CipCit Tracking & Typography" width="100%" /><br />
       <strong>Tracking &amp; Tipografi</strong><br />
       <sub>Keyframe motion tracking affine &amp; panel tipografi lengkap</sub>
     </td>
@@ -100,22 +103,22 @@ Tangkapan layar asli dari build desktop (`Windows` / `macOS` / `Linux`), probe G
 <table>
   <tr>
     <td width="25%" align="center">
-      <img src="../assets/app_showcase/android_home.png" alt="Concat Unofficial Android Home" width="210" /><br />
+      <img src="../assets/app_showcase/android_home.png" alt="CipCit Android Home" width="210" /><br />
       <strong>Home Hub (Android 34)</strong><br />
       <sub>Akses cepat Video, Foto, AutoCut &amp; Desktop Sync</sub>
     </td>
     <td width="25%" align="center">
-      <img src="../assets/app_showcase/android_tools.png" alt="Concat Unofficial Android Tools" width="210" /><br />
+      <img src="../assets/app_showcase/android_tools.png" alt="CipCit Android Tools" width="210" /><br />
       <strong>Semua Alat</strong><br />
       <sub>AutoCut, Kurva Kecepatan, Retouch, LUT/SFX, Topeng &amp; Editor Foto</sub>
     </td>
     <td width="25%" align="center">
-      <img src="../assets/app_showcase/android_desktop_sync.png" alt="Concat Unofficial Android QR Sync" width="210" /><br />
+      <img src="../assets/app_showcase/android_desktop_sync.png" alt="CipCit Android QR Sync" width="210" /><br />
       <strong>Pairing QR Desktop</strong><br />
       <sub>Sinkronisasi Wi-Fi TLS via QR, ekspor USB &amp; paket ZIP</sub>
     </td>
     <td width="25%" align="center">
-      <img src="../assets/app_showcase/android_export.png" alt="Concat Unofficial Android Export" width="210" /><br />
+      <img src="../assets/app_showcase/android_export.png" alt="CipCit Android Export" width="210" /><br />
       <strong>Ekspor 4K Tanpa Watermark</strong><br />
       <sub>Ekspor langsung 720p–4K / 60fps bersih tanpa watermark</sub>
     </td>
@@ -153,4 +156,6 @@ Tangkapan layar asli dari build desktop (`Windows` / `macOS` / `Linux`), probe G
 
 ## ⚖️ Lisensi
 
-**Concat Unofficial** adalah perangkat lunak bebas di bawah lisensi **AGPL-3.0-or-later**.
+**CipCit** adalah perangkat lunak bebas di bawah lisensi **AGPL-3.0-or-later**.
+
+CipCit is based on Concat by Jareer Abdullah, AGPL-3.0 ([proyek upstream](https://github.com/jub0t/Concat)). Hak cipta upstream tetap tercantum di source dan di [LICENSE](../LICENSE). Nama dan ikon CipCit milik fork ini sendiri.

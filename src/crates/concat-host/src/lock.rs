@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
 
-//! One process at a time on a project folder: the window, `concat --mcp`,
-//! `concat-cli`, a second window.
+//! One process at a time on a project folder: the window, `cipcit --mcp`,
+//! `cipcit-cli`, a second window.
 //!
 //! Two processes editing one folder each save their own document over the
 //! other's, and the last save wins whatever it lost. So a process that
@@ -69,8 +69,8 @@ impl std::fmt::Display for LockError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LockError::Held(owner) => match owner.pid {
-                Some(pid) => write!(f, "open in another Concat (process {pid})"),
-                None => f.write_str("open in another Concat"),
+                Some(pid) => write!(f, "open in another CipCit (process {pid})"),
+                None => f.write_str("open in another CipCit"),
             },
             LockError::Io(why) => f.write_str(why),
         }

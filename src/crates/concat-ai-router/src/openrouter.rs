@@ -115,8 +115,8 @@ impl OpenRouter {
             let reservation = budget.reserve(max_cost, consent).map_err(|_| CloudError::Local("paid request denied by spend budget"))?;
             let response = http::response(self.agent.post("https://openrouter.ai/api/v1/chat/completions")
                 .set("Authorization",&auth).set("Content-Type","application/json")
-                .set("HTTP-Referer","https://github.com/Ddos-spec/Concat")
-                .set("X-Title","Concat Editor").send_bytes(&bytes));
+                .set("HTTP-Referer","https://github.com/Ddos-spec/Concat-Unofficial")
+                .set("X-Title","CipCit Editor").send_bytes(&bytes));
             let actual = response.as_ref().ok().and_then(|v| v.pointer("/usage/cost")).and_then(Value::as_f64)
                 .filter(|v| v.is_finite() && *v >= 0.0 && *v <= 1_000_000.0)
                 .map(|usd| (usd * 1_000_000.0).ceil() as u64);

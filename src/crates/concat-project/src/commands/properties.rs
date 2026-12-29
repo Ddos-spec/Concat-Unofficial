@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
 
-//! What a placed clip looks and sounds like: its patchable fields, speed, transform, keys and cutout.
+//! What a placed clip looks and sounds like: its patchable fields, speed, transform, keys,
+//! cutout and animation.
 //!
 //! One arm per command, exactly as [`super::apply`] routes them here;
 //! everything these arms share lives in the parent module.
@@ -205,6 +206,57 @@ pub(super) fn apply(
                 return Ok(Outcome::default());
             }
             let applied = assign(&mut clip.stabilize, stabilize.map(Stabilize::tidy));
+            Ok(Outcome {
+                created_id: None,
+                applied,
+            })
+        }
+
+        Command::SetClipAnimation {
+            clip_id,
+            slot,
+            animation,
+        } => {
+            let timeline = project.active_mut();
+            let Some(clip) = timeline.clip_mut(&clip_id) else {
+                return Ok(Outcome::default());
+            };
+            // Only a picture of its own moves: sound has none, and a layer
+            // or a nested sequence is not placed as a picture is.
+            if !matches!(
+                clip.kind,
+                ClipKind::Video | ClipKind::Image | ClipKind::Text | ClipKind::Shape
+            ) && animation.is_some()
+            {
+                return Ok(Outcome::default());
+            }
+            if animation
+                .as_ref()
+                .is_some_and(|set| crate::animation::index_of(slot, &set.preset).is_none())
+            {
+                return Ok(Outcome::default());
+            }
+            let animation = animation.map(|set| ClipAnimation {
+                preset: set.preset,
+                duration: set.duration.clamp(MIN_ANIMATION, MAX_ANIMATION),
+            });
+            let mut applied = false;
+            // A Combo owns the whole clip, so it and an In or an Out do not
+            // stack: choosing one side takes the other off.
+            if animation.is_some() {
+                if slot == AnimationSlot::Combo {
+                    applied |= assign(&mut clip.animation_in, None);
+                    applied |= assign(&mut clip.animation_out, None);
+                } else {
+                    applied |= assign(&mut clip.animation_combo, None);
+                }
+            }
+            let field = match slot {
+                AnimationSlot::In => &mut clip.animation_in,
+                AnimationSlot::Out => &mut clip.animation_out,
+                AnimationSlot::Combo => &mut clip.animation_combo,
+            };
+            applied |= assign(field, animation);
             Ok(Outcome {
                 created_id: None,
                 applied,

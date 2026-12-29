@@ -207,20 +207,16 @@ impl Editor {
     }
 
     /// Takes off the clip fields earlier versions wrote and this one no
-    /// longer reads - 0.2.4's `reverse` flag and its preset animations -
-    /// as the document is read, the way [`Editor::upgrade_links`] does: not
+    /// longer reads - 0.2.4's `reverse` flag and its looping preset
+    /// animations (In, Out and Combo are read again) - as the document is
+    /// read, the way [`Editor::upgrade_links`] does: not
     /// a step to undo. They rode along unread, so a reversed clip played
     /// forwards and an animated one sat still with nothing said (audit
     /// 2026-09-28, #5). Returns the names of the clips that had each, so
     /// the open can say which; the next save makes it so.
     pub fn drop_retired_fields(&mut self) -> RetiredFields {
         use std::sync::Arc;
-        const ANIMATIONS: [&str; 4] = [
-            "animationIn",
-            "animationOut",
-            "animationCombo",
-            "animationLoop",
-        ];
+        const ANIMATIONS: [&str; 1] = ["animationLoop"];
         let mut found = RetiredFields::default();
         for timeline in &mut self.project.timelines {
             for index in 0..timeline.clips.len() {

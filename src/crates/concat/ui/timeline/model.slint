@@ -199,6 +199,10 @@ export enum ClipField {
     /// and the edge's softness 0..1
     mask-shape, mask-invert,
     mask-x, mask-y, mask-width, mask-height, mask-rotation, mask-roundness, mask-feather,
+    /// the animation presets: the preset's place in its slot of
+    /// AnimationCatalogue, below zero for none; and how long In and Out take
+    animation-in, animation-out, animation-combo,
+    animation-in-seconds, animation-out-seconds,
 }
 
 /// One keyable property's state at the playhead, as the inspector needs it.
@@ -433,6 +437,14 @@ export struct SelectedClipData {
     // media's shake, -1 when none is running, else how far along; and,
     // once measured, the zoom it is drawn at and the zoom every frame
     // would need, -1 before
+    // animation presets: each slot's place in AnimationCatalogue, -1 for
+    // none, and the seconds In and Out take
+    animation-in: int,
+    animation-out: int,
+    animation-combo: int,
+    animation-in-seconds: float,
+    animation-out-seconds: float,
+
     stabilize: bool,
     stabilize-smoothness: float,
     stabilize-max-zoom: float,

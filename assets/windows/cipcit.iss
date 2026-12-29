@@ -1,13 +1,14 @@
-; Concat's Windows installer.
+; CipCit's Windows installer. CipCit is based on Concat by Jareer Abdullah,
+; AGPL-3.0.
 ;
 ; Built by build-app.yml with Inno Setup from the staged folder the .msi
 ; is also made of, so the two ship the same files; this is the one a
-; person double-clicks, and it puts Concat in the Start menu and can take
+; person double-clicks, and it puts CipCit in the Start menu and can take
 ; it out again. Everything it needs is handed in on the command line:
 ;
 ;   iscc /DVersion=0.2.8 /DArch=x64compatible /DSuffix=x86_64 ^
-;        /DStage=C:\...\stage\Concat-0.2.8-windows-x86_64 /DOut=C:\...\stage ^
-;        assets\windows\concat.iss
+;        /DStage=C:\...\stage\CipCit-0.2.8-windows-x86_64 /DOut=C:\...\stage ^
+;        assets\windows\cipcit.iss
 ;
 ; Arch is Inno's own word for the machine: x64compatible for the x86_64
 ; build (which also installs on ARM PCs, under emulation), arm64 for the
@@ -31,24 +32,26 @@
 
 [Setup]
 ; One id for the life of the product, so an install over an older one is
-; an upgrade and not a second copy.
-AppId={{7B1E5C3A-3B9E-4F0B-9C6D-2F1D0C0A0C47}
-AppName=Concat
+; an upgrade and not a second copy. CipCit's own, so that it never installs
+; over Concat.
+AppId={{9A8D3812-7DB5-4E58-869B-A131781C49F8}
+AppName=CipCit
 AppVersion={#Version}
-AppVerName=Concat {#Version}
-AppPublisher=Concat contributors
-AppPublisherURL=https://github.com/jub0t/Concat
-AppSupportURL=https://github.com/jub0t/Concat/issues
-AppUpdatesURL=https://github.com/jub0t/Concat/releases
-DefaultDirName={autopf}\Concat
-DefaultGroupName=Concat
+AppVerName=CipCit {#Version}
+AppPublisher=CipCit contributors
+AppComments=CipCit is based on Concat by Jareer Abdullah, AGPL-3.0
+AppPublisherURL=https://github.com/Ddos-spec/Concat-Unofficial
+AppSupportURL=https://github.com/Ddos-spec/Concat-Unofficial/issues
+AppUpdatesURL=https://github.com/Ddos-spec/Concat-Unofficial/releases
+DefaultDirName={autopf}\CipCit
+DefaultGroupName=CipCit
 DisableProgramGroupPage=yes
 LicenseFile=..\..\LICENSE
 OutputDir={#Out}
-OutputBaseFilename=Concat-{#Version}-windows-{#Suffix}-setup
-SetupIconFile=..\icons\concat.ico
-UninstallDisplayIcon={app}\concat.ico
-UninstallDisplayName=Concat
+OutputBaseFilename=CipCit-{#Version}-windows-{#Suffix}-setup
+SetupIconFile=..\icons\cipcit.ico
+UninstallDisplayIcon={app}\cipcit.ico
+UninstallDisplayName=CipCit
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -105,14 +108,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\icons\concat.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\icons\cipcit.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Concat"; Filename: "{app}\concat.exe"; IconFilename: "{app}\concat.ico"
+Name: "{autoprograms}\CipCit"; Filename: "{app}\cipcit.exe"; IconFilename: "{app}\cipcit.ico"
 ; The way in when a graphics driver draws the window as coloured squares:
 ; it turns off Settings > General > Draw on the GPU, which that window hides.
-Name: "{autoprograms}\Concat (safe graphics)"; Filename: "{app}\concat.exe"; Parameters: "--software"; IconFilename: "{app}\concat.ico"
-Name: "{autodesktop}\Concat"; Filename: "{app}\concat.exe"; IconFilename: "{app}\concat.ico"; Tasks: desktopicon
+Name: "{autoprograms}\CipCit (safe graphics)"; Filename: "{app}\cipcit.exe"; Parameters: "--software"; IconFilename: "{app}\cipcit.ico"
+Name: "{autodesktop}\CipCit"; Filename: "{app}\cipcit.exe"; IconFilename: "{app}\cipcit.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\concat.exe"; Description: "{cm:LaunchProgram,Concat}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\cipcit.exe"; Description: "{cm:LaunchProgram,CipCit}"; Flags: nowait postinstall skipifsilent

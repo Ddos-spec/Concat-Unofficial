@@ -423,6 +423,7 @@ pub(super) fn apply(
                 // an entrance or an exit the whole did not have at the cut.
                 tail.transition_in = None;
                 tail.fade_in = 0.0;
+                tail.animation_in = None;
                 tail.rewindow_keys(whole, offset, whole);
                 created = Some(tail.id.clone());
                 let head = timeline.clip_at_mut(index);
@@ -430,6 +431,7 @@ pub(super) fn apply(
                 head.duration = offset;
                 head.source_start = head_source;
                 head.fade_out = 0.0;
+                head.animation_out = None;
                 head.rewindow_keys(whole, 0.0, offset);
                 timeline.clips.insert(index + 1, Arc::new(tail));
             }
@@ -509,6 +511,82 @@ pub(super) fn apply(
                 | assign(&mut clip.enhanced, link);
             if !applied {
                 return Ok(Outcome::default());
+            }
+            Ok(Outcome {
+                created_id: Some(media_id),
+                applied: true,
+            })
+        }
+
+        Command::ReplaceClip { clip_id, item } => {
+            let Some(clip) = project.active().clip(&clip_id) else {
+                return Ok(Outcome::default());
+            };
+            let kind = match (clip.kind, item.kind) {
+                (ClipKind::Video | ClipKind::Image, MediaKind::Video) => ClipKind::Video,
+                (ClipKind::Video | ClipKind::Image, MediaKind::Image) => ClipKind::Image,
+                (ClipKind::Audio, MediaKind::Audio) => ClipKind::Audio,
+                (ClipKind::Audio, MediaKind::Video) if item.has_audio => ClipKind::Audio,
+                _ => return Ok(Outcome::default()),
+            };
+            // A still has no length of its own, so it fills any clip.
+            let length = item
+                .duration
+                .filter(|seconds| item.kind != MediaKind::Image && *seconds > 0.0);
+            let media_id = match project.media.iter().find(|media| media.path == item.path) {
+                Some(existing) => existing.id.clone(),
+                None => {
+                    let id = mint.next("m");
+                    project.media.push(MediaItem {
+                        id: id.clone(),
+                        path: item.path,
+                        name: item.name.clone(),
+                        duration: item.duration,
+                        kind: item.kind,
+                        width: item.width,
+                        height: item.height,
+                        frame_rate: item.frame_rate,
+                        frame_rate_fraction: item.frame_rate_fraction,
+                        video_codec: item.video_codec,
+                        audio_codec: item.audio_codec,
+                        has_audio: item.has_audio,
+                        audio_tracks: item.audio_tracks,
+                        origin: item.origin,
+                        placeholder: false,
+                        color_range: None,
+                        color_space: item.color_space,
+                        extra: Default::default(),
+                    });
+                    id
+                }
+            };
+            let timeline = project.active_mut();
+            let Some(index) = timeline.clips.iter().position(|clip| clip.id == clip_id) else {
+                return Ok(Outcome::default());
+            };
+            let clip = timeline.clip_at_mut(index);
+            if clip.media_id == media_id && clip.kind == kind {
+                return Ok(Outcome::default());
+            }
+            clip.media_id = media_id.clone();
+            clip.kind = kind;
+            clip.name = item.name;
+            clip.source_start = 0.0;
+            // What belonged to the old file and not to the cut.
+            clip.enhanced = None;
+            clip.audio_stream = None;
+            clip.detached_from = None;
+            if kind == ClipKind::Image {
+                clip.speed = 1.0;
+                clip.speed_curve = None;
+            }
+            if let Some(length) = length {
+                let speed = if clip.speed > 0.0 { clip.speed } else { 1.0 };
+                if clip.duration * speed > length {
+                    clip.duration = (length / speed).max(MIN_CLIP_DURATION);
+                    clip.fade_in = clip.fade_in.min(clip.duration);
+                    clip.fade_out = clip.fade_out.min(clip.duration);
+                }
             }
             Ok(Outcome {
                 created_id: Some(media_id),
@@ -636,12 +714,14 @@ pub(super) fn apply(
             tail.source_start = tail_source;
             tail.transition_in = None;
             tail.fade_in = 0.0;
+            tail.animation_in = None;
             tail.rewindow_keys(clip_duration, offset, clip_duration);
             let head = timeline.clip_at_mut(index);
             crate::speed::rewindow_clip(head, clip_duration, 0.0, offset);
             head.duration = offset;
             head.source_start = head_source;
             head.fade_out = 0.0;
+            head.animation_out = None;
             head.rewindow_keys(clip_duration, 0.0, offset);
             timeline.clips.insert(index + 1, Arc::new(tail));
 
@@ -679,6 +759,9 @@ pub(super) fn apply(
             frozen.volume = 1.0;
             frozen.fade_in = 0.0;
             frozen.fade_out = 0.0;
+            frozen.animation_in = None;
+            frozen.animation_out = None;
+            frozen.animation_combo = None;
             frozen.filters = Vec::new();
             frozen.muted = None;
             frozen.detached_from = None;
@@ -722,6 +805,7 @@ pub(super) fn apply(
                 survivor.absorb_keys(piece, piece.start - first.start);
             }
             survivor.fade_out = last.fade_out;
+            survivor.animation_out = last.animation_out.clone();
             // A validated merge always absorbs at least one piece.
             Ok(Outcome {
                 created_id: Some(first.id),
@@ -868,7 +952,7 @@ pub(super) fn apply(
             let sub_timeline = Timeline {
                 id: sub_id.clone(),
                 name: compound_name.clone(),
-                video: active_snapshot.video.clone(),
+                video: active_snapshot.video,
                 background: Background::None,
                 tracks: if sub_tracks.is_empty() {
                     active_snapshot.tracks.clone()

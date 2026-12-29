@@ -140,7 +140,7 @@ fn begin(dirs: &AppDirs) -> Result<(PathBuf, std::fs::File), String> {
     std::fs::create_dir_all(&folder)
         .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
     prune(&folder);
-    let path = folder.join(format!("concat-{}.log", stamp(now(), Stamp::File)));
+    let path = folder.join(format!("cipcit-{}.log", stamp(now(), Stamp::File)));
     let file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -164,7 +164,7 @@ fn prune(folder: &Path) {
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("concat-") && name.ends_with(".log"))
+                .is_some_and(|name| name.starts_with("cipcit-") && name.ends_with(".log"))
         })
         .collect();
     if ours.len() < KEEP {
@@ -238,7 +238,9 @@ fn firehose() -> bool {
 
 /// Whether a target is one of Concat's own crates.
 fn own(target: &str) -> bool {
-    target.starts_with("concat")
+    // The library crates keep the `concat_` names; the binaries' own
+    // targets are their names, `cipcit` and `cipcit_cli`.
+    target.starts_with("concat") || target.starts_with("cipcit")
 }
 
 /// The open file and how much of its allowance is gone.
@@ -421,7 +423,7 @@ mod tests {
         std::fs::create_dir_all(&folder).expect("a temp dir");
         for index in 0..KEEP + 5 {
             std::fs::write(
-                folder.join(format!("concat-2026091{index:02}-000000.log")),
+                folder.join(format!("cipcit-2026091{index:02}-000000.log")),
                 "x",
             )
             .expect("a log");
@@ -439,11 +441,11 @@ mod tests {
         assert!(left.contains(&"notes.txt".to_owned()));
         let ours: Vec<&String> = left
             .iter()
-            .filter(|name| name.starts_with("concat-"))
+            .filter(|name| name.starts_with("cipcit-"))
             .collect();
         assert_eq!(ours.len(), KEEP - 1, "{ours:?}");
         // The ones kept are the last ones written.
-        assert!(ours.iter().all(|name| name.as_str() >= "concat-20260906"));
+        assert!(ours.iter().all(|name| name.as_str() >= "cipcit-20260906"));
         let _ = std::fs::remove_dir_all(&folder);
     }
 

@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 CipCit contributors
+
+// The Stickers page's library: the asset pack's pictures, one category at a
+// time. See `panes/stickers.rs`.
+
+import { Theme } from "../primitives/primitives.slint";
+
+export struct PackStickerData {
+    id: string,
+    label: string,
+    art: image,
+}
+
+export global PackStickers {
+    /// The pack's categories; empty without a pack, and then the page shows
+    /// the shapes alone.
+    in property <[string]> groups;
+    in property <int> group;
+    in property <[PackStickerData]> items;
+
+    callback group-picked(index: int);
+    callback placed(id: string);
+}
+
+component PackStickerCard inherits Rectangle {
+    in property <PackStickerData> sticker;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { PackStickers.placed(root.sticker.id); }
+    }
+
+    tile := Rectangle {
+        y: 0;
+        height: root.width;
+        border-radius: Theme.r;
+        background: Theme.field;
+        border-width: 1px;
+        border-color: touch.has-hover ? Theme.line-strong : Theme.line;
+
+        Image {
+            x: parent.width * 0.08;
+            y: parent.height * 0.08;
+            width: parent.width * 0.84;
+            height: parent.height * 0.84;
+            source: root.sticker.art;
+            image-fit: contain;
+        }
+    }
+
+    Text {
+        x: 0;
+        y: tile.height + 4px;
+        width: root.width;
+        height: 14px;
+        text: root.sticker.label;
+        color: Theme.fg-muted;
+        font-size: Theme.fs-sm;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// The same auto-fill arithmetic as ShapeGrid.
+export component PackStickerGrid inherits Rectangle {
+    property <length> gap: 8px;
+    property <length> min-card: 88px;
+    property <int> cols: Math.max(1,
+        Math.floor((root.width + root.gap) / (root.min-card + root.gap)));
+    property <length> card-w: (root.width - (root.cols - 1) * root.gap) / root.cols;
+    property <length> card-h: root.card-w + 4px + 14px;
+    property <int> rows: Math.ceil(PackStickers.items.length / root.cols);
+
+    height: root.rows > 0 ? root.rows * (root.card-h + root.gap) - root.gap : 0px;
+
+    for entry[index] in PackStickers.items: PackStickerCard {
+        x: Math.mod(index, root.cols) * (root.card-w + root.gap);
+        y: Math.floor(index / root.cols) * (root.card-h + root.gap);
+        width: root.card-w;
+        height: root.card-h;
+        sticker: entry;
+    }
+}

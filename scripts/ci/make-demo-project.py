@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes a small project with the Concat API, for looking at the editor.
+"""Makes a small project with the CipCit API, for looking at the editor.
 
     make-demo-project.py CLI LOCATION SHOTS_MP4 MOVING_MP4
 

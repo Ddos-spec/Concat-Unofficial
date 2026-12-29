@@ -107,8 +107,33 @@ env:
   GGML_NATIVE: "OFF"
 
 jobs:
+  # The asset pack is the same on every platform, so it is built once.
+  pack:
+    name: asset pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+          python3 -m pip install --disable-pip-version-check 'numpy==2.4.4'
+          python3 scripts/assets/build_pack.py --out "$RUNNER_TEMP/cipcit-pack"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cipcit-pack-folder
+          path: ${{ runner.temp }}/cipcit-pack
+          if-no-files-found: error
+
   app:
     name: ${{ matrix.platform }}-${{ matrix.arch }}
+    needs: pack
     strategy:
       fail-fast: false
       matrix:
@@ -216,6 +241,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cipcit-pack-folder
+          path: cipcit-pack
       # The toolchain src/rust-toolchain.toml pins, installed by name, so the
       # runner never also fetches a stable it will not use.
       - name: The pinned toolchain
@@ -571,6 +600,7 @@ jobs:
           app=CipCit.app
           rm -rf "$app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
+          cp -R cipcit-pack "$app/Contents/Resources/cipcit-pack"
           cp "src/target/${{ matrix.target }}/app/cipcit" "$app/Contents/MacOS/cipcit"
 
           # The icon set Apple wants: each size and its @2x twin.
@@ -725,6 +755,7 @@ jobs:
           name="CipCit-${VERSION}-linux-${{ matrix.arch }}"
           mkdir -p "stage/$name/lib"
           cp "src/target/${{ matrix.target }}/app/cipcit" "stage/$name/cipcit"
+          cp -R cipcit-pack "stage/$name/cipcit-pack"
           cp -a ffmpeg-dev/lib/*.so* "stage/$name/lib/"
           cp -a "$ORT_DIR"/lib/libonnxruntime.so* "stage/$name/lib/"
           # whisper's shared libraries and its CPU modules, one per x86_64
@@ -893,6 +924,7 @@ jobs:
           mkdir -p "$appdir/usr/bin" "$appdir/usr/share/icons/hicolor/256x256/apps" "$appdir/usr/share/applications"
           cp "$STAGE/cipcit" "$appdir/usr/bin/cipcit"
           cp -a "$STAGE/lib" "$appdir/usr/bin/lib"
+          cp -a "$STAGE/cipcit-pack" "$appdir/usr/bin/cipcit-pack"
           # The X11 keyboard library the window opens by name at start, the
           # core library under it, and the xcb extension under that: a machine
           # without them panicked before showing a window, which is how the
@@ -966,6 +998,7 @@ jobs:
           $dir = "stage\$name"
           New-Item -ItemType Directory -Force $dir | Out-Null
           Copy-Item "src\target\${{ matrix.target }}\app\cipcit.exe" $dir
+          Copy-Item -Recurse cipcit-pack "$dir\cipcit-pack"
           Copy-Item "$env:FFMPEG_DIR\bin\*.dll" $dir
           # The sherpa-onnx runtime, set aside by the download step above.
           Copy-Item "$env:SHERPA_DLL_DIR\*.dll" $dir

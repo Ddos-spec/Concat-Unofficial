@@ -21,15 +21,21 @@ pub const ENV: &str = "CIPCIT_PACK";
 
 /// The pack's folder on this machine, when there is one.
 pub fn locate(dirs: &AppDirs) -> Option<PathBuf> {
-    let beside = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|folder| folder.join("cipcit-pack")));
+    let exe = std::env::current_exe().ok();
+    let folder = exe.as_deref().and_then(Path::parent);
+    let beside = folder.map(|folder| folder.join("cipcit-pack"));
+    // A macOS bundle keeps data in Contents/Resources, not beside the program,
+    // where a signature would treat it as code.
+    let bundled = folder
+        .and_then(Path::parent)
+        .map(|contents| contents.join("Resources").join("cipcit-pack"));
     first_pack(
         std::env::var_os(ENV)
             .map(PathBuf::from)
             .into_iter()
             .chain([dirs.data.join("pack")])
-            .chain(beside),
+            .chain(beside)
+            .chain(bundled),
     )
 }
 

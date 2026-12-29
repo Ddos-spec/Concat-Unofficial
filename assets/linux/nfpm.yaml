@@ -35,6 +35,9 @@ contents:
       mode: 0755
   - src: lib/*
     dst: /opt/cipcit/lib/
+  - src: cipcit-pack
+    dst: /opt/cipcit/cipcit-pack
+    type: tree
   - src: pkg/cipcit
     dst: /usr/bin/cipcit
     file_info:

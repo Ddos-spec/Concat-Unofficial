@@ -421,6 +421,9 @@ jobs:
       - name: Build the APK
         working-directory: android-native
         run: ./gradlew assembleDebug -Pconcat.abis=x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g
+      - name: Unit tests
+        working-directory: android-native
+        run: ./gradlew testDebugUnitTest -Pconcat.abis=x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g
       - name: Let the runner's user use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

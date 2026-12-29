@@ -115,7 +115,7 @@ def colourfulness(path):
     return ImageStat.Stat(ImageChops.difference(high, low)).mean[0]
 
 
-def words(path, box=None, scale=3, white=False):
+def words(path, box=None, scale=3, white=False, invert=True, psm=11):
     """The words tesseract reads in `box`, each with its place in the whole image.
 
     `white` keeps only near-white pixels, which reads labels set on coloured
@@ -131,13 +131,13 @@ def words(path, box=None, scale=3, white=False):
         image = lowest.point(lambda v: 0 if v > 150 else 255)
     else:
         image = image.convert("L")
-        if ImageStat.Stat(image).mean[0] < 128:
+        if invert and ImageStat.Stat(image).mean[0] < 128:
             image = ImageOps.invert(image)
     left0, top0 = (box[0], box[1]) if box else (0, 0)
     with tempfile.TemporaryDirectory() as folder:
         source = os.path.join(folder, "ocr.png")
         image.save(source)
-        tsv = subprocess.run(["tesseract", source, "stdout", "--psm", "11", "tsv"],
+        tsv = subprocess.run(["tesseract", source, "stdout", "--psm", str(psm), "tsv"],
                              check=True, capture_output=True, text=True, timeout=180).stdout
     found = []
     for line in tsv.splitlines()[1:]:
@@ -179,6 +179,20 @@ def find_phrase(found, phrase):
         if len(chain) == len(want):
             matches.append(((chain[0]["x"] + chain[-1]["x"]) / 2, chain[0]["y"]))
     return min(matches, key=lambda m: (m[1], m[0])) if matches else None
+
+
+def locate(path, box, phrase, scale=3):
+    """`find_phrase`, reading the box three ways before giving up.
+
+    One grey copy does not read every label: white text in a dialog over a
+    dimmed window and dark text on an accent button each need their own.
+    """
+    # psm 7 reads a lone button label that sparse-text mode (11) skips.
+    for how in ({}, {"white": True}, {"invert": False}, {"psm": 7}):
+        place = find_phrase(words(path, box, scale=scale, **how), phrase)
+        if place is not None:
+            return place
+    return None
 
 
 def run(command, **kwargs):

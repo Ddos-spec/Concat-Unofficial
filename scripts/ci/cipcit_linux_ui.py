@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-from cipcit_common import Report, changed, colours, find_phrase, words
+from cipcit_common import Report, changed, colours, find_phrase, locate, words
 
 SCREEN = (2880, 1620)
 LIBRARY_TABS = ["Media", "Audio", "Text", "Stickers", "Transitions",
@@ -133,7 +133,7 @@ def region(window, left, top, right, bottom):
 def click_label(window, label, box, shot_name, wait=2.5):
     """Reads `label` in `box`, clicks it, and returns (before, after) screenshots."""
     before = window.shot(f"{shot_name}-before")
-    place = find_phrase(words(before, box), label)
+    place = locate(before, box, label)
     if place is None:
         seen = " ".join(w["text"] for w in words(before, box))
         os.replace(before, os.path.join(out, f"{shot_name}-label-not-found.png"))
@@ -162,7 +162,9 @@ def library_tabs(window):
             if label == "Captions":
                 window.key("Escape")
                 previous = window.shot(f"{name}-closed")
-                if changed(current, previous) < 0.01:
+                # A dark card over a dark inspector moves few pixels of the
+                # whole window, so only the corner it opens in is compared.
+                if changed(current, previous, region(window, 0.75, 0, 1, 0.4)) < 0.01:
                     raise RuntimeError("Escape did not close the captions card")
 
 
@@ -214,7 +216,7 @@ def dialog(window, title, chord, expect, prefix):
         opened = window.shot(f"{prefix}{title}")
         if changed(before, opened) < 0.02:
             raise RuntimeError(f"{chord} opened nothing")
-        if find_phrase(words(opened, (0, 0, width, height), scale=2), expect) is None:
+        if locate(opened, (0, 0, width, height), expect, scale=2) is None:
             raise RuntimeError(f"the dialog does not read {expect!r}")
         window.key("Escape")
         closed = window.shot(f"{prefix}{title}-closed")
@@ -267,7 +269,7 @@ def phone():
                 raise RuntimeError("the tool opened no sheet")
             window.key("Escape")
     with report.step("phone layout: export sheet"):
-        before, after = click_label(window, "Export", region(window, 0, 0, 1, 0.12), "phone-export")
+        before, after = click_label(window, "Export", region(window, 0.7762, 0.007, 0.981, 0.048), "phone-export")
         if changed(before, after) < 0.05:
             raise RuntimeError("Export opened nothing")
         window.key("Escape")

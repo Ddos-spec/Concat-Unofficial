@@ -6,12 +6,15 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import java.io.File
 import kotlin.math.abs
 
@@ -28,6 +31,7 @@ internal class VideoPreviewPlayer(context: Context) {
     private var player:ExoPlayer?=null
     private var path=""
     private var surface:Surface?=null
+    private var outputSize:Size?=null
     private var effectKey:List<Any>?=null
     @Volatile var error:String=""
         private set
@@ -48,18 +52,31 @@ internal class VideoPreviewPlayer(context: Context) {
         if(request!=null)try{apply(request)}catch(e:Exception){error="Media3 preview failed";ready=false;player?.release();player=null;path="";effectKey=null}
     }
     private fun onMain(action:()->Unit){if(Looper.myLooper()==main.looper)action()else main.post{action()}}
-    fun bind(value:Surface?){onMain{
+    fun bind(value:Surface?,width:Int=0,height:Int=0){onMain{
         if(!synchronized(lock){closed}){
-            surface=value?.takeIf{it.isValid};player?.setVideoSurface(surface)
+            surface=value?.takeIf{it.isValid}
+            outputSize=if(width>0&&height>0)Size(width,height)else null
+            player?.let{it.setVideoSurface(surface);sizeOutput(it)}
         }
     }}
+    /** Video effects render into a plain Surface only once the renderer is told
+     * its size; without this every frame fails with "width -1 must be positive". */
+    private fun sizeOutput(p:ExoPlayer){
+        val size=outputSize ?: return
+        if(surface==null)return
+        for(index in 0 until p.rendererCount){
+            if(p.getRendererType(index)!=C.TRACK_TYPE_VIDEO)continue
+            p.createMessage(p.getRenderer(index))
+                .setType(Renderer.MSG_SET_VIDEO_OUTPUT_RESOLUTION).setPayload(size).send()
+        }
+    }
     private fun player():ExoPlayer=player ?: ExoPlayer.Builder(app).build().also{p->
         p.repeatMode=Player.REPEAT_MODE_OFF
         p.addListener(object:Player.Listener{
             override fun onRenderedFirstFrame(){ready=true;error=""}
             override fun onPlayerError(error:PlaybackException){this@VideoPreviewPlayer.error="Media3 preview error ${error.errorCode}";ready=false}
         })
-        p.setVideoSurface(surface);player=p
+        p.setVideoSurface(surface);sizeOutput(p);player=p
     }
     private fun apply(request:Request){
         val clip=request.clip
@@ -74,7 +91,7 @@ internal class VideoPreviewPlayer(context: Context) {
         }
         val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.mask,clip.chroma,clip.opacity,request.effects,ColorGrade.params(clip))
         if(key!=effectKey){
-            p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));effectKey=key
+            p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));sizeOutput(p);effectKey=key
             if(!changed && !request.playing)p.seekTo(request.milliseconds)
         }
         if(changed)p.prepare()

@@ -391,9 +391,11 @@ internal fun CapCutStudioEditorScreen(
                                             val s = AndroidSurface(st)
                                             boundSurface = s
                                             runCatching { engine.attachSurface(1UL, w.toUInt(), h.toUInt(), "hardware") }
-                                            engine.bindAndroidSurface(s)
+                                            engine.bindAndroidSurface(s, w, h)
                                         }
-                                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
+                                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                                            boundSurface?.let { engine.bindAndroidSurface(it, w, h) }
+                                        }
                                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                                             engine.detachSurface(boundSurface)
                                             boundSurface?.release()

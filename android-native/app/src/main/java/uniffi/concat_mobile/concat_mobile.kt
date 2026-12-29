@@ -668,9 +668,9 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     }
 
     @Synchronized
-    fun bindAndroidSurface(surface: Surface?) {
+    fun bindAndroidSurface(surface: Surface?, width: Int = 0, height: Int = 0) {
         surfaceRef = surface
-        videoPreview?.bind(surface)
+        videoPreview?.bind(surface, width, height)
         if (surface != null && clipList.isNotEmpty()) {
             syncPlayerToPosition(currentPos, forceSeek = true)
         }

@@ -254,8 +254,9 @@ def back_to_root():
         nodes = dump()
         if editor_is_up(nodes):
             return
-        close = find(nodes, "Batal") or find(nodes, "✕") or find(nodes, "‹", lowest=0.5) \
-            or find(nodes, "✓", lowest=0.4)
+        # "✕" in the top bar closes the editor itself, so only a panel's counts.
+        close = find(nodes, "Batal") or find(nodes, "‹", lowest=0.5) \
+            or find(nodes, "✓", lowest=0.4) or find(nodes, "✕", lowest=0.4)
         if close:
             tap(close, 2)
         else:

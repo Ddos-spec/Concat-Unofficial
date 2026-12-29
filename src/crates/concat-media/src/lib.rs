@@ -24,11 +24,11 @@ pub mod peaks;
 pub mod pool;
 pub mod prefetch;
 pub mod probe;
+/// Bounded export-session temporal interpolation cache.
+pub mod retime;
 pub mod samples;
 pub mod svg;
 pub mod treat;
-/// Bounded export-session temporal interpolation cache.
-pub mod retime;
 
 pub use decode::{ColorRange, ColorSignal, DecodeOptions, Decoder, FrameSource, SeekableSource};
 pub use encode::{EncodeOptions, Encoder, FrameSink, RateMode, VideoCodec, jpeg};

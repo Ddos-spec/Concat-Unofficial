@@ -566,10 +566,8 @@ mod tests {
             unsafe { std::ptr::without_provenance_mut::<u8>(0x10).write_volatile(1) };
             unreachable!("the write above should have crashed");
         }
-        let log_path = std::env::temp_dir().join(format!(
-            "concat-crash-log-{}.log",
-            std::process::id()
-        ));
+        let log_path =
+            std::env::temp_dir().join(format!("concat-crash-log-{}.log", std::process::id()));
         let _ = std::fs::remove_file(&log_path);
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "crash::tests::a_crash_writes_to_the_log_file"])

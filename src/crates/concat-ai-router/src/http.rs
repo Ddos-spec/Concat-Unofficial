@@ -57,20 +57,41 @@ pub(crate) fn response(result: Result<ureq::Response, ureq::Error>) -> Result<Va
     }
     const MAX: u64 = 8 * 1024 * 1024;
     let mut body = Vec::new();
-    response.into_reader().take(MAX + 1).read_to_end(&mut body).map_err(|_| CloudError::Transport)?;
+    response
+        .into_reader()
+        .take(MAX + 1)
+        .read_to_end(&mut body)
+        .map_err(|_| CloudError::Transport)?;
     if body.len() as u64 > MAX {
         return Err(CloudError::Response("provider response exceeds 8 MiB"));
     }
-    serde_json::from_slice(&body).map_err(|_| CloudError::Response("provider returned invalid JSON"))
+    serde_json::from_slice(&body)
+        .map_err(|_| CloudError::Response("provider returned invalid JSON"))
 }
 
-pub(crate) fn pause(cancel: &std::sync::atomic::AtomicBool, until: std::time::Instant, duration: Duration) -> Result<(), CloudError> {
-    let wake = std::time::Instant::now().checked_add(duration).ok_or(CloudError::Deadline)?;
+pub(crate) fn pause(
+    cancel: &std::sync::atomic::AtomicBool,
+    until: std::time::Instant,
+    duration: Duration,
+) -> Result<(), CloudError> {
+    let wake = std::time::Instant::now()
+        .checked_add(duration)
+        .ok_or(CloudError::Deadline)?;
     loop {
-        if cancel.load(std::sync::atomic::Ordering::Acquire) { return Err(CloudError::Cancelled); }
+        if cancel.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(CloudError::Cancelled);
+        }
         let now = std::time::Instant::now();
-        if now >= until { return Err(CloudError::Deadline); }
-        if now >= wake { return Ok(()); }
-        std::thread::sleep((wake - now).min(until - now).min(Duration::from_millis(100)));
+        if now >= until {
+            return Err(CloudError::Deadline);
+        }
+        if now >= wake {
+            return Ok(());
+        }
+        std::thread::sleep(
+            (wake - now)
+                .min(until - now)
+                .min(Duration::from_millis(100)),
+        );
     }
 }

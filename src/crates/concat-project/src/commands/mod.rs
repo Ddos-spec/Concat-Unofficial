@@ -13,10 +13,11 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::model::{
-    AnimationSlot, AppliedFilter, AudioTrack, Background, BeatMarker, Clip, ClipAnimation, ClipKind,
-    ClipMask, ColorRange, ColorSpace, Crop, CustomFont, Cutout, CutoutMode, Enhanced, Framing,
-    KeyEase, KeyProperty, MediaItem, MediaKind, MediaOrigin, Project, RunStyle, ShapeStyle,
-    SpeedPoint, Stabilize, Stroke, TextStyle, Timeline, Track, Transition, VideoSettings,
+    AnimationSlot, AppliedFilter, AudioTrack, Background, BeatMarker, Clip, ClipAnimation,
+    ClipKind, ClipMask, ColorRange, ColorSpace, Crop, CustomFont, Cutout, CutoutMode, Enhanced,
+    Framing, KeyEase, KeyProperty, MediaItem, MediaKind, MediaOrigin, Project, RunStyle,
+    ShapeStyle, SpeedPoint, Stabilize, Stroke, TextStyle, Timeline, Track, Transition,
+    VideoSettings,
 };
 
 mod audio;

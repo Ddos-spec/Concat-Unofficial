@@ -516,7 +516,13 @@ impl Transcriber {
         request: &TranscribeRequest,
         progress: impl FnMut(JobStage) + Send + 'static,
     ) -> Result<Vec<Segment>, String> {
-        self.transcribe_cancellable(dirs, request, Arc::new(AtomicBool::new(false)), || Ok(()), progress)
+        self.transcribe_cancellable(
+            dirs,
+            request,
+            Arc::new(AtomicBool::new(false)),
+            || Ok(()),
+            progress,
+        )
     }
 
     /// The caller sets `requested_cancel` before calling `cancel()`. A job
@@ -532,9 +538,13 @@ impl Transcriber {
     ) -> Result<Vec<Segment>, String> {
         let job = self.gate.begin("transcription")?;
         let cancel = job.cancel_handle();
-        if requested_cancel.load(Ordering::SeqCst) { return Err("transcription cancelled".to_owned()); }
+        if requested_cancel.load(Ordering::SeqCst) {
+            return Err("transcription cancelled".to_owned());
+        }
         prepare()?;
-        if requested_cancel.load(Ordering::SeqCst) || cancel.load(Ordering::Relaxed) { return Err("transcription cancelled".to_owned()); }
+        if requested_cancel.load(Ordering::SeqCst) || cancel.load(Ordering::Relaxed) {
+            return Err("transcription cancelled".to_owned());
+        }
 
         let model_path = model_file(dirs, &request.model_id)?;
         if !model_path.is_file() {
@@ -680,7 +690,10 @@ impl Transcriber {
                         continue;
                     };
                     let data = token.token_data();
-                    let piece = token.to_str_lossy().map(|p| p.into_owned()).unwrap_or_default();
+                    let piece = token
+                        .to_str_lossy()
+                        .map(|p| p.into_owned())
+                        .unwrap_or_default();
                     tokens.push((piece, data.t0 as f64 / 100.0, data.t1 as f64 / 100.0));
                 }
                 let words = words_of(&tokens);
@@ -752,7 +765,13 @@ mod tests {
     use super::*;
 
     fn cancellation_request() -> TranscribeRequest {
-        TranscribeRequest { path: "not-opened".into(), audio_stream: None, source_start: 0.0, window: 1.0, model_id: "not-loaded".into() }
+        TranscribeRequest {
+            path: "not-opened".into(),
+            audio_stream: None,
+            source_start: 0.0,
+            window: 1.0,
+            model_id: "not-loaded".into(),
+        }
     }
 
     #[test]
@@ -760,7 +779,13 @@ mod tests {
         let transcriber = Transcriber::new();
         let dirs = AppDirs::under(std::path::Path::new("unused"));
         let cancelled = Arc::new(AtomicBool::new(true));
-        let result = transcriber.transcribe_cancellable(&dirs, &cancellation_request(), cancelled, || panic!("preflight must not run"), |_| {});
+        let result = transcriber.transcribe_cancellable(
+            &dirs,
+            &cancellation_request(),
+            cancelled,
+            || panic!("preflight must not run"),
+            |_| {},
+        );
         assert_eq!(result.unwrap_err(), "transcription cancelled");
         assert!(!transcriber.is_busy());
     }
@@ -771,12 +796,18 @@ mod tests {
         let dirs = AppDirs::under(std::path::Path::new("unused"));
         let cancelled = Arc::new(AtomicBool::new(false));
         let token = Arc::clone(&cancelled);
-        let result = transcriber.transcribe_cancellable(&dirs, &cancellation_request(), cancelled, || {
-            assert!(transcriber.is_busy());
-            token.store(true, Ordering::SeqCst);
-            transcriber.cancel();
-            Ok(())
-        }, |_| {});
+        let result = transcriber.transcribe_cancellable(
+            &dirs,
+            &cancellation_request(),
+            cancelled,
+            || {
+                assert!(transcriber.is_busy());
+                token.store(true, Ordering::SeqCst);
+                transcriber.cancel();
+                Ok(())
+            },
+            |_| {},
+        );
         assert_eq!(result.unwrap_err(), "transcription cancelled");
         assert!(!transcriber.is_busy());
     }
@@ -942,7 +973,8 @@ mod real_audio {
             .split(',')
             .map(|word| word.trim().to_lowercase())
             .collect();
-        let scratch = std::env::temp_dir().join(format!("concat-whisper-real-{}", std::process::id()));
+        let scratch =
+            std::env::temp_dir().join(format!("concat-whisper-real-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&scratch);
         let dirs = AppDirs::under(&scratch);
         let transcriber = Transcriber::new();
@@ -957,7 +989,10 @@ mod real_audio {
             .expect("the model downloads and matches its hash");
         let status = Transcriber::status(&dirs).expect("status");
         assert!(
-            status.models.iter().any(|m| m.id == "tiny.en" && m.downloaded),
+            status
+                .models
+                .iter()
+                .any(|m| m.id == "tiny.en" && m.downloaded),
             "the model is on disk"
         );
         let request = TranscribeRequest {
@@ -979,17 +1014,24 @@ mod real_audio {
             eprintln!("{:.2}-{:.2} {}", segment.start, segment.end, segment.text);
         }
         eprintln!("heard: {heard}");
-        let spoken: Vec<&Word> = segments.iter().flat_map(|segment| segment.words.iter()).collect();
+        let spoken: Vec<&Word> = segments
+            .iter()
+            .flat_map(|segment| segment.words.iter())
+            .collect();
         for word in &spoken {
             eprintln!("word {:.2}-{:.2} {}", word.start, word.end, word.text);
         }
         assert!(spoken.len() >= 5, "whisper timed {} words", spoken.len());
         assert!(
-            spoken.windows(2).all(|pair| pair[1].start >= pair[0].start - 1e-6),
+            spoken
+                .windows(2)
+                .all(|pair| pair[1].start >= pair[0].start - 1e-6),
             "the words are in the order they were said"
         );
         assert!(
-            spoken.iter().all(|word| word.end >= word.start && word.start >= 0.0),
+            spoken
+                .iter()
+                .all(|word| word.end >= word.start && word.start >= 0.0),
             "every word has a span"
         );
         assert!(

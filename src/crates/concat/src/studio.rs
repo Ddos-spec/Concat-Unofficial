@@ -2782,7 +2782,9 @@ impl Studio {
                     .iter()
                     .filter(|clip| clip.track_id == lane.id)
                     .map(|clip| match clip.kind {
-                        model::ClipKind::Video | model::ClipKind::Image | model::ClipKind::Compound => LANE_LARGE,
+                        model::ClipKind::Video
+                        | model::ClipKind::Image
+                        | model::ClipKind::Compound => LANE_LARGE,
                         model::ClipKind::Audio => LANE_MEDIUM,
                         // A title is its name strip alone; a layer has no
                         // picture at all; a shape's name says what it is.
@@ -2854,11 +2856,15 @@ impl Studio {
             }
             targets.push(clip.start as f32);
             targets.push((clip.start + clip.duration) as f32);
-            if clip.speed_curve.is_none() && clip.extra.get("reverse").and_then(|v| v.as_bool()) != Some(true) {
+            if clip.speed_curve.is_none()
+                && clip.extra.get("reverse").and_then(|v| v.as_bool()) != Some(true)
+            {
                 let speed = clip.speed.max(0.0625);
                 for beat in clip.beat_markers() {
                     let at = (beat.source_seconds - clip.source_start) / speed;
-                    if at >= 0.0 && at <= clip.duration { targets.push((clip.start + at) as f32); }
+                    if at >= 0.0 && at <= clip.duration {
+                        targets.push((clip.start + at) as f32);
+                    }
                 }
             }
         }
@@ -3354,9 +3360,11 @@ impl Studio {
                         } else {
                             studio.request_preview();
                         }
-                        if studio.playing && studio.selection.is_empty()
+                        if studio.playing
+                            && studio.selection.is_empty()
                             && studio.lanes.scroll_left == prior_left
-                            && studio.echo.is_none() && studio.source.is_none()
+                            && studio.echo.is_none()
+                            && studio.source.is_none()
                         {
                             studio.publish_transport(&app, &shell.models);
                             return;
@@ -4413,7 +4421,9 @@ impl Studio {
         let Some(clip) = self.clip(&clip_id) else {
             return;
         };
-        if !graded(clip.kind) && !matches!(clip.kind, model::ClipKind::Text | model::ClipKind::Shape) {
+        if !graded(clip.kind)
+            && !matches!(clip.kind, model::ClipKind::Text | model::ClipKind::Shape)
+        {
             self.notify(&t("studio.selectVideoImageText"), true);
             return;
         }
@@ -4762,7 +4772,10 @@ impl Studio {
 
     pub fn chain_add(&mut self, audio: bool, id: &str) {
         if !audio && id == "concat.face-retouch" {
-            if let Some(clip) = self.sole_selection().and_then(|selected| self.clip(&selected)) {
+            if let Some(clip) = self
+                .sole_selection()
+                .and_then(|selected| self.clip(&selected))
+            {
                 if let Some(index) = clip.video_effects.iter().position(|effect| effect.id == id) {
                     if !clip.video_effects[index].enabled {
                         self.chain_toggle(false, index as i32);
@@ -4863,12 +4876,22 @@ impl Studio {
             2 => model::RetimingQuality::OpticalFlow,
             _ => return,
         };
-        let Some(id) = self.sole_selection() else { return; };
-        let Some(clip) = self.clip(&id) else { return; };
-        if clip.kind != model::ClipKind::Video || self.locked(&clip.track_id) { return; }
-        self.apply(Command::UpdateClip { clip_id: id, patch: ClipPatch {
-            retiming_quality: Some(quality), ..Default::default()
-        }});
+        let Some(id) = self.sole_selection() else {
+            return;
+        };
+        let Some(clip) = self.clip(&id) else {
+            return;
+        };
+        if clip.kind != model::ClipKind::Video || self.locked(&clip.track_id) {
+            return;
+        }
+        self.apply(Command::UpdateClip {
+            clip_id: id,
+            patch: ClipPatch {
+                retiming_quality: Some(quality),
+                ..Default::default()
+            },
+        });
     }
 
     /// The Speed tab's Constant | Curve, on the echo. A curve starts flat
@@ -8504,62 +8527,143 @@ impl Studio {
     /// Analyse the selected media's actual audio in a background worker.
     pub fn detect_clip_beats(&mut self, id: &str) {
         self.flush_commit();
-        let Some(clip) = self.clip(id).cloned() else { return; };
-        if self.locked(&clip.track_id) || !self.clip_has_sound(&clip) { return; }
-        if clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) {
-            self.notify("Beat detection requires a forward clip with constant speed", true);
+        let Some(clip) = self.clip(id).cloned() else {
+            return;
+        };
+        if self.locked(&clip.track_id) || !self.clip_has_sound(&clip) {
             return;
         }
-        let Some(path) = self.project().media_by_id(&clip.media_id).map(|media| media.path.clone()) else { return; };
+        if clip.speed_curve.is_some()
+            || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
+        {
+            self.notify(
+                "Beat detection requires a forward clip with constant speed",
+                true,
+            );
+            return;
+        }
+        let Some(path) = self
+            .project()
+            .media_by_id(&clip.media_id)
+            .map(|media| media.path.clone())
+        else {
+            return;
+        };
         let from = clip.source_start;
         let to = from + clip.duration * clip.speed.max(0.0625);
         let stream = clip.audio_stream;
         let id = id.to_owned();
         let timeline_id = self.project().active_timeline_id.clone();
         self.notify("Detecting beats…", false);
-        spawn_in_project(move || concat_host::analyse::beats_between(&path, from, to, stream),
+        spawn_in_project(
+            move || concat_host::analyse::beats_between(&path, from, to, stream),
             move |studio, _, _, result| {
-                let sets = match result { Ok(sets) => sets, Err(error) => { studio.notify(&error, true); return; } };
-                let Some(current) = studio.clip(&id) else { return; };
-                if studio.project().active_timeline_id != timeline_id || current.media_id != clip.media_id || current.source_start != clip.source_start || current.duration != clip.duration || current.speed != clip.speed || current.audio_stream != clip.audio_stream || current.speed_curve != clip.speed_curve || current.extra.get("reverse") != clip.extra.get("reverse") || studio.locked(&current.track_id) {
+                let sets = match result {
+                    Ok(sets) => sets,
+                    Err(error) => {
+                        studio.notify(&error, true);
+                        return;
+                    }
+                };
+                let Some(current) = studio.clip(&id) else {
+                    return;
+                };
+                if studio.project().active_timeline_id != timeline_id
+                    || current.media_id != clip.media_id
+                    || current.source_start != clip.source_start
+                    || current.duration != clip.duration
+                    || current.speed != clip.speed
+                    || current.audio_stream != clip.audio_stream
+                    || current.speed_curve != clip.speed_curve
+                    || current.extra.get("reverse") != clip.extra.get("reverse")
+                    || studio.locked(&current.track_id)
+                {
                     studio.notify("Clip changed while detecting beats; try again", true);
                     return;
                 }
-                let mut beats: Vec<model::BeatMarker> = sets.primary.into_iter().map(|beat| model::BeatMarker { source_seconds: beat.time_sec, strength: beat.strength, primary: true }).collect();
+                let mut beats: Vec<model::BeatMarker> = sets
+                    .primary
+                    .into_iter()
+                    .map(|beat| model::BeatMarker {
+                        source_seconds: beat.time_sec,
+                        strength: beat.strength,
+                        primary: true,
+                    })
+                    .collect();
                 for beat in sets.secondary {
-                    if !beats.iter().any(|existing| (existing.source_seconds - beat.time_sec).abs() < 0.02) {
-                        beats.push(model::BeatMarker { source_seconds: beat.time_sec, strength: beat.strength, primary: false });
+                    if !beats
+                        .iter()
+                        .any(|existing| (existing.source_seconds - beat.time_sec).abs() < 0.02)
+                    {
+                        beats.push(model::BeatMarker {
+                            source_seconds: beat.time_sec,
+                            strength: beat.strength,
+                            primary: false,
+                        });
                     }
                 }
                 beats.sort_by(|a, b| a.source_seconds.total_cmp(&b.source_seconds));
                 let count = beats.len();
                 studio.flush_commit();
-                studio.apply(Command::UpdateClip { clip_id: id, patch: ClipPatch { beat_markers: Some(beats), ..Default::default() } });
+                studio.apply(Command::UpdateClip {
+                    clip_id: id,
+                    patch: ClipPatch {
+                        beat_markers: Some(beats),
+                        ..Default::default()
+                    },
+                });
                 studio.notify(&format!("Detected {count} beats"), false);
-            });
+            },
+        );
     }
 
     /// Duck a music clip using RMS activity of the other selected dialogue clip.
     /// The existing gain automation is preserved rather than silently replaced.
     pub fn duck_music(&mut self, id: &str) {
         self.flush_commit();
-        let Some(music) = self.clip(id).cloned() else { return; };
-        let others: Vec<_> = self.selection.iter().filter(|other| other.as_str() != id).collect();
+        let Some(music) = self.clip(id).cloned() else {
+            return;
+        };
+        let others: Vec<_> = self
+            .selection
+            .iter()
+            .filter(|other| other.as_str() != id)
+            .collect();
         if others.len() != 1 || self.locked(&music.track_id) || !self.clip_has_sound(&music) {
-            self.notify("Select music and one dialogue clip; right-click the music", true); return;
+            self.notify(
+                "Select music and one dialogue clip; right-click the music",
+                true,
+            );
+            return;
         }
-        let Some(dialogue) = self.clip(others[0]).cloned() else { return; };
-        if dialogue.track_id == music.track_id || !self.clip_has_sound(&dialogue)
-            || dialogue.speed_curve.is_some() || dialogue.speed <= 0.0
+        let Some(dialogue) = self.clip(others[0]).cloned() else {
+            return;
+        };
+        if dialogue.track_id == music.track_id
+            || !self.clip_has_sound(&dialogue)
+            || dialogue.speed_curve.is_some()
+            || dialogue.speed <= 0.0
             || dialogue.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
-            || dialogue.muted == Some(true) || dialogue.volume <= 0.0
-            || music.keys_on(model::KeyProperty::Volume).next().is_some() {
-            self.notify("Ducking needs audible forward dialogue on another track and music without volume keys", true); return;
+            || dialogue.muted == Some(true)
+            || dialogue.volume <= 0.0
+            || music.keys_on(model::KeyProperty::Volume).next().is_some()
+        {
+            self.notify("Ducking needs audible forward dialogue on another track and music without volume keys", true);
+            return;
         }
-        let Some(path) = self.project().media_by_id(&dialogue.media_id).map(|m| m.path.clone()) else { return; };
+        let Some(path) = self
+            .project()
+            .media_by_id(&dialogue.media_id)
+            .map(|m| m.path.clone())
+        else {
+            return;
+        };
         let from = music.start.max(dialogue.start);
         let to = (music.start + music.duration).min(dialogue.start + dialogue.duration);
-        if to <= from { self.notify("Music and dialogue must overlap", true); return; }
+        if to <= from {
+            self.notify("Music and dialogue must overlap", true);
+            return;
+        }
         let source_from = dialogue.source_start + (from - dialogue.start) * dialogue.speed;
         let source_duration = (to - from) * dialogue.speed;
         let stream = dialogue.audio_stream;
@@ -8569,44 +8673,108 @@ impl Studio {
         let timeline = self.project().active_timeline_id.clone();
         let id = id.to_owned();
         self.notify("Analysing dialogue level…", false);
-        spawn_in_project(move || {
-            let ranges = concat_host::analyse::rms_activity(&path, source_from, source_duration, stream, -35.0)?;
-            let ranges: Vec<_> = ranges.into_iter().map(|(a,b)| (offset+a/speed, offset+b/speed)).collect();
-            if ranges.is_empty() { return Err("No dialogue above the RMS threshold".to_owned()); }
-            concat_host::playback::ducking_keys(music.duration, &ranges, music.volume, -12.0, 0.15, 0.35)
-        }, move |studio, _, _, result| {
-            if studio.revision != revision || studio.project().active_timeline_id != timeline
-                || studio.clip(&id).is_none_or(|clip| studio.locked(&clip.track_id)) {
-                studio.notify("Edit changed during ducking analysis; try again", true); return;
-            }
-            let keys = match result { Ok(keys) => keys, Err(error) => { studio.notify(&error, true); return; } };
-            studio.apply(Command::Batch { commands: keys.into_iter().map(|key| Command::SetClipKey {
-                clip_id: id.clone(), property: model::KeyProperty::Volume, at: key.at, value: key.gain,
-                ease: model::KeyEase(key.ease),
-            }).collect() });
-            studio.notify("Dialogue ducking applied", false);
-        });
+        spawn_in_project(
+            move || {
+                let ranges = concat_host::analyse::rms_activity(
+                    &path,
+                    source_from,
+                    source_duration,
+                    stream,
+                    -35.0,
+                )?;
+                let ranges: Vec<_> = ranges
+                    .into_iter()
+                    .map(|(a, b)| (offset + a / speed, offset + b / speed))
+                    .collect();
+                if ranges.is_empty() {
+                    return Err("No dialogue above the RMS threshold".to_owned());
+                }
+                concat_host::playback::ducking_keys(
+                    music.duration,
+                    &ranges,
+                    music.volume,
+                    -12.0,
+                    0.15,
+                    0.35,
+                )
+            },
+            move |studio, _, _, result| {
+                if studio.revision != revision
+                    || studio.project().active_timeline_id != timeline
+                    || studio
+                        .clip(&id)
+                        .is_none_or(|clip| studio.locked(&clip.track_id))
+                {
+                    studio.notify("Edit changed during ducking analysis; try again", true);
+                    return;
+                }
+                let keys = match result {
+                    Ok(keys) => keys,
+                    Err(error) => {
+                        studio.notify(&error, true);
+                        return;
+                    }
+                };
+                studio.apply(Command::Batch {
+                    commands: keys
+                        .into_iter()
+                        .map(|key| Command::SetClipKey {
+                            clip_id: id.clone(),
+                            property: model::KeyProperty::Volume,
+                            at: key.at,
+                            value: key.gain,
+                            ease: model::KeyEase(key.ease),
+                        })
+                        .collect(),
+                });
+                studio.notify("Dialogue ducking applied", false);
+            },
+        );
     }
 
     /// Isolates either vocals or accompaniment into a stem WAV asset and places
     /// it onto the timeline.
     pub fn isolate_stems(&mut self, id: &str, keep_vocals: bool) {
         self.flush_commit();
-        let Some(clip) = self.clip(id).cloned() else { return; };
+        let Some(clip) = self.clip(id).cloned() else {
+            return;
+        };
         if self.locked(&clip.track_id) || !self.clip_has_sound(&clip) {
             self.notify("Select an unlocked audio or video clip with sound", true);
             return;
         }
-        let Some(media_path) = self.project().media_by_id(&clip.media_id).map(|m| m.path.clone()) else { return; };
-        let Some(project_dir) = self.session.as_ref().map(|s| std::path::PathBuf::from(s.path())) else { return; };
+        let Some(media_path) = self
+            .project()
+            .media_by_id(&clip.media_id)
+            .map(|m| m.path.clone())
+        else {
+            return;
+        };
+        let Some(project_dir) = self
+            .session
+            .as_ref()
+            .map(|s| std::path::PathBuf::from(s.path()))
+        else {
+            return;
+        };
         let speed = clip.speed.max(0.0625);
         let from = clip.source_start;
         let source_duration = (clip.duration * speed).min(1800.0);
         let stream = clip.audio_stream.map(|v| v as usize);
         let start = clip.start;
-        let stem_tag = if keep_vocals { "vocals" } else { "accompaniment" };
-        let safe_id: String = clip.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-        let out_wav = project_dir.join("stems").join(format!("{safe_id}-{stem_tag}.wav"));
+        let stem_tag = if keep_vocals {
+            "vocals"
+        } else {
+            "accompaniment"
+        };
+        let safe_id: String = clip
+            .id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        let out_wav = project_dir
+            .join("stems")
+            .join(format!("{safe_id}-{stem_tag}.wav"));
         self.notify("Separating audio stems…", false);
         spawn_in_project(
             move || {
@@ -8638,7 +8806,11 @@ impl Studio {
                     return Err("No audio samples decoded for stem separation".to_owned());
                 }
                 let result = concat_speech::stems::separate_stems_stereo(&left, &right, 48_000);
-                let mono = if keep_vocals { &result.vocals_pcm } else { &result.accompaniment_pcm };
+                let mono = if keep_vocals {
+                    &result.vocals_pcm
+                } else {
+                    &result.accompaniment_pcm
+                };
                 concat_speech::stems::write_mono_wav_i16(&out_wav, mono, 48_000)
                     .map_err(|e| e.to_string())?;
                 let wav_str = out_wav.to_string_lossy().into_owned();
@@ -8656,12 +8828,21 @@ impl Studio {
                 item.origin = Some(model::MediaOrigin::Processed);
                 let created = studio.apply(Command::AddMedia { item });
                 let media_id = created.or_else(|| {
-                    studio.project().media.iter().find(|m| m.path == summary.path).map(|m| m.id.clone())
+                    studio
+                        .project()
+                        .media
+                        .iter()
+                        .find(|m| m.path == summary.path)
+                        .map(|m| m.id.clone())
                 });
                 if let Some(media_id) = media_id {
                     studio.apply(Command::AddClipAtFirstFree { media_id, start });
                     studio.notify(
-                        if keep_vocals { "Isolated vocals added to timeline" } else { "Accompaniment stem added to timeline" },
+                        if keep_vocals {
+                            "Isolated vocals added to timeline"
+                        } else {
+                            "Accompaniment stem added to timeline"
+                        },
                         false,
                     );
                 }
@@ -8671,19 +8852,45 @@ impl Studio {
 
     /// Split this clip at its detected primary beats, in one undoable edit.
     pub fn cut_clip_on_beats(&mut self, id: &str) {
-        let Some(clip) = self.clip(id).cloned() else { return; };
-        if self.locked(&clip.track_id) || clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) { return; }
+        let Some(clip) = self.clip(id).cloned() else {
+            return;
+        };
+        if self.locked(&clip.track_id)
+            || clip.speed_curve.is_some()
+            || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
+        {
+            return;
+        }
         let fps = f64::from(self.frame_rate().max(1.0));
         let edge = f64::from(MIN_DURATION);
         let speed = clip.speed.max(0.0625);
-        let mut times: Vec<f64> = clip.beat_markers().into_iter().filter(|beat| beat.primary)
-            .map(|beat| ((clip.start + (beat.source_seconds - clip.source_start) / speed) * fps).round() / fps)
-            .filter(|time| *time > clip.start + edge && *time < clip.start + clip.duration - edge).collect();
+        let mut times: Vec<f64> = clip
+            .beat_markers()
+            .into_iter()
+            .filter(|beat| beat.primary)
+            .map(|beat| {
+                ((clip.start + (beat.source_seconds - clip.source_start) / speed) * fps).round()
+                    / fps
+            })
+            .filter(|time| *time > clip.start + edge && *time < clip.start + clip.duration - edge)
+            .collect();
         times.sort_by(f64::total_cmp);
         times.dedup();
-        if times.is_empty() { self.notify("No primary beats inside this clip", false); return; }
+        if times.is_empty() {
+            self.notify("No primary beats inside this clip", false);
+            return;
+        }
         self.flush_commit();
-        self.apply(Command::Batch { commands: times.iter().rev().map(|time| Command::SplitClips { clip_ids: vec![id.to_owned()], time: *time }).collect() });
+        self.apply(Command::Batch {
+            commands: times
+                .iter()
+                .rev()
+                .map(|time| Command::SplitClips {
+                    clip_ids: vec![id.to_owned()],
+                    time: *time,
+                })
+                .collect(),
+        });
         self.notify(&format!("Cut at {} beats", times.len()), false);
     }
 
@@ -8766,9 +8973,9 @@ impl Studio {
                 .map(|word| ((clip.start + word.start) * fps).round() / fps)
                 .collect();
             cuts.dedup();
-            let inside = cuts.iter().all(|time| {
-                *time > clip.start + edge && *time < clip.start + clip.duration - edge
-            });
+            let inside = cuts
+                .iter()
+                .all(|time| *time > clip.start + edge && *time < clip.start + clip.duration - edge);
             (words.len() >= 2 && cuts.len() + 1 == words.len() && inside).then_some(cuts)
         };
         let heard: Vec<(f64, f64, &str)> = clip
@@ -8813,7 +9020,12 @@ impl Studio {
                 time: *time,
             })
             .collect();
-        self.apply_within("karaoke", Command::Batch { commands: split_commands });
+        self.apply_within(
+            "karaoke",
+            Command::Batch {
+                commands: split_commands,
+            },
+        );
         let end = clip.start + clip.duration - edge;
         let mut pieces: Vec<(f64, String)> = self
             .project()
@@ -8842,7 +9054,12 @@ impl Studio {
                 },
             })
             .collect();
-        self.apply_within("karaoke", Command::Batch { commands: style_commands });
+        self.apply_within(
+            "karaoke",
+            Command::Batch {
+                commands: style_commands,
+            },
+        );
         if let Some(session) = self.session.as_mut() {
             session.end_gesture();
         }
@@ -8876,11 +9093,12 @@ impl Studio {
             self.notify(&t("studio.matchNone"), true);
             return;
         };
-        let middle = |clip: &model::Clip| {
-            clip.source_start + clip.duration * clip.speed.max(0.0625) * 0.5
-        };
+        let middle =
+            |clip: &model::Clip| clip.source_start + clip.duration * clip.speed.max(0.0625) * 0.5;
         let (Some(own), Some(other)) = (
-            self.project().media_by_id(&clip.media_id).map(|m| m.path.clone()),
+            self.project()
+                .media_by_id(&clip.media_id)
+                .map(|m| m.path.clone()),
             self.project()
                 .media_by_id(&reference.media_id)
                 .map(|m| m.path.clone()),
@@ -8904,15 +9122,16 @@ impl Studio {
                     let ratio = |a: f32, b: f32| if b > 1e-3 { a / b } else { 1.0 };
                     let chroma = |s: [f32; 3]| (s[1] * s[1] + s[2] * s[2]).sqrt();
                     let brightness = f64::from(((ref_mean[0] - mean[0]) * 0.8).clamp(-60.0, 60.0));
-                    let contrast =
-                        f64::from(((ratio(ref_spread[0], spread[0]) - 1.0) * 100.0).clamp(-60.0, 60.0));
+                    let contrast = f64::from(
+                        ((ratio(ref_spread[0], spread[0]) - 1.0) * 100.0).clamp(-60.0, 60.0),
+                    );
                     let saturation = f64::from(
                         ((ratio(chroma(ref_spread), chroma(spread)) - 1.0) * 100.0)
                             .clamp(-80.0, 80.0),
                     );
                     // A warmer reference is a lower temperature in the panel.
-                    let kelvin = (6500.0 - f64::from(ref_mean[2] - mean[2]) * 80.0)
-                        .clamp(2000.0, 11000.0);
+                    let kelvin =
+                        (6500.0 - f64::from(ref_mean[2] - mean[2]) * 80.0).clamp(2000.0, 11000.0);
                     let kelvin = (kelvin / 50.0).round() * 50.0;
                     let mut chain = current.video_effects.clone();
                     let entry = match chain.iter().position(|link| link.id == ADJUST_ID) {
@@ -8947,61 +9166,185 @@ impl Studio {
     /// Track a person in the selected video and key its crop into a new canvas.
     pub fn auto_reframe_selected(&mut self, aspect: i32, smoothing: i32) {
         self.flush_commit();
-        let Some(id) = self.selection.first().cloned() else { return; };
-        if self.selection.len() != 1 { self.notify("Select one video clip", true); return; }
-        let Some(clip) = self.clip(&id).cloned() else { return; };
-        if self.locked(&clip.track_id) || clip.kind != model::ClipKind::Video { return; }
-        if clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
-            || clip.rotation.abs() > 1e-6 || clip.flip_h || clip.flip_v || clip.crop.is_some()
-            || (clip.stretch_x - 1.0).abs() > 1e-6 || (clip.stretch_y - 1.0).abs() > 1e-6
-            || clip.keys.iter().any(|key| key.property == model::KeyProperty::Rotation)
-        {
-            self.notify("Auto reframe requires a forward, uncropped video with no rotation or stretch", true);
+        let Some(id) = self.selection.first().cloned() else {
+            return;
+        };
+        if self.selection.len() != 1 {
+            self.notify("Select one video clip", true);
             return;
         }
-        let Some(media) = self.project().media_by_id(&clip.media_id) else { return; };
-        let Some((width, height)) = media.width.zip(media.height).filter(|(w,h)| *w > 0 && *h > 0) else {
-            self.notify("Video dimensions are unavailable", true); return;
+        let Some(clip) = self.clip(&id).cloned() else {
+            return;
+        };
+        if self.locked(&clip.track_id) || clip.kind != model::ClipKind::Video {
+            return;
+        }
+        if clip.speed_curve.is_some()
+            || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
+            || clip.rotation.abs() > 1e-6
+            || clip.flip_h
+            || clip.flip_v
+            || clip.crop.is_some()
+            || (clip.stretch_x - 1.0).abs() > 1e-6
+            || (clip.stretch_y - 1.0).abs() > 1e-6
+            || clip
+                .keys
+                .iter()
+                .any(|key| key.property == model::KeyProperty::Rotation)
+        {
+            self.notify(
+                "Auto reframe requires a forward, uncropped video with no rotation or stretch",
+                true,
+            );
+            return;
+        }
+        let Some(media) = self.project().media_by_id(&clip.media_id) else {
+            return;
+        };
+        let Some((width, height)) = media
+            .width
+            .zip(media.height)
+            .filter(|(w, h)| *w > 0 && *h > 0)
+        else {
+            self.notify("Video dimensions are unavailable", true);
+            return;
         };
         let path = media.path.clone();
-        let Some(session) = self.session.as_ref() else { return; };
+        let Some(session) = self.session.as_ref() else {
+            return;
+        };
         let project_path = std::path::PathBuf::from(session.path());
         let old_video = session.video();
         let timeline_id = self.project().active_timeline_id.clone();
-        let target = match aspect { 0 => (1080u32, 1920u32), 1 => (1080, 1080), 2 => (1080, 1350), 3 => (1080, 1440), _ => { self.notify("Invalid reframe aspect", true); return; } };
-        let response = match smoothing { 0 => 0.12, 1 => 0.35, 2 => 0.7, _ => { self.notify("Invalid smoothing mode", true); return; } };
+        let target = match aspect {
+            0 => (1080u32, 1920u32),
+            1 => (1080, 1080),
+            2 => (1080, 1350),
+            3 => (1080, 1440),
+            _ => {
+                self.notify("Invalid reframe aspect", true);
+                return;
+            }
+        };
+        let response = match smoothing {
+            0 => 0.12,
+            1 => 0.35,
+            2 => 0.7,
+            _ => {
+                self.notify("Invalid smoothing mode", true);
+                return;
+            }
+        };
         let from = clip.source_start;
         let speed = clip.speed.max(0.0625);
-        let request = AnalyseRequest { project: project_path, media_path: path, media_size: (width,height), still: false, subject: model::Subject::Person, ranges: vec![(from, from + clip.duration * speed)] };
+        let request = AnalyseRequest {
+            project: project_path,
+            media_path: path,
+            media_size: (width, height),
+            still: false,
+            subject: model::Subject::Person,
+            ranges: vec![(from, from + clip.duration * speed)],
+        };
         let cutouts = Arc::clone(&self.host.cutouts);
         self.notify("Analysing subject for auto reframe…", false);
-        spawn_in_project(move || concat_host::analyse::reframe_person(&cutouts, &request, target.0 as f32 / target.1 as f32, response),
+        spawn_in_project(
+            move || {
+                concat_host::analyse::reframe_person(
+                    &cutouts,
+                    &request,
+                    target.0 as f32 / target.1 as f32,
+                    response,
+                )
+            },
             move |studio, _, _, result| {
                 studio.flush_commit();
-                let trajectory = match result { Ok(value) if value.len() >= 2 => value, Ok(_) => { studio.notify("Not enough frames to reframe", true); return; }, Err(error) => { studio.notify(&error, true); return; } };
-                let Some(current) = studio.clip(&id) else { return; };
-                if studio.project().active_timeline_id != timeline_id || studio.locked(&current.track_id)
-                    || current.media_id != clip.media_id || current.start != clip.start || current.duration != clip.duration
-                    || current.source_start != clip.source_start || current.speed != clip.speed || current.speed_curve != clip.speed_curve
-                    || current.rotation != clip.rotation || current.crop != clip.crop || current.stretch_x != clip.stretch_x || current.stretch_y != clip.stretch_y
-                    || current.flip_h != clip.flip_h || current.flip_v != clip.flip_v
-                    || current.extra.get("reverse") != clip.extra.get("reverse") || current.keys != clip.keys
-                    || current.scale != clip.scale || current.offset_x != clip.offset_x || current.offset_y != clip.offset_y
-                    || studio.session.as_ref().is_none_or(|s| s.video() != old_video) {
-                    studio.notify("The clip or canvas changed during analysis; try again", true); return;
+                let trajectory = match result {
+                    Ok(value) if value.len() >= 2 => value,
+                    Ok(_) => {
+                        studio.notify("Not enough frames to reframe", true);
+                        return;
+                    }
+                    Err(error) => {
+                        studio.notify(&error, true);
+                        return;
+                    }
+                };
+                let Some(current) = studio.clip(&id) else {
+                    return;
+                };
+                if studio.project().active_timeline_id != timeline_id
+                    || studio.locked(&current.track_id)
+                    || current.media_id != clip.media_id
+                    || current.start != clip.start
+                    || current.duration != clip.duration
+                    || current.source_start != clip.source_start
+                    || current.speed != clip.speed
+                    || current.speed_curve != clip.speed_curve
+                    || current.rotation != clip.rotation
+                    || current.crop != clip.crop
+                    || current.stretch_x != clip.stretch_x
+                    || current.stretch_y != clip.stretch_y
+                    || current.flip_h != clip.flip_h
+                    || current.flip_v != clip.flip_v
+                    || current.extra.get("reverse") != clip.extra.get("reverse")
+                    || current.keys != clip.keys
+                    || current.scale != clip.scale
+                    || current.offset_x != clip.offset_x
+                    || current.offset_y != clip.offset_y
+                    || studio
+                        .session
+                        .as_ref()
+                        .is_none_or(|s| s.video() != old_video)
+                {
+                    studio.notify(
+                        "The clip or canvas changed during analysis; try again",
+                        true,
+                    );
+                    return;
                 }
-                let mut commands = vec![Command::SetTimelineVideo { timeline_id, video: model::VideoSettings { width: target.0, height: target.1, ..old_video } }];
-                for property in [model::KeyProperty::OffsetX, model::KeyProperty::OffsetY, model::KeyProperty::Scale] {
-                    commands.push(Command::ClearClipKeys { clip_id: id.clone(), property });
+                let mut commands = vec![Command::SetTimelineVideo {
+                    timeline_id,
+                    video: model::VideoSettings {
+                        width: target.0,
+                        height: target.1,
+                        ..old_video
+                    },
+                }];
+                for property in [
+                    model::KeyProperty::OffsetX,
+                    model::KeyProperty::OffsetY,
+                    model::KeyProperty::Scale,
+                ] {
+                    commands.push(Command::ClearClipKeys {
+                        clip_id: id.clone(),
+                        property,
+                    });
                 }
                 for (time, window) in trajectory {
                     let at = ((time - from) / (clip.duration * speed)).clamp(0.0, 1.0);
-                    let (x, y, scale) = match concat_host::analyse::reframe_transform(window, (width,height), target) {
+                    let (x, y, scale) = match concat_host::analyse::reframe_transform(
+                        window,
+                        (width, height),
+                        target,
+                    ) {
                         Ok(transform) => transform,
-                        Err(error) => { studio.notify(&error, true); return; }
+                        Err(error) => {
+                            studio.notify(&error, true);
+                            return;
+                        }
                     };
-                    for (property, value) in [(model::KeyProperty::OffsetX, x), (model::KeyProperty::OffsetY, y), (model::KeyProperty::Scale, scale)] {
-                        commands.push(Command::SetClipKey { clip_id: id.clone(), property, at, value, ease: model::KeyEase::default() });
+                    for (property, value) in [
+                        (model::KeyProperty::OffsetX, x),
+                        (model::KeyProperty::OffsetY, y),
+                        (model::KeyProperty::Scale, scale),
+                    ] {
+                        commands.push(Command::SetClipKey {
+                            clip_id: id.clone(),
+                            property,
+                            at,
+                            value,
+                            ease: model::KeyEase::default(),
+                        });
                     }
                 }
                 studio.flush_commit();
@@ -9011,7 +9354,8 @@ impl Studio {
                     studio.request_preview();
                     studio.notify("Auto reframe applied", false);
                 }
-            });
+            },
+        );
     }
 
     /// Groups the current timeline selection into a nested compound clip.
@@ -9057,7 +9401,9 @@ impl Studio {
 
     /// Switches the active timeline into the nested sub-timeline of compound clip `id`.
     pub fn open_compound_selected(&mut self, id: &str) {
-        let Some(clip) = self.clip(id).cloned() else { return; };
+        let Some(clip) = self.clip(id).cloned() else {
+            return;
+        };
         if clip.kind != model::ClipKind::Compound {
             self.notify("Select a compound clip to open", true);
             return;
@@ -9080,18 +9426,33 @@ impl Studio {
     /// (`concat.laser-eyes`, `concat.head-halo`, `concat.shockwave-pulse`).
     pub fn sync_body_pose(&mut self, id: &str) {
         self.flush_commit();
-        let Some(clip) = self.clip(id).cloned() else { return; };
+        let Some(clip) = self.clip(id).cloned() else {
+            return;
+        };
         if self.locked(&clip.track_id) || clip.kind != model::ClipKind::Video {
             return;
         }
-        let Some(media) = self.project().media_by_id(&clip.media_id) else { return; };
-        let Some((width, height)) = media.width.zip(media.height).filter(|(w, h)| *w > 0 && *h > 0) else {
+        let Some(media) = self.project().media_by_id(&clip.media_id) else {
+            return;
+        };
+        let Some((width, height)) = media
+            .width
+            .zip(media.height)
+            .filter(|(w, h)| *w > 0 && *h > 0)
+        else {
             self.notify("Video dimensions are unavailable", true);
             return;
         };
-        let Some(project_dir) = self.session.as_ref().map(|s| std::path::PathBuf::from(s.path())) else { return; };
+        let Some(project_dir) = self
+            .session
+            .as_ref()
+            .map(|s| std::path::PathBuf::from(s.path()))
+        else {
+            return;
+        };
         let speed = clip.speed.max(0.0625);
-        let source_at = clip.source_start + ((f64::from(self.playhead) - clip.start).clamp(0.0, clip.duration)) * speed;
+        let source_at = clip.source_start
+            + ((f64::from(self.playhead) - clip.start).clamp(0.0, clip.duration)) * speed;
         let request = AnalyseRequest {
             project: project_dir,
             media_path: media.path.clone(),
@@ -9113,16 +9474,26 @@ impl Studio {
                         return;
                     }
                 };
-                let Some(current) = studio.clip(&clip_id).cloned() else { return; };
-                if studio.locked(&current.track_id) { return; }
+                let Some(current) = studio.clip(&clip_id).cloned() else {
+                    return;
+                };
+                if studio.locked(&current.track_id) {
+                    return;
+                }
                 let mut chain = current.video_effects.clone();
                 if !apply_pose_to_body_effects(&mut chain, &skel) {
-                    studio.notify("Add a Body FX effect (Laser Eyes, Head Halo, or Shockwave Pulse) first", true);
+                    studio.notify(
+                        "Add a Body FX effect (Laser Eyes, Head Halo, or Shockwave Pulse) first",
+                        true,
+                    );
                     return;
                 }
                 studio.apply(Command::UpdateClip {
                     clip_id: clip_id.clone(),
-                    patch: ClipPatch { video_effects: Some(chain), ..ClipPatch::default() },
+                    patch: ClipPatch {
+                        video_effects: Some(chain),
+                        ..ClipPatch::default()
+                    },
                 });
                 studio.request_preview();
                 studio.notify("Body FX anchored to person pose", false);
@@ -9183,14 +9554,21 @@ impl Studio {
                 Ok(fixes) if fixes.len() < 2 => studio.notify(&t("studio.trackLost"), true),
                 Ok(fixes) => {
                     // Refuse to apply a stale result after the user changed either clip.
-                    if studio.clip(&id) != Some(&clip) || studio.clip(&under.id) != Some(&under)
-                        || studio.locked(&clip.track_id) {
+                    if studio.clip(&id) != Some(&clip)
+                        || studio.clip(&under.id) != Some(&under)
+                        || studio.locked(&clip.track_id)
+                    {
                         studio.notify("Tracking discarded: clips changed during analysis", true);
                         return;
                     }
                     studio.flush_commit();
                     let mut commands = Vec::new();
-                    for property in [model::KeyProperty::OffsetX, model::KeyProperty::OffsetY, model::KeyProperty::Scale, model::KeyProperty::Rotation] {
+                    for property in [
+                        model::KeyProperty::OffsetX,
+                        model::KeyProperty::OffsetY,
+                        model::KeyProperty::Scale,
+                        model::KeyProperty::Rotation,
+                    ] {
                         commands.push(Command::ClearClipKeys {
                             clip_id: id.clone(),
                             property,
@@ -10472,7 +10850,8 @@ impl Studio {
     /// Instantiates a saved template into a new project and opens it.
     pub fn use_template(path: String) {
         if path == "capcut-install" {
-            let _ = crate::platform::open_link(concat_host::capcut_bridge::CAPCUT_DESKTOP_DOWNLOAD_URL);
+            let _ =
+                crate::platform::open_link(concat_host::capcut_bridge::CAPCUT_DESKTOP_DOWNLOAD_URL);
             crate::host::Shell::with(|shell, _| {
                 shell.studio.borrow_mut().notify(
                     "Install CapCut Desktop to access local CapCut templates, audio, and LUTs",
@@ -10483,7 +10862,9 @@ impl Studio {
         }
         if path == "capcut-assets" {
             let Some(inv) = concat_host::capcut_bridge::cached_inventory() else {
-                let _ = crate::platform::open_link(concat_host::capcut_bridge::CAPCUT_DESKTOP_DOWNLOAD_URL);
+                let _ = crate::platform::open_link(
+                    concat_host::capcut_bridge::CAPCUT_DESKTOP_DOWNLOAD_URL,
+                );
                 return;
             };
             let audio_paths: Vec<std::path::PathBuf> =
@@ -10505,7 +10886,10 @@ impl Studio {
             crate::host::Shell::with(|shell, _| {
                 let mut studio = shell.studio.borrow_mut();
                 if na == 0 && nl == 0 && nf == 0 {
-                    studio.notify("CapCut Bridge: no local audio, .cube LUT, or font files found yet", false);
+                    studio.notify(
+                        "CapCut Bridge: no local audio, .cube LUT, or font files found yet",
+                        false,
+                    );
                     return;
                 }
                 if !audio_paths.is_empty() {
@@ -10534,7 +10918,10 @@ impl Studio {
                 match concat_host::capcut_bridge::import_draft_as_template(&draft_path, &config) {
                     Ok(info) => {
                         studio.refresh_templates();
-                        studio.notify(&format!("Imported CapCut draft '{}' to Templates", info.name), false);
+                        studio.notify(
+                            &format!("Imported CapCut draft '{}' to Templates", info.name),
+                            false,
+                        );
                     }
                     Err(err) => studio.notify(&err, true),
                 }
@@ -10548,7 +10935,9 @@ impl Studio {
                     studio.notify("Select one video clip to apply this preset", true);
                     return;
                 };
-                let Some(clip) = studio.clip(&id) else { return; };
+                let Some(clip) = studio.clip(&id) else {
+                    return;
+                };
                 if studio.locked(&clip.track_id) {
                     studio.notify("Unlock the selected track first", true);
                     return;
@@ -10672,7 +11061,10 @@ impl Studio {
                 self.recents = projects::recents(&self.host.dirs.config);
                 self.settings.pairing_error.clear();
                 self.notify(
-                    &format!("Received project \"{}\" from phone — added to Recents.", info.name),
+                    &format!(
+                        "Received project \"{}\" from phone — added to Recents.",
+                        info.name
+                    ),
                     false,
                 );
             }
@@ -10821,7 +11213,8 @@ impl Studio {
         // What is under the playhead. The topmost picture wins, the way the
         // compositor stacks them.
         let playhead = f64::from(self.playhead);
-        let showing = self.timeline()
+        let showing = self
+            .timeline()
             .clips
             .iter()
             .filter(|clip| {
@@ -10847,7 +11240,9 @@ impl Studio {
                 .unwrap_or_default()
                 .into(),
         );
-        if editor.get_playing() != self.playing { editor.set_playing(self.playing); }
+        if editor.get_playing() != self.playing {
+            editor.set_playing(self.playing);
+        }
         editor.set_playhead(self.playhead);
         self.publish_frame(app);
         sync(&models.stage, self.stage_items());
@@ -10946,12 +11341,28 @@ impl Studio {
                         wave_span: wave.2,
                         has_audio: self.clip_has_sound(clip),
                         beat_markers: ModelRc::new(VecModel::from(
-                            clip.beat_markers().into_iter().filter_map(|beat| {
-                                if clip.speed_curve.is_some() || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) || clip.duration <= 0.0 { return None; }
-                                let at = (beat.source_seconds - clip.source_start) / clip.speed.max(0.0625);
-                                if !(0.0..=clip.duration).contains(&at) { return None; }
-                                Some(BeatMarkerData { position: (at / clip.duration) as f32, primary: beat.primary })
-                            }).collect::<Vec<_>>())),
+                            clip.beat_markers()
+                                .into_iter()
+                                .filter_map(|beat| {
+                                    if clip.speed_curve.is_some()
+                                        || clip.extra.get("reverse").and_then(|v| v.as_bool())
+                                            == Some(true)
+                                        || clip.duration <= 0.0
+                                    {
+                                        return None;
+                                    }
+                                    let at = (beat.source_seconds - clip.source_start)
+                                        / clip.speed.max(0.0625);
+                                    if !(0.0..=clip.duration).contains(&at) {
+                                        return None;
+                                    }
+                                    Some(BeatMarkerData {
+                                        position: (at / clip.duration) as f32,
+                                        primary: beat.primary,
+                                    })
+                                })
+                                .collect::<Vec<_>>(),
+                        )),
                         strip: self.strip_of(clip),
                     }
                 })
@@ -11356,7 +11767,9 @@ impl Studio {
                 })
                 .collect(),
         );
-        ramp.set_retiming_available(clip.is_some_and(|clip| clip.kind == model::ClipKind::Video && !self.locked(&clip.track_id)));
+        ramp.set_retiming_available(clip.is_some_and(|clip| {
+            clip.kind == model::ClipKind::Video && !self.locked(&clip.track_id)
+        }));
         ramp.set_retiming_quality(clip.map_or(0, |clip| match clip.retiming_quality {
             model::RetimingQuality::Nearest => 0,
             model::RetimingQuality::FrameBlend => 1,
@@ -12938,7 +13351,10 @@ impl Studio {
             &models.style_presets,
             cards.iter().filter(|card| latin(card)).cloned().collect(),
         );
-        sync(&models.language_presets, cards.iter().filter(|card| !latin(card)).cloned().collect());
+        sync(
+            &models.language_presets,
+            cards.iter().filter(|card| !latin(card)).cloned().collect(),
+        );
         sync(&models.text_presets, cards);
         sync(
             &models.templates,
@@ -12961,21 +13377,30 @@ impl Studio {
                         poster: poster.clone(),
                     }
                 })
-                .chain(concat_effects::templates_capcut::builtin_templates().into_iter().map(|tpl| {
-                    let analysis = match (tpl.auto_beat_sync, tpl.auto_reframe) {
-                        (true, true) => " · beat/reframe separate",
-                        (true, false) => " · beats separate",
-                        (false, true) => " · reframe separate",
-                        _ => "",
-                    };
-                    TemplateCardData {
-                        path: format!("builtin:{}", tpl.id).into(),
-                        name: tpl.name.into(),
-                        detail: format!("{} · {}{analysis}", tpl.aspect.label(), tpl.speed_ramp.label()).into(),
-                        slots: -1,
-                        poster: Default::default(),
-                    }
-                }))
+                .chain(
+                    concat_effects::templates_capcut::builtin_templates()
+                        .into_iter()
+                        .map(|tpl| {
+                            let analysis = match (tpl.auto_beat_sync, tpl.auto_reframe) {
+                                (true, true) => " · beat/reframe separate",
+                                (true, false) => " · beats separate",
+                                (false, true) => " · reframe separate",
+                                _ => "",
+                            };
+                            TemplateCardData {
+                                path: format!("builtin:{}", tpl.id).into(),
+                                name: tpl.name.into(),
+                                detail: format!(
+                                    "{} · {}{analysis}",
+                                    tpl.aspect.label(),
+                                    tpl.speed_ramp.label()
+                                )
+                                .into(),
+                                slots: -1,
+                                poster: Default::default(),
+                            }
+                        }),
+                )
                 .chain(match concat_host::capcut_bridge::cached_inventory() {
                     Some(inv) => {
                         let mut cards: Vec<TemplateCardData> = inv
@@ -12985,7 +13410,11 @@ impl Studio {
                             .map(|draft| TemplateCardData {
                                 path: format!("capcut-draft:{}", draft.dir.display()).into(),
                                 name: format!("{} (CapCut)", draft.name).into(),
-                                detail: format!("{} × {} · Local CapCut Draft", draft.width, draft.height).into(),
+                                detail: format!(
+                                    "{} × {} · Local CapCut Draft",
+                                    draft.width, draft.height
+                                )
+                                .into(),
                                 slots: -1,
                                 poster: Default::default(),
                             })
@@ -13009,7 +13438,8 @@ impl Studio {
                     None => vec![TemplateCardData {
                         path: "capcut-install".into(),
                         name: "CapCut Desktop Bridge".into(),
-                        detail: "Install CapCut Desktop to import local drafts, audio & LUTs".into(),
+                        detail: "Install CapCut Desktop to import local drafts, audio & LUTs"
+                            .into(),
                         slots: -1,
                         poster: Default::default(),
                     }],
@@ -13382,16 +13812,58 @@ impl Studio {
             rows.push(rule());
         }
         if clip.kind == model::ClipKind::Compound {
-            rows.push(action("open-compound", "Open compound timeline".to_owned(), Glyph::Frame, "", true));
-            rows.push(action("ungroup-compound", "Ungroup compound clip".to_owned(), Glyph::Split, "", !locked));
+            rows.push(action(
+                "open-compound",
+                "Open compound timeline".to_owned(),
+                Glyph::Frame,
+                "",
+                true,
+            ));
+            rows.push(action(
+                "ungroup-compound",
+                "Ungroup compound clip".to_owned(),
+                Glyph::Split,
+                "",
+                !locked,
+            ));
             rows.push(rule());
         }
         if self.clip_has_sound(clip) {
-            rows.push(action("duck-music", "Duck music under selected dialogue".to_owned(), Glyph::Music, "", !locked && self.selection.len() == 2));
-            rows.push(action("isolate-vocals", "Isolate vocals (stem)".to_owned(), Glyph::Waveform, "", !locked));
-            rows.push(action("keep-accompaniment", "Keep accompaniment (stem)".to_owned(), Glyph::Music, "", !locked));
-            rows.push(action("detect-beats", "Detect beats".to_owned(), Glyph::Music, "", !locked));
-            rows.push(action("cut-beats", "Auto-cut on beats".to_owned(), Glyph::Razor, "", !locked && !clip.beat_markers().is_empty()));
+            rows.push(action(
+                "duck-music",
+                "Duck music under selected dialogue".to_owned(),
+                Glyph::Music,
+                "",
+                !locked && self.selection.len() == 2,
+            ));
+            rows.push(action(
+                "isolate-vocals",
+                "Isolate vocals (stem)".to_owned(),
+                Glyph::Waveform,
+                "",
+                !locked,
+            ));
+            rows.push(action(
+                "keep-accompaniment",
+                "Keep accompaniment (stem)".to_owned(),
+                Glyph::Music,
+                "",
+                !locked,
+            ));
+            rows.push(action(
+                "detect-beats",
+                "Detect beats".to_owned(),
+                Glyph::Music,
+                "",
+                !locked,
+            ));
+            rows.push(action(
+                "cut-beats",
+                "Auto-cut on beats".to_owned(),
+                Glyph::Razor,
+                "",
+                !locked && !clip.beat_markers().is_empty(),
+            ));
             rows.push(rule());
         }
         // The picture sized to the frame, whole or covering it: beside the

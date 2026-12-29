@@ -52,13 +52,13 @@ pub mod compact;
 pub mod enhance;
 pub mod follow;
 pub mod mask;
-pub mod pose;
-pub mod reframe;
-pub mod scene;
 pub mod models;
 pub mod onnx;
+pub mod pose;
+pub mod reframe;
 #[cfg(feature = "infer")]
 pub mod runtime;
+pub mod scene;
 #[cfg(feature = "infer")]
 pub mod segment;
 pub mod stabilize;

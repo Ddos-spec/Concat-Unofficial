@@ -309,7 +309,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod real_person {
     use super::*;
@@ -360,23 +359,45 @@ mod real_person {
                 }
             }
         }
-        let centre = (sx / n.max(1.0) / f64::from(mask.width()), sy / n.max(1.0) / f64::from(mask.height()));
+        let centre = (
+            sx / n.max(1.0) / f64::from(mask.width()),
+            sy / n.max(1.0) / f64::from(mask.height()),
+        );
         eprintln!(
             "photo {}x{}: mask {}x{}, person covers {:.1}% of it, centred at ({:.2}, {:.2})",
-            photo.width(), photo.height(), mask.width(), mask.height(), share * 100.0, centre.0, centre.1
+            photo.width(),
+            photo.height(),
+            mask.width(),
+            mask.height(),
+            share * 100.0,
+            centre.0,
+            centre.1
         );
         if let Ok(out) = std::env::var("CONCAT_MASK_OUT") {
             std::fs::write(&out, mask.to_png()).expect("the mask is written");
         }
-        assert!((0.08..=0.75).contains(&share), "a person fills some of the picture, not {share}");
-        assert!((0.2..=0.8).contains(&centre.0) && (0.2..=0.8).contains(&centre.1), "centred on the subject: {centre:?}");
+        assert!(
+            (0.08..=0.75).contains(&share),
+            "a person fills some of the picture, not {share}"
+        );
+        assert!(
+            (0.2..=0.8).contains(&centre.0) && (0.2..=0.8).contains(&centre.1),
+            "centred on the subject: {centre:?}"
+        );
 
         // Nobody in a flat grey picture.
-        let empty = Frame::from_rgba(photo.width(), photo.height(), [128u8, 128, 128, 255].repeat((photo.width() * photo.height()) as usize))
-            .expect("a grey frame");
+        let empty = Frame::from_rgba(
+            photo.width(),
+            photo.height(),
+            [128u8, 128, 128, 255].repeat((photo.width() * photo.height()) as usize),
+        )
+        .expect("a grey frame");
         segmenter.begin();
         let none = covered(&segmenter.mask(&empty).expect("segments"));
         eprintln!("flat grey picture: {:.1}% covered", none * 100.0);
-        assert!(none < 0.05, "no person in a grey picture, but {none} was found");
+        assert!(
+            none < 0.05,
+            "no person in a grey picture, but {none} was found"
+        );
     }
 }

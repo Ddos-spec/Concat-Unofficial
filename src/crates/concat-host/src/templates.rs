@@ -99,14 +99,18 @@ pub fn viral_preset_plan_for_project(
     let template = concat_effects::templates_capcut::find_template(template_id)
         .ok_or_else(|| format!("unknown template: {template_id}"))?;
     let timeline = project.active();
-    let clip = timeline.clip(clip_id).ok_or_else(|| format!("clip not found: {clip_id}"))?;
+    let clip = timeline
+        .clip(clip_id)
+        .ok_or_else(|| format!("clip not found: {clip_id}"))?;
     if clip.kind != concat_project::model::ClipKind::Video {
         return Err("a velocity template requires a video clip".to_owned());
     }
     let catalogue = concat_effects::Catalogue::builtin();
     let mut effects = clip.video_effects.clone();
     for id in &template.effect_ids {
-        let package = catalogue.get(id).ok_or_else(|| format!("template effect unavailable: {id}"))?;
+        let package = catalogue
+            .get(id)
+            .ok_or_else(|| format!("template effect unavailable: {id}"))?;
         if package.shader().is_none() {
             return Err(format!("template effect has no GPU shader: {id}"));
         }
@@ -118,15 +122,33 @@ pub fn viral_preset_plan_for_project(
     let mut video = timeline.video;
     video.width = width;
     video.height = height;
-    let curve = template.speed_ramp.knots().into_iter().map(|knot| {
-        concat_project::model::SpeedPoint { at: knot.t, speed: knot.value, slope: Some(0.0) }
-    }).collect();
+    let curve = template
+        .speed_ramp
+        .knots()
+        .into_iter()
+        .map(|knot| concat_project::model::SpeedPoint {
+            at: knot.t,
+            speed: knot.value,
+            slope: Some(0.0),
+        })
+        .collect();
     let commands = vec![
-        Command::SetTimelineVideo { timeline_id: timeline.id.clone(), video },
-        Command::SetClipSpeedCurve { clip_id: clip_id.to_owned(), curve: Some(curve), ripple: false },
-        Command::UpdateClip { clip_id: clip_id.to_owned(), patch: concat_project::commands::ClipPatch {
-            video_effects: Some(effects), ..Default::default()
-        } },
+        Command::SetTimelineVideo {
+            timeline_id: timeline.id.clone(),
+            video,
+        },
+        Command::SetClipSpeedCurve {
+            clip_id: clip_id.to_owned(),
+            curve: Some(curve),
+            ripple: false,
+        },
+        Command::UpdateClip {
+            clip_id: clip_id.to_owned(),
+            patch: concat_project::commands::ClipPatch {
+                video_effects: Some(effects),
+                ..Default::default()
+            },
+        },
     ];
     Ok(ViralPresetPlan {
         command: Command::Batch { commands },

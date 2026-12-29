@@ -916,9 +916,15 @@ impl SettingsPane {
         };
         let door = pair::Pairing::start(&identity, make_config(crate::prefs::DEFAULT_PAIR_PORT))
             .or_else(|_| pair::Pairing::start(&identity, make_config(0)))?;
-        let host = pair::lan_address()
-            .ok_or_else(|| "No LAN Wi-Fi address found; connect both PC and phone to the same Wi-Fi.".to_owned())?;
-        let url = pair::pairing_url(host, door.addr().port(), server.token(), identity.fingerprint());
+        let host = pair::lan_address().ok_or_else(|| {
+            "No LAN Wi-Fi address found; connect both PC and phone to the same Wi-Fi.".to_owned()
+        })?;
+        let url = pair::pairing_url(
+            host,
+            door.addr().port(),
+            server.token(),
+            identity.fingerprint(),
+        );
         Ok((door, url, inbox))
     }
 
@@ -943,9 +949,19 @@ impl SettingsPane {
                     && my < n + quiet
                     && matches!(code[(mx - quiet, my - quiet)], qrcode::Color::Dark);
                 pixels[py * side + px] = if dark {
-                    slint::Rgba8Pixel { r: 22, g: 24, b: 35, a: 255 }
+                    slint::Rgba8Pixel {
+                        r: 22,
+                        g: 24,
+                        b: 35,
+                        a: 255,
+                    }
                 } else {
-                    slint::Rgba8Pixel { r: 255, g: 255, b: 255, a: 255 }
+                    slint::Rgba8Pixel {
+                        r: 255,
+                        g: 255,
+                        b: 255,
+                        a: 255,
+                    }
                 };
             }
         }
@@ -1167,16 +1183,24 @@ impl SettingsPane {
             pairing_active: self.pairing_active,
             pairing_url: self.pairing_url.as_str().into(),
             pairing_inbox: if self.pairing_inbox.is_empty() {
-                Self::default_pairing_inbox().to_string_lossy().into_owned().into()
+                Self::default_pairing_inbox()
+                    .to_string_lossy()
+                    .into_owned()
+                    .into()
             } else {
                 self.pairing_inbox.as_str().into()
             },
             pairing_status: if !self.pairing_error.is_empty() {
                 self.pairing_error.as_str().into()
             } else if self.pairing_active {
-                format!("Wi-Fi TLS ready. Pushed projects land in: {}", self.pairing_inbox).into()
+                format!(
+                    "Wi-Fi TLS ready. Pushed projects land in: {}",
+                    self.pairing_inbox
+                )
+                .into()
             } else {
-                "Turn on (or File -> Receive from phone (QR)...) to show a scannable QR code.".into()
+                "Turn on (or File -> Receive from phone (QR)...) to show a scannable QR code."
+                    .into()
             },
             pairing_state: if self.pairing_active {
                 1
@@ -1359,20 +1383,28 @@ mod tests {
         };
         let row = failed("tiny", blocked.clone()).row();
         assert_eq!(row.problem.as_str(), t("settings.downloadBlocked"));
-        assert!(row.manual, "a whisper model is one file, so it can be chosen");
+        assert!(
+            row.manual,
+            "a whisper model is one file, so it can be chosen"
+        );
         let row = failed("no-such-model", blocked).row();
         assert!(!row.problem.is_empty());
-        assert!(!row.manual, "nothing to download it from, nothing to choose");
+        assert!(
+            !row.manual,
+            "nothing to download it from, nothing to choose"
+        );
         let proxy = Failure::Unreachable {
             cause: Cause::Proxy,
             proxy: Some("127.0.0.1:7890".into()),
         };
         assert!(failure_line(&proxy).contains("127.0.0.1:7890"));
-        assert!(failure_line(&Failure::Unreachable {
-            cause: Cause::Status(404),
-            proxy: None
-        })
-        .contains("404"));
+        assert!(
+            failure_line(&Failure::Unreachable {
+                cause: Cause::Status(404),
+                proxy: None
+            })
+            .contains("404")
+        );
     }
 
     #[test]
@@ -1452,8 +1484,16 @@ fn split_once_port(listen: &str) -> Option<(&str, Option<u16>)> {
 pub fn ai_provider_status_line(fal_configured: bool, openrouter_configured: bool) -> String {
     format!(
         "fal.ai: {} · OpenRouter: {}",
-        if fal_configured { "configured" } else { "not configured" },
-        if openrouter_configured { "configured" } else { "not configured" },
+        if fal_configured {
+            "configured"
+        } else {
+            "not configured"
+        },
+        if openrouter_configured {
+            "configured"
+        } else {
+            "not configured"
+        },
     )
 }
 
@@ -1551,7 +1591,10 @@ mod listen_tests {
     fn qr_image_renders_square_bitmap() {
         let img = SettingsPane::render_qr_image("concat://pair?h=192.168.1.5&p=7421&t=tok&f=abcd");
         let sz = img.size();
-        assert!(sz.width > 0 && sz.width == sz.height, "unexpected qr image size: {sz:?}");
+        assert!(
+            sz.width > 0 && sz.width == sz.height,
+            "unexpected qr image size: {sz:?}"
+        );
     }
 
     #[test]
@@ -1581,11 +1624,9 @@ mod listen_tests {
             rate_den: 1,
             canvas: [0, 0, 0, 255],
         };
-        let json_text = serde_json::to_string(&concat_project::doc::to_document(
-            &doc_settings,
-            &project,
-        ))
-        .expect("serializes concat.json");
+        let json_text =
+            serde_json::to_string(&concat_project::doc::to_document(&doc_settings, &project))
+                .expect("serializes concat.json");
         for forbidden in [
             "FAL_KEY",
             "OPENROUTER_API_KEY",
@@ -1598,8 +1639,8 @@ mod listen_tests {
                 "concat.json must never contain credential field {forbidden}: {json_text}"
             );
         }
-        let prefs_json = serde_json::to_string(&prefs::Preferences::default())
-            .expect("serializes preferences");
+        let prefs_json =
+            serde_json::to_string(&prefs::Preferences::default()).expect("serializes preferences");
         assert!(!prefs_json.contains("FAL_KEY"));
         assert!(!prefs_json.contains("OPENROUTER_API_KEY"));
     }

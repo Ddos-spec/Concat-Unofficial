@@ -135,7 +135,11 @@ pub struct CaptionsPane {
 
 impl CaptionsPane {
     fn accepts_callback(&self, token: &Arc<AtomicBool>) -> bool {
-        !token.load(Ordering::SeqCst) && self.active_cancel.as_ref().is_some_and(|active| Arc::ptr_eq(active, token))
+        !token.load(Ordering::SeqCst)
+            && self
+                .active_cancel
+                .as_ref()
+                .is_some_and(|active| Arc::ptr_eq(active, token))
     }
 
     /// Applies one message. The studio is the rest of the window; while
@@ -190,7 +194,9 @@ impl CaptionsPane {
                 }
             }
             CaptionsMsg::Cancel => {
-                if let Some(cancel) = self.active_cancel.take() { cancel.store(true, Ordering::SeqCst); }
+                if let Some(cancel) = self.active_cancel.take() {
+                    cancel.store(true, Ordering::SeqCst);
+                }
                 studio.host.transcriber.cancel();
                 self.running = false;
                 self.open = false;
@@ -535,30 +541,64 @@ impl CaptionsPane {
             move || {
                 let prepare_dirs = dirs.data.clone();
                 let model_id = request.model_id.clone();
-                transcriber.transcribe_cancellable(&dirs, &request, worker_cancel, move || {
-                    // The transcriber owns its cancellation gate before probing hardware.
-                    let collected = std::panic::catch_unwind(|| pollster::block_on(
-                        concat_ai_router::HardwareProfile::collect_with_gpu(&prepare_dirs)
-                    )).unwrap_or_else(|_| concat_ai_router::HardwareProfile::collect(&prepare_dirs));
-                    match collected {
-                        Ok(profile) => {
-                            let models = concat_ai_router::RuntimeModels { local: vec![(concat_ai_router::AiTaskKind::Transcribe, model_id)], ..Default::default() };
-                            let route = models.resolve(concat_ai_router::AiTaskKind::Transcribe, concat_ai_router::RoutingMode::Auto, &profile, concat_ai_router::CloudKeys::default())
-                                .map_err(|error| format!("Cannot select transcription model: {error:?}"))?;
-                            if route.provider != concat_ai_router::Provider::LocalWhisper { return Err("The selected transcription provider is not available".to_owned()); }
+                transcriber.transcribe_cancellable(
+                    &dirs,
+                    &request,
+                    worker_cancel,
+                    move || {
+                        // The transcriber owns its cancellation gate before probing hardware.
+                        let collected = std::panic::catch_unwind(|| {
+                            pollster::block_on(concat_ai_router::HardwareProfile::collect_with_gpu(
+                                &prepare_dirs,
+                            ))
+                        })
+                        .unwrap_or_else(|_| {
+                            concat_ai_router::HardwareProfile::collect(&prepare_dirs)
+                        });
+                        match collected {
+                            Ok(profile) => {
+                                let models = concat_ai_router::RuntimeModels {
+                                    local: vec![(
+                                        concat_ai_router::AiTaskKind::Transcribe,
+                                        model_id,
+                                    )],
+                                    ..Default::default()
+                                };
+                                let route = models
+                                    .resolve(
+                                        concat_ai_router::AiTaskKind::Transcribe,
+                                        concat_ai_router::RoutingMode::Auto,
+                                        &profile,
+                                        concat_ai_router::CloudKeys::default(),
+                                    )
+                                    .map_err(|error| {
+                                        format!("Cannot select transcription model: {error:?}")
+                                    })?;
+                                if route.provider != concat_ai_router::Provider::LocalWhisper {
+                                    return Err(
+                                        "The selected transcription provider is not available"
+                                            .to_owned(),
+                                    );
+                                }
+                            }
+                            Err(error) => log::warn!("AI hardware telemetry unavailable: {error}"),
                         }
-                        Err(error) => log::warn!("AI hardware telemetry unavailable: {error}"),
-                    }
-                    Ok(())
-                }, move |stage| {
-                    let token = Arc::clone(&progress_cancel);
-                    on_ui_in_project(epoch, move |studio, _, _| {
-                        if studio.captions.accepts_callback(&token) { studio.handle(Msg::Captions(CaptionsMsg::Progress(stage))); }
-                    });
-                })
+                        Ok(())
+                    },
+                    move |stage| {
+                        let token = Arc::clone(&progress_cancel);
+                        on_ui_in_project(epoch, move |studio, _, _| {
+                            if studio.captions.accepts_callback(&token) {
+                                studio.handle(Msg::Captions(CaptionsMsg::Progress(stage)));
+                            }
+                        });
+                    },
+                )
             },
             move |studio, _, _, result| {
-                if studio.captions.accepts_callback(&finished_cancel) { studio.handle(Msg::Captions(CaptionsMsg::Finished(result))); }
+                if studio.captions.accepts_callback(&finished_cancel) {
+                    studio.handle(Msg::Captions(CaptionsMsg::Finished(result)));
+                }
             },
         );
     }
@@ -761,14 +801,24 @@ fn source_label(name: &str, start: f64) -> String {
 
 /// Convert a Whisper segment to the same undoable title command used by the
 /// captions pane. Word offsets are relative to the caption on timeline time.
-fn segment_caption(segment: Segment, subject: &Subject, base: Option<&TextStyle>) -> Option<Command> {
+fn segment_caption(
+    segment: Segment,
+    subject: &Subject,
+    base: Option<&TextStyle>,
+) -> Option<Command> {
     let text = segment.text.trim().to_owned();
-    if text.is_empty() { return None; }
-    let spoken = segment.words.iter().map(|word| SpokenWord {
-        start: ((word.start - segment.start) / subject.speed).max(0.0),
-        end: ((word.end - segment.start) / subject.speed).max(0.0),
-        text: word.text.clone(),
-    }).collect();
+    if text.is_empty() {
+        return None;
+    }
+    let spoken = segment
+        .words
+        .iter()
+        .map(|word| SpokenWord {
+            start: ((word.start - segment.start) / subject.speed).max(0.0),
+            end: ((word.end - segment.start) / subject.speed).max(0.0),
+            text: word.text.clone(),
+        })
+        .collect();
     Some(caption_clip(
         text,
         subject.start + segment.start / subject.speed,
@@ -918,17 +968,40 @@ mod tests {
 
     #[test]
     fn whisper_segment_words_survive_caption_project_serialization() {
+        use super::{Subject, segment_caption};
         use concat_project::{Editor, Project};
         use concat_speech::transcribe::{Segment, Word};
-        use super::{segment_caption, Subject};
 
-        let subject = Subject { start: 10.0, speed: 2.0, look: (0.35, 0.05), model: "tiny.en".into(), windows: 1.0 };
-        let segment = Segment { start: 2.0, end: 4.0, text: "hello world".into(), words: vec![
-            Word { start: 2.2, end: 2.8, text: "hello".into() },
-            Word { start: 3.2, end: 3.8, text: "world".into() },
-        ] };
+        let subject = Subject {
+            start: 10.0,
+            speed: 2.0,
+            look: (0.35, 0.05),
+            model: "tiny.en".into(),
+            windows: 1.0,
+        };
+        let segment = Segment {
+            start: 2.0,
+            end: 4.0,
+            text: "hello world".into(),
+            words: vec![
+                Word {
+                    start: 2.2,
+                    end: 2.8,
+                    text: "hello".into(),
+                },
+                Word {
+                    start: 3.2,
+                    end: 3.8,
+                    text: "world".into(),
+                },
+            ],
+        };
         let mut editor = Editor::new();
-        let id = editor.apply(segment_caption(segment, &subject, None).unwrap()).unwrap().created_id.unwrap();
+        let id = editor
+            .apply(segment_caption(segment, &subject, None).unwrap())
+            .unwrap()
+            .created_id
+            .unwrap();
         let saved = serde_json::to_vec(editor.project()).unwrap();
         let restored: Project = serde_json::from_slice(&saved).unwrap();
         let clip = restored.active().clip(&id).unwrap();
@@ -946,7 +1019,10 @@ mod tests {
 
     #[test]
     fn callbacks_from_cancelled_or_finished_runs_are_ignored() {
-        use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
         let old = Arc::new(AtomicBool::new(false));
         let new = Arc::new(AtomicBool::new(false));
         let mut pane = super::CaptionsPane::default();

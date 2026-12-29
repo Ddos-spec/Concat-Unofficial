@@ -1520,7 +1520,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod real_voice {
     use super::*;
@@ -1537,7 +1536,8 @@ mod real_voice {
     #[test]
     #[ignore = "downloads Kokoro (132 MB) and whisper tiny.en (74 MB)"]
     fn a_local_voice_is_heard_by_local_whisper() {
-        let scratch = std::env::temp_dir().join(format!("concat-voice-real-{}", std::process::id()));
+        let scratch =
+            std::env::temp_dir().join(format!("concat-voice-real-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&scratch);
         let dirs = AppDirs::under(&scratch);
         let project = scratch.join("project");
@@ -1571,7 +1571,10 @@ mod real_voice {
             .expect("Kokoro speaks");
         eprintln!("spoke {:.2}s into {}", spoken.duration, spoken.path);
         assert!(spoken.duration > 2.0, "a sentence is not that short");
-        assert!(std::path::Path::new(&spoken.path).is_file(), "the WAV is on disk");
+        assert!(
+            std::path::Path::new(&spoken.path).is_file(),
+            "the WAV is on disk"
+        );
 
         let transcriber = Transcriber::new();
         transcriber
@@ -1601,7 +1604,10 @@ mod real_voice {
             .iter()
             .filter(|word| heard.contains(**word))
             .count();
-        assert!(matched >= 3, "whisper caught {matched} of the six key words: {heard:?}");
+        assert!(
+            matched >= 3,
+            "whisper caught {matched} of the six key words: {heard:?}"
+        );
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }
@@ -1613,41 +1619,84 @@ mod real_additional_voices {
 
     fn verify_voice(model: &str, voice: i32, label: &str) {
         // Set by the CI job to a dedicated cache, never a user's data folder.
-        let root = std::path::PathBuf::from(std::env::var_os("CONCAT_MODEL_PROBE_CACHE")
-            .expect("CONCAT_MODEL_PROBE_CACHE must name the CI model cache"));
+        let root = std::path::PathBuf::from(
+            std::env::var_os("CONCAT_MODEL_PROBE_CACHE")
+                .expect("CONCAT_MODEL_PROBE_CACHE must name the CI model cache"),
+        );
         let dirs = AppDirs::under(&root);
         let project = root.join("probe-project").join(label);
         std::fs::create_dir_all(&project).expect("create probe project");
         std::fs::write(project.join("concat.json"), b"{}").expect("write project");
         let speech = Speech::new();
         // Pocket's bundled recording is also the reference for Chatterbox.
-        speech.download_model(&dirs, POCKET_ID, |_| {}).expect("Pocket model verifies");
+        speech
+            .download_model(&dirs, POCKET_ID, |_| {})
+            .expect("Pocket model verifies");
         if model != POCKET_ID {
-            speech.download_model(&dirs, model, |_| {}).expect("voice model verifies");
+            speech
+                .download_model(&dirs, model, |_| {})
+                .expect("voice model verifies");
         }
         let said = "Hello world. This is a test of the local voice.";
-        let spoken = speech.speak(&dirs, &SpeakRequest {
-            model_id: model.into(), voice, reference: None, text: said.into(), speed: 1.0,
-            pauses: None, steps: None, project: project.display().to_string(),
-        }, |_| {}).expect("model synthesizes voice");
-        assert!(spoken.duration > 0.5 && spoken.duration < 60.0, "invalid speech duration {}", spoken.duration);
+        let spoken = speech
+            .speak(
+                &dirs,
+                &SpeakRequest {
+                    model_id: model.into(),
+                    voice,
+                    reference: None,
+                    text: said.into(),
+                    speed: 1.0,
+                    pauses: None,
+                    steps: None,
+                    project: project.display().to_string(),
+                },
+                |_| {},
+            )
+            .expect("model synthesizes voice");
+        assert!(
+            spoken.duration > 0.5 && spoken.duration < 60.0,
+            "invalid speech duration {}",
+            spoken.duration
+        );
         assert!(std::fs::metadata(&spoken.path).expect("speech WAV").len() > 1024);
         let whisper = Transcriber::new();
-        whisper.download_model(&dirs, "tiny.en", |_| {}).expect("Whisper model verifies");
-        let heard = whisper.transcribe(&dirs, &TranscribeRequest {
-            path: spoken.path, audio_stream: None, source_start: 0.0,
-            window: spoken.duration + 1.0, model_id: "tiny.en".into(),
-        }, |_| {}).expect("Whisper transcribes speech").iter()
-            .map(|segment| segment.text.to_lowercase()).collect::<Vec<_>>().join(" ");
-        let matches = ["hello", "world", "test", "local", "voice"].iter()
-            .filter(|word| heard.contains(**word)).count();
-        eprintln!("{label}: duration {:.2}s, recognized {matches}/5 keywords: {heard:?}", spoken.duration);
+        whisper
+            .download_model(&dirs, "tiny.en", |_| {})
+            .expect("Whisper model verifies");
+        let heard = whisper
+            .transcribe(
+                &dirs,
+                &TranscribeRequest {
+                    path: spoken.path,
+                    audio_stream: None,
+                    source_start: 0.0,
+                    window: spoken.duration + 1.0,
+                    model_id: "tiny.en".into(),
+                },
+                |_| {},
+            )
+            .expect("Whisper transcribes speech")
+            .iter()
+            .map(|segment| segment.text.to_lowercase())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let matches = ["hello", "world", "test", "local", "voice"]
+            .iter()
+            .filter(|word| heard.contains(**word))
+            .count();
+        eprintln!(
+            "{label}: duration {:.2}s, recognized {matches}/5 keywords: {heard:?}",
+            spoken.duration
+        );
         assert!(matches >= 2, "speech was not intelligible: {heard:?}");
     }
 
     #[test]
     #[ignore = "downloads verified Pocket and Whisper models"]
-    fn pocket_voice_roundtrip_real() { verify_voice(POCKET_ID, 1000, "pocket"); }
+    fn pocket_voice_roundtrip_real() {
+        verify_voice(POCKET_ID, 1000, "pocket");
+    }
 
     #[test]
     #[ignore = "downloads verified Chatterbox, Pocket and Whisper models"]
@@ -1657,9 +1706,12 @@ mod real_additional_voices {
         // that provider out. This exercises isolation on the CI runtime; a
         // CPU-only runner does not prove behavior on a physical DirectML GPU.
         #[cfg(target_os = "windows")]
-        assert!(ort::init().with_execution_providers([
-            ort::ep::DirectML::default().build()
-        ]).commit(), "ONNX environment must be set before this isolated test");
+        assert!(
+            ort::init()
+                .with_execution_providers([ort::ep::DirectML::default().build()])
+                .commit(),
+            "ONNX environment must be set before this isolated test"
+        );
         verify_voice(crate::chatterbox::BUNDLE_ID, 2000, "chatterbox");
     }
 }

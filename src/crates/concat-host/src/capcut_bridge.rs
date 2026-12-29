@@ -57,7 +57,9 @@ pub fn detect_user_data_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-            let p = PathBuf::from(local_app_data).join("CapCut").join("User Data");
+            let p = PathBuf::from(local_app_data)
+                .join("CapCut")
+                .join("User Data");
             if p.is_dir() {
                 return Some(p);
             }
@@ -66,7 +68,10 @@ pub fn detect_user_data_dir() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     {
         if let Ok(home) = std::env::var("HOME") {
-            let p = PathBuf::from(home).join("Movies").join("CapCut").join("User Data");
+            let p = PathBuf::from(home)
+                .join("Movies")
+                .join("CapCut")
+                .join("User Data");
             if p.is_dir() {
                 return Some(p);
             }
@@ -93,7 +98,8 @@ pub fn scan_capcut_root(root: &Path) -> CapCutInventory {
                 inv.drafts.push(summary);
             }
         }
-        inv.drafts.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        inv.drafts
+            .sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     }
 
     for sub in ["Resources", "Presets", "Download"] {
@@ -207,10 +213,18 @@ pub fn import_draft_as_template(
     draft_dir: &Path,
     config_dir: &Path,
 ) -> Result<templates::TemplateInfo, String> {
-    let summary = read_draft_summary(draft_dir)
-        .ok_or_else(|| format!("No readable CapCut draft manifest in {}", draft_dir.display()))?;
+    let summary = read_draft_summary(draft_dir).ok_or_else(|| {
+        format!(
+            "No readable CapCut draft manifest in {}",
+            draft_dir.display()
+        )
+    })?;
     let slug = projects::folder_name(&summary.name);
-    let folder = if slug.is_empty() { "capcut-draft".to_owned() } else { format!("capcut-{slug}") };
+    let folder = if slug.is_empty() {
+        "capcut-draft".to_owned()
+    } else {
+        format!("capcut-{slug}")
+    };
     let target = templates::templates_dir(config_dir).join(folder);
     std::fs::create_dir_all(&target)
         .map_err(|e| format!("could not create template folder {}: {e}", target.display()))?;
@@ -231,7 +245,10 @@ pub fn import_draft_as_template(
     std::fs::write(target.join("concat-template.json"), manifest_bytes)
         .map_err(|e| format!("failed to write template manifest: {e}"))?;
 
-    if let Some(poster) = summary.poster.filter(|p| p.extension().and_then(|e| e.to_str()) == Some("jpg")) {
+    if let Some(poster) = summary
+        .poster
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("jpg"))
+    {
         let _ = std::fs::copy(poster, target.join("poster.jpg"));
     }
 
@@ -263,14 +280,21 @@ mod tests {
     fn scan_capcut_root_reads_drafts_audio_luts_and_fonts() {
         let root = std::env::temp_dir().join(format!("concat-cc-bridge-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let draft = root.join("Projects").join("com.lveditor.draft").join("MyVlog");
+        let draft = root
+            .join("Projects")
+            .join("com.lveditor.draft")
+            .join("MyVlog");
         std::fs::create_dir_all(&draft).unwrap();
         std::fs::write(
             draft.join("draft_content.json"),
             r#"{"canvas_config":{"width":1080,"height":1920},"fps":60.0}"#,
         )
         .unwrap();
-        std::fs::write(draft.join("draft_meta_info.json"), r#"{"draft_name":"Summer Vlog"}"#).unwrap();
+        std::fs::write(
+            draft.join("draft_meta_info.json"),
+            r#"{"draft_name":"Summer Vlog"}"#,
+        )
+        .unwrap();
 
         let res = root.join("Resources");
         std::fs::create_dir_all(&res).unwrap();
@@ -293,7 +317,11 @@ mod tests {
         let imported = import_draft_as_template(&draft, &cfg).unwrap();
         assert_eq!(imported.name, "Summer Vlog");
         assert_eq!(imported.rate_num, 60);
-        assert!(std::path::Path::new(&imported.path).join("concat-template.json").is_file());
+        assert!(
+            std::path::Path::new(&imported.path)
+                .join("concat-template.json")
+                .is_file()
+        );
 
         let _ = std::fs::remove_dir_all(&root);
     }

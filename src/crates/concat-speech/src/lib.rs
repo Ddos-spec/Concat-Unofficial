@@ -17,9 +17,9 @@
 //! (sherpa-onnx's static libraries) stays out of everything that does not
 //! speak.
 
+pub mod beat_sync;
 #[cfg(feature = "chatterbox")]
 pub mod chatterbox;
-pub mod beat_sync;
 /// Silence and transcript filler analysis.
 pub mod silence;
 pub mod stems;

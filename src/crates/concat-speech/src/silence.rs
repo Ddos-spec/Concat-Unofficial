@@ -13,9 +13,22 @@ pub struct CutRange {
 /// Detect low-RMS runs in mono PCM with 10 ms windows.
 /// `padding` retains room tone on both sides of every candidate.
 /// Non-finite samples fail rather than being mistaken for silence.
-pub fn silence_ranges(pcm: &[f32], sample_rate: u32, threshold_db: f64, min_seconds: f64, padding: f64) -> Result<Vec<CutRange>, &'static str> {
-    if sample_rate == 0 || sample_rate > 384_000 || !threshold_db.is_finite() || !(-120.0..=0.0).contains(&threshold_db)
-        || !min_seconds.is_finite() || min_seconds <= 0.0 || !padding.is_finite() || padding < 0.0 {
+pub fn silence_ranges(
+    pcm: &[f32],
+    sample_rate: u32,
+    threshold_db: f64,
+    min_seconds: f64,
+    padding: f64,
+) -> Result<Vec<CutRange>, &'static str> {
+    if sample_rate == 0
+        || sample_rate > 384_000
+        || !threshold_db.is_finite()
+        || !(-120.0..=0.0).contains(&threshold_db)
+        || !min_seconds.is_finite()
+        || min_seconds <= 0.0
+        || !padding.is_finite()
+        || padding < 0.0
+    {
         return Err("invalid silence detection settings");
     }
     let rate = f64::from(sample_rate);
@@ -28,13 +41,18 @@ pub fn silence_ranges(pcm: &[f32], sample_rate: u32, threshold_db: f64, min_seco
         let begin = a as f64 / rate;
         let end = b as f64 / rate;
         if end - begin >= min_seconds && end - begin > 2.0 * padding {
-            result.push(CutRange { start: begin + padding, end: end - padding });
+            result.push(CutRange {
+                start: begin + padding,
+                end: end - padding,
+            });
         }
     };
     for chunk in pcm.chunks(window) {
         let mut sum = 0.0;
         for &sample in chunk {
-            if !sample.is_finite() { return Err("non-finite PCM sample"); }
+            if !sample.is_finite() {
+                return Err("non-finite PCM sample");
+            }
             sum += f64::from(sample).powi(2);
         }
         if sum / chunk.len() as f64 <= power {
@@ -44,27 +62,60 @@ pub fn silence_ranges(pcm: &[f32], sample_rate: u32, threshold_db: f64, min_seco
         }
         offset += chunk.len();
     }
-    if let Some(a) = start { emit(&mut result, a, offset); }
+    if let Some(a) = start {
+        emit(&mut result, a, offset);
+    }
     Ok(result)
 }
 
 /// Find explicit dictionary fillers and immediate repeated words.
 /// Repeated words are only candidates for review, not automatic deletions.
-pub fn filler_ranges(words: &[Word], dictionary: &[&str], repeated: bool, duration: f64) -> Result<Vec<CutRange>, &'static str> {
-    if !duration.is_finite() || duration < 0.0 { return Err("invalid source duration"); }
-    let normalize = |s: &str| s.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    let dictionary: std::collections::HashSet<_> = dictionary.iter().map(|s| normalize(s)).filter(|s| !s.is_empty()).collect();
+pub fn filler_ranges(
+    words: &[Word],
+    dictionary: &[&str],
+    repeated: bool,
+    duration: f64,
+) -> Result<Vec<CutRange>, &'static str> {
+    if !duration.is_finite() || duration < 0.0 {
+        return Err("invalid source duration");
+    }
+    let normalize = |s: &str| {
+        s.trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase()
+    };
+    let dictionary: std::collections::HashSet<_> = dictionary
+        .iter()
+        .map(|s| normalize(s))
+        .filter(|s| !s.is_empty())
+        .collect();
     let mut previous: Option<(String, f64, f64)> = None;
     let mut cuts = Vec::new();
     for word in words {
-        if !word.start.is_finite() || !word.end.is_finite() || word.start < 0.0 || word.end <= word.start || word.end > duration {
+        if !word.start.is_finite()
+            || !word.end.is_finite()
+            || word.start < 0.0
+            || word.end <= word.start
+            || word.end > duration
+        {
             return Err("invalid word interval");
         }
-        if previous.as_ref().is_some_and(|(_, start, _)| word.start < *start) { return Err("non-monotonic word timestamps"); }
+        if previous
+            .as_ref()
+            .is_some_and(|(_, start, _)| word.start < *start)
+        {
+            return Err("non-monotonic word timestamps");
+        }
         let token = normalize(&word.text);
-        let repeat = repeated && !token.is_empty() && previous.as_ref().is_some_and(|(last, _, end)| *last == token && word.start - *end <= 0.35 && word.start >= *end);
+        let repeat = repeated
+            && !token.is_empty()
+            && previous.as_ref().is_some_and(|(last, _, end)| {
+                *last == token && word.start - *end <= 0.35 && word.start >= *end
+            });
         if dictionary.contains(&token) || repeat {
-            cuts.push(CutRange { start: word.start, end: word.end });
+            cuts.push(CutRange {
+                start: word.start,
+                end: word.end,
+            });
         }
         previous = Some((token, word.start, word.end));
     }
@@ -72,7 +123,7 @@ pub fn filler_ranges(words: &[Word], dictionary: &[&str], repeated: bool, durati
 }
 
 fn merge_ranges(mut ranges: Vec<CutRange>) -> Vec<CutRange> {
-    ranges.sort_by(|a,b| a.start.total_cmp(&b.start));
+    ranges.sort_by(|a, b| a.start.total_cmp(&b.start));
     let mut merged: Vec<CutRange> = Vec::new();
     for range in ranges {
         if let Some(last) = merged.last_mut().filter(|last| range.start <= last.end) {
@@ -131,31 +182,68 @@ mod tests {
         pcm.extend(vec![0.0; rate as usize * 2]);
         pcm.extend(vec![0.5; rate as usize]);
         let cuts = silence_ranges(&pcm, rate, -40.0, 0.5, 0.1).unwrap();
-        assert_eq!(cuts, vec![CutRange { start: 1.1, end: 2.9 }]);
+        assert_eq!(
+            cuts,
+            vec![CutRange {
+                start: 1.1,
+                end: 2.9
+            }]
+        );
         assert!(silence_ranges(&[f32::NAN], rate, -40.0, 0.5, 0.1).is_err());
     }
     #[test]
     fn filler_and_repeat_candidates() {
-        let words = [("hello",0.0,0.2),("Um,",0.3,0.5),("yes",0.6,0.8),("yes",0.9,1.1)]
-            .map(|(text,start,end)| Word { text: text.into(), start,end });
-        assert_eq!(filler_ranges(&words, &["um","anu"], true, 2.0).unwrap(),
-            vec![CutRange {start:0.3,end:0.5},CutRange {start:0.9,end:1.1}]);
+        let words = [
+            ("hello", 0.0, 0.2),
+            ("Um,", 0.3, 0.5),
+            ("yes", 0.6, 0.8),
+            ("yes", 0.9, 1.1),
+        ]
+        .map(|(text, start, end)| Word {
+            text: text.into(),
+            start,
+            end,
+        });
+        assert_eq!(
+            filler_ranges(&words, &["um", "anu"], true, 2.0).unwrap(),
+            vec![
+                CutRange {
+                    start: 0.3,
+                    end: 0.5
+                },
+                CutRange {
+                    start: 0.9,
+                    end: 1.1
+                }
+            ]
+        );
     }
 
     #[test]
     fn silence_ranges_edges_and_validation() {
         let rate = 16_000;
-        assert!(silence_ranges(&[], rate, -40.0, 0.5, 0.1).unwrap().is_empty());
+        assert!(
+            silence_ranges(&[], rate, -40.0, 0.5, 0.1)
+                .unwrap()
+                .is_empty()
+        );
         // Trailing silence with padding.
         let mut pcm = vec![0.5; rate as usize];
         pcm.extend(vec![0.0; rate as usize]);
         assert_eq!(
             silence_ranges(&pcm, rate, -40.0, 0.5, 0.1).unwrap(),
-            vec![CutRange { start: 1.1, end: 1.9 }]
+            vec![CutRange {
+                start: 1.1,
+                end: 1.9
+            }]
         );
         // Silence shorter than 2 * padding is not emitted.
         let short = vec![0.0; rate as usize / 2];
-        assert!(silence_ranges(&short, rate, -40.0, 0.1, 0.3).unwrap().is_empty());
+        assert!(
+            silence_ranges(&short, rate, -40.0, 0.1, 0.3)
+                .unwrap()
+                .is_empty()
+        );
         // Invalid settings and infinite samples fail.
         assert!(silence_ranges(&[0.0], 0, -40.0, 0.5, 0.1).is_err());
         assert!(silence_ranges(&[0.0], rate, 5.0, 0.5, 0.1).is_err());
@@ -171,16 +259,26 @@ mod tests {
             ("yes", 0.3, 0.5), // repeat within 0.35s
             ("yes", 1.0, 1.2), // gap > 0.35s, not a repeat
         ]
-        .map(|(text, start, end)| Word { text: text.into(), start, end });
+        .map(|(text, start, end)| Word {
+            text: text.into(),
+            start,
+            end,
+        });
         assert!(filler_ranges(&words, &[], false, 2.0).unwrap().is_empty());
         assert_eq!(
             filler_ranges(&words, &[], true, 2.0).unwrap(),
-            vec![CutRange { start: 0.3, end: 0.5 }]
+            vec![CutRange {
+                start: 0.3,
+                end: 0.5
+            }]
         );
         assert!(filler_ranges(&words, &[], true, -1.0).is_err());
         assert!(filler_ranges(&words, &[], true, 1.0).is_err());
-        let non_mono = [("a", 0.5, 0.7), ("b", 0.4, 0.6)]
-            .map(|(text, start, end)| Word { text: text.into(), start, end });
+        let non_mono = [("a", 0.5, 0.7), ("b", 0.4, 0.6)].map(|(text, start, end)| Word {
+            text: text.into(),
+            start,
+            end,
+        });
         assert!(filler_ranges(&non_mono, &[], false, 2.0).is_err());
     }
 
@@ -188,23 +286,59 @@ mod tests {
     fn kept_intervals_computes_ripple_segments() {
         assert_eq!(
             kept_intervals(&[], 5.0).unwrap(),
-            vec![CutRange { start: 0.0, end: 5.0 }]
+            vec![CutRange {
+                start: 0.0,
+                end: 5.0
+            }]
         );
         assert_eq!(kept_intervals(&[], 0.0).unwrap(), Vec::<CutRange>::new());
         let cuts = [
-            CutRange { start: 1.0, end: 2.0 },
-            CutRange { start: 1.5, end: 2.5 },
-            CutRange { start: 4.0, end: 5.0 },
+            CutRange {
+                start: 1.0,
+                end: 2.0,
+            },
+            CutRange {
+                start: 1.5,
+                end: 2.5,
+            },
+            CutRange {
+                start: 4.0,
+                end: 5.0,
+            },
         ];
         assert_eq!(
             kept_intervals(&cuts, 5.0).unwrap(),
             vec![
-                CutRange { start: 0.0, end: 1.0 },
-                CutRange { start: 2.5, end: 4.0 },
+                CutRange {
+                    start: 0.0,
+                    end: 1.0
+                },
+                CutRange {
+                    start: 2.5,
+                    end: 4.0
+                },
             ]
         );
-        assert!(kept_intervals(&[CutRange { start: 2.0, end: 2.0 }], 5.0).is_err());
-        assert!(kept_intervals(&[CutRange { start: 1.0, end: 6.0 }], 5.0).is_err());
+        assert!(
+            kept_intervals(
+                &[CutRange {
+                    start: 2.0,
+                    end: 2.0
+                }],
+                5.0
+            )
+            .is_err()
+        );
+        assert!(
+            kept_intervals(
+                &[CutRange {
+                    start: 1.0,
+                    end: 6.0
+                }],
+                5.0
+            )
+            .is_err()
+        );
         assert!(kept_intervals(&[], f64::NAN).is_err());
     }
 }

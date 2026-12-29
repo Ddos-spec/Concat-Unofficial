@@ -48,8 +48,22 @@ mod tests {
         use crate::commands::{ClipPatch, Command};
         use crate::model::BeatMarker;
         let (mut editor, _, clip_id) = fixture();
-        let markers: Vec<BeatMarker> = (1..=5).map(|i| BeatMarker { source_seconds: i as f64 * 0.5, strength: 1.0, primary: true }).collect();
-        editor.apply(Command::UpdateClip { clip_id: clip_id.clone(), patch: ClipPatch { beat_markers: Some(markers.clone()), ..Default::default() } }).unwrap();
+        let markers: Vec<BeatMarker> = (1..=5)
+            .map(|i| BeatMarker {
+                source_seconds: i as f64 * 0.5,
+                strength: 1.0,
+                primary: true,
+            })
+            .collect();
+        editor
+            .apply(Command::UpdateClip {
+                clip_id: clip_id.clone(),
+                patch: ClipPatch {
+                    beat_markers: Some(markers.clone()),
+                    ..Default::default()
+                },
+            })
+            .unwrap();
         let document = editor.to_document(&settings());
         let clip = &document["timelines"][0]["clips"][0];
         assert_eq!(clip["beatMarkers"].as_array().unwrap().len(), 5);
@@ -899,7 +913,11 @@ mod tests {
             })
             .expect("a no-op");
         assert!(!refused.applied);
-        assert_eq!(editor.project().media.len(), 1, "a refused file is not added");
+        assert_eq!(
+            editor.project().media.len(),
+            1,
+            "a refused file is not added"
+        );
         editor
             .apply(Command::ReplaceClip {
                 clip_id: clip_id.clone(),

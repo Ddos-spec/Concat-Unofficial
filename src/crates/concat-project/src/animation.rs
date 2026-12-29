@@ -469,11 +469,8 @@ fn shapes(slot: AnimationSlot) -> &'static [Shape] {
 
 impl AnimationSlot {
     /// Every slot, in the order the inspector shows them.
-    pub const ALL: [AnimationSlot; 3] = [
-        AnimationSlot::In,
-        AnimationSlot::Out,
-        AnimationSlot::Combo,
-    ];
+    pub const ALL: [AnimationSlot; 3] =
+        [AnimationSlot::In, AnimationSlot::Out, AnimationSlot::Combo];
 }
 
 /// The names a slot offers, in menu order.

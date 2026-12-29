@@ -518,7 +518,12 @@ impl StartPane {
             size: self.size as i32,
             rate: self.rate as i32,
             size_readout: format!("{width} x {height}").into(),
-            canvas: slint::Color::from_argb_u8(self.canvas[3], self.canvas[0], self.canvas[1], self.canvas[2]),
+            canvas: slint::Color::from_argb_u8(
+                self.canvas[3],
+                self.canvas[0],
+                self.canvas[1],
+                self.canvas[2],
+            ),
             custom_width: width as f32,
             custom_height: height as f32,
             custom_fps: fps_of(num, den) as f32,
@@ -629,15 +634,11 @@ mod tests {
     /// notes are this build's tag.
     #[test]
     fn every_link_has_an_address() {
-        for name in [
-            "guides",
-            "first-edit",
-            "report",
-            "github",
-            "release-notes",
-        ] {
+        for name in ["guides", "first-edit", "report", "github", "release-notes"] {
             assert!(
-                link(name).is_some_and(|url| url.starts_with("https://github.com/Ddos-spec/Concat-Unofficial")),
+                link(name).is_some_and(
+                    |url| url.starts_with("https://github.com/Ddos-spec/Concat-Unofficial")
+                ),
                 "{name}"
             );
         }

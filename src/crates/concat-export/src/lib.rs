@@ -1302,9 +1302,14 @@ pub fn render_on(
             if clip.kind != ClipKind::Video || clip.hold || clip.retiming_quality.is_nearest() {
                 continue;
             }
-            let slowest = clip.speed_curve.iter().map(|(_, speed)| *speed)
+            let slowest = clip
+                .speed_curve
+                .iter()
+                .map(|(_, speed)| *speed)
                 .fold(clip.speed, f64::min);
-            if slowest >= 1.0 { continue; }
+            if slowest >= 1.0 {
+                continue;
+            }
             reporter.cancelled()?;
             reporter.emit(0, total_frames, "interpolating source frames");
             let quality = match clip.retiming_quality {
@@ -1313,15 +1318,24 @@ pub fn render_on(
                 RetimingQuality::OpticalFlow => concat_media::retime::Interpolation::Motion,
             };
             if clip.color_range.is_some() {
-                return Err("interpolation with manually overridden color range is not supported".into());
+                return Err(
+                    "interpolation with manually overridden color range is not supported".into(),
+                );
             }
             if temporal.is_none() {
-                temporal = Some(concat_media::retime::TemporalCache::new(directory)
-                    .map_err(|error| error.to_string())?);
+                temporal = Some(
+                    concat_media::retime::TemporalCache::new(directory)
+                        .map_err(|error| error.to_string())?,
+                );
             }
             let cache = temporal.as_mut().ok_or("missing interpolation cache")?;
-            if let Some(path) = cache.prepare(Path::new(&clip.path), rate.fps().as_f64(), slowest,
-                quality, reporter.cancel)? {
+            if let Some(path) = cache.prepare(
+                Path::new(&clip.path),
+                rate.fps().as_f64(),
+                slowest,
+                quality,
+                reporter.cancel,
+            )? {
                 clip.path = path.to_string_lossy().into_owned();
             }
         }
@@ -3890,8 +3904,16 @@ mod tests {
             let frame = decoder.next_frame().expect("decodes").expect("a frame");
             let corner = frame.pixel(2, 2).expect("a pixel");
             let middle = frame.pixel(32, 32).expect("a pixel");
-            assert!(corner[3] <= 4, "{}: the corner is {corner:?}", codec.label());
-            assert!(middle[3] >= 250, "{}: the middle is {middle:?}", codec.label());
+            assert!(
+                corner[3] <= 4,
+                "{}: the corner is {corner:?}",
+                codec.label()
+            );
+            assert!(
+                middle[3] >= 250,
+                "{}: the middle is {middle:?}",
+                codec.label()
+            );
             assert!(
                 middle[0].abs_diff(200) <= 12 && middle[1].abs_diff(40) <= 12,
                 "{}: the middle is {middle:?}",
@@ -3921,7 +3943,10 @@ mod tests {
         let middle = frame.pixel(32, 32).expect("a pixel");
         assert!((130..=170).contains(&middle[0]), "the middle is {middle:?}");
         let corner = frame.pixel(2, 2).expect("a pixel");
-        assert!(corner[0] <= 8 && corner[3] == 255, "the corner is {corner:?}");
+        assert!(
+            corner[0] <= 8 && corner[3] == 255,
+            "the corner is {corner:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -254,7 +254,8 @@ mod tests {
     fn zero_strength_leaves_the_picture_alone() {
         let a = ramp(5, 90, [0, 0, 0]);
         let b = ramp(120, 250, [10, 0, 0]);
-        let t = Transfer::between(&Stats::of(&a).unwrap(), &Stats::of(&b).unwrap()).with_strength(0.0);
+        let t =
+            Transfer::between(&Stats::of(&a).unwrap(), &Stats::of(&b).unwrap()).with_strength(0.0);
         let mut c = Frame::from_rgba(64, 32, a.pixels().to_vec()).unwrap();
         t.apply(&mut c);
         let worst = a
@@ -295,8 +296,8 @@ mod tests {
             chunk[3] = 123;
         }
         let mut frame = Frame::from_rgba(64, 32, px).unwrap();
-        let t = Transfer::between(&Stats::of(&a).unwrap(), &Stats::of(&b).unwrap())
-            .with_strength(2.5);
+        let t =
+            Transfer::between(&Stats::of(&a).unwrap(), &Stats::of(&b).unwrap()).with_strength(2.5);
         assert_eq!(t.strength, 1.0);
         t.apply(&mut frame);
         assert!(frame.pixels().chunks_exact(4).all(|p| p[3] == 123));
@@ -306,11 +307,20 @@ mod tests {
     fn cool_green_reference_shifts_a_and_b_axes() {
         let neutral = ramp(40, 200, [0, 0, 0]);
         let cool_green = ramp(40, 200, [-20, 15, 25]);
-        let (sn, sc) = (Stats::of(&neutral).unwrap(), Stats::of(&cool_green).unwrap());
+        let (sn, sc) = (
+            Stats::of(&neutral).unwrap(),
+            Stats::of(&cool_green).unwrap(),
+        );
         let mut graded = Frame::from_rgba(64, 32, neutral.pixels().to_vec()).unwrap();
         Transfer::between(&sn, &sc).apply(&mut graded);
         let after = Stats::of(&graded).unwrap();
-        assert!(after.mean[1] < sn.mean[1] - 5.0, "a axis did not shift green");
-        assert!(after.mean[2] < sn.mean[2] - 5.0, "b axis did not shift cool");
+        assert!(
+            after.mean[1] < sn.mean[1] - 5.0,
+            "a axis did not shift green"
+        );
+        assert!(
+            after.mean[2] < sn.mean[2] - 5.0,
+            "b axis did not shift cool"
+        );
     }
 }

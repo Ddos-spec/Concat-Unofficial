@@ -101,7 +101,11 @@ pub fn builtin_templates() -> Vec<ViralTemplate> {
             "Trending",
             AspectPreset::Vertical9x16,
             SpeedRampPreset::JumpCut,
-            &["concat.jedag-jedug", "concat.bloom-pulse", "concat.chromatic-aberration"],
+            &[
+                "concat.jedag-jedug",
+                "concat.bloom-pulse",
+                "concat.chromatic-aberration",
+            ],
             true,
             true,
         ),
@@ -147,7 +151,6 @@ pub fn builtin_templates() -> Vec<ViralTemplate> {
         ),
     ]
 }
-
 
 /// Finds a built-in viral template by ID or display name.
 pub fn find_template(query: &str) -> Option<ViralTemplate> {

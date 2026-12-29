@@ -90,18 +90,12 @@ impl Editor {
     pub fn resolve_relative_paths(&mut self, project_dir: &std::path::Path) {
         for item in &mut self.project.media {
             if !item.path.is_empty() && !std::path::Path::new(&item.path).is_absolute() {
-                item.path = project_dir
-                    .join(&item.path)
-                    .to_string_lossy()
-                    .into_owned();
+                item.path = project_dir.join(&item.path).to_string_lossy().into_owned();
             }
         }
         for font in &mut self.project.fonts {
             if !font.path.is_empty() && !std::path::Path::new(&font.path).is_absolute() {
-                font.path = project_dir
-                    .join(&font.path)
-                    .to_string_lossy()
-                    .into_owned();
+                font.path = project_dir.join(&font.path).to_string_lossy().into_owned();
             }
         }
     }

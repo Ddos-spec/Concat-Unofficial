@@ -2001,7 +2001,9 @@ pub enum RetimingQuality {
 }
 impl RetimingQuality {
     /// Whether no additional interpolation is requested.
-    pub fn is_nearest(&self) -> bool { *self == Self::Nearest }
+    pub fn is_nearest(&self) -> bool {
+        *self == Self::Nearest
+    }
 }
 
 /// One placed piece of a timeline: a stretch of media (or a title) with its
@@ -2216,8 +2218,17 @@ impl Default for Clip {
 impl Clip {
     /// Valid beat markers carried by this clip's backwards-compatible metadata.
     pub fn beat_markers(&self) -> Vec<BeatMarker> {
-        self.extra.get("beatMarkers").and_then(|value| serde_json::from_value::<Vec<BeatMarker>>(value.clone()).ok())
-            .unwrap_or_default().into_iter().filter(|beat| beat.source_seconds.is_finite() && beat.source_seconds >= 0.0 && beat.strength.is_finite()).collect()
+        self.extra
+            .get("beatMarkers")
+            .and_then(|value| serde_json::from_value::<Vec<BeatMarker>>(value.clone()).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|beat| {
+                beat.source_seconds.is_finite()
+                    && beat.source_seconds >= 0.0
+                    && beat.strength.is_finite()
+            })
+            .collect()
     }
 
     /// A clip with nothing set but what names and places it: unity gain,
@@ -2817,7 +2828,11 @@ pub struct VideoSettings {
     /// exported in a format that keeps alpha; a format that does not
     /// gets black there. Left out of the document while it is opaque
     /// black, so those documents stay as they were.
-    #[serde(default = "opaque_black", skip_serializing_if = "is_black", with = "hex_rgba")]
+    #[serde(
+        default = "opaque_black",
+        skip_serializing_if = "is_black",
+        with = "hex_rgba"
+    )]
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
     pub canvas: [u8; 4],
 }

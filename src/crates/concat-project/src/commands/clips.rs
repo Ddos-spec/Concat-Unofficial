@@ -929,8 +929,7 @@ pub(super) fn apply(
                 .fold(0.0_f64, f64::max);
             let duration = (max_end - min_start).max(ranges::MIN_CLIP_DURATION);
             let host_track_id = selected[0].track_id.clone();
-            let used_tracks: HashSet<&str> =
-                selected.iter().map(|c| c.track_id.as_str()).collect();
+            let used_tracks: HashSet<&str> = selected.iter().map(|c| c.track_id.as_str()).collect();
             let sub_tracks: Vec<Track> = active_snapshot
                 .tracks
                 .iter()
@@ -1041,8 +1040,8 @@ pub(super) fn apply(
                 inner.id = mint.next("c");
                 inner.source_start += (clipped_start - child.start) * inner.speed;
                 inner.start = compound.start + (clipped_start - win_start) / speed;
-                inner.duration = ((clipped_end - clipped_start) / speed)
-                    .max(ranges::MIN_CLIP_DURATION);
+                inner.duration =
+                    ((clipped_end - clipped_start) / speed).max(ranges::MIN_CLIP_DURATION);
                 if !existing_tracks.contains(&inner.track_id) {
                     inner.track_id = compound.track_id.clone();
                 }

@@ -169,9 +169,7 @@ mod tests {
 
     #[test]
     fn a_slow_fade_is_not_a_cut() {
-        let frames: Vec<Frame> = (0..40u8)
-            .map(|i| solid([i * 4, i * 4, i * 4]))
-            .collect();
+        let frames: Vec<Frame> = (0..40u8).map(|i| solid([i * 4, i * 4, i * 4])).collect();
         assert!(detect(&frames, Settings::default()).is_empty());
     }
 

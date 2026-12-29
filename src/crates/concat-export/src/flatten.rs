@@ -85,7 +85,8 @@ fn flatten_timeline_depth(
             let speed = clip.speed.max(0.05);
             let win_start = clip.source_start;
             let win_end = win_start + clip.duration * speed;
-            let nested = flatten_timeline_depth(project, Some(sub_id), project_dir, depth + 1, visited);
+            let nested =
+                flatten_timeline_depth(project, Some(sub_id), project_dir, depth + 1, visited);
             for mut child in nested {
                 let child_end = child.start + child.duration;
                 if child_end <= win_start + 1e-6 || child.start >= win_end - 1e-6 {
@@ -157,103 +158,103 @@ fn flatten_timeline_depth(
             | ModelClipKind::Shape
             | ModelClipKind::Compound => continue,
         };
-            let resolved_path = if let Some(dir) = project_dir
-                && !media.path.is_empty()
-                && !Path::new(&media.path).is_absolute()
-            {
-                dir.join(&media.path).to_string_lossy().into_owned()
-            } else {
-                media.path.clone()
-            };
+        let resolved_path = if let Some(dir) = project_dir
+            && !media.path.is_empty()
+            && !Path::new(&media.path).is_absolute()
+        {
+            dir.join(&media.path).to_string_lossy().into_owned()
+        } else {
+            media.path.clone()
+        };
 
-            out.push(ExportClip {
-                path: resolved_path,
-                audio_stream: clip.audio_stream,
-                color_range: media.color_range,
-                source_start: clip.source_start,
-                hidden: !track.visible,
-                muted: track.muted || clip.muted == Some(true),
-                volume: export_base(clip, KeyProperty::Volume),
-                fade_in: clip.fade_in,
-                fade_out: clip.fade_out,
-                filter_chain: audio_filter_chain(&clip.filters),
-                speed: clip.speed,
-                retiming_quality: clip.retiming_quality,
-                preserve_pitch: clip.preserve_pitch,
-                speed_curve: clip
-                    .speed_curve
-                    .as_deref()
-                    .unwrap_or(&[])
-                    .iter()
-                    .map(|point| (point.at, point.speed))
-                    .collect(),
-                speed_slopes: clip
-                    .speed_curve
-                    .as_deref()
-                    .filter(|points| concat_project::speed::is_smooth(points))
-                    .unwrap_or(&[])
-                    .iter()
-                    .filter_map(|point| point.slope)
-                    .collect(),
-                animation: export_keys(clip),
-                flip_h: clip.flip_h,
-                flip_v: clip.flip_v,
-                blend: clip.blend.clone(),
-                crop: clip
-                    .crop
-                    .filter(|crop| !crop.is_none())
-                    .map(|crop| [crop.left, crop.top, crop.right, crop.bottom]),
-                effects: clip.video_effects.clone(),
-                scale: export_base(clip, KeyProperty::Scale),
-                offset_x: export_base(clip, KeyProperty::OffsetX),
-                offset_y: export_base(clip, KeyProperty::OffsetY),
-                rotation: export_base(clip, KeyProperty::Rotation),
-                stretch_x: clip.stretch_x,
-                stretch_y: clip.stretch_y,
-                opacity: export_base(clip, KeyProperty::Opacity),
-                // Passed through unconditionally: `resolve_transitions` is
-                // the one adjacency judge (frame/2 tolerance). A fixed
-                // 1/60 s gate here would agree at 30fps and disagree at
-                // every other rate; resolving is the kinder read of what
-                // the user placed.
-                transition: clip
-                    .transition_in
-                    .as_ref()
-                    .map(|transition| TransitionSpec {
-                        kind: transition.id.clone(),
-                        duration: transition.duration,
-                        params: transition.params.clone(),
-                    }),
-                media_width: media.width,
-                media_height: media.height,
-                media_duration: media.duration,
-                has_audio: Some(media.has_audio),
-                backdrop: timeline
-                    .background_on(clip, lane)
-                    .and_then(|background| backdrop_of(project, background)),
-                cutout: clip.cutout.clone(),
-                // Pictures only: a mask on a clip that is all sound would
-                // keep part of nothing.
-                mask: clip.mask.filter(|_| kind != ClipKind::Audio),
-                mask_dir: match (&clip.cutout, project_dir) {
-                    (Some(cutout), Some(dir)) => {
-                        concat_vision::mask_dir(dir, &media.path, cutout.subject)
-                            .to_string_lossy()
-                            .into_owned()
-                    }
-                    _ => String::new(),
-                },
-                stabilize: clip.stabilize.filter(|_| kind == ClipKind::Video),
-                motion_dir: match (&clip.stabilize, project_dir) {
-                    (Some(_), Some(dir)) if kind == ClipKind::Video => {
-                        concat_vision::stabilize::motion_dir(dir, &media.path)
-                            .to_string_lossy()
-                            .into_owned()
-                    }
-                    _ => String::new(),
-                },
-                ..ExportClip::blank(kind, clip.start, clip.duration, index)
-            });
+        out.push(ExportClip {
+            path: resolved_path,
+            audio_stream: clip.audio_stream,
+            color_range: media.color_range,
+            source_start: clip.source_start,
+            hidden: !track.visible,
+            muted: track.muted || clip.muted == Some(true),
+            volume: export_base(clip, KeyProperty::Volume),
+            fade_in: clip.fade_in,
+            fade_out: clip.fade_out,
+            filter_chain: audio_filter_chain(&clip.filters),
+            speed: clip.speed,
+            retiming_quality: clip.retiming_quality,
+            preserve_pitch: clip.preserve_pitch,
+            speed_curve: clip
+                .speed_curve
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .map(|point| (point.at, point.speed))
+                .collect(),
+            speed_slopes: clip
+                .speed_curve
+                .as_deref()
+                .filter(|points| concat_project::speed::is_smooth(points))
+                .unwrap_or(&[])
+                .iter()
+                .filter_map(|point| point.slope)
+                .collect(),
+            animation: export_keys(clip),
+            flip_h: clip.flip_h,
+            flip_v: clip.flip_v,
+            blend: clip.blend.clone(),
+            crop: clip
+                .crop
+                .filter(|crop| !crop.is_none())
+                .map(|crop| [crop.left, crop.top, crop.right, crop.bottom]),
+            effects: clip.video_effects.clone(),
+            scale: export_base(clip, KeyProperty::Scale),
+            offset_x: export_base(clip, KeyProperty::OffsetX),
+            offset_y: export_base(clip, KeyProperty::OffsetY),
+            rotation: export_base(clip, KeyProperty::Rotation),
+            stretch_x: clip.stretch_x,
+            stretch_y: clip.stretch_y,
+            opacity: export_base(clip, KeyProperty::Opacity),
+            // Passed through unconditionally: `resolve_transitions` is
+            // the one adjacency judge (frame/2 tolerance). A fixed
+            // 1/60 s gate here would agree at 30fps and disagree at
+            // every other rate; resolving is the kinder read of what
+            // the user placed.
+            transition: clip
+                .transition_in
+                .as_ref()
+                .map(|transition| TransitionSpec {
+                    kind: transition.id.clone(),
+                    duration: transition.duration,
+                    params: transition.params.clone(),
+                }),
+            media_width: media.width,
+            media_height: media.height,
+            media_duration: media.duration,
+            has_audio: Some(media.has_audio),
+            backdrop: timeline
+                .background_on(clip, lane)
+                .and_then(|background| backdrop_of(project, background)),
+            cutout: clip.cutout.clone(),
+            // Pictures only: a mask on a clip that is all sound would
+            // keep part of nothing.
+            mask: clip.mask.filter(|_| kind != ClipKind::Audio),
+            mask_dir: match (&clip.cutout, project_dir) {
+                (Some(cutout), Some(dir)) => {
+                    concat_vision::mask_dir(dir, &media.path, cutout.subject)
+                        .to_string_lossy()
+                        .into_owned()
+                }
+                _ => String::new(),
+            },
+            stabilize: clip.stabilize.filter(|_| kind == ClipKind::Video),
+            motion_dir: match (&clip.stabilize, project_dir) {
+                (Some(_), Some(dir)) if kind == ClipKind::Video => {
+                    concat_vision::stabilize::motion_dir(dir, &media.path)
+                        .to_string_lossy()
+                        .into_owned()
+                }
+                _ => String::new(),
+            },
+            ..ExportClip::blank(kind, clip.start, clip.duration, index)
+        });
     }
     out
 }
@@ -644,7 +645,9 @@ mod tests {
                 1.0,
             );
             c.compound_timeline_id = Some(active_id);
-            std::sync::Arc::make_mut(tl).clips.push(std::sync::Arc::new(c));
+            std::sync::Arc::make_mut(tl)
+                .clips
+                .push(std::sync::Arc::new(c));
         }
         let cyclic_flat = flatten_timeline(&cyclic, None);
         assert_eq!(cyclic_flat.len(), 1, "cycle guard skips cyclic back-edge");

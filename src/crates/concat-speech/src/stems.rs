@@ -113,7 +113,11 @@ pub fn write_mono_wav_i16(
     out.write_all(b"data")?;
     out.write_all(&data_bytes.to_le_bytes())?;
     for &s in samples {
-        let clamped = if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 };
+        let clamped = if s.is_finite() {
+            s.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
         let q = (clamped * i16::MAX as f32).round() as i16;
         out.write_all(&q.to_le_bytes())?;
     }

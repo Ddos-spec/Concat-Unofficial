@@ -135,14 +135,24 @@ impl MeterFeed {
 
     fn publish(&self, app: &crate::ui::App) {
         let meters = app.global::<Meters>();
-        if meters.get_left() != self.left.shown { meters.set_left(self.left.shown); }
-        if meters.get_right() != self.right.shown { meters.set_right(self.right.shown); }
+        if meters.get_left() != self.left.shown {
+            meters.set_left(self.left.shown);
+        }
+        if meters.get_right() != self.right.shown {
+            meters.set_right(self.right.shown);
+        }
         let hold = |side: &Side| if side.held > 0.0 { side.held } else { -1.0 };
         let left = hold(&self.left);
         let right = hold(&self.right);
-        if meters.get_hold_left() != left { meters.set_hold_left(left); }
-        if meters.get_hold_right() != right { meters.set_hold_right(right); }
-        if meters.get_clipped() != self.clipped { meters.set_clipped(self.clipped); }
+        if meters.get_hold_left() != left {
+            meters.set_hold_left(left);
+        }
+        if meters.get_hold_right() != right {
+            meters.set_hold_right(right);
+        }
+        if meters.get_clipped() != self.clipped {
+            meters.set_clipped(self.clipped);
+        }
     }
 }
 

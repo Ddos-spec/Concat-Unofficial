@@ -71,11 +71,7 @@ pub struct BodySkeleton {
 /// Estimates a [`BodySkeleton`] from a single-channel `width x height`
 /// foreground alpha mask (`0..=255`). Returns `None` if fewer than 16
 /// foreground pixels are present.
-pub fn detect_pose_from_silhouette(
-    mask: &[u8],
-    width: u32,
-    height: u32,
-) -> Option<BodySkeleton> {
+pub fn detect_pose_from_silhouette(mask: &[u8], width: u32, height: u32) -> Option<BodySkeleton> {
     let w = width as usize;
     let h = height as usize;
     if w == 0 || h == 0 || mask.len() < w.saturating_mul(h) {
@@ -112,7 +108,9 @@ pub fn detect_pose_from_silhouette(
 
     let slice_stats = |frac_top: f32, frac_bot: f32| -> (f32, f32, f32, f32) {
         let y0 = (min_y as f32 + span_y * frac_top).floor().max(0.0) as usize;
-        let y1 = (min_y as f32 + span_y * frac_bot).ceil().min((h - 1) as f32) as usize;
+        let y1 = (min_y as f32 + span_y * frac_bot)
+            .ceil()
+            .min((h - 1) as f32) as usize;
         let mut sx_min = w;
         let mut sx_max = 0usize;
         let mut sum_x = 0.0_f64;

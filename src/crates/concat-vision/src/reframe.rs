@@ -82,7 +82,9 @@ pub fn compute_reframe_trajectory(
         || !responsiveness.is_finite()
         || source_aspect <= 0.0
         || target_aspect <= 0.0
-        || timed_masks.iter().any(|(time, _)| !time.is_finite() || *time < 0.0)
+        || timed_masks
+            .iter()
+            .any(|(time, _)| !time.is_finite() || *time < 0.0)
         || timed_masks.windows(2).any(|pair| {
             let delta = pair[1].0 - pair[0].0;
             !delta.is_finite() || delta <= 0.0
@@ -124,8 +126,7 @@ pub fn compute_reframe_trajectory(
             // Use the real sample times rather than the number of missing
             // frames, so an irregular analysis grid does not bias the crop.
             for i in left + 1..index {
-                let t = ((timed_masks[i].0 - timed_masks[left].0) / span)
-                    .clamp(0.0, 1.0) as f32;
+                let t = ((timed_masks[i].0 - timed_masks[left].0) / span).clamp(0.0, 1.0) as f32;
                 raw_centers[i] = (
                     from.0 + (center.0 - from.0) * t,
                     from.1 + (center.1 - from.1) * t,
@@ -171,7 +172,6 @@ pub fn compute_reframe_trajectory(
         })
         .collect()
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -219,8 +219,11 @@ mod tests {
         // Low confidence is also a missing observation at the centroid threshold.
         let weak = Mask::filled(160, 90, 32);
         let timed = [
-            (0.0, &blank), (0.5, &subject), (1.0, &weak),
-            (2.0, &subject), (2.5, &blank),
+            (0.0, &blank),
+            (0.5, &subject),
+            (1.0, &weak),
+            (2.0, &subject),
+            (2.5, &blank),
         ];
         let path = compute_reframe_trajectory(&timed, 16.0 / 9.0, 9.0 / 16.0, 0.7);
         assert_eq!(path.len(), timed.len());
@@ -249,8 +252,10 @@ mod tests {
         let mask = Mask::filled(8, 8, 255);
         let timed = [(0.0, &mask), (1.0, &mask)];
         for (source, target, response) in [
-            (0.0, 1.0, 0.5), (1.0, f32::INFINITY, 0.5),
-            (f32::NAN, 1.0, 0.5), (1.0, 1.0, f32::NAN),
+            (0.0, 1.0, 0.5),
+            (1.0, f32::INFINITY, 0.5),
+            (f32::NAN, 1.0, 0.5),
+            (1.0, 1.0, f32::NAN),
         ] {
             assert!(compute_reframe_trajectory(&timed, source, target, response).is_empty());
         }
@@ -259,5 +264,4 @@ mod tests {
             assert!(compute_reframe_trajectory(&timed, 1.0, 1.0, 0.5).is_empty());
         }
     }
-
 }

@@ -309,7 +309,11 @@ mod tests {
             .add(&filter::find("abuffer").expect("abuffer"), "in", &args)
             .expect("add abuffer");
         graph
-            .add(&filter::find("abuffersink").expect("abuffersink"), "out", "")
+            .add(
+                &filter::find("abuffersink").expect("abuffersink"),
+                "out",
+                "",
+            )
             .expect("add abuffersink");
         let chain = ten_band_eq_chain(gains_db);
         graph
@@ -319,7 +323,11 @@ mod tests {
             .expect("parse eq chain");
         graph.validate().expect("validate eq graph");
 
-        let mut frame = Audio::new(Sample::F32(Type::Planar), samples, ChannelLayoutMask::STEREO);
+        let mut frame = Audio::new(
+            Sample::F32(Type::Planar),
+            samples,
+            ChannelLayoutMask::STEREO,
+        );
         frame.set_ch_layout(ChannelLayout::STEREO);
         frame.set_rate(rate);
         frame.set_pts(Some(0));
@@ -330,9 +338,19 @@ mod tests {
                 *sample = 0.25 * (2.0 * std::f32::consts::PI * freq_hz * t).sin();
             }
         }
-        graph.get("in").unwrap().source().add(&frame).expect("push audio");
+        graph
+            .get("in")
+            .unwrap()
+            .source()
+            .add(&frame)
+            .expect("push audio");
         let mut filtered = Audio::empty();
-        graph.get("out").unwrap().sink().frame(&mut filtered).expect("pull audio");
+        graph
+            .get("out")
+            .unwrap()
+            .sink()
+            .frame(&mut filtered)
+            .expect("pull audio");
         let out = filtered.plane::<f32>(0);
         let tail = &out[out.len() / 2..];
         let sum_sq: f64 = tail.iter().map(|s| f64::from(*s) * f64::from(*s)).sum();

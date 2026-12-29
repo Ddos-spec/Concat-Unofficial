@@ -228,7 +228,14 @@ spread L {:.2}  a {:.2}  b {:.2}",
             pair,
             pair_port,
             inbox,
-        } => serve(json, socket, grpc, token, roots, pair.then_some((pair_port, inbox))),
+        } => serve(
+            json,
+            socket,
+            grpc,
+            token,
+            roots,
+            pair.then_some((pair_port, inbox)),
+        ),
         Command::Preview {
             input,
             output,
@@ -382,7 +389,12 @@ fn open_pairing(
         },
     )?;
     let host = pair::lan_address().ok_or("no network address to pair over")?;
-    let url = pair::pairing_url(host, door.addr().port(), server.token(), identity.fingerprint());
+    let url = pair::pairing_url(
+        host,
+        door.addr().port(),
+        server.token(),
+        identity.fingerprint(),
+    );
     let code = qrcode::QrCode::new(url.as_bytes())?;
     let picture = code
         .render::<qrcode::render::unicode::Dense1x2>()
@@ -390,9 +402,11 @@ fn open_pairing(
         .light_color(qrcode::render::unicode::Dense1x2::Dark)
         .quiet_zone(true)
         .build();
-    println!("
+    println!(
+        "
 {picture}
-");
+"
+    );
     println!("Scan with CipCit on the phone (same Wi-Fi): Saya > Editor desktop > Pindai QR");
     println!("Pairing URL: {url}");
     println!("Projects from the phone land in {}", inbox.display());

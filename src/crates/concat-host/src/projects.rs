@@ -965,7 +965,10 @@ mod tests {
         .expect("writes");
         let info = open(&root).expect("opens mobile concat.json without concat header");
         assert_eq!(info.name, "Mobile Edit");
-        assert_eq!((info.width, info.height, info.rate_num, info.rate_den), (1080, 1920, 30, 1));
+        assert_eq!(
+            (info.width, info.height, info.rate_num, info.rate_den),
+            (1080, 1920, 30, 1)
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

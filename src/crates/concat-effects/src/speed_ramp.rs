@@ -82,10 +82,7 @@ impl SpeedRampPreset {
     /// Control knots defining this velocity preset.
     pub fn knots(self) -> Vec<CurveKnot> {
         match self {
-            Self::Normal => vec![
-                CurveKnot::smooth(0.0, 1.0),
-                CurveKnot::smooth(1.0, 1.0),
-            ],
+            Self::Normal => vec![CurveKnot::smooth(0.0, 1.0), CurveKnot::smooth(1.0, 1.0)],
             Self::Montage => vec![
                 CurveKnot::smooth(0.0, 0.9),
                 CurveKnot::smooth(0.28, 5.2),

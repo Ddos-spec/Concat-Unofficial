@@ -408,8 +408,12 @@ impl Engine {
                 effects.retain(|e| e.id != "concat.face-retouch");
                 if smoothing > 0.5 {
                     let mut filter = AppliedFilter::new("concat.face-retouch");
-                    filter.params.insert("smoothing".to_owned(), smoothing.clamp(0.0, 100.0));
-                    filter.params.insert("threshold".to_owned(), threshold.clamp(5.0, 50.0));
+                    filter
+                        .params
+                        .insert("smoothing".to_owned(), smoothing.clamp(0.0, 100.0));
+                    filter
+                        .params
+                        .insert("threshold".to_owned(), threshold.clamp(5.0, 50.0));
                     effects.push(filter);
                 }
                 session.apply(Command::UpdateClip {
@@ -427,35 +431,34 @@ impl Engine {
     }
 
     /// Applies a 1-click CapCut Viral Template (aspect ratio + speed curve + GPU shader chain).
-    pub fn apply_viral_template(&self, template_name: String) -> Result<Vec<ClipView>, MobileError> {
+    pub fn apply_viral_template(
+        &self,
+        template_name: String,
+    ) -> Result<Vec<ClipView>, MobileError> {
         use concat_project::commands::ClipPatch;
         use concat_project::model::AppliedFilter;
         let (ratio, preset_id, effect_ids): (&str, &str, &[&str]) = match template_name.as_str() {
             "Jedag-Jedug Bass" => (
                 "9:16",
                 "jump-cut",
-                &["concat.jedag-jedug", "concat.bloom-pulse", "concat.chromatic-aberration"],
+                &[
+                    "concat.jedag-jedug",
+                    "concat.bloom-pulse",
+                    "concat.chromatic-aberration",
+                ],
             ),
             "Velocity Hero" => (
                 "9:16",
                 "hero",
                 &["concat.contrast-pop", "concat.bloom-pulse"],
             ),
-            "AI Podcast Shorts" => (
-                "9:16",
-                "normal",
-                &["concat.face-retouch", "concat.clean"],
-            ),
+            "AI Podcast Shorts" => ("9:16", "normal", &["concat.face-retouch", "concat.clean"]),
             "Bullet-Time 4K" => (
                 "16:9",
                 "bullet",
                 &["concat.classic-chrome", "concat.adjust"],
             ),
-            "Beauty Glow Vlog" => (
-                "9:16",
-                "montage",
-                &["concat.face-retouch", "concat.bright"],
-            ),
+            "Beauty Glow Vlog" => ("9:16", "montage", &["concat.face-retouch", "concat.bright"]),
             other => return Err(format!("unknown template: {other}").into()),
         };
         let _ = self.set_aspect_ratio(ratio.to_owned())?;

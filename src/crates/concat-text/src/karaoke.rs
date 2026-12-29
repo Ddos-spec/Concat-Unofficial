@@ -110,7 +110,11 @@ pub fn align(text: &str, heard: &[(f64, f64, &str)]) -> Vec<TimedWord> {
         }
     }
     if let Some(b) = begin {
-        words.push((b, chars.len(), plain(&chars[b..].iter().collect::<String>())));
+        words.push((
+            b,
+            chars.len(),
+            plain(&chars[b..].iter().collect::<String>()),
+        ));
     }
 
     let mut times: Vec<Option<(f64, f64)>> = vec![None; words.len()];
@@ -260,7 +264,10 @@ mod tests {
         let words = spread("one two three", 0.0, 3.0);
         let runs = runs_at(&words, words[1].start + 0.01, Mode::Current, "#ffd60a");
         assert_eq!(runs.len(), 1);
-        assert_eq!((runs[0].start, runs[0].end), (words[1].first, words[1].last));
+        assert_eq!(
+            (runs[0].start, runs[0].end),
+            (words[1].first, words[1].last)
+        );
         assert_eq!(runs[0].color.as_deref(), Some("#ffd60a"));
     }
 
@@ -292,7 +299,11 @@ mod tests {
         assert!((words[2].end - words[3].start).abs() < 1e-9);
         assert!((words[3].end - words[4].start).abs() < 1e-9);
         assert!((words[4].end - 1.6).abs() < 1e-9);
-        assert!(words[2].end > words[2].start && words[3].end > words[3].start && words[4].end > words[4].start);
+        assert!(
+            words[2].end > words[2].start
+                && words[3].end > words[3].start
+                && words[4].end > words[4].start
+        );
         assert_eq!((words[5].start, words[5].end), (1.6, 2.0));
         assert_eq!((words[0].first, words[0].last), (0, 6));
         // Lit as it is said, in the text's order.

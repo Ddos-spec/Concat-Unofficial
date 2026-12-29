@@ -166,7 +166,7 @@ jobs:
       # public item without documentation fails here, not in review. Lints
       # before tests: they finish in a fraction of the time and catch the
       # most.
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
         timeout-minutes: 25
         working-directory: src
 
@@ -176,6 +176,8 @@ jobs:
       # memory; the run below finds everything already built.
       # A cold cache, one build job at a time, has run past 25 minutes.
       - name: Build the tests
+        # A lint failure above still fails the job; the tests report anyway.
+        if: ${{ !cancelled() }}
         timeout-minutes: 50
         working-directory: src
         env:
@@ -185,6 +187,7 @@ jobs:
       # adapter is usable, so the parity suite is known to have run. The
       # report and the log are kept when it fails (the last step).
       - name: Run the tests
+        if: ${{ !cancelled() }}
         timeout-minutes: 20
         working-directory: src
         env:

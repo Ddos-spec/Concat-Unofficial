@@ -1989,7 +1989,9 @@ pub mod ranges {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BeatMarker {
+    /// Seconds into the source media where the beat falls.
     pub source_seconds: f64,
+    /// How strong the onset is; higher stands out more.
     pub strength: f32,
     /// Primary (Beat 1) onset; false identifies an additional Beat 2 onset.
     pub primary: bool,

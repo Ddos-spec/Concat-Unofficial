@@ -1028,11 +1028,11 @@ pub(super) fn apply(
                 if child_end <= win_start + 1e-6 || child.start >= win_end - 1e-6 {
                     continue;
                 }
-                if !existing_tracks.contains(&child.track_id) {
-                    if let Some(sub_track) = sub_tl.tracks.iter().find(|t| t.id == child.track_id) {
-                        added_tracks.push(sub_track.clone());
-                        existing_tracks.insert(sub_track.id.clone());
-                    }
+                if !existing_tracks.contains(&child.track_id)
+                    && let Some(sub_track) = sub_tl.tracks.iter().find(|t| t.id == child.track_id)
+                {
+                    added_tracks.push(sub_track.clone());
+                    existing_tracks.insert(sub_track.id.clone());
                 }
                 let clipped_start = child.start.max(win_start);
                 let clipped_end = child_end.min(win_end);

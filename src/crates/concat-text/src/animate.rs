@@ -156,7 +156,13 @@ impl Animation {
             .and_then(|word| kinetic::sample(self.preset, word, time));
         let Some(sample) = sample else {
             // Not timed, or waiting to be said: the word as the still has it.
-            stamp(canvas, &cell.art, (cell.x, cell.y), Transform::identity(), 1.0);
+            stamp(
+                canvas,
+                &cell.art,
+                (cell.x, cell.y),
+                Transform::identity(),
+                1.0,
+            );
             return;
         };
         let alpha = sample.alpha as f32;
@@ -344,12 +350,7 @@ fn crop(art: &Pixmap, x: i32, y: i32, width: u32, height: u32) -> Option<Pixmap>
 
 /// Each word's cell as `(x, y, width, height)`: its box, out to `reach`, but
 /// never past the middle of the gap to a neighbour, so no pixel is in two.
-fn bounds_of(
-    words: &[WordRect],
-    reach: f32,
-    width: u32,
-    height: u32,
-) -> Vec<(i32, i32, u32, u32)> {
+fn bounds_of(words: &[WordRect], reach: f32, width: u32, height: u32) -> Vec<(i32, i32, u32, u32)> {
     let reach = reach.ceil() as i32;
     let right = |word: &WordRect| word.x + word.width as i32;
     let bottom = |word: &WordRect| word.y + word.height as i32;
@@ -439,8 +440,8 @@ mod tests {
         let style = style("two words");
         let still = crate::render_frame(&fonts, &style, 320, 180).expect("paints");
         for preset in Preset::ALL {
-            let animation = Animation::new(&fonts, &style, 320, 180, preset, &[], 4.0)
-                .expect("takes apart");
+            let animation =
+                Animation::new(&fonts, &style, 320, 180, preset, &[], 4.0).expect("takes apart");
             assert_eq!(animation.size(), (still.width, still.height));
             assert_eq!(animation.frame(0.05).len(), still.rgba.len());
             let moves = [0.05, 0.3]

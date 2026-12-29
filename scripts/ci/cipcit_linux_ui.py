@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import re
 import time
 
 from cipcit_common import Report, changed, colours, find_phrase, locate, words
@@ -232,8 +233,15 @@ def open_tab(window, label):
     window.click(*place)
 
 
-def pack_shelves(window):
-    """The asset pack's shelves, and the filter cards once they are drawn."""
+def pack_shelves():
+    """The asset pack's shelves, and every filter, effect and transition card."""
+    # A software adapter leaves the cards undrawn unless asked; drawing them
+    # here is also the trial of every shader the pack ships.
+    os.environ["CONCAT_REQUIRE_GPU"] = "1"
+    try:
+        window = Window("pack-session", ["--project", project])
+    finally:
+        del os.environ["CONCAT_REQUIRE_GPU"]
     for tab in ("Audio", "Stickers"):
         with report.step(f"{tab}: the Library shelf with the asset pack"):
             open_tab(window, tab)
@@ -241,10 +249,16 @@ def pack_shelves(window):
                                         f"pack-{tab.lower()}-library", wait=8)
             if changed(before, after) < 0.002:
                 raise RuntimeError("opening the Library shelf changed nothing")
-    with report.step("filter cards after the background drawing"):
-        open_tab(window, "Filters")
-        time.sleep(120)
-        window.shot("pack-filters-cards")
+    with report.step("every package card draws"):
+        time.sleep(420)
+        with open(window.log, encoding="utf-8", errors="replace") as log:
+            broken = [line.strip() for line in log if re.search(r"WARN .*(cards: |card \S+: |package: )", line)]
+        for tab in ("Filters", "Effects", "Transitions"):
+            open_tab(window, tab)
+            window.shot(f"pack-{tab.lower()}-cards")
+        if broken:
+            raise RuntimeError(f"{len(broken)} card or package warnings; first: {broken[0][:300]}")
+    window.close()
 
 
 def desktop():
@@ -266,8 +280,8 @@ def desktop():
     inspector(window)
     dialog(window, "export", "ctrl+e", "Destination", "")
     dialog(window, "settings", "ctrl+comma", "Settings", "")
-    pack_shelves(window)
     window.close()
+    pack_shelves()
 
 
 def phone():

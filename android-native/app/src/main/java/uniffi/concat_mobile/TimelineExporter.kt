@@ -10,6 +10,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.jcodec.api.FrameGrab
 import org.jcodec.api.SequenceEncoder
@@ -27,62 +28,98 @@ import kotlin.math.roundToInt
  * masks, transitions, opacity/fades), paired with Media3 audio muxing when run via [export].
  */
 internal object TimelineExporter {
-    fun exportToFile(project: EditProject, dest: File, maxHeight: Int, requestedFps: Int? = null): File {
+    fun exportToFile(
+        project: EditProject,
+        dest: File,
+        maxHeight: Int,
+        requestedFps: Int? = null,
+        onProgress: (Float) -> Unit = {},
+        cancelled: () -> Boolean = { false },
+    ): File {
         require(!project.watermark)
         require(project.clips.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
         val cap = maxHeight.coerceIn(2, 2160)
-        val ordered = project.clips.sortedBy { it.start }
-        val sources = mutableListOf<SourceClip>()
+        val ordered = TimelineOps.mainClips(project.clips)
+        require(ordered.isNotEmpty()) { "Trek utama kosong." }
+        val sources = mutableListOf<SourceClip?>()
+        val frames = FrameCache(4)
         try {
-            for (c in ordered) sources.add(openClip(c))
-            val firstRot = ((sources.first().rotationDeg + ordered.first().rotationDeg) % 360 + 360) % 360
-            val rotW = if (firstRot == 90 || firstRot == 270) sources.first().height else sources.first().width
-            val rotH = if (firstRot == 90 || firstRot == 270) sources.first().width else sources.first().height
+            for (c in ordered) sources.add(if (MediaKind.isPhoto(c.sourcePath)) null else openClip(c))
+            val first = sources.first()
+            val (baseW, baseH) = if (first != null) first.width to first.height else
+                requireNotNull(FrameCache.photoSize(ordered.first().sourcePath)) { "Foto tidak terbaca." }
+            val firstRot = (((first?.rotationDeg ?: 0) + ordered.first().rotationDeg) % 360 + 360) % 360
+            val rotW = if (firstRot == 90 || firstRot == 270) baseH else baseW
+            val rotH = if (firstRot == 90 || firstRot == 270) baseW else baseH
             val (width, height) = aspectOutputSize(rotW, rotH, project.video, cap)
             require(height in 2..cap)
             dest.parentFile?.mkdirs()
             if (dest.exists()) dest.delete()
-            val fps = requestedFps?.coerceIn(1, 60) ?: sources.first().framesPerSecond
+            val fps = requestedFps?.coerceIn(1, 60)
+                ?: sources.firstNotNullOfOrNull { it }?.framesPerSecond ?: 30
             val encoder = SequenceEncoder.createSequenceEncoder(dest, fps)
-            val byId = ordered.zip(sources).toMap()
-            val crossfades = EditOps.transitionBoundaries(ordered).mapNotNull { boundary ->
-                EditOps.transitionAt(project, boundary)?.let { cut -> boundary to cut }
-            }
-            val timelineEnd = ordered.maxOf { it.start + it.duration }
-            val total = (timelineEnd * fps).roundToInt().coerceAtLeast(1)
-            val (stickers, captions) = project.texts.partition { it.stickerPlacement != null }
-            val stickerCompositor = StickerCompositor(stickers)
+            val byId = ordered.indices.associate { ordered[it].id to sources[it] }
+            val total = (TimelineOps.duration(project.clips) * fps).roundToInt().coerceAtLeast(1)
+            val layers = LayerCompositor(LayerPainter(frames))
             for (i in 0 until total) {
+                if (cancelled()) throw kotlin.coroutines.cancellation.CancellationException("Ekspor dibatalkan.")
                 val whenSec = i.toDouble() / fps
-                val crossfade = crossfades.firstOrNull { (_, cut) -> whenSec in mixWindow(cut) }
-                val shown = if (crossfade == null) {
-                    val clip = EditOps.topClip(ordered, whenSec) ?: ordered.last()
-                    paintClip(byId.getValue(clip), clip, whenSec, width, height, project.effects)
-                } else {
-                    val (boundary, cut) = crossfade
-                    val (outgoing, incoming) = boundary
-                    blend(
-                        paintClip(byId.getValue(outgoing), outgoing, whenSec, width, height, project.effects),
-                        paintClip(byId.getValue(incoming), incoming, whenSec, width, height, project.effects),
-                        EditOps.transitionMix(cut, whenSec),
-                    )
+                val transition = ClipMotion.activeTransition(project, whenSec)
+                fun paint(clip: ClipView) =
+                    paintClip(byId[clip.id], frames, clip, whenSec, width, height, project.effects, transition)
+                val shown = if (transition == null) {
+                    paint(EditOps.topClip(ordered, whenSec) ?: ordered.last())
+                } else when (transition.style) {
+                    TransitionStyle.DISSOLVE, TransitionStyle.ZOOM ->
+                        blend(paint(transition.outgoing), paint(transition.incoming), transition.mix.toDouble())
+                    TransitionStyle.SLIDE_LEFT, TransitionStyle.SLIDE_UP ->
+                        lighten(paint(transition.outgoing), paint(transition.incoming))
+                    TransitionStyle.WIPE ->
+                        wipe(paint(transition.outgoing), paint(transition.incoming), transition.mix)
+                    else -> paint(if (transition.beforeCut) transition.outgoing else transition.incoming)
                 }
                 project.audios.forEach { item ->
                     check(EditOps.audioGain(item, whenSec).isFinite())
                 }
-                stickerCompositor.apply(shown, whenSec)
-                SoftwareText.apply(shown, captions, whenSec)
+                layers.apply(shown, project, whenSec)
                 encoder.encodeNativeFrame(shown)
+                onProgress((i + 1f) / total)
             }
             encoder.finish()
         } finally {
-            sources.forEach { it.close() }
+            sources.forEach { it?.close() }
+            frames.close()
         }
         require(dest.isFile && dest.length() > 32L) { "Encoder tidak menghasilkan video." }
         return dest
     }
 
-    suspend fun export(context: Context, project: EditProject, maxHeight: Int, fps: Int): Uri {
+    /** The two halves of a push never overlap and are black elsewhere, so the brighter one wins. */
+    private fun lighten(a: Picture, b: Picture): Picture {
+        val data = a.getPlaneData(0)
+        val other = b.getPlaneData(0)
+        for (i in data.indices) if (other[i] > data[i]) data[i] = other[i]
+        return a
+    }
+
+    private fun wipe(outgoing: Picture, incoming: Picture, mix: Float): Picture {
+        val data = outgoing.getPlaneData(0)
+        val next = incoming.getPlaneData(0)
+        val edge = (outgoing.width * (1f - mix)).roundToInt().coerceIn(0, outgoing.width)
+        for (y in 0 until outgoing.height) {
+            val row = y * outgoing.width * 3
+            next.copyInto(data, row + edge * 3, row + edge * 3, row + outgoing.width * 3)
+        }
+        return outgoing
+    }
+
+    suspend fun export(
+        context: Context,
+        project: EditProject,
+        maxHeight: Int,
+        fps: Int,
+        onProgress: (Float) -> Unit = {},
+    ): Uri {
         // These visual transforms cannot yet be matched by the audio mixer. Never
         // publish a successful-looking export with missing or out-of-sync sound.
         withContext(Dispatchers.IO) {
@@ -98,8 +135,15 @@ internal object TimelineExporter {
             }
         }
         val rawOut = File(context.cacheDir, "concat-export-${System.currentTimeMillis()}.mp4")
-        val rendered = withContext(Dispatchers.Default) {
-            exportToFile(project, rawOut, maxHeight, fps)
+        val rendered = try {
+            withContext(Dispatchers.Default) {
+                val job = coroutineContext
+                // Rendering is most of the work; the audio mux takes the last tenth.
+                exportToFile(project, rawOut, maxHeight, fps, { onProgress(it * 0.9f) }) { !job.isActive }
+            }
+        } catch (e: Throwable) {
+            rawOut.delete()
+            throw e
         }
         return try {
             val finalFile = HardwareExporter.muxProjectAudioOverRenderedVideo(context, rendered, project)
@@ -178,6 +222,27 @@ internal object TimelineExporter {
     ): Picture {
         val rawRgb = Picture.create(src.width, src.height, ColorSpace.RGB)
         ColorUtil.getTransform(src.color, ColorSpace.RGB).transform(src, rawRgb)
+        return fitRgb(rawRgb, width, height, sourceRotDeg, clip)
+    }
+
+    private fun photoRgb(bitmap: android.graphics.Bitmap): Picture {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        val picture = Picture.create(w, h, ColorSpace.RGB)
+        val data = picture.getPlaneData(0)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            val alpha = color ushr 24
+            data[i * 3] = ((color shr 16 and 255) * alpha / 255 - 128).toByte()
+            data[i * 3 + 1] = ((color shr 8 and 255) * alpha / 255 - 128).toByte()
+            data[i * 3 + 2] = ((color and 255) * alpha / 255 - 128).toByte()
+        }
+        return picture
+    }
+
+    private fun fitRgb(rawRgb: Picture, width: Int, height: Int, sourceRotDeg: Int, clip: ClipView?): Picture {
         var oriented = rotateRgb(rawRgb, sourceRotDeg)
         if (clip != null) {
             transformRgb(oriented, clip)
@@ -297,18 +362,30 @@ internal object TimelineExporter {
     }
 
     private fun paintClip(
-        source: SourceClip,
+        source: SourceClip?,
+        frames: FrameSource,
         clip: ClipView,
         time: Double,
         width: Int,
         height: Int,
-        effects: List<String> = emptyList(),
+        effects: List<String>,
+        transition: ActiveTransition?,
     ): Picture {
         val local = (time - clip.start).coerceAtLeast(0.0)
-        val shown = toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip)
+        val shown = if (source == null) {
+            val bitmap = requireNotNull(frames.frame(clip.sourcePath, 0.0, (max(width, height) * 2).coerceAtMost(2560))) {
+                "Foto tidak terbaca: ${clip.name}"
+            }
+            fitRgb(photoRgb(bitmap), width, height, 0, clip)
+        } else {
+            toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip)
+        }
+        ColorGrade.apply(shown, clip)
         shade(shown, clip, local, effects)
         SoftwareEffects.apply(shown, effects, local)
-        return ClipAnimation.render(shown, clip.animation, clip.duration, local)
+        var pose = ClipMotion.sample(clip, local, fades = false)
+        if (transition != null) pose += ClipMotion.transitionPose(transition, clip.id)
+        return ClipAnimation.render(shown, pose)
     }
 
     private fun transformRgb(pic: Picture, clip: ClipView) {
@@ -354,7 +431,8 @@ internal object TimelineExporter {
         val weight = EditOps.pictureWeight(clip, local)
         val width = pic.width
         val height = pic.height
-        val joined = "${clip.filterName} ${clip.adjust} ${effects.joinToString(" ")}"
+        val named = clip.filterName.takeUnless { ColorGrade.hasFilter(it) }.orEmpty()
+        val joined = "$named ${clip.adjust} ${effects.joinToString(" ")}"
         val hasGrade = clip.brightness != 0f || clip.contrast != 0f || clip.saturation != 0f || joined.isNotBlank()
         val bw = joined.contains("Mono", true) || joined.contains("B&W", true) || joined.contains("Hitam", true)
         val warm = joined.contains("Hangat", true) || joined.contains("Retro", true)
@@ -420,7 +498,7 @@ internal object TimelineExporter {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, rendered.name)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Concat")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/CipCit")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
@@ -447,7 +525,7 @@ internal object TimelineExporter {
         }
         return try {
             @Suppress("DEPRECATION")
-            val moviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Concat")
+            val moviesDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "CipCit")
             moviesDir.mkdirs()
             if (moviesDir.isDirectory && moviesDir.canWrite()) {
                 val dest = File(moviesDir, rendered.name)
@@ -465,7 +543,7 @@ internal object TimelineExporter {
     }
 
     private fun persistAppFileFallback(context: Context, rendered: File): Uri {
-        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir, "Concat").apply {
+        val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir, "CipCit").apply {
             mkdirs()
         }
         val dest = File(dir, rendered.name)

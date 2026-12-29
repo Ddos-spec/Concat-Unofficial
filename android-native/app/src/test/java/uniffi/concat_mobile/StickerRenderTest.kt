@@ -27,17 +27,19 @@ class StickerRenderTest {
         assertEquals(placement, item.stickerPlacement)
         val frame = Picture.create(120, 80, ColorSpace.RGB)
         val pixels = frame.getPlaneData(0)
-        val compositor = StickerCompositor(listOf(item))
-        compositor.apply(frame, 0.5)
+        val compositor = LayerCompositor(LayerPainter(FrameCache()))
+        val project = EditProject(emptyList(), listOf(item), emptyList(), VideoInfo(120u, 80u, 30.0))
+        compositor.apply(frame, project, 0.5)
         assertTrue(pixels.all { it == 0.toByte() })
-        compositor.apply(frame, 1.5)
+        compositor.apply(frame, project, 1.5)
         assertNotEquals(0, pixels[(20 * 120 + 90) * 3].toInt())
         assertEquals(0, pixels[(40 * 120 + 60) * 3].toInt())
     }
 
     @Test
     fun hardwareOverlayRasterMatchesPlacementAndRemovesStickerAfterItsEnd() {
-        val overlay = StickerBitmapOverlay(listOf(item))
+        val project = EditProject(emptyList(), listOf(item), emptyList(), VideoInfo(120u, 80u, 30.0))
+        val overlay = LayerBitmapOverlay(project, LayerPainter(FrameCache()))
         overlay.configure(Size(120, 80))
         val visible = overlay.getBitmap(1_500_000)
         assertEquals(StickerAsset.STAR.fill, visible.getPixel(90, 20))

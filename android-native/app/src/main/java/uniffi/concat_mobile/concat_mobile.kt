@@ -64,6 +64,27 @@ data class ClipView(
     var rotationDeg: Int = 0,
     var pitchPreserve: Boolean = true,
     var frozenSourceSec: Double = -1.0,
+    /** User placement on the canvas: centre offset as a fraction of width/height, then scale and degrees clockwise. */
+    var posX: Double = 0.0,
+    var posY: Double = 0.0,
+    var zoom: Double = 1.0,
+    var angle: Double = 0.0,
+    var filterIntensity: Float = 1f,
+    /** Extra grading sliders; see [ColorGrade]. */
+    var exposure: Float = 0f,
+    var temperature: Float = 0f,
+    var tint: Float = 0f,
+    var highlights: Float = 0f,
+    var shadows: Float = 0f,
+    var sharpen: Float = 0f,
+    var vignette: Float = 0f,
+    var fade: Float = 0f,
+    /** In / Out / Combo motion keys from [ClipMotion]. */
+    var animIn: String = "",
+    var animInSec: Double = 0.5,
+    var animOut: String = "",
+    var animOutSec: Double = 0.5,
+    var animCombo: String = "",
 )
 
 data class VideoInfo(
@@ -120,9 +141,24 @@ data class TextOverlayItem(
     var inSec: Double = 0.0,
     var outSec: Double = 0.0,
     var colorArgb: Int = 0xFFFFFFFF.toInt(),
+    /** Caption centre as a fraction of the canvas. Stickers keep x/y/scale in their preset. */
+    var x: Double = 0.5,
+    var y: Double = 0.86,
+    var scale: Double = 1.0,
+    var rotation: Double = 0.0,
+    var font: String = "sans",
+    var strokeColor: Int = 0xFF000000.toInt(),
+    var strokeWidth: Float = 0f,
+    var shadow: Float = 0f,
+    var backgroundColor: Int = 0,
+    var animation: String = "",
 )
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {
+    init {
+        context?.assets?.let(ConcatCatalog::usePackSounds)
+    }
+
     private val clipList = mutableListOf<ClipView>()
     private val textList = mutableListOf<TextOverlayItem>()
     private val audioList = mutableListOf<AudioItem>()
@@ -134,7 +170,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     private var currentSpeedPreset = "Normal"
     private var faceSmoothness = 0.0
     private var coverImagePath = ""
-    private var brandKit = BrandKit("Concat", 0xE85D04)
+    private var brandKit = BrandKit("CipCit", 0xE85D04)
     private var surfaceRef: Surface? = null
     private val videoPreview = context?.let { VideoPreviewPlayer(it) }
     private var activePlayerPath: String = ""
@@ -345,7 +381,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     @Synchronized
     fun setBrand(name: String, accent: Int) {
-        brandKit = BrandKit(name.ifBlank { "Concat" }, accent)
+        brandKit = BrandKit(name.ifBlank { "CipCit" }, accent)
     }
 
     @Synchronized
@@ -424,7 +460,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     @Synchronized
     fun writeSfx(name: String): File {
-        val file = File(storageDir, "${fileSafe(name)}-${System.currentTimeMillis()}.wav")
+        val extension = if (ConcatCatalog.isPackSound(name)) "ogg" else "wav"
+        val file = File(storageDir, "${fileSafe(name)}-${System.currentTimeMillis()}.$extension")
         return ConcatCatalog.writeSfx(name, file)
     }
 
@@ -436,7 +473,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val root = File(storageDir, "projects").apply { mkdirs() }
         val snap = synchronized(this) { snapshot() }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-        return DesktopProjectWriter.write(root, "Concat $stamp", snap.clips, snap.texts, snap.video, snap.audios)
+        return DesktopProjectWriter.write(root, "CipCit $stamp", snap.clips, snap.texts, snap.video, snap.audios)
     }
 
     private fun fileSafe(value: String) = value.lowercase().replace(Regex("[^a-z0-9]+"), "-")
@@ -510,9 +547,32 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     fun video(): VideoInfo = videoInfo.copy()
 
     @Synchronized
-    fun duration(): Double {
-        if (clipList.isEmpty()) return 0.0
-        return clipList.maxOf { it.start + it.duration }
+    fun duration(): Double = TimelineOps.duration(clipList)
+
+    /** Apply a pure project change as one undo step (when asked), then redraw the preview. */
+    @Synchronized
+    internal fun edit(recordUndo: Boolean = true, change: (EditProject) -> EditProject) {
+        val before = snapshot()
+        val after = change(before)
+        if (after == before) return
+        if (recordUndo) pushUndo()
+        adopt(after)
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = false)
+    }
+
+    /** Swap the media of one clip, keeping its timing and look. */
+    fun replaceClip(clipId: String, path: String): List<ClipView> {
+        val file = File(path)
+        require(file.isFile) { "Media tidak ditemukan." }
+        val sourceSec = if (MediaKind.isPhoto(path)) {
+            requireNotNull(FrameCache.photoSize(path)) { "Foto tidak terbaca." }
+            0.0
+        } else {
+            probeVideoFile(file).third
+        }
+        edit { TimelineOps.replace(it, clipId, file.absolutePath, file.name, sourceSec) }
+        return clips()
     }
 
     @Synchronized
@@ -624,7 +684,15 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     fun importVideo(path: String): List<ClipView> {
         val file = File(path)
         require(file.exists()) { "File does not exist: $path" }
-        val meta = probeVideoFile(file)
+        val photo = MediaKind.isPhoto(path)
+        val meta = if (photo) {
+            val (w, h) = requireNotNull(FrameCache.photoSize(path)) { "Foto tidak terbaca: ${file.name}" }
+            // Camera photos are far larger than any canvas; keep the aspect, cap the long side.
+            val scale = min(1.0, 1920.0 / max(w, h))
+            Triple((w * scale).toInt() / 2 * 2, (h * scale).toInt() / 2 * 2, MediaKind.DEFAULT_PHOTO_SEC)
+        } else {
+            probeVideoFile(file)
+        }
         return synchronized(this) {
             pushUndo()
             if (clipList.isEmpty() && meta.first > 0 && meta.second > 0) {
@@ -642,8 +710,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
                     duration = clipDur,
                     sourcePath = file.absolutePath,
                     sourceOffset = 0.0,
-                    sourceDuration = clipDur,
-                    speedPreset = currentSpeedPreset,
+                    sourceDuration = if (photo) 0.0 else clipDur,
+                    speedPreset = if (photo) "Normal" else currentSpeedPreset,
                 )
             )
             if (clipList.size == 1) {
@@ -985,7 +1053,11 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             clipList.minByOrNull { it.start }?.sourcePath
         }
         if (leadPath != null && File(leadPath).isFile) {
-            val (w, h, _) = probeVideoFile(File(leadPath))
+            val (w, h) = if (MediaKind.isPhoto(leadPath)) {
+                FrameCache.photoSize(leadPath) ?: return synchronized(this) { videoInfo.copy() }
+            } else {
+                probeVideoFile(File(leadPath)).let { it.first to it.second }
+            }
             return synchronized(this) {
                 pushUndo()
                 adopt(EditOps.setVideoSize(snapshot(), w, h))
@@ -999,7 +1071,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     fun generateOfflineAutoCaptions(): List<TextOverlayItem> {
         require(clipList.isNotEmpty()) { "Impor video dulu." }
         val cues = mutableListOf<TextOverlayItem>()
-        for (clip in clipList) {
+        for (clip in clipList.filterNot { MediaKind.isPhoto(it.sourcePath) }) {
             val file = File(clip.sourcePath)
             val pcm = if (isWavFile(file)) EditOps.readWav(file) else decodeAudioPcm(file)
             cues += EditOps.captionsFromPcm(pcm.samples, pcm.sampleRate, clip.start, clip.duration, clip.name)
@@ -1015,7 +1087,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     internal fun autoCutScenes(shouldCancel: () -> Boolean): AutoCutResult {
         val before = synchronized(this) { snapshot() }
         require(before.clips.isNotEmpty()) { "Impor video dulu." }
-        val eligible = before.clips.filter(EditOps::canSplitOnMeasuredScenes)
+        val eligible = before.clips.filter { !MediaKind.isPhoto(it.sourcePath) && EditOps.canSplitOnMeasuredScenes(it) }
         val measured = eligible.associate { clip ->
             val sourceEnd = clip.sourceOffset + EditOps.sourceSpan(clip)
             clip.id to SceneCutDetector.detect(File(clip.sourcePath), clip.sourceOffset, sourceEnd, shouldCancel)
@@ -1230,7 +1302,12 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         return TimelineExporter.exportToFile(clean, dest, TimelineExporter.limitFor(resolutionLabel))
     }
 
-    suspend fun exportTimelineMp4(context: android.content.Context, resolutionLabel: String, fps: Int): android.net.Uri {
+    suspend fun exportTimelineMp4(
+        context: android.content.Context,
+        resolutionLabel: String,
+        fps: Int,
+        onProgress: (Float) -> Unit = {},
+    ): android.net.Uri {
         require(fps > 0) { "Frame rate tidak didukung." }
         val maxHeight = TimelineExporter.limitFor(resolutionLabel)
         val project = synchronized(this) {
@@ -1244,10 +1321,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         // Hardware (MediaCodec) path when the timeline is plain cuts; otherwise the software exporter,
         // always off the main thread so the UI never stalls (ANR).
         return if (HardwareExporter.supports(project)) {
-            HardwareExporter.export(context, project, maxHeight, fps)
+            HardwareExporter.export(context, project, maxHeight, fps, onProgress)
         } else {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                TimelineExporter.export(context, project, maxHeight, fps)
+                TimelineExporter.export(context, project, maxHeight, fps, onProgress)
             }
         }
     }
@@ -1301,6 +1378,11 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             return
         }
         activePlayerPath = clip.sourcePath
+        if (MediaKind.isPhoto(clip.sourcePath)) {
+            // Stills are drawn by the editor itself; the video decoder stays idle.
+            videoPreview?.update(null, emptyList(), 0L, 1f, 1f, false, true)
+            return
+        }
         val local = (timelineSec - clip.start).coerceAtLeast(0.0)
         val sourceSec = EditOps.sampleSourceTime(clip, local)
         val targetMs = (sourceSec * 1000.0).toLong().coerceAtLeast(0L)

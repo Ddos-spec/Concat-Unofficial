@@ -1,0 +1,208 @@
+package uniffi.concat_mobile
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+
+/**
+ * Where a picture sits at one instant. tx/ty are fractions of the canvas, angle is degrees
+ * clockwise, white mixes the picture toward white (flash transition).
+ * The preview, both exporters and the overlay painter all read this, so they agree.
+ */
+internal data class Pose(
+    val tx: Float = 0f,
+    val ty: Float = 0f,
+    val scale: Float = 1f,
+    val angle: Float = 0f,
+    val alpha: Float = 1f,
+    val white: Float = 0f,
+) {
+    operator fun plus(o: Pose) = Pose(
+        tx + o.tx, ty + o.ty, scale * o.scale, angle + o.angle, alpha * o.alpha, max(white, o.white),
+    )
+
+    val isIdentity: Boolean get() = this == IDENTITY
+
+    companion object {
+        val IDENTITY = Pose()
+    }
+}
+
+/** A selectable motion preset; the key is what drafts store. */
+internal data class MotionPreset(val key: String, val label: String)
+
+internal enum class TransitionStyle(val key: String, val label: String, val usesPartner: Boolean) {
+    DISSOLVE("dissolve", "Larut", true),
+    FADE_BLACK("fade_black", "Pudar hitam", false),
+    FADE_WHITE("fade_white", "Kilat putih", false),
+    SLIDE_LEFT("slide_left", "Geser kiri", true),
+    SLIDE_UP("slide_up", "Geser atas", true),
+    WIPE("wipe", "Sapuan", true),
+    ZOOM("zoom", "Perbesar", true),
+    SPIN("spin", "Putar", false);
+
+    companion object {
+        fun fromKey(key: String): TransitionStyle = entries.firstOrNull { it.key == key } ?: DISSOLVE
+    }
+}
+
+/** The transition running at one timeline instant; mix goes 0 (all outgoing) to 1 (all incoming). */
+internal data class ActiveTransition(
+    val style: TransitionStyle,
+    val outgoing: ClipView,
+    val incoming: ClipView,
+    val mix: Float,
+    val beforeCut: Boolean,
+) {
+    /** The clip that is not currently the base picture. */
+    val partner: ClipView get() = if (beforeCut) incoming else outgoing
+
+    /** Opacity of the partner drawn over the base picture. */
+    val partnerAlpha: Float
+        get() = when (style) {
+            TransitionStyle.DISSOLVE, TransitionStyle.ZOOM -> if (beforeCut) mix else 1f - mix
+            else -> 1f
+        }
+}
+
+internal object ClipMotion {
+    val inPresets = listOf(
+        MotionPreset("fade", "Pudar"), MotionPreset("zoom_in", "Perbesar"), MotionPreset("zoom_out", "Perkecil"),
+        MotionPreset("slide_left", "Ke kiri"), MotionPreset("slide_right", "Ke kanan"),
+        MotionPreset("slide_up", "Ke atas"), MotionPreset("slide_down", "Ke bawah"),
+        MotionPreset("rotate", "Miring"), MotionPreset("spin", "Berputar"), MotionPreset("bounce", "Pantul"),
+    )
+    val outPresets = inPresets
+    val comboPresets = listOf(
+        MotionPreset("pulse", "Denyut"), MotionPreset("shake", "Getar"), MotionPreset("swing", "Ayun"),
+        MotionPreset("ken_burns_in", "Dorong masuk"), MotionPreset("ken_burns_out", "Tarik keluar"),
+        MotionPreset("float", "Melayang"), MotionPreset("heartbeat", "Degup"), MotionPreset("spin_slow", "Putar pelan"),
+    )
+
+    private fun ease(p: Float): Float {
+        val x = p.coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    /** progress 0 = fully away, 1 = at rest. direction is +1 for entrances, -1 for exits. */
+    private fun edge(key: String, progress: Float, direction: Float): Pose {
+        val p = progress.coerceIn(0f, 1f)
+        val away = 1f - ease(p)
+        return when (key) {
+            "fade" -> Pose(alpha = 1f - away)
+            "zoom_in" -> Pose(scale = 1f - 0.5f * away, alpha = 1f - away)
+            "zoom_out" -> Pose(scale = 1f + 0.5f * away, alpha = 1f - away)
+            "slide_left" -> Pose(tx = away * direction)
+            "slide_right" -> Pose(tx = -away * direction)
+            "slide_up" -> Pose(ty = away * direction)
+            "slide_down" -> Pose(ty = -away * direction)
+            "rotate" -> Pose(angle = -90f * away * direction, alpha = 1f - away)
+            "spin" -> Pose(angle = -360f * away * direction, scale = 1f - 0.8f * away, alpha = 1f - away * 0.5f)
+            "bounce" -> Pose(
+                scale = 1f - 0.6f * away + 0.18f * sin(p * PI.toFloat()),
+                alpha = min(1f, p * 3f),
+            )
+            else -> Pose.IDENTITY
+        }
+    }
+
+    private fun combo(key: String, local: Float, duration: Float): Pose {
+        val tau = 2f * PI.toFloat()
+        val progress = if (duration > 0f) (local / duration).coerceIn(0f, 1f) else 0f
+        return when (key) {
+            "pulse" -> Pose(scale = 1f + 0.06f * sin(tau * local))
+            "shake" -> Pose(tx = 0.02f * sin(local * 40f), ty = 0.015f * sin(local * 33f))
+            "swing" -> Pose(angle = 8f * sin(tau * local / 1.6f))
+            "ken_burns_in" -> Pose(scale = 1f + 0.25f * progress)
+            "ken_burns_out" -> Pose(scale = 1.25f - 0.25f * progress)
+            "float" -> Pose(ty = 0.025f * sin(tau * local / 2f))
+            "heartbeat" -> Pose(scale = 1f + 0.12f * max(0f, sin(tau * 1.2f * local)).pow(8))
+            "spin_slow" -> Pose(angle = 360f * progress)
+            else -> Pose.IDENTITY
+        }
+    }
+
+    private fun legacy(clip: ClipView, local: Double): Pose {
+        if (clip.animation.isEmpty()) return Pose.IDENTITY
+        val t = ClipAnimation.sample(clip.animation, clip.duration, local)
+        return Pose(tx = t.translationX, ty = t.translationY, scale = t.scale, alpha = t.opacity)
+    }
+
+    /** Fade-in/out envelope only; clip.opacity is applied separately by each renderer. */
+    fun fadeEnvelope(clip: ClipView, local: Double): Float {
+        val at = local.coerceAtLeast(0.0)
+        val intro = if (clip.fadeIn <= 0.0) 1.0 else (at / clip.fadeIn).coerceIn(0.0, 1.0)
+        val outro = if (clip.fadeOut <= 0.0) 1.0 else ((clip.duration - at) / clip.fadeOut).coerceIn(0.0, 1.0)
+        return (intro * outro).toFloat()
+    }
+
+    /** User transform + presets + fades at [local] seconds into the clip (no transition). */
+    fun sample(clip: ClipView, local: Double, fades: Boolean = true): Pose {
+        val at = local.coerceIn(0.0, max(0.0, clip.duration))
+        var pose = Pose(clip.posX.toFloat(), clip.posY.toFloat(), clip.zoom.toFloat(), clip.angle.toFloat())
+        pose += legacy(clip, at)
+        // In and out share the clip when their windows would overlap.
+        val wantIn = if (clip.animIn.isEmpty()) 0.0 else clip.animInSec.coerceAtLeast(0.1)
+        val wantOut = if (clip.animOut.isEmpty()) 0.0 else clip.animOutSec.coerceAtLeast(0.1)
+        val fit = if (wantIn + wantOut > clip.duration && wantIn + wantOut > 0.0) clip.duration / (wantIn + wantOut) else 1.0
+        val inWindow = wantIn * fit
+        val outWindow = wantOut * fit
+        if (inWindow > 0.0 && at < inWindow) pose += edge(clip.animIn, (at / inWindow).toFloat(), 1f)
+        if (outWindow > 0.0 && at > clip.duration - outWindow) {
+            pose += edge(clip.animOut, ((clip.duration - at) / outWindow).toFloat(), -1f)
+        }
+        if (clip.animCombo.isNotEmpty()) pose += combo(clip.animCombo, at.toFloat(), clip.duration.toFloat())
+        if (fades) pose += Pose(alpha = fadeEnvelope(clip, at))
+        return pose
+    }
+
+    /** The extra pose a transition applies to [clipId] (outgoing or incoming). */
+    fun transitionPose(active: ActiveTransition, clipId: String): Pose {
+        val outgoing = clipId == active.outgoing.id
+        if (!outgoing && clipId != active.incoming.id) return Pose.IDENTITY
+        val m = active.mix.coerceIn(0f, 1f)
+        return when (active.style) {
+            TransitionStyle.DISSOLVE, TransitionStyle.WIPE -> Pose.IDENTITY
+            TransitionStyle.FADE_BLACK -> Pose(alpha = abs(1f - 2f * m))
+            TransitionStyle.FADE_WHITE -> Pose(white = 1f - abs(1f - 2f * m))
+            TransitionStyle.SLIDE_LEFT -> Pose(tx = if (outgoing) -m else 1f - m)
+            TransitionStyle.SLIDE_UP -> Pose(ty = if (outgoing) -m else 1f - m)
+            TransitionStyle.ZOOM -> Pose(scale = 1f + 0.3f * if (outgoing) m else 1f - m)
+            TransitionStyle.SPIN -> {
+                val away = if (outgoing) m else 1f - m
+                Pose(angle = (if (outgoing) 180f else -180f) * away, scale = max(0.05f, 1f - away))
+            }
+        }
+    }
+
+    /** Full pose for a main-track picture at timeline second [time]. */
+    fun at(clip: ClipView, time: Double, transition: ActiveTransition?): Pose {
+        val base = sample(clip, time - clip.start)
+        return if (transition == null) base else base + transitionPose(transition, clip.id)
+    }
+
+    fun activeTransition(project: EditProject, time: Double): ActiveTransition? {
+        if (project.transitions.isEmpty()) return null
+        for (boundary in EditOps.transitionBoundaries(project.clips)) {
+            val cut = EditOps.transitionAt(project, boundary) ?: continue
+            if (time < cut.atSec - cut.duration / 2.0 || time > cut.atSec + cut.duration / 2.0) continue
+            return ActiveTransition(
+                TransitionStyle.fromKey(cut.type), boundary.outgoing, boundary.incoming,
+                EditOps.transitionMix(cut, time).toFloat(), time < boundary.atSec,
+            )
+        }
+        return null
+    }
+
+    /** True when this clip's picture ever moves, fades, or changes because of a transition. */
+    fun animates(clip: ClipView, project: EditProject): Boolean =
+        clip.posX != 0.0 || clip.posY != 0.0 || clip.zoom != 1.0 || clip.angle != 0.0 ||
+            clip.animation.isNotEmpty() || clip.animIn.isNotEmpty() || clip.animOut.isNotEmpty() ||
+            clip.animCombo.isNotEmpty() || clip.fadeIn > 0.0 || clip.fadeOut > 0.0 ||
+            EditOps.transitionBoundaries(project.clips).any {
+                (it.outgoing.id == clip.id || it.incoming.id == clip.id) && EditOps.transitionAt(project, it) != null
+            }
+}

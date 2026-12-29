@@ -78,7 +78,7 @@ data class SavedPhotoResult(val uri: Uri, val inPublicGallery: Boolean)
  * Pure Android Graphics pixel processor for photos and cover thumbnails:
  * handles EXIF orientation, safe downsampling, orientation/flip transforms,
  * real aspect-ratio cropping, filter/brightness/contrast/saturation ColorMatrix passes,
- * crisp outlined text rendering, and JPEG export to MediaStore Pictures/Concat.
+ * crisp outlined text rendering, and JPEG export to MediaStore Pictures/CipCit.
  */
 object PhotoProcessor {
     fun decodeBitmap(file: File, maxDim: Int = 2048): Bitmap {
@@ -373,7 +373,7 @@ object PhotoProcessor {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Concat")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CipCit")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -395,7 +395,7 @@ object PhotoProcessor {
 
         val publicDir = runCatching {
             @Suppress("DEPRECATION")
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Concat").apply {
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "CipCit").apply {
                 mkdirs()
             }
         }.getOrNull()
@@ -403,7 +403,7 @@ object PhotoProcessor {
         val destDir = if (isPublic) {
             publicDir!!
         } else {
-            File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir, "Concat").apply {
+            File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir, "CipCit").apply {
                 mkdirs()
             }
         }

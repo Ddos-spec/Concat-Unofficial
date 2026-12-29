@@ -121,6 +121,8 @@ internal fun CapCutCleanExportSheet(
     onSelectFps: (Int) -> Unit,
     onDismiss: () -> Unit,
     onConfirmExport: () -> Unit,
+    progress: Float = 0f,
+    onCancelExport: () -> Unit = {},
 ) {
     Box(
         Modifier
@@ -223,10 +225,23 @@ internal fun CapCutCleanExportSheet(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (exporting) "Mengekspor…" else "Ekspor ke Galeri (Tanpa Watermark)",
+                    if (exporting) "Mengekspor… ${(progress.coerceIn(0f, 1f) * 100f).toInt()}%" else "Ekspor ke Galeri (Tanpa Watermark)",
                     color = InkBlack,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
+                )
+            }
+
+            if (exporting) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(StudioElevated)) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(CapCutActionTeal))
+                }
+                Text(
+                    "Batalkan ekspor",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clickable { onCancelExport() }.padding(vertical = 8.dp),
                 )
             }
 

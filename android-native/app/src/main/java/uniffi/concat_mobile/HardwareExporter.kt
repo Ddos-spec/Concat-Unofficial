@@ -1,18 +1,10 @@
 package uniffi.concat_mobile
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.text.SpannableString
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import androidx.media3.common.Effect
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -28,13 +20,11 @@ import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.GaussianBlur
 import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
-import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -42,6 +32,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import java.io.File
@@ -60,26 +51,45 @@ import kotlinx.coroutines.withContext
 /**
  * Export through the phone's hardware codecs (Media3 Transformer / MediaCodec): audio is kept
  * and mixed across added audio tracks, color filters/retouch/effects run on GPU shaders, and text
- * overlays are real text. Projects with unsupported spatial/temporal ops (speed curves, reverse,
- * freeze, masks, transitions, fades, opacity < 1) fall back to [TimelineExporter].
+ * overlays are real text. Motion, fades, transitions, photos and overlay (picture-in-picture)
+ * clips are all rendered here; only speed curves, reverse, freeze, masks outside the matte set,
+ * opacity keyframes and timeline gaps on the main track fall back to [TimelineExporter].
  */
 internal object HardwareExporter {
     fun supports(p: EditProject): Boolean {
-        if (p.clips.isEmpty() || p.transitions.isNotEmpty()) return false
-        val ordered = p.clips.sortedBy { it.start }
+        val main = TimelineOps.mainClips(p.clips)
+        if (main.isEmpty()) return false
         var cursor = 0.0
-        for (c in ordered) {
-            if (c.lane != 0u) return false
+        for (c in main) {
             if (abs(c.start - cursor) > 0.03) return false // gaps/overlaps need a compositor
             cursor = c.start + c.duration
             val plain = c.speedCurve.size < 2 && !c.reversed && !c.frozen && GlShaderEffects.supportsMatte(c) &&
-                ClipAnimationPreset.fromKey(c.animation) == ClipAnimationPreset.NONE &&
-                c.motionOpacity.size < 2 && c.fadeIn <= 0.0 && c.fadeOut <= 0.0 &&
+                c.motionOpacity.size < 2 &&
                 c.playbackRate in 0.25..4.0 && c.duration > 0.0 && File(c.sourcePath).isFile
             if (!plain) return false
         }
+        // Overlay frames are decoded one by one into the layer bitmap, so any timing works there.
+        if (!TimelineOps.overlayClips(p.clips).all { File(it.sourcePath).isFile }) return false
         return p.audios.all { a -> a.duration > 0.0 && File(a.sourcePath).isFile }
     }
+
+    /** Sound of overlay clips, mixed like added audio tracks. */
+    internal fun overlayAudio(p: EditProject): List<AudioItem> = TimelineOps.overlayClips(p.clips)
+        .filter { !MediaKind.isPhoto(it.sourcePath) && it.volume > 0.001 && !it.reversed && !it.frozen && hasAudioTrack(it.sourcePath) }
+        .map {
+            AudioItem(
+                id = "overlay-${it.id}",
+                sourcePath = it.sourcePath,
+                start = it.start,
+                duration = it.duration,
+                sourceOffset = it.sourceOffset,
+                volume = it.volume,
+                fadeIn = it.fadeIn,
+                fadeOut = it.fadeOut,
+                playbackRate = it.playbackRate,
+                pitchPreserve = it.pitchPreserve,
+            )
+        }
 
     fun hasAudioTrack(path: String): Boolean {
         val f = File(path)
@@ -188,6 +198,10 @@ internal object HardwareExporter {
         val name = raw.trim()
         if (name.isBlank()) return emptyList()
         GlShaderEffects.named(name)?.let { return listOf(it) }
+        val strength = EffectStrength.of(name)
+        if (name.startsWith("Hitam Putih", ignoreCase = true) && strength < 1f) {
+            return listOf(GradeEffect(ColorGrade.Params(ColorGrade.matrix("Mono B&W", strength), 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)))
+        }
         return when {
             name.contains("Mono", ignoreCase = true) ||
                 name.contains("B&W", ignoreCase = true) ||
@@ -240,7 +254,10 @@ internal object HardwareExporter {
         if (abs(clip.contrast) > 0.01f) add(Contrast(clip.contrast.coerceIn(-0.95f, 0.95f)))
         if (abs(clip.saturation) > 0.5f) add(HslAdjustment.Builder().adjustSaturation(clip.saturation.coerceIn(-100f, 100f)).build())
         if (clip.adjust.isNotBlank()) addAll(effectForName(clip.adjust))
-        if (clip.filterName.isNotBlank()) addAll(effectForName(clip.filterName))
+        // Library filters run in the grade shader (with intensity); unknown names keep the old mapping.
+        if (clip.filterName.isNotBlank() && !ColorGrade.hasFilter(clip.filterName)) addAll(effectForName(clip.filterName))
+        val grade = ColorGrade.params(clip)
+        if (!grade.isIdentity) add(GradeEffect(grade))
     }
 
     /** Color-only effects common to a clip preview and the hardware pipeline.
@@ -248,14 +265,21 @@ internal object HardwareExporter {
     internal fun sharedColorEffects(clip: ClipView, effects: List<String>): List<Effect> =
         clipColorEffects(clip) + GlShaderEffects.matte(clip) + effects.distinct().flatMap(::effectForName)
 
-    suspend fun export(context: Context, project: EditProject, maxHeight: Int, fps: Int): Uri {
-        val ordered = project.clips.sortedBy { it.start }
+    suspend fun export(
+        context: Context,
+        project: EditProject,
+        maxHeight: Int,
+        fps: Int,
+        onProgress: (Float) -> Unit = {},
+    ): Uri {
+        val ordered = TimelineOps.mainClips(project.clips)
         val (w, h) = withContext(Dispatchers.IO) { targetSize(project, ordered.first(), maxHeight) }
-        val videoTotalSec = ordered.maxOf { it.start + it.duration }
+        val videoTotalSec = TimelineOps.duration(project.clips)
 
         var hasAnyAudio = false
         val items = withContext(Dispatchers.IO) {
             ordered.map { c ->
+                if (MediaKind.isPhoto(c.sourcePath)) return@map photoItem(project, c, w, h, fps)
                 val startMs = (c.sourceOffset * 1000).toLong().coerceAtLeast(0L)
                 val endMs = ((c.sourceOffset + c.duration * c.playbackRate) * 1000).toLong().coerceAtLeast(startMs + 50L)
                 val media = MediaItem.Builder()
@@ -295,9 +319,12 @@ internal object HardwareExporter {
                     if (rot != 0) tx.setRotationDegrees((-rot).toFloat())
                     video.add(tx.build())
                 }
-                video.addAll(clipColorEffects(c))
+                val colors = clipColorEffects(c)
+                video.addAll(colors.filterNot { it is GradeEffect })
                 video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                video.addAll(colors.filterIsInstance<GradeEffect>())
                 video.addAll(GlShaderEffects.matte(c))
+                if (ClipMotion.animates(c, project)) video.add(MotionEffect(c, project))
                 EditedMediaItem.Builder(media)
                     .setRemoveAudio(!clipHasAudio)
                     .setEffects(Effects(audio, video))
@@ -308,7 +335,9 @@ internal object HardwareExporter {
         val sequences = ArrayList<EditedMediaItemSequence>()
         sequences.add(EditedMediaItemSequence.Builder().apply { items.forEach { addItem(it) } }.build())
 
-        val extraAudioSeqs = withContext(Dispatchers.IO) { buildAudioSequences(project.audios, videoTotalSec) }
+        val extraAudioSeqs = withContext(Dispatchers.IO) {
+            buildAudioSequences(project.audios + overlayAudio(project), videoTotalSec)
+        }
         if (extraAudioSeqs.isNotEmpty()) {
             hasAnyAudio = true
             sequences.addAll(extraAudioSeqs)
@@ -317,11 +346,15 @@ internal object HardwareExporter {
         val compositionVideo = ArrayList<Effect>()
         if (fps in 1..59) compositionVideo.add(FrameDropEffect.createDefaultFrameDropEffect(fps.toFloat()))
         project.effects.distinct().forEach { fx -> compositionVideo.addAll(effectForName(fx)) }
-        val (stickers, captions) = project.texts.partition { it.stickerPlacement != null }
-        val overlays = ArrayList<TextureOverlay>(2)
-        if (stickers.isNotEmpty()) overlays.add(StickerBitmapOverlay(stickers))
-        if (captions.isNotEmpty()) overlays.add(TimedTextOverlay(captions, h))
-        if (overlays.isNotEmpty()) compositionVideo.add(OverlayEffect(ImmutableList.copyOf(overlays)))
+        val frames = FrameCache()
+        val needsLayers = project.texts.isNotEmpty() || TimelineOps.overlayClips(project.clips).isNotEmpty() ||
+            EditOps.transitionBoundaries(project.clips).any {
+                EditOps.transitionAt(project, it)?.let { cut -> TransitionStyle.fromKey(cut.type).usesPartner } == true
+            }
+        if (needsLayers) {
+            val overlays: List<TextureOverlay> = listOf(LayerBitmapOverlay(project, LayerPainter(frames)))
+            compositionVideo.add(OverlayEffect(ImmutableList.copyOf(overlays)))
+        }
         val composition = Composition.Builder(sequences)
             .experimentalSetForceAudioTrack(hasAnyAudio)
             .setEffects(Effects(emptyList(), compositionVideo))
@@ -329,12 +362,41 @@ internal object HardwareExporter {
 
         val out = File(context.cacheDir, "concat-export-${System.currentTimeMillis()}.mp4")
         try {
-            runTransformer(context, composition, out)
+            runTransformer(context, composition, out, onProgress)
             require(out.isFile && out.length() > 1024L) { "Encoder tidak menghasilkan video." }
             return withContext(Dispatchers.IO) { TimelineExporter.publish(context, out) }
         } finally {
+            frames.close()
             runCatching { out.delete() }
         }
+    }
+
+    private fun photoItem(project: EditProject, c: ClipView, w: Int, h: Int, fps: Int): EditedMediaItem {
+        val durationMs = (c.duration * 1000.0).roundToLong().coerceAtLeast(50L)
+        val media = MediaItem.Builder()
+            .setUri(Uri.fromFile(File(c.sourcePath)))
+            .setImageDurationMs(durationMs)
+            .build()
+        val video = ArrayList<Effect>()
+        val sx = if (c.mirror.equals("Horizontal", ignoreCase = true) || c.mirror.equals("Both", ignoreCase = true)) -1f else 1f
+        val sy = if (c.mirror.equals("Vertical", ignoreCase = true) || c.mirror.equals("Both", ignoreCase = true)) -1f else 1f
+        val rot = ((c.rotationDeg % 360) + 360) % 360
+        if (sx < 0f || sy < 0f || rot != 0) {
+            val tx = ScaleAndRotateTransformation.Builder().setScale(sx, sy)
+            if (rot != 0) tx.setRotationDegrees((-rot).toFloat())
+            video.add(tx.build())
+        }
+        val colors = clipColorEffects(c)
+        video.addAll(colors.filterNot { it is GradeEffect })
+        video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+        video.addAll(colors.filterIsInstance<GradeEffect>())
+        video.addAll(GlShaderEffects.matte(c))
+        if (ClipMotion.animates(c, project)) video.add(MotionEffect(c, project))
+        return EditedMediaItem.Builder(media)
+            .setDurationUs(durationMs * 1000L)
+            .setFrameRate(fps.coerceIn(1, 60))
+            .setEffects(Effects(emptyList(), video))
+            .build()
     }
 
     /**
@@ -346,8 +408,10 @@ internal object HardwareExporter {
         renderedVideo: File,
         project: EditProject,
     ): File {
-        val ordered = project.clips.sortedBy { it.start }
-        val videoTotalSec = ordered.maxOfOrNull { it.start + it.duration } ?: return renderedVideo
+        // Main-track sound is laid end to end; overlay sound joins the added audio tracks.
+        val ordered = TimelineOps.mainClips(project.clips).filterNot { MediaKind.isPhoto(it.sourcePath) }
+        if (project.clips.isEmpty()) return renderedVideo
+        val videoTotalSec = TimelineOps.duration(project.clips)
         val reverseFiles = ArrayList<File>()
         try {
         val audioSeqs = withContext(Dispatchers.IO) {
@@ -417,7 +481,7 @@ internal object HardwareExporter {
                 hasClipAudio = true
             }
             if (hasClipAudio) out.add(clipAudioSeq.build())
-            out.addAll(buildAudioSequences(project.audios, videoTotalSec))
+            out.addAll(buildAudioSequences(project.audios + overlayAudio(project), videoTotalSec))
             out
         }
         if (audioSeqs.isEmpty()) return renderedVideo
@@ -507,9 +571,15 @@ internal object HardwareExporter {
         return audioLanes.map { (_, seq) -> seq.build() }
     }
 
-    private suspend fun runTransformer(context: Context, composition: Composition, out: File) {
+    private suspend fun runTransformer(
+        context: Context,
+        composition: Composition,
+        out: File,
+        onProgress: (Float) -> Unit = {},
+    ) {
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine<Unit> { cont ->
+                val handler = android.os.Handler(android.os.Looper.getMainLooper())
                 val transformer = Transformer.Builder(context)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
@@ -527,8 +597,18 @@ internal object HardwareExporter {
                         }
                     })
                     .build()
-                cont.invokeOnCancellation { android.os.Handler(android.os.Looper.getMainLooper()).post { transformer.cancel() } }
+                cont.invokeOnCancellation { handler.post { transformer.cancel() } }
                 transformer.start(composition, out.absolutePath)
+                val holder = ProgressHolder()
+                handler.post(object : Runnable {
+                    override fun run() {
+                        if (!cont.isActive) return
+                        if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
+                            onProgress(holder.progress / 100f)
+                        }
+                        handler.postDelayed(this, 250L)
+                    }
+                })
             }
         }
     }
@@ -538,7 +618,9 @@ internal object HardwareExporter {
         var sw = project.video.width.toInt()
         var sh = project.video.height.toInt()
         if (sw < 2 || sh < 2) {
-            val (w, h) = sourceSize(first.sourcePath)
+            val (w, h) = if (MediaKind.isPhoto(first.sourcePath)) {
+                FrameCache.photoSize(first.sourcePath) ?: (0 to 0)
+            } else sourceSize(first.sourcePath)
             sw = w
             sh = h
         }
@@ -562,56 +644,6 @@ internal object HardwareExporter {
             if (rot == 90 || rot == 270) h to w else w to h
         } finally {
             runCatching { r.release() }
-        }
-    }
-
-    /** White bold caption near the bottom, shown only while a real text overlay is active. */
-    private class TimedTextOverlay(private val texts: List<TextOverlayItem>, frameHeight: Int) : TextOverlay() {
-        // Non-empty 1-space transparent placeholder prevents Media3 TextOverlay.getBitmap from
-        // constructing a 0-width Bitmap on frames outside any active text interval.
-        private val hiddenPlaceholder = SpannableString(" ").apply {
-            setSpan(ForegroundColorSpan(Color.TRANSPARENT), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(AbsoluteSizeSpan(2), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        private val sizePx = (frameHeight * 0.04f).roundToInt().coerceAtLeast(14)
-
-        private fun visibleItems(presentationTimeUs: Long): List<Pair<TextOverlayItem, Double>> {
-            val t = presentationTimeUs / 1_000_000.0
-            return texts.mapNotNull { item ->
-                if (t < item.startSec || t > item.startSec + item.durationSec) return@mapNotNull null
-                val alpha = EditOps.textOpacity(item, t).coerceIn(0.0, 1.0)
-                if (alpha <= 0.01) null else (item to alpha)
-            }
-        }
-
-        override fun getText(presentationTimeUs: Long): SpannableString {
-            val visible = visibleItems(presentationTimeUs)
-            if (visible.isEmpty()) return hiddenPlaceholder
-            val sb = SpannableStringBuilder()
-            for ((item, alpha) in visible) {
-                if (sb.isNotEmpty()) sb.append('\n')
-                val start = sb.length
-                sb.append(item.text)
-                val end = sb.length
-                val fadedColor = Color.argb(
-                    (Color.alpha(item.colorArgb) * alpha).roundToInt().coerceIn(0, 255),
-                    Color.red(item.colorArgb),
-                    Color.green(item.colorArgb),
-                    Color.blue(item.colorArgb),
-                )
-                sb.setSpan(ForegroundColorSpan(fadedColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sb.setSpan(AbsoluteSizeSpan(sizePx), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sb.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-            return if (sb.isEmpty()) hiddenPlaceholder else SpannableString.valueOf(sb)
-        }
-
-        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
-            val visible = visibleItems(presentationTimeUs).isNotEmpty()
-            return OverlaySettings.Builder()
-                .setBackgroundFrameAnchor(0f, -0.8f)
-                .setAlphaScale(if (visible) 1f else 0f)
-                .build()
         }
     }
 }

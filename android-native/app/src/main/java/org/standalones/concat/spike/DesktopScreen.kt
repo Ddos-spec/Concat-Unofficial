@@ -92,7 +92,7 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
             .addOnSuccessListener { barcode ->
                 val found = barcode.rawValue?.let { DesktopPairing.parse(it) }
                 if (found == null) {
-                    status = "QR ini bukan dari Concat desktop."
+                    status = "QR ini bukan dari CipCit desktop."
                     return@addOnSuccessListener
                 }
                 connectWith(found)
@@ -197,7 +197,7 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
             }
             busy = false
             status = saved.fold(
-                onSuccess = { "Tersimpan di $it. Salin lewat kabel USB lalu ekstrak di Concat desktop." },
+                onSuccess = { "Tersimpan di $it. Salin lewat kabel USB lalu ekstrak di CipCit desktop." },
                 onFailure = { "Gagal menyimpan ke Download: ${it.message}" },
             )
         }
@@ -206,7 +206,7 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
     val saveToDownloads = rememberPublicStorageAction(
         context = context,
         onDeniedFallback = {
-            Toast.makeText(context, "Izin penyimpanan dibutuhkan untuk menyimpan ZIP ke Download/Concat.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Izin penyimpanan dibutuhkan untuk menyimpan ZIP ke Download/CipCit.", Toast.LENGTH_LONG).show()
         },
         onGranted = { performSaveToDownloads() },
     )
@@ -220,7 +220,7 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
         val paired = pairing
         if (paired == null) {
             Text(
-                "Di komputer, buka Concat → File → Receive from phone (QR) (atau Settings → Automation). " +
+                "Di komputer, buka CipCit → File → Receive from phone (QR) (atau Settings → Automation). " +
                     "QR muncul di layar. Pastikan ponsel & komputer di Wi-Fi yang sama.",
                 color = MutedGray,
                 fontSize = 14.sp,

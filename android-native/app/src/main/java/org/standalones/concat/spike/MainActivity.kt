@@ -175,6 +175,8 @@ class MainActivity : ComponentActivity() {
         val media = File(filesDir, "media").apply { mkdirs() }
         val safeName = File(name).name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(100)
             .ifBlank { "media.${mimeExt ?: "mp4"}" }
+            // Photos are told apart by extension, so never drop it.
+            .let { if ('.' in it || mimeExt == null) it else "$it.$mimeExt" }
         val target = File(media, "${java.util.UUID.randomUUID()}_$safeName")
         runCatching {
             val stream = contentResolver.openInputStream(uri)

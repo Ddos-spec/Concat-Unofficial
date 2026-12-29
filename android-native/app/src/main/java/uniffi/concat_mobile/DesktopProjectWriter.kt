@@ -41,7 +41,7 @@ internal object DesktopProjectWriter {
         val ordered = clips.sortedBy { it.start }.filter { File(it.sourcePath).isFile }
         val orderedAudios = audios.sortedBy { it.start }.filter { File(it.sourcePath).isFile }
         require(ordered.isNotEmpty()) { "Tidak ada klip dengan sumber yang bisa dibaca." }
-        val safeName = projectName.trim().ifEmpty { "Proyek Concat" }.replace(Regex("[^A-Za-z0-9 _-]+"), "-").trim()
+        val safeName = projectName.trim().ifEmpty { "Proyek CipCit" }.replace(Regex("[^A-Za-z0-9 _-]+"), "-").trim()
         val dir = File(root, safeName)
         val mediaDir = File(dir, "media").apply { mkdirs() }
 
@@ -75,7 +75,7 @@ internal object DesktopProjectWriter {
                     .put("hasAudio", if (kind == "audio") true else probe.hasAudio),
             )
         }
-        for (clip in ordered) addMediaSource(clip.sourcePath, "video")
+        for (clip in ordered) addMediaSource(clip.sourcePath, if (MediaKind.isPhoto(clip.sourcePath)) "image" else "video")
         for (audio in orderedAudios) addMediaSource(audio.sourcePath, "audio")
 
         val tracks = JSONArray()
@@ -91,7 +91,7 @@ internal object DesktopProjectWriter {
                     .put("trackId", "v1")
                     .put("mediaId", mediaIds.getValue(c.sourcePath))
                     .put("name", c.name)
-                    .put("kind", "video")
+                    .put("kind", if (MediaKind.isPhoto(c.sourcePath)) "image" else "video")
                     .put("start", c.start)
                     .put("duration", c.duration)
                     .put("sourceStart", c.sourceOffset)
@@ -166,6 +166,10 @@ internal object DesktopProjectWriter {
     }
 
     private fun probe(file: File): Probe {
+        if (MediaKind.isPhoto(file.name)) {
+            val (w, h) = requireNotNull(FrameCache.photoSize(file.absolutePath)) { "Foto tidak terbaca: ${file.name}" }
+            return Probe(w, h, 0.0, 0.0, false)
+        }
         val r = MediaMetadataRetriever()
         try {
             r.setDataSource(file.absolutePath)

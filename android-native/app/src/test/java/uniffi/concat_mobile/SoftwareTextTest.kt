@@ -40,7 +40,7 @@ class SoftwareTextTest {
 
     @Test
     fun wrapsLongTextInsteadOfDiscardingTheEnd() {
-        val prefix = "Concat punya fitur yang bisa dipakai bersama "
+        val prefix = "CipCit punya fitur yang bisa dipakai bersama "
         assertFalse(render(prefix + "akhir satu").contentEquals(render(prefix + "akhir dua")))
     }
 

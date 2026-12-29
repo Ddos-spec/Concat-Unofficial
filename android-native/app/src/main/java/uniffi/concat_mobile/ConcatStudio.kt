@@ -1,5 +1,6 @@
 package uniffi.concat_mobile
 
+import android.content.res.AssetManager
 import java.io.File
 import org.jcodec.api.SequenceEncoder
 import org.jcodec.common.model.ColorSpace
@@ -11,9 +12,53 @@ object ConcatCatalog {
     val luts = listOf("Hangat", "Dingin", "Film", "Mono")
     val stickers = StickerAsset.entries.map { it.title }
     val fonts = listOf("Sans", "Serif", "Mono")
-    val sfx = listOf("Klik", "Whoosh", "Pop")
+    private val tones = listOf("Klik", "Whoosh", "Pop")
+
+    /** Where `scripts/assets/build_pack.py --android` puts the asset pack's sounds in the APK. */
+    private const val PACK = "pack-audio"
+
+    @Volatile
+    private var packFiles: Map<String, String> = emptyMap()
+
+    @Volatile
+    private var packAssets: AssetManager? = null
+
+    /** The three made-up tones, then the asset pack's sounds when this APK carries them. */
+    val sfx: List<String> get() = tones + packFiles.keys
+
+    /** Reads the pack's list from the APK. An APK built without the pack keeps the tones alone. */
+    fun usePackSounds(assets: AssetManager) {
+        val manifest = runCatching {
+            assets.open("$PACK/manifest.json").bufferedReader().use { it.readText() }
+        }.getOrNull() ?: return
+        packFiles = runCatching { parsePackSounds(manifest) }.getOrDefault(emptyMap())
+        packAssets = assets
+    }
+
+    /** Label ("Category: Name") to file name, in the manifest's order. */
+    internal fun parsePackSounds(manifest: String): Map<String, String> {
+        val sounds = org.json.JSONObject(manifest).getJSONArray("sounds")
+        val out = LinkedHashMap<String, String>()
+        for (i in 0 until sounds.length()) {
+            val sound = sounds.getJSONObject(i)
+            val file = sound.getString("file")
+            if ('/' in file || '\\' in file || file.startsWith(".")) continue
+            out["${sound.getString("category")}: ${sound.getString("name")}"] = file
+        }
+        return out
+    }
+
+    /** Whether [name] is one of the pack's sounds, which are Ogg Vorbis rather than WAV. */
+    fun isPackSound(name: String) = name in packFiles
 
     fun writeSfx(name: String, dest: File): File {
+        val packed = packFiles[name]
+        val assets = packAssets
+        if (packed != null && assets != null) {
+            dest.parentFile?.mkdirs()
+            assets.open("$PACK/$packed").use { input -> dest.outputStream().use { input.copyTo(it) } }
+            return dest
+        }
         val rate = 8000
         val seconds = 0.4
         val n = (rate * seconds).toInt()

@@ -51,7 +51,7 @@ class ClipAnimationTest {
             val clip = ClipView("clip", "source", 0u, 0.0, 0.8, source.absolutePath)
             val project = EditProject(listOf(clip), emptyList(), emptyList(), VideoInfo(32u, 32u, 10.0))
             val animated = EditOps.setClipAnimation(project, clip.id, ClipAnimationPreset.FADE_IN)
-            assertTrue(!HardwareExporter.supports(animated))
+            assertTrue(HardwareExporter.supports(animated))
             TimelineExporter.exportToFile(animated, destination, 32, 10)
             val channel = NIOUtils.readableChannel(destination)
             try {

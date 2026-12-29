@@ -457,7 +457,7 @@ internal fun CapCutSemuaAlatScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SemuaAlatWhiteTile(Modifier.weight(1f), "Editor foto", { CapCutIcons.PhotoEditor() }) { onSelectTool("Editor foto") }
                 SemuaAlatWhiteTile(Modifier.weight(1f), "Pembuat\nsampul", { CapCutIcons.CoverMaker() }) { onSelectTool("Pembuat sampul") }
-                Spacer(Modifier.weight(1f))
+                SemuaAlatWhiteTile(Modifier.weight(1f), "Teleprompter", { CapCutIcons.TextT(color = InkBlack) }) { onSelectTool("Teleprompter") }
                 Spacer(Modifier.weight(1f))
             }
 
@@ -596,19 +596,20 @@ internal fun CapCutAccountScreen(
                     ) {
                         Image(
                             painter = androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_foreground),
-                            contentDescription = "Concat",
+                            contentDescription = "CipCit",
                             modifier = Modifier.size(72.dp),
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Concat", color = InkBlack, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("CipCit", color = InkBlack, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Editor video yang berjalan di perangkat ini.", color = MutedGray, fontSize = 13.sp)
                     }
                 }
                 Spacer(Modifier.height(28.dp))
-                ProfileRow("Editor desktop", "Kirim proyek ke Concat desktop", onOpenDesktop)
+                ProfileRow("Editor desktop", "Kirim proyek ke CipCit desktop", onOpenDesktop)
                 ProfileRow("AI Engine & BYOK", "Device capability, provider keys, and cache") { showAiSettings = true }
                 if (versionName.isNotBlank()) ProfileRow("Versi", versionName, null)
+                ProfileRow("Tentang", "CipCit is based on Concat by Jareer Abdullah, AGPL-3.0", null)
             }
         }
         CapCutLightBottomBar(activeTab = "Saya", onSelectTab = onNavigateTab)

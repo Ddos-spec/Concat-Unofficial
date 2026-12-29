@@ -7,14 +7,16 @@ import kotlin.math.sin
 /** Spatial treatments for the software compositor's packed, signed RGB frames. */
 internal object SoftwareEffects {
     fun apply(picture: Picture, effects: List<String>, time: Double) {
-        val halo = effects.any { it.equals("Halo Blur", true) }
-        val bloom = effects.any { it.equals("Bloom Pulse", true) }
-        val neon = effects.any { it.equals("Neon Glow", true) }
-        val retro = effects.any { it.equals("Retro DV", true) }
+        fun strengthOf(name: String): Double =
+            effects.firstOrNull { EffectStrength.name(it).equals(name, true) }?.let { EffectStrength.of(it).toDouble() } ?: 0.0
+        val halo = strengthOf("Halo Blur")
+        val bloom = strengthOf("Bloom Pulse")
+        val neon = strengthOf("Neon Glow")
+        val retro = strengthOf("Retro DV")
         val smooth = effects.firstOrNull {
             it.contains("Skin Smooth", true) || it.startsWith("SkinSmooth:", true)
         }
-        if (!halo && !bloom && !neon && !retro && smooth == null) return
+        if (halo == 0.0 && bloom == 0.0 && neon == 0.0 && retro == 0.0 && smooth == null) return
         val width = picture.width
         val height = picture.height
         if (width < 2 || height < 2) return
@@ -53,14 +55,14 @@ internal object SoftwareEffects {
             for (c in 0..2) {
                 var value = source[p + c].toDouble()
                 if (skin && skinStrength > 0) value += (blurred[p + c] - value) * skinStrength * 0.65
-                if (halo) value += (blurred[p + c] - value) * 0.5
-                if (bloom) value += blurred[p + c] * pulse * ((light - 0.45) / 0.55).coerceIn(0.0, 1.0)
-                if (neon) {
+                if (halo > 0) value += (blurred[p + c] - value) * 0.5 * halo
+                if (bloom > 0) value += blurred[p + c] * pulse * ((light - 0.45) / 0.55).coerceIn(0.0, 1.0) * bloom
+                if (neon > 0) {
                     val edge = kotlin.math.abs(source[p + c] - blurred[p + c]).toDouble()
                     val color = when (c) { 0 -> 0.85; 1 -> 0.35; else -> 1.0 }
-                    value += edge * color * 0.65 + blurred[p + c] * color * light * 0.12
+                    value += (edge * color * 0.65 + blurred[p + c] * color * light * 0.12) * neon
                 }
-                if (retro && (i / width) % 3 == 0) value *= 0.88
+                if (retro > 0 && (i / width) % 3 == 0) value *= 1.0 - 0.12 * retro
                 pixels[p + c] = (value.roundToInt().coerceIn(0, 255) - 128).toByte()
             }
         }

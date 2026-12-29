@@ -304,8 +304,8 @@ internal fun PhotoEditorScreen(
                             saved.onSuccess { (resultUri, isPublic) ->
                                 val msg = when {
                                     coverMode && hasProjectClips && isPublic -> "Sampul tersimpan di Galeri & diterapkan ke proyek"
-                                    coverMode && isPublic -> "Sampul tersimpan di Galeri (Pictures/Concat)"
-                                    isPublic -> "Foto tersimpan di Galeri (Pictures/Concat)"
+                                    coverMode && isPublic -> "Sampul tersimpan di Galeri (Pictures/CipCit)"
+                                    isPublic -> "Foto tersimpan di Galeri (Pictures/CipCit)"
                                     else -> "Foto tersimpan di folder aplikasi"
                                 }
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()

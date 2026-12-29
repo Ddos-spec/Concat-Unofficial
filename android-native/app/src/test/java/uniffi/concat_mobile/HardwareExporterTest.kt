@@ -60,17 +60,19 @@ class HardwareExporterTest {
         val c1 = base.clips.single()
 
         assertFalse(HardwareExporter.supports(base.copy(clips = emptyList())))
-        assertFalse(HardwareExporter.supports(base.copy(transitions = listOf(TransitionCut("t1", 1.0, 0.5)))))
+        // Transitions, motion and fades render on the hardware path.
+        assertTrue(HardwareExporter.supports(base.copy(transitions = listOf(TransitionCut("t1", 1.0, 0.5)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animIn = "zoom_in", posX = 0.2, angle = 15.0)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(lane = 1u)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(start = 0.1)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(reversed = true)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(frozen = true)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = listOf(0.0 to 1.0, 2.0 to 2.0))))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(mask = "Kotak")))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animation = ClipAnimationPreset.FADE_IN.key)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animation = ClipAnimationPreset.FADE_IN.key)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(motionOpacity = listOf(0.0 to 1.0, 1.0 to 0.5))))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeIn = 0.2)))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeOut = 0.2)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeIn = 0.2)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeOut = 0.2)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(playbackRate = 0.2)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(playbackRate = 4.5)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(sourcePath = File(videoFile.parentFile, "missing.mp4").absolutePath)))))
@@ -103,12 +105,12 @@ class HardwareExporterTest {
             opacity = 0.5,
         )
         val clipOnly = HardwareExporter.clipColorEffects(clip)
-        // brightness(1) + contrast(1) + saturation(1) + Hangat(1) + Sinematik(3) = 7
-        assertEquals(7, clipOnly.size)
+        // brightness(1) + contrast(1) + saturation(1) + Hangat(1) + one grade shader for the filter = 5
+        assertEquals(5, clipOnly.size)
 
         val shared = HardwareExporter.sharedColorEffects(clip, listOf("Halo Blur", "Halo Blur", "Retro DV"))
-        // clipOnly(7) + matte(3) + distinct global effects(2) = 12
-        assertEquals(12, shared.size)
+        // clipOnly(5) + matte(3) + distinct global effects(2) = 10
+        assertEquals(10, shared.size)
     }
 
     @Test

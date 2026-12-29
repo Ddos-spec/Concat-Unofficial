@@ -1,5 +1,19 @@
 package org.standalones.concat.spike
 
+import uniffi.concat_mobile.TimelineMath
+import uniffi.concat_mobile.Pose
+import uniffi.concat_mobile.MediaKind
+import uniffi.concat_mobile.FrameCache
+import uniffi.concat_mobile.ColorGrade
+import uniffi.concat_mobile.ClipMotion
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -156,10 +170,11 @@ internal fun CapCutStudioEditorScreen(
     onToggleBalik: () -> Unit,
     onToggleFreeze: () -> Unit,
     onChangeClipVolume: (Double, Boolean) -> Unit,
-    onSelectClipFilter: (String) -> Unit,
-    onAdjustClipColor: (Float, Float, Float, Boolean) -> Unit,
+    onEditClip: (String, Boolean, (ClipView) -> ClipView) -> Unit,
+    onTrimEdge: (String, Boolean, Double) -> Unit,
+    onReorderClip: (String, Double) -> Unit,
+    onReplaceClip: (String) -> Unit,
     onTransformClip: (String, Int) -> Unit,
-    onSelectClipAnimation: (String, ClipAnimationPreset) -> Unit,
     onOpacityFadeClip: (Double, Double, Double, Boolean) -> Unit,
     onSelectClipMask: (String) -> Unit,
     onSetClipSpeed: (Double, Boolean, Boolean) -> Unit,
@@ -181,6 +196,7 @@ internal fun CapCutStudioEditorScreen(
     onTrimClip: (String, Double, Double) -> Unit,
 ) {
     val aspect = canvasAspect.coerceIn(0.1f, 10f)
+    var zoomDp by rememberSaveable { mutableStateOf(TimelineMath.DEFAULT_ZOOM) }
     var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
     var showTextDialog by remember { mutableStateOf(false) }
     var editingTextItem by remember { mutableStateOf<TextOverlayItem?>(null) }
@@ -315,10 +331,15 @@ internal fun CapCutStudioEditorScreen(
             val mirrorY = if (activeMirror == "Vertical" || activeMirror == "Both") -1f else 1f
             val rotDeg = (previewClip?.rotationDeg ?: 0).toFloat()
             val localSec = if (previewClip != null) (position - previewClip.start).coerceAtLeast(0.0) else 0.0
-            val animation = ClipAnimation.sample(previewClip?.animation.orEmpty(), previewClip?.duration ?: 0.0, localSec)
-            val previewAlpha = if (previewClip != null) {
-                EditOps.pictureWeight(previewClip, localSec).toFloat().coerceIn(0f, 1f)
-            } else 1f
+            // Same pose the exporters render: placement, In/Out/Combo motion and fades.
+            val pose = previewClip?.let { ClipMotion.sample(it, localSec) } ?: Pose.IDENTITY
+            val photo = previewClip?.takeIf { MediaKind.isPhoto(it.sourcePath) }
+            // Video opacity is part of the Media3 effect chain; stills need it applied here.
+            val previewAlpha = pose.alpha * (photo?.opacity?.toFloat() ?: 1f)
+            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation) }, photo?.let { ColorGrade.params(it) }) {
+                val still = photo
+                value = if (still == null) null else withContext(Dispatchers.Default) { gradedStill(still)?.asImageBitmap() }
+            }
 
             Box(
                 Modifier
@@ -329,12 +350,12 @@ internal fun CapCutStudioEditorScreen(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = mirrorX * animation.scale
-                            scaleY = mirrorY * animation.scale
-                            translationX = size.width * animation.translationX
-                            translationY = size.height * animation.translationY
-                            rotationZ = rotDeg
-                            alpha = previewAlpha * animation.opacity
+                            scaleX = mirrorX * pose.scale
+                            scaleY = mirrorY * pose.scale
+                            translationX = size.width * pose.tx
+                            translationY = size.height * pose.ty
+                            rotationZ = rotDeg + pose.angle
+                            alpha = previewAlpha
                         },
                 ) {
                     key(aspect) {
@@ -363,9 +384,18 @@ internal fun CapCutStudioEditorScreen(
                             },
                         )
                     }
-
-
-
+                    if (photo != null) {
+                        Box(Modifier.fillMaxSize().background(Color.Black)) {
+                            photoBitmap?.let { bitmap ->
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = "Pratinjau foto",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 StickerPreviewLayer(stickers, position, Modifier.matchParentSize())
@@ -419,7 +449,7 @@ internal fun CapCutStudioEditorScreen(
             val previewWarning = when {
                 previewError.isNotBlank() -> previewError
                 hasExportOnlyPreview -> "Topeng, efek komposisi, dan transisi perlu diperiksa pada hasil ekspor."
-                previewClip != null && !previewReady -> "Menyiapkan pratinjau Media3"
+                previewClip != null && photo == null && !previewReady -> "Menyiapkan pratinjau Media3"
                 else -> ""
             }
             if (!isFullscreenPreview && previewWarning.isNotBlank()) {
@@ -517,7 +547,7 @@ internal fun CapCutStudioEditorScreen(
         // 4. Multi-track timeline
         val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
         if (!isLargeHalfSheet) {
-            val dpPerSec = 48.dp
+            val dpPerSec = zoomDp.dp
             val density = LocalDensity.current
             val pxPerSec = with(density) { dpPerSec.toPx() }
             val scroll = rememberScrollState()
@@ -548,7 +578,23 @@ internal fun CapCutStudioEditorScreen(
             val contentW = maxOf(dpPerSec * trackDur.toFloat(), 220.dp)
             val clipSelected = activeTab != "Root"
 
-            Box(Modifier.fillMaxWidth().height(186.dp).background(StudioSurface)) {
+            Box(
+                Modifier.fillMaxWidth().height(186.dp).background(StudioSurface)
+                    .testTag("timeline")
+                    .pointerInput(Unit) {
+                        // Initial pass: a second finger zooms before the scroller or a clip can react.
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    zoomDp = TimelineMath.zoom(zoomDp, event.calculateZoom())
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    },
+            ) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val half = maxWidth / 2
                     Row(Modifier.fillMaxSize().horizontalScroll(scroll)) {
@@ -557,12 +603,13 @@ internal fun CapCutStudioEditorScreen(
                             // Ruler
                             Box(Modifier.fillMaxWidth().height(22.dp)) {
                                 val ticks = kotlin.math.ceil(trackDur).toInt().coerceAtLeast(1)
-                                for (s in 0 until ticks) {
+                                val step = TimelineMath.rulerStep(zoomDp)
+                                for (s in 0 until ticks step step) {
                                     Text(
                                         "•",
                                         color = StudioMuted,
                                         fontSize = 8.sp,
-                                        modifier = Modifier.offset(x = dpPerSec * (s + 0.5f)).align(Alignment.CenterStart),
+                                        modifier = Modifier.offset(x = dpPerSec * (s + step / 2f)).align(Alignment.CenterStart),
                                     )
                                     Text(
                                         formatTimecode(s.toDouble()),
@@ -576,21 +623,29 @@ internal fun CapCutStudioEditorScreen(
                             }
                             // Main video track
                             Box(Modifier.fillMaxWidth().height(54.dp)) {
+                                val snapTargets = listOf(position, 0.0) +
+                                    texts.flatMap { listOf(it.startSec, it.startSec + it.durationSec) } +
+                                    audios.flatMap { listOf(it.start, it.start + it.duration) }
                                 for (clip in sortedClips) {
-                                    TimelineClipStrip(
-                                        clip = clip,
-                                        dpPerSec = dpPerSec,
-                                        selected = clipSelected && clip.id == activeClip?.id,
-                                        showTrimHandles = clip.id == activeClip?.id,
-                                        onSelect = {
-                                            onSelectClip(clip.id)
-                                            onSelectTab("ClipEdit")
-                                        },
-                                        onTrimEdge = {
-                                            onSelectClip(clip.id)
-                                            onSelectTab("Trim")
-                                        },
-                                    )
+                                    key(clip.id) {
+                                        TimelineClipStrip(
+                                            clip = clip,
+                                            dpPerSec = dpPerSec,
+                                            selected = clipSelected && clip.id == activeClip?.id,
+                                            showTrimHandles = clip.id == activeClip?.id,
+                                            snapTargets = snapTargets,
+                                            onSelect = {
+                                                onSelectClip(clip.id)
+                                                onSelectTab("ClipEdit")
+                                            },
+                                            onTrimPanel = {
+                                                onSelectClip(clip.id)
+                                                onSelectTab("Trim")
+                                            },
+                                            onTrimEdge = { left, delta -> onTrimEdge(clip.id, left, delta) },
+                                            onDragReorder = { offset -> onReorderClip(clip.id, offset) },
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(6.dp))
@@ -745,12 +800,12 @@ internal fun CapCutStudioEditorScreen(
             )
             "Filter" -> ClipFilterPanel(
                 clip = activeClip,
-                onSelectFilter = onSelectClipFilter,
+                onEdit = onEditClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Sesuaikan" -> ClipAdjustPanel(
                 clip = activeClip,
-                onAdjust = onAdjustClipColor,
+                onEdit = onEditClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Transform" -> ClipTransformPanel(
@@ -760,20 +815,7 @@ internal fun CapCutStudioEditorScreen(
             )
             "Animasi" -> ClipAnimationPanel(
                 clip = activeClip,
-                onSelect = { preset ->
-                    activeClip?.let { clip ->
-                        onSelectClipAnimation(clip.id, preset)
-                        if (!playing && preset != ClipAnimationPreset.NONE) {
-                            val offset = minOf(0.18, clip.duration / 4.0)
-                            val local = when (preset) {
-                                ClipAnimationPreset.FADE_OUT, ClipAnimationPreset.SLIDE_OUT, ClipAnimationPreset.ZOOM_OUT ->
-                                    clip.duration - offset
-                                else -> offset
-                            }
-                            onSeek(clip.start + local)
-                        }
-                    }
-                },
+                onEdit = onEditClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Trim" -> ClipTrimPanel(
@@ -1013,6 +1055,9 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Topeng", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Topeng") }
                                 EditorBarIconItem("Retouch", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("RetouchWajah") }
                                 EditorBarIconItem("Duplikat", { CapCutIcons.EditorActionIcon("duplicate") }) { onDuplicateClip() }
+                                EditorBarIconItem("Ganti", { CapCutIcons.EditorActionIcon("extract") }) {
+                                    activeClip?.let { onReplaceClip(it.id) }
+                                }
                                 EditorBarIconItem("Hapus", { CapCutIcons.TrashBinIcon() }) { onDeleteClip() }
                             }
                             "KecepatanMenu" -> {
@@ -1103,3 +1148,34 @@ private fun EditorBarIconItem(
     }
 }
 
+
+/** A photo clip's preview with the same colour sliders and filters the export applies (sharpen excluded). */
+private fun gradedStill(clip: ClipView): android.graphics.Bitmap? {
+    val photo = FrameCache.loadPhoto(clip.sourcePath, 720) ?: return null
+    val grade = ColorGrade.params(clip)
+    val contrast = (1f + clip.contrast) / (1.0001f - clip.contrast)
+    val saturation = 1f + clip.saturation / 100f
+    if (grade.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f) return photo
+    val w = photo.width
+    val h = photo.height
+    val pixels = IntArray(w * h)
+    photo.getPixels(pixels, 0, w, 0, 0, w, h)
+    val rgb = FloatArray(3)
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            val color = pixels[y * w + x]
+            for (c in 0..2) {
+                val value = (color shr (16 - 8 * c) and 255) / 255f
+                rgb[c] = (contrast * (value + clip.brightness - 0.5f) + 0.5f).coerceIn(0f, 1f)
+            }
+            val grey = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2]
+            for (c in 0..2) rgb[c] = (grey + (rgb[c] - grey) * saturation).coerceIn(0f, 1f)
+            ColorGrade.pixel(rgb, grade, (x + 0.5f) / w, (y + 0.5f) / h)
+            pixels[y * w + x] = (color and 0xFF000000.toInt()) or
+                ((rgb[0] * 255f + 0.5f).toInt() shl 16) or
+                ((rgb[1] * 255f + 0.5f).toInt() shl 8) or
+                (rgb[2] * 255f + 0.5f).toInt()
+        }
+    }
+    return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+}

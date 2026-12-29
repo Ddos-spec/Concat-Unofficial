@@ -1,5 +1,12 @@
 package org.standalones.concat.spike
 
+import uniffi.concat_mobile.FrameCache
+import uniffi.concat_mobile.ColorGrade
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -164,91 +171,137 @@ internal fun ClipVolumePanel(
 @Composable
 internal fun ClipFilterPanel(
     clip: ClipView?,
-    onSelectFilter: (String) -> Unit,
+    onEdit: (String, Boolean, (ClipView) -> ClipView) -> Unit,
     onDone: () -> Unit,
 ) {
     val active = clip ?: return EmptyClipFallback("Filter Video", "Pilih klip di timeline untuk menerapkan filter.", onDone)
-    val presets = listOf(
-        "Asli" to "",
-        "Hangat" to "Hangat",
-        "Dingin" to "Dingin",
-        "Mono B&W" to "Mono B&W",
-        "Retro" to "Retro",
-        "Sinematik" to "Sinematik",
-        "Cerah" to "Cerah",
-        "Neon" to "Neon",
-    )
-    val current = active.filterName
+    var undoRecorded by remember(active.id) { mutableStateOf(false) }
+    // One frame of this very clip; every tile shows it through that filter's colour matrix.
+    val sample by produceState<ImageBitmap?>(null, active.sourcePath, active.sourceOffset) {
+        value = withContext(Dispatchers.IO) {
+            val frames = FrameCache(1)
+            try {
+                frames.frame(active.sourcePath, active.sourceOffset, 128)?.asImageBitmap()
+            } finally {
+                frames.close()
+            }
+        }
+    }
+    val tiles = listOf("" to "Asli") + ColorGrade.filters.map { it.key to it.label }
     Column(
-        Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (ColorGrade.hasFilter(active.filterName)) {
+            EditorSliderRow(
+                label = "Intensitas",
+                valueText = "${(active.filterIntensity * 100f).roundToInt()}",
+                value = active.filterIntensity,
+                range = 0f..1f,
+                onChange = { value ->
+                    onEdit(active.id, !undoRecorded) { it.copy(filterIntensity = value) }
+                    undoRecorded = true
+                },
+                onChangeFinished = { undoRecorded = false },
+            )
+        }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for ((label, value) in presets) {
-                StudioActionPill(label, current == value) { onSelectFilter(value) }
+            for ((key, label) in tiles) {
+                val chosen = active.filterName == key
+                Column(
+                    Modifier.clickable { onEdit(active.id, true) { it.copy(filterName = key, filterIntensity = 1f) } },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(StudioElevated)
+                            .border(if (chosen) 2.dp else 0.dp, if (chosen) CapCutActionTeal else Color.Transparent, RoundedCornerShape(6.dp)),
+                    ) {
+                        sample?.let { bitmap ->
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = if (key.isEmpty()) null else ColorFilter.colorMatrix(ColorMatrix(ColorGrade.matrix(key, 1f))),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    Text(label, color = if (chosen) Color.White else StudioMuted, fontSize = 10.sp, maxLines = 1)
+                }
             }
         }
         EditorPanelHeader("Filter Video", onDone)
     }
 }
 
+private class AdjustControl(
+    val label: String,
+    val range: ClosedFloatingPointRange<Float>,
+    val read: (ClipView) -> Float,
+    val write: (ClipView, Float) -> ClipView,
+    val shown: (Float) -> Int = { (it * 100f).roundToInt() },
+)
+
+private val adjustControls = listOf(
+    AdjustControl("Kecerahan", -0.5f..0.5f, { it.brightness }, { c, v -> c.copy(brightness = v) }),
+    AdjustControl("Kontras", -0.5f..0.5f, { it.contrast }, { c, v -> c.copy(contrast = v) }),
+    AdjustControl("Saturasi", -100f..100f, { it.saturation }, { c, v -> c.copy(saturation = v) }, { it.roundToInt() }),
+    AdjustControl("Eksposur", -1f..1f, { it.exposure }, { c, v -> c.copy(exposure = v) }),
+    AdjustControl("Suhu", -1f..1f, { it.temperature }, { c, v -> c.copy(temperature = v) }),
+    AdjustControl("Rona", -1f..1f, { it.tint }, { c, v -> c.copy(tint = v) }),
+    AdjustControl("Sorotan", -1f..1f, { it.highlights }, { c, v -> c.copy(highlights = v) }),
+    AdjustControl("Bayangan", -1f..1f, { it.shadows }, { c, v -> c.copy(shadows = v) }),
+    AdjustControl("Pertajam", 0f..1f, { it.sharpen }, { c, v -> c.copy(sharpen = v) }),
+    AdjustControl("Vinyet", 0f..1f, { it.vignette }, { c, v -> c.copy(vignette = v) }),
+    AdjustControl("Pudar", 0f..1f, { it.fade }, { c, v -> c.copy(fade = v) }),
+)
+
 @Composable
 internal fun ClipAdjustPanel(
     clip: ClipView?,
-    onAdjust: (Float, Float, Float, Boolean) -> Unit,
+    onEdit: (String, Boolean, (ClipView) -> ClipView) -> Unit,
     onDone: () -> Unit,
 ) {
     val active = clip ?: return EmptyClipFallback("Sesuaikan", "Pilih klip di timeline untuk mengatur pencahayaan & warna.", onDone)
     var undoRecorded by remember(active.id) { mutableStateOf(false) }
-    val b = active.brightness
-    val c = active.contrast
-    val s = active.saturation
     Column(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        EditorSliderRow(
-            label = "Kecerahan",
-            valueText = "${(b * 100f).roundToInt()}",
-            value = b,
-            range = -0.5f..0.5f,
-            onChange = { nextB ->
-                onAdjust(nextB, c, s, !undoRecorded)
-                undoRecorded = true
-            },
-            onChangeFinished = { undoRecorded = false },
-        )
-        EditorSliderRow(
-            label = "Kontras",
-            valueText = "${(c * 100f).roundToInt()}",
-            value = c,
-            range = -0.5f..0.5f,
-            onChange = { nextC ->
-                onAdjust(b, nextC, s, !undoRecorded)
-                undoRecorded = true
-            },
-            onChangeFinished = { undoRecorded = false },
-        )
-        EditorSliderRow(
-            label = "Saturasi",
-            valueText = "${s.roundToInt()}",
-            value = s,
-            range = -100f..100f,
-            onChange = { nextS ->
-                onAdjust(b, c, nextS, !undoRecorded)
-                undoRecorded = true
-            },
-            onChangeFinished = { undoRecorded = false },
-        )
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            for (control in adjustControls) {
+                val value = control.read(active)
+                EditorSliderRow(
+                    label = control.label,
+                    valueText = "${control.shown(value)}",
+                    value = value,
+                    range = control.range,
+                    onChange = { next ->
+                        onEdit(active.id, !undoRecorded) { control.write(it, next) }
+                        undoRecorded = true
+                    },
+                    onChangeFinished = { undoRecorded = false },
+                )
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "↺  Reset",
                 color = Color(0xFFD0D2D8),
                 fontSize = 12.sp,
-                modifier = Modifier.clickable { onAdjust(0f, 0f, 0f, true) }.padding(4.dp),
+                modifier = Modifier.clickable {
+                    onEdit(active.id, true) { start -> adjustControls.fold(start) { c, control -> control.write(c, 0f) } }
+                }.padding(4.dp),
             )
             Text("Sesuaikan", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text("✓", color = Color.White, fontSize = 20.sp, modifier = Modifier.clickable { onDone() }.padding(4.dp))
@@ -778,9 +831,12 @@ internal fun InlineSfxPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Ketuk SFX untuk memasang di playhead", color = Color(0xFFD0D2D8), fontSize = 12.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             for (name in ConcatCatalog.sfx) {
-                StudioActionPill(name, false, modifier = Modifier.weight(1f)) { onAddSfx(name) }
+                StudioActionPill(name, false) { onAddSfx(name) }
             }
         }
         EditorPanelHeader("Efek Suara (SFX)", onDone)

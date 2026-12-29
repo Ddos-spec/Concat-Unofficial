@@ -11,6 +11,8 @@ import org.json.JSONObject
 import uniffi.concat_mobile.AudioItem
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.EditProject
+import uniffi.concat_mobile.FrameCache
+import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.TransitionCut
 import uniffi.concat_mobile.VideoInfo
@@ -81,6 +83,24 @@ internal object ProjectDraftStore {
                                     .put("rotationDeg", c.rotationDeg)
                                     .put("pitchPreserve", c.pitchPreserve)
                                     .put("frozenSourceSec", c.frozenSourceSec)
+                                    .put("filterIntensity", c.filterIntensity.toDouble())
+                                    .put("exposure", c.exposure.toDouble())
+                                    .put("temperature", c.temperature.toDouble())
+                                    .put("tint", c.tint.toDouble())
+                                    .put("highlights", c.highlights.toDouble())
+                                    .put("shadows", c.shadows.toDouble())
+                                    .put("sharpen", c.sharpen.toDouble())
+                                    .put("vignette", c.vignette.toDouble())
+                                    .put("fade", c.fade.toDouble())
+                                    .put("posX", c.posX)
+                                    .put("posY", c.posY)
+                                    .put("zoom", c.zoom)
+                                    .put("angle", c.angle)
+                                    .put("animInSec", c.animInSec)
+                                    .put("animOutSec", c.animOutSec)
+                                    .put("animIn", c.animIn)
+                                    .put("animOut", c.animOut)
+                                    .put("animCombo", c.animCombo)
                                     .put(
                                         "speedCurve",
                                         JSONArray().apply {
@@ -107,6 +127,16 @@ internal object ProjectDraftStore {
                                     .put("inSec", t.inSec)
                                     .put("outSec", t.outSec)
                                     .put("colorArgb", t.colorArgb)
+                                    .put("x", t.x)
+                                    .put("y", t.y)
+                                    .put("scale", t.scale)
+                                    .put("rotation", t.rotation)
+                                    .put("font", t.font)
+                                    .put("strokeColor", t.strokeColor)
+                                    .put("strokeWidth", t.strokeWidth.toDouble())
+                                    .put("shadow", t.shadow.toDouble())
+                                    .put("backgroundColor", t.backgroundColor)
+                                    .put("animation", t.animation)
                             )
                         }
                     },
@@ -142,6 +172,7 @@ internal object ProjectDraftStore {
                                     .put("duration", tr.duration)
                                     .put("outgoingId", tr.outgoingId)
                                     .put("incomingId", tr.incomingId)
+                                    .put("type", tr.type)
                             )
                         }
                     },
@@ -212,6 +243,24 @@ internal object ProjectDraftStore {
                         rotationDeg = o.optInt("rotationDeg", 0),
                         pitchPreserve = o.optBoolean("pitchPreserve", true),
                         frozenSourceSec = o.optDouble("frozenSourceSec", -1.0),
+                        filterIntensity = o.optDouble("filterIntensity", 1.0).toFloat(),
+                        exposure = o.optDouble("exposure", 0.0).toFloat(),
+                        temperature = o.optDouble("temperature", 0.0).toFloat(),
+                        tint = o.optDouble("tint", 0.0).toFloat(),
+                        highlights = o.optDouble("highlights", 0.0).toFloat(),
+                        shadows = o.optDouble("shadows", 0.0).toFloat(),
+                        sharpen = o.optDouble("sharpen", 0.0).toFloat(),
+                        vignette = o.optDouble("vignette", 0.0).toFloat(),
+                        fade = o.optDouble("fade", 0.0).toFloat(),
+                        posX = o.optDouble("posX", 0.0),
+                        posY = o.optDouble("posY", 0.0),
+                        zoom = o.optDouble("zoom", 1.0),
+                        angle = o.optDouble("angle", 0.0),
+                        animInSec = o.optDouble("animInSec", 0.5),
+                        animOutSec = o.optDouble("animOutSec", 0.5),
+                        animIn = o.optString("animIn", ""),
+                        animOut = o.optString("animOut", ""),
+                        animCombo = o.optString("animCombo", ""),
                         speedCurve = o.optJSONArray("speedCurve")?.let { sc ->
                             (0 until sc.length()).mapNotNull { idx ->
                                 val pt = sc.optJSONArray(idx) ?: return@mapNotNull null
@@ -237,6 +286,16 @@ internal object ProjectDraftStore {
                     inSec = o.optDouble("inSec", 0.0).coerceAtLeast(0.0),
                     outSec = o.optDouble("outSec", 0.0).coerceAtLeast(0.0),
                     colorArgb = o.optInt("colorArgb", 0xFFFFFFFF.toInt()),
+                    x = o.optDouble("x", 0.5),
+                    y = o.optDouble("y", 0.86),
+                    scale = o.optDouble("scale", 1.0),
+                    rotation = o.optDouble("rotation", 0.0),
+                    font = o.optString("font", "sans"),
+                    strokeColor = o.optInt("strokeColor", 0xFF000000.toInt()),
+                    strokeWidth = o.optDouble("strokeWidth", 0.0).toFloat(),
+                    shadow = o.optDouble("shadow", 0.0).toFloat(),
+                    backgroundColor = o.optInt("backgroundColor", 0),
+                    animation = o.optString("animation", ""),
                 )
             }
 
@@ -268,6 +327,7 @@ internal object ProjectDraftStore {
                     duration = o.optDouble("duration", 0.5).coerceAtLeast(0.1),
                     outgoingId = o.optString("outgoingId").takeIf(String::isNotBlank),
                     incomingId = o.optString("incomingId").takeIf(String::isNotBlank),
+                    type = o.optString("type", "dissolve"),
                 )
             }
 
@@ -300,6 +360,7 @@ internal object ProjectDraftStore {
         val lead = clips.sortedBy { it.start }.firstOrNull() ?: return null
         val file = File(lead.sourcePath)
         if (!file.isFile) return null
+        if (MediaKind.isPhoto(lead.sourcePath)) return FrameCache.loadPhoto(lead.sourcePath, 240)?.asImageBitmap()
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
@@ -330,6 +391,12 @@ internal object ProjectDraftStore {
     fun extractFrameToPng(clip: ClipView, atTimelineSec: Double, dest: File): File? {
         val src = File(clip.sourcePath)
         if (!src.isFile) return null
+        if (MediaKind.isPhoto(clip.sourcePath)) {
+            val photo = FrameCache.loadPhoto(clip.sourcePath, 1080) ?: return null
+            dest.parentFile?.mkdirs()
+            dest.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 95, it) }
+            return dest.takeIf { it.isFile && it.length() > 128L }
+        }
         val local = (atTimelineSec - clip.start).coerceIn(0.0, clip.duration)
         val sourceTimeUs = ((clip.sourceOffset + local * clip.playbackRate) * 1_000_000.0).toLong().coerceAtLeast(0L)
         val retriever = MediaMetadataRetriever()

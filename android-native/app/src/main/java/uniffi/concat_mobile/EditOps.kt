@@ -28,6 +28,8 @@ data class TransitionCut(
     val duration: Double,
     val outgoingId: String? = null,
     val incomingId: String? = null,
+    /** Key from [TransitionStyle]. */
+    val type: String = "dissolve",
 )
 
 internal data class TransitionBoundary(val outgoing: ClipView, val incoming: ClipView) {
@@ -82,6 +84,15 @@ object EditOps {
         val idx = clips.indexOfFirst { it.id == clipId }
         require(idx >= 0) { "Klip tidak ada." }
         val clip = clips[idx]
+        if (MediaKind.isPhoto(clip.sourcePath)) {
+            require(sourceOut > sourceIn + 0.05) { "Potongan kosong." }
+            clips[idx] = clip.copy(
+                sourceOffset = 0.0,
+                duration = (sourceOut - sourceIn).coerceAtMost(MediaKind.MAX_PHOTO_SEC),
+                speedCurve = emptyList(),
+            )
+            return project.copy(clips = repack(clips))
+        }
         val spanEnd = clip.sourceOffset + sourceSpan(clip)
         val minStart = if (clip.sourceDuration > 0.0) 0.0 else clip.sourceOffset
         val maxEnd = if (clip.sourceDuration > 0.0) max(spanEnd, clip.sourceDuration) else spanEnd
@@ -987,9 +998,11 @@ object EditOps {
         }
     }
 
-    private fun repack(clips: List<ClipView>): List<ClipView> {
+    /** Main track (lane 0) is magnetic; overlay clips keep their own start time. */
+    internal fun repack(clips: List<ClipView>): List<ClipView> {
         var cursor = 0.0
         return clips.map {
+            if (it.lane != 0u) return@map it.copy()
             val copy = it.copy(start = cursor)
             cursor += copy.duration
             copy

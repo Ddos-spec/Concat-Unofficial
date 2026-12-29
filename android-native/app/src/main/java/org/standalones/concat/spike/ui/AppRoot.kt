@@ -1,5 +1,7 @@
 package org.standalones.concat.spike
 
+import org.standalones.concat.spike.TeleprompterScreen
+import uniffi.concat_mobile.TimelineOps
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -149,6 +151,9 @@ internal fun CapCutAppRoot(
     var exportRes by remember { mutableStateOf("1080P") }
     var exportFps by remember { mutableStateOf(60) }
     var exporting by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableStateOf(0f) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
+    var replaceTarget by remember { mutableStateOf<String?>(null) }
 
     // Draft Thumbnail & Persistence
     var draftThumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -533,8 +538,57 @@ internal fun CapCutAppRoot(
             }
         }
     }
+    // Several videos and photos at once, added to the main track in the order picked.
+    val projectPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isEmpty()) {
+            pendingTool = null
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            var added = 0
+            var problem: String? = null
+            for (uri in uris) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val file = copyIn(uri)
+                        runCatching { engine.importVideo(file.absolutePath) }.onFailure { file.delete() }.getOrThrow()
+                    }
+                }.onSuccess { added++ }.onFailure { problem = it.message ?: "Media gagal dimuat." }
+            }
+            problem?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            if (added == 0) {
+                pendingTool = null
+                return@launch
+            }
+            isOriginalAspectChoice = true
+            syncFromEngine()
+            selectedAspect = aspectLabelFor(engine.video())
+            val tool = pendingTool
+            pendingTool = null
+            if (tool != null) runEditorTool(tool) else currentScreen = "Editor"
+        }
+    }
+    val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val target = replaceTarget
+        replaceTarget = null
+        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = copyIn(uri)
+                    runCatching { engine.replaceClip(target, file.absolutePath) }.onFailure { file.delete() }.getOrThrow()
+                }
+            }
+            result.onSuccess { syncFromEngine() }
+                .onFailure { Toast.makeText(context, it.message ?: "Media gagal diganti.", Toast.LENGTH_LONG).show() }
+        }
+    }
     launchVideoPick = {
-        mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        if (currentScreen == "SlotPicker") {
+            mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        } else {
+            projectPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -697,6 +751,7 @@ internal fun CapCutAppRoot(
             "SlotPicker" -> currentScreen = "TemplateDetail"
             "TemplateDetail" -> currentScreen = "Templates"
             "Catalog" -> currentScreen = previousScreenBeforeSub
+            "Teleprompter" -> currentScreen = "SemuaAlat"
             else -> currentScreen = "Home"
         }
     }
@@ -813,11 +868,14 @@ internal fun CapCutAppRoot(
                             if (photoFile?.isFile == true && !photoIsCoverDraft) currentScreen = "Photo" else launchImagePick()
                         }
                         "Pembuat sampul" -> openCoverMaker("SemuaAlat")
+                        "Teleprompter" -> currentScreen = "Teleprompter"
                         else -> runEditorTool(tool)
                     }
                 },
                 onProyekBaru = { launchVideoPick() },
             )
+
+            "Teleprompter" -> TeleprompterScreen(onBack = { currentScreen = "SemuaAlat" })
 
             "Photo" -> PhotoEditorScreen(
                 imageFile = photoFile,
@@ -1156,23 +1214,26 @@ internal fun CapCutAppRoot(
                         engine.setClipVolume(id, vol, recordUndo)
                         syncFromEngine()
                     },
-                    onSelectClipFilter = { filterName ->
-                        val id = selectedClipId ?: clips.firstOrNull()?.id ?: return@CapCutStudioEditorScreen
-                        engine.setClipFilter(id, filterName)
+                    onEditClip = { id, recordUndo, change ->
+                        engine.edit(recordUndo) { TimelineOps.updateClip(it, id, change) }
                         syncFromEngine()
                     },
-                    onAdjustClipColor = { b, c, s, recordUndo ->
-                        val id = selectedClipId ?: clips.firstOrNull()?.id ?: return@CapCutStudioEditorScreen
-                        engine.setClipAdjust(id, b, c, s, recordUndo)
+                    onTrimEdge = { id, leftEdge, delta ->
+                        engine.edit { TimelineOps.trimEdge(it, id, leftEdge, delta) }
                         syncFromEngine()
+                    },
+                    onReorderClip = { id, offset ->
+                        engine.edit { TimelineOps.dragReorder(it, id, offset) }
+                        syncFromEngine()
+                    },
+                    onReplaceClip = { id ->
+                        engine.pause()
+                        replaceTarget = id
+                        replacePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     },
                     onTransformClip = { mirror, rotDeg ->
                         val id = selectedClipId ?: clips.firstOrNull()?.id ?: return@CapCutStudioEditorScreen
                         engine.setClipTransform(id, mirror, rotDeg)
-                        syncFromEngine()
-                    },
-                    onSelectClipAnimation = { clipId, preset ->
-                        engine.setClipAnimation(clipId, preset)
                         syncFromEngine()
                     },
                     onOpacityFadeClip = { op, fIn, fOut, recordUndo ->
@@ -1312,8 +1373,11 @@ internal fun CapCutAppRoot(
                     val startExport = {
                         if (!exporting) {
                             exporting = true
-                            scope.launch {
-                                val exported = runCatching { engine.exportTimelineMp4(context, exportRes, exportFps) }
+                            exportProgress = 0f
+                            exportJob = scope.launch {
+                                val exported = runCatching {
+                                    engine.exportTimelineMp4(context, exportRes, exportFps) { exportProgress = it }
+                                }
                                 exporting = false
                                 exported.onSuccess { uri ->
                                     val saved = if (uri.scheme == "content") {
@@ -1324,7 +1388,8 @@ internal fun CapCutAppRoot(
                                     Toast.makeText(context, saved, Toast.LENGTH_LONG).show()
                                     currentScreen = "Editor"
                                 }.onFailure { err ->
-                                    Toast.makeText(context, err.message ?: "Ekspor gagal", Toast.LENGTH_LONG).show()
+                                    val reason = if (err is java.util.concurrent.CancellationException) "Ekspor dibatalkan" else err.message ?: "Ekspor gagal"
+                                    Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
                                     currentScreen = "Editor"
                                 }
                             }
@@ -1343,6 +1408,8 @@ internal fun CapCutAppRoot(
                         onSelectFps = { exportFps = it },
                         onDismiss = { if (!exporting) currentScreen = "Editor" },
                         onConfirmExport = requestAndExport,
+                        progress = exportProgress,
+                        onCancelExport = { exportJob?.cancel() },
                     )
                 }
             }

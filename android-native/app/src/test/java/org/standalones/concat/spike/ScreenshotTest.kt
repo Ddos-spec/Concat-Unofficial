@@ -64,7 +64,7 @@ class ScreenshotTest {
         }
         compose.onRoot().captureRoboImage("$out/CONCAT_E2E_semua_alat.png")
         compose.onNodeWithText("Avatar AI").assertDoesNotExist()
-        compose.onNodeWithText("Teleprompter").assertDoesNotExist()
+        compose.onNodeWithText("Teleprompter").assertExists()
         compose.onNodeWithText("Penerjemah\nvideo").assertDoesNotExist()
         compose.onNodeWithText("Perluas AI").assertDoesNotExist()
         compose.onNodeWithText("AutoCut").assertExists()

@@ -1,0 +1,217 @@
+package uniffi.concat_mobile
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Pure maths for the touch timeline. */
+internal object TimelineMath {
+    const val MIN_ZOOM = 8f
+    const val MAX_ZOOM = 240f
+    const val DEFAULT_ZOOM = 48f
+
+    fun zoom(current: Float, factor: Float): Float =
+        if (!factor.isFinite() || factor <= 0f) current else (current * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
+
+    /** The nearest candidate within [tolerance], or null. */
+    fun snapTarget(value: Double, candidates: Iterable<Double>, tolerance: Double): Double? {
+        var best: Double? = null
+        for (c in candidates) {
+            val d = abs(c - value)
+            if (d <= tolerance && (best == null || d < abs(best - value))) best = c
+        }
+        return best
+    }
+
+    /** Seconds between ruler labels so they stay readable at this zoom. */
+    fun rulerStep(dpPerSec: Float): Int =
+        listOf(1, 2, 5, 10, 15, 30, 60).firstOrNull { it * dpPerSec >= 44f } ?: 120
+
+    /** Index the dragged square lands on when clips are collapsed to equal squares. */
+    fun reorderIndex(from: Int, dragPx: Float, slotPx: Float, count: Int): Int {
+        if (count <= 0 || slotPx <= 0f) return from
+        return (from + Math.round(dragPx / slotPx)).coerceIn(0, count - 1)
+    }
+
+    fun <T> moved(items: List<T>, from: Int, to: Int): List<T> {
+        if (from !in items.indices || to !in items.indices || from == to) return items
+        val out = items.toMutableList()
+        out.add(to, out.removeAt(from))
+        return out
+    }
+}
+
+/** Pure timeline edits on [EditProject] beyond what [EditOps] covers. */
+internal object TimelineOps {
+    private const val MIN_CLIP_SEC = 0.1
+
+    /** The main track defines the movie length; overlays past its end are cut. */
+    fun duration(clips: List<ClipView>): Double {
+        if (clips.isEmpty()) return 0.0
+        val main = clips.filter { it.lane == 0u }
+        return (main.ifEmpty { clips }).maxOf { it.start + it.duration }
+    }
+
+    fun mainClips(clips: List<ClipView>): List<ClipView> = clips.filter { it.lane == 0u }.sortedBy { it.start }
+
+    fun overlayClips(clips: List<ClipView>): List<ClipView> =
+        clips.filter { it.lane != 0u }.sortedWith(compareBy<ClipView> { it.lane }.thenBy { it.start })
+
+    fun updateClip(project: EditProject, clipId: String, change: (ClipView) -> ClipView): EditProject =
+        project.copy(clips = EditOps.repack(project.clips.map { if (it.id == clipId) change(it.copy()) else it.copy() }))
+
+    fun updateText(project: EditProject, textId: String, change: (TextOverlayItem) -> TextOverlayItem): EditProject =
+        project.copy(texts = project.texts.map { if (it.id == textId) change(it.copy()) else it.copy() })
+
+    fun updateAudio(project: EditProject, audioId: String, change: (AudioItem) -> AudioItem): EditProject =
+        project.copy(audios = project.audios.map { if (it.id == audioId) change(it) else it })
+
+    /** Move a main-track clip to [toIndex] among the main-track clips. */
+    fun reorder(project: EditProject, clipId: String, toIndex: Int): EditProject {
+        val main = mainClips(project.clips)
+        val from = main.indexOfFirst { it.id == clipId }
+        if (from < 0) return project
+        val to = toIndex.coerceIn(0, main.lastIndex)
+        if (from == to) return project
+        val ordered = TimelineMath.moved(main, from, to)
+        return project.copy(clips = EditOps.repack(ordered + project.clips.filter { it.lane != 0u }))
+    }
+
+    /** Drop a main-track clip after dragging it [offsetSec] along the timeline. */
+    fun dragReorder(project: EditProject, clipId: String, offsetSec: Double): EditProject {
+        val main = mainClips(project.clips)
+        val dragged = main.firstOrNull { it.id == clipId } ?: return project
+        val centre = dragged.start + dragged.duration / 2.0 + offsetSec
+        val index = main.count { it.id != clipId && it.start + it.duration / 2.0 < centre }
+        return reorder(project, clipId, index)
+    }
+
+    /**
+     * Drag one edge of a clip by [deltaSec] timeline seconds (positive = later).
+     * Trimming the left edge of an overlay moves its start; the main track stays magnetic.
+     */
+    fun trimEdge(project: EditProject, clipId: String, leftEdge: Boolean, deltaSec: Double): EditProject {
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: return project
+        val trimmed: ClipView = if (MediaKind.isPhoto(clip.sourcePath)) {
+            val wanted = if (leftEdge) clip.duration - deltaSec else clip.duration + deltaSec
+            clip.copy(duration = wanted.coerceIn(MIN_CLIP_SEC, MediaKind.MAX_PHOTO_SEC))
+        } else {
+            val rate = clip.playbackRate.takeIf { it > 0.0 } ?: 1.0
+            val spanEnd = clip.sourceOffset + EditOps.sourceSpan(clip)
+            val minStart = if (clip.sourceDuration > 0.0) 0.0 else clip.sourceOffset
+            val maxEnd = if (clip.sourceDuration > 0.0) max(spanEnd, clip.sourceDuration) else spanEnd
+            val minSpan = MIN_CLIP_SEC * rate
+            var sourceIn = clip.sourceOffset
+            var sourceOut = spanEnd
+            // A reversed clip plays its source backwards, so its left edge is the source tail.
+            val movesSourceIn = leftEdge != clip.reversed
+            val sourceDelta = deltaSec * rate * if (clip.reversed) -1.0 else 1.0
+            if (movesSourceIn) {
+                sourceIn = (sourceIn + sourceDelta).coerceIn(minStart, max(minStart, sourceOut - minSpan))
+            } else {
+                sourceOut = (sourceOut + sourceDelta).coerceIn(min(maxEnd, sourceIn + minSpan), maxEnd)
+            }
+            val duration = (sourceOut - sourceIn) / rate
+            if (abs(duration - clip.duration) < 1e-6 && abs(sourceIn - clip.sourceOffset) < 1e-6) return project
+            clip.copy(sourceOffset = sourceIn, duration = duration, speedCurve = emptyList())
+        }
+        val moved = if (clip.lane != 0u && leftEdge) {
+            trimmed.copy(start = (clip.start + clip.duration - trimmed.duration).coerceAtLeast(0.0))
+        } else trimmed
+        return project.copy(clips = EditOps.repack(project.clips.map { if (it.id == clipId) moved else it.copy() }))
+    }
+
+    fun moveOverlay(project: EditProject, clipId: String, startSec: Double): EditProject =
+        updateClip(project, clipId) {
+            if (it.lane == 0u) it else it.copy(start = startSec.coerceIn(0.0, max(0.0, duration(project.clips) - MIN_CLIP_SEC)))
+        }
+
+    /** Lift a main clip onto the overlay track (picture-in-picture), or drop an overlay back. */
+    fun setOverlay(project: EditProject, clipId: String, overlay: Boolean, atSec: Double): EditProject {
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: return project
+        if ((clip.lane != 0u) == overlay) return project
+        val rest = project.clips.filter { it.id != clipId }
+        if (overlay) {
+            require(mainClips(rest).isNotEmpty()) { "Trek utama butuh minimal satu klip." }
+            val lane = (rest.maxOfOrNull { it.lane } ?: 0u) + 1u
+            val end = duration(rest)
+            val lifted = clip.copy(lane = lane, start = atSec.coerceIn(0.0, max(0.0, end - MIN_CLIP_SEC)), zoom = 0.5)
+            return project.copy(clips = EditOps.repack(rest + lifted))
+        }
+        val main = mainClips(rest)
+        val index = main.indexOfFirst { it.start + it.duration / 2.0 > clip.start }.let { if (it < 0) main.size else it }
+        val dropped = clip.copy(lane = 0u, zoom = 1.0, posX = 0.0, posY = 0.0, angle = 0.0)
+        val ordered = main.toMutableList().apply { add(index, dropped) }
+        return project.copy(clips = EditOps.repack(ordered + rest.filter { it.lane != 0u }))
+    }
+
+    /** Swap a clip's media, keeping its timing and look. A shorter source shortens the clip. */
+    fun replace(project: EditProject, clipId: String, path: String, name: String, sourceDurationSec: Double): EditProject {
+        val photo = MediaKind.isPhoto(path)
+        return updateClip(project, clipId) {
+            val rate = if (photo) 1.0 else it.playbackRate
+            val available = if (photo) MediaKind.MAX_PHOTO_SEC else sourceDurationSec / rate
+            it.copy(
+                sourcePath = path,
+                name = name,
+                sourceOffset = 0.0,
+                sourceDuration = if (photo) 0.0 else sourceDurationSec,
+                duration = min(it.duration, max(MIN_CLIP_SEC, available)),
+                playbackRate = rate,
+                speedCurve = emptyList(),
+                reversed = false,
+                frozen = false,
+                frozenSourceSec = -1.0,
+            )
+        }
+    }
+
+    fun trimText(project: EditProject, textId: String, leftEdge: Boolean, deltaSec: Double): EditProject =
+        updateText(project, textId) {
+            val end = it.startSec + it.durationSec
+            if (leftEdge) {
+                val start = (it.startSec + deltaSec).coerceIn(0.0, end - 0.3)
+                it.copy(startSec = start, durationSec = end - start)
+            } else {
+                it.copy(durationSec = (it.durationSec + deltaSec).coerceAtLeast(0.3))
+            }
+        }
+
+    fun moveText(project: EditProject, textId: String, startSec: Double): EditProject =
+        updateText(project, textId) { it.copy(startSec = startSec.coerceAtLeast(0.0)) }
+
+    fun trimAudio(project: EditProject, audioId: String, leftEdge: Boolean, deltaSec: Double): EditProject =
+        updateAudio(project, audioId) {
+            if (leftEdge) {
+                val delta = deltaSec.coerceIn(
+                    max(-it.start, -it.sourceOffset / it.playbackRate),
+                    it.duration - 0.3,
+                )
+                it.copy(
+                    start = it.start + delta,
+                    duration = it.duration - delta,
+                    sourceOffset = (it.sourceOffset + delta * it.playbackRate).coerceAtLeast(0.0),
+                )
+            } else {
+                // The source length is unknown here, so the right edge can only be restored by undo.
+                it.copy(duration = (it.duration + min(0.0, deltaSec)).coerceAtLeast(0.3))
+            }
+        }
+
+    fun moveAudio(project: EditProject, audioId: String, startSec: Double): EditProject =
+        updateAudio(project, audioId) { it.copy(start = startSec.coerceAtLeast(0.0)) }
+
+    fun setTransition(
+        project: EditProject,
+        outgoingId: String,
+        incomingId: String,
+        style: TransitionStyle,
+        duration: Double?,
+    ): EditProject {
+        val changed = EditOps.setCrossfade(project, outgoingId, incomingId, duration)
+        if (duration == null) return changed
+        return changed.copy(transitions = changed.transitions.map {
+            if (it.outgoingId == outgoingId && it.incomingId == incomingId) it.copy(type = style.key) else it
+        })
+    }
+}

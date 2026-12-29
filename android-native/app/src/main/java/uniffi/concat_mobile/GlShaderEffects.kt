@@ -13,6 +13,17 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 
+/** Effect tags carry their intensity as "Name:NN" (percent); a bare name is 100%. */
+internal object EffectStrength {
+    fun name(tag: String): String = tag.substringBefore(':').trim()
+    fun of(tag: String): Float {
+        val percent = tag.substringAfter(':', "100").trim().toFloatOrNull() ?: return 1f
+        return if (percent.isFinite()) (percent / 100f).coerceIn(0f, 1f) else 1f
+    }
+    fun tag(name: String, percent: Int): String =
+        if (percent >= 100 && name != "SkinSmooth") name else "$name:${percent.coerceIn(0, 100)}"
+}
+
 /** Shared, bounded single-texture effects. Media3 owns framebuffer allocation
  * and output texture lifetimes; each instance owns exactly one GL program. */
 @OptIn(UnstableApi::class)
@@ -23,16 +34,17 @@ internal object GlShaderEffects {
 
     /** Compile only named effects whose pixels this shader actually changes. */
     fun named(name: String): Effect? {
-        val key = name.trim()
+        val full = name.trim()
+        val key = EffectStrength.name(full)
         val mode = when {
-            key.startsWith("SkinSmooth:", true) || key.equals("Skin Smooth", true) -> Mode.SKIN
+            key.equals("SkinSmooth", true) || key.equals("Skin Smooth", true) -> Mode.SKIN
             key.equals("Halo Blur", true) -> Mode.HALO
             key.equals("Bloom Pulse", true) -> Mode.BLOOM
             key.equals("Neon Glow", true) -> Mode.NEON
             key.equals("Retro DV", true) -> Mode.RETRO
             else -> return null
         }
-        val strength = if (mode == Mode.SKIN) (key.substringAfter(':', "65").toFloatOrNull() ?: 65f) / 100f else 1f
+        val strength = if (mode == Mode.SKIN && !full.contains(':')) 0.65f else EffectStrength.of(full)
         return ShaderEffect(mode, strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f)
     }
 
@@ -148,7 +160,7 @@ internal object GlShaderEffects {
                     rgb*=uStrength;
                 } else if (uMode==5) {
                     float row=floor(vUv.y*uSize.y);
-                    rgb*=mix(0.88,1.0,step(1.0,mod(row,3.0)));
+                    rgb*=mix(1.0-0.12*uStrength,1.0,step(1.0,mod(row,3.0)));
                 } else {
                     // A fixed 5x5 footprint gives bounded shader work per pixel.
                     vec2 stepUv=vec2(max(1.0,min(uSize.x,uSize.y)/360.0))/uSize;
@@ -169,9 +181,9 @@ internal object GlShaderEffects {
                         vec3 c=srgb(center.rgb);
                         float skin=smoothstep(0.015,0.065,c.r-c.g)*smoothstep(0.025,0.10,c.r-c.b)*step(c.b,c.g);
                         rgb=mix(rgb,blur,skin*uStrength*0.65);
-                    } else if(uMode==2) rgb=mix(rgb,blur,0.5);
-                    else if(uMode==3) rgb+=blur*(0.25+0.075*(1.0+sin(uTime*3.0)))*smoothstep(0.2,0.75,light);
-                    else if(uMode==4) rgb+=abs(rgb-blur)*vec3(0.85,0.35,1.0)*0.65+blur*vec3(0.85,0.35,1.0)*light*0.12;
+                    } else if(uMode==2) rgb=mix(rgb,blur,0.5*uStrength);
+                    else if(uMode==3) rgb+=blur*(0.25+0.075*(1.0+sin(uTime*3.0)))*smoothstep(0.2,0.75,light)*uStrength;
+                    else if(uMode==4) rgb+=(abs(rgb-blur)*vec3(0.85,0.35,1.0)*0.65+blur*vec3(0.85,0.35,1.0)*light*0.12)*uStrength;
                 }
                 gl_FragColor=vec4(max(rgb,vec3(0.0)),center.a);
             }

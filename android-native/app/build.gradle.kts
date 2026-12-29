@@ -9,8 +9,12 @@ android {
     namespace = "org.standalones.concat.spike"
     compileSdk = 35
 
+    // The asset pack's sounds, when `scripts/assets/build_pack.py --android
+    // app/build/cipcit-pack-assets` has put them there before the build.
+    sourceSets.getByName("main").assets.srcDir("build/cipcit-pack-assets")
+
     defaultConfig {
-        applicationId = "org.standalones.concat.spike"
+        applicationId = "app.cipcit.editor"
         minSdk = 26
         targetSdk = 35
         versionCode = 10

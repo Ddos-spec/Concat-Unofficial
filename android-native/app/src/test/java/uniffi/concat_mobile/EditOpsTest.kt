@@ -463,10 +463,10 @@ class EditOpsTest {
         assertEquals(2160, fourK.second)
         val hd = TimelineExporter.outputSize(3840, 2160, TimelineExporter.limitFor("1080P"))
         assertTrue(hd.second <= 1080)
-        engine.setBrand("Concat", 0xE85D04)
+        engine.setBrand("CipCit", 0xE85D04)
         // The desktop project folder (concat.json + media/) needs real Android media APIs, so it is
         // verified on the device and against the desktop's own reader, not in this JVM test.
-        assertEquals("Concat", engine.brand().name)
+        assertEquals("CipCit", engine.brand().name)
         val sfx = engine.writeSfx("Klik")
         assertTrue(sfx.length() > 44)
         assertEquals(listOf("LUT Hangat"), engine.applyLut("Hangat").filter { it.startsWith("LUT") })
@@ -655,7 +655,8 @@ class EditOpsTest {
         }
 
         val withTransition = EditOps.addTransition(withAudio, atSec = 0.5, duration = 0.25)
-        assertFalse(HardwareExporter.supports(withTransition))
+        // Transitions now render on the hardware path.
+        assertTrue(HardwareExporter.supports(withTransition))
     }
 
     @Test

@@ -1,0 +1,392 @@
+package uniffi.concat_mobile
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** A rotated rectangle on the canvas, used to hit-test drags in the preview. */
+internal data class LayerBox(val cx: Float, val cy: Float, val halfW: Float, val halfH: Float, val angle: Float = 0f) {
+    fun contains(x: Float, y: Float, slop: Float = 0f): Boolean {
+        val rad = Math.toRadians(angle.toDouble())
+        val dx = x - cx
+        val dy = y - cy
+        val localX = (cos(rad) * dx + sin(rad) * dy).toFloat()
+        val localY = (-sin(rad) * dx + cos(rad) * dy).toFloat()
+        return abs(localX) <= halfW + slop && abs(localY) <= halfH + slop
+    }
+}
+
+internal data class TextFont(val key: String, val label: String, val family: String, val style: Int)
+
+/**
+ * Everything that is composited over the main picture: the transition partner, overlay
+ * (picture-in-picture) clips, stickers and captions. The preview, the hardware exporter and the
+ * software exporter all call [draw], so what you see is what is written.
+ */
+internal class LayerPainter(private val frames: FrameSource) {
+    private val graded = HashMap<String, Triple<Bitmap, String, Bitmap>>()
+
+    /** [includeTransition] is off when the caller composites the transition itself. */
+    fun draw(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        project: EditProject,
+        time: Double,
+        includeTransition: Boolean = true,
+    ) {
+        if (includeTransition) drawTransitionPartner(canvas, width, height, project, time)
+        activeOverlays(project, time).forEach { drawOverlay(canvas, width, height, it, time) }
+        project.texts.forEach { item ->
+            if (item.stickerPlacement != null) drawSticker(canvas, width, height, item, time)
+            else drawText(canvas, width, height, item, time)
+        }
+    }
+
+    fun drawTransitionPartner(canvas: Canvas, width: Int, height: Int, project: EditProject, time: Double) {
+        val transition = ClipMotion.activeTransition(project, time) ?: return
+        if (!transition.style.usesPartner) return
+        val clip = transition.partner
+        val local = (time - clip.start).coerceIn(0.0, max(0.0, clip.duration - 0.04))
+        var pose = ClipMotion.sample(clip, local) + ClipMotion.transitionPose(transition, clip.id)
+        pose = pose.copy(alpha = pose.alpha * transition.partnerAlpha * clip.opacity.toFloat())
+        val clipRect = if (transition.style != TransitionStyle.WIPE) null else {
+            val edge = width * (1f - transition.mix)
+            if (transition.beforeCut) RectF(edge, 0f, width.toFloat(), height.toFloat())
+            else RectF(0f, 0f, edge, height.toFloat())
+        }
+        val save = canvas.save()
+        if (clipRect != null) canvas.clipRect(clipRect)
+        drawPicture(canvas, width, height, clip, local, pose, fill = true)
+        canvas.restoreToCount(save)
+    }
+
+    fun drawOverlay(canvas: Canvas, width: Int, height: Int, clip: ClipView, time: Double) {
+        val local = (time - clip.start).coerceIn(0.0, clip.duration)
+        var pose = ClipMotion.sample(clip, local)
+        pose = pose.copy(alpha = pose.alpha * clip.opacity.toFloat())
+        drawPicture(canvas, width, height, clip, local, pose, fill = false)
+    }
+
+    /**
+     * Draw one clip's frame. [fill] centre-crops to the canvas like the main track; otherwise the
+     * picture is fitted inside it (overlays), and [pose] moves and scales that box.
+     */
+    fun drawPicture(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        clip: ClipView,
+        local: Double,
+        pose: Pose,
+        fill: Boolean,
+    ) {
+        if (pose.alpha <= 0.004f) return
+        val source = frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), max(width, height).coerceAtMost(1920))
+            ?: return
+        val bitmap = grade(clip, source)
+        val turned = ((clip.rotationDeg % 180) + 180) % 180 != 0
+        val orientedW = if (turned) bitmap.height else bitmap.width
+        val orientedH = if (turned) bitmap.width else bitmap.height
+        val sx = width.toFloat() / orientedW
+        val sy = height.toFloat() / orientedH
+        val base = if (fill) max(sx, sy) else min(sx, sy)
+        val save = canvas.save()
+        canvas.translate(width * (0.5f + pose.tx), height * (0.5f + pose.ty))
+        canvas.rotate(pose.angle)
+        canvas.scale(pose.scale, pose.scale)
+        if (fill) canvas.clipRect(-width / 2f, -height / 2f, width / 2f, height / 2f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        paint.alpha = (pose.alpha.coerceIn(0f, 1f) * 255).roundToInt()
+        canvas.save()
+        canvas.rotate(clip.rotationDeg.toFloat())
+        val flipX = clip.mirror.equals("Horizontal", true) || clip.mirror.equals("Both", true)
+        val flipY = clip.mirror.equals("Vertical", true) || clip.mirror.equals("Both", true)
+        canvas.scale(if (flipX) -1f else 1f, if (flipY) -1f else 1f)
+        val drawW = bitmap.width * base
+        val drawH = bitmap.height * base
+        canvas.drawBitmap(bitmap, null, RectF(-drawW / 2f, -drawH / 2f, drawW / 2f, drawH / 2f), paint)
+        canvas.restore()
+        if (pose.white > 0f) {
+            val flash = Paint().apply {
+                color = Color.WHITE
+                alpha = (pose.white.coerceIn(0f, 1f) * pose.alpha.coerceIn(0f, 1f) * 255).roundToInt()
+            }
+            val w = if (fill) width.toFloat() else orientedW * base
+            val h = if (fill) height.toFloat() else orientedH * base
+            canvas.drawRect(-w / 2f, -h / 2f, w / 2f, h / 2f, flash)
+        }
+        canvas.restoreToCount(save)
+    }
+
+    /** Adjust sliders, filter, mask and chroma key for a layer frame, cached per clip. */
+    private fun grade(clip: ClipView, source: Bitmap): Bitmap {
+        val params = ColorGrade.params(clip)
+        val plain = params.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f &&
+            clip.mask.isEmpty() && clip.chroma.isEmpty()
+        if (plain) return source
+        val key = "${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}"
+        graded[clip.id]?.let { (from, cachedKey, result) -> if (from === source && cachedKey == key) return result }
+        val w = source.width
+        val h = source.height
+        val pixels = IntArray(w * h)
+        source.getPixels(pixels, 0, w, 0, 0, w, h)
+        val rgb = FloatArray(3)
+        val sat = 1f + clip.saturation / 100f
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val i = y * w + x
+                val color = pixels[i]
+                val red = Color.red(color)
+                val green = Color.green(color)
+                val blue = Color.blue(color)
+                if (!EditOps.keepPixel(clip, x, y, w, h, red, green, blue)) {
+                    pixels[i] = 0
+                    continue
+                }
+                var r = red / 255f
+                var g = green / 255f
+                var b = blue / 255f
+                val lum = 0.299f * r + 0.587f * g + 0.114f * b
+                r = lum + (r - lum) * sat
+                g = lum + (g - lum) * sat
+                b = lum + (b - lum) * sat
+                val contrast = 1f + clip.contrast
+                rgb[0] = ((r - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
+                rgb[1] = ((g - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
+                rgb[2] = ((b - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
+                if (!params.isIdentity) ColorGrade.pixel(rgb, params, (x + 0.5f) / w, (y + 0.5f) / h)
+                pixels[i] = Color.argb(
+                    Color.alpha(color),
+                    (rgb[0] * 255f).roundToInt(),
+                    (rgb[1] * 255f).roundToInt(),
+                    (rgb[2] * 255f).roundToInt(),
+                )
+            }
+        }
+        val result = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+        graded[clip.id] = Triple(source, key, result)
+        return result
+    }
+
+    private fun drawSticker(canvas: Canvas, width: Int, height: Int, item: TextOverlayItem, time: Double) {
+        val placement = item.stickerPlacement ?: return
+        var opacity = EditOps.textOpacity(item, time).toFloat()
+        if (opacity <= 0f) return
+        val motion = kinetic(item, time)
+        var edge = min(width, height) * placement.scale
+        var cy = height * placement.y
+        if (motion != null) {
+            opacity *= motion.alpha
+            edge *= motion.scale
+            cy += motion.offsetYEm * edge * 0.5f
+        }
+        val cx = width * placement.x
+        val save = canvas.save()
+        canvas.rotate(item.rotation.toFloat(), cx, cy)
+        StickerAssets.draw(canvas, placement.asset, cx, cy, edge, opacity)
+        canvas.restoreToCount(save)
+    }
+
+    private fun drawText(canvas: Canvas, width: Int, height: Int, item: TextOverlayItem, time: Double) {
+        var opacity = EditOps.textOpacity(item, time).toFloat()
+        if (opacity <= 0f || item.text.isEmpty()) return
+        val motion = kinetic(item, time)
+        if (motion != null) opacity *= motion.alpha
+        if (opacity <= 0.004f) return
+        val preset = preset(item)
+        val paint = textPaint(item, height)
+        val size = paint.textSize
+        val text = SpannableString(item.text)
+        if (preset == KineticPreset.TYPEWRITER && motion != null && motion.revealFraction < 1f) {
+            val shown = ceil(item.text.length * motion.revealFraction).toInt().coerceIn(0, item.text.length)
+            if (shown < item.text.length) {
+                text.setSpan(ForegroundColorSpan(Color.TRANSPARENT), shown, item.text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        val layout = layout(text, paint, width)
+        val textWidth = (0 until layout.lineCount).maxOf { layout.getLineWidth(it) }
+        val textHeight = layout.height.toFloat()
+        val save = canvas.save()
+        canvas.translate(
+            (width * item.x).toFloat(),
+            (height * item.y).toFloat() + (motion?.offsetYEm ?: 0f) * size,
+        )
+        canvas.rotate(item.rotation.toFloat())
+        val zoom = motion?.scale ?: 1f
+        canvas.scale(zoom, zoom)
+        val plate = RectF(-textWidth / 2f - size * 0.35f, -textHeight / 2f - size * 0.12f, textWidth / 2f + size * 0.35f, textHeight / 2f + size * 0.12f)
+        if (Color.alpha(item.backgroundColor) > 0) {
+            val back = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = item.backgroundColor
+                alpha = (Color.alpha(item.backgroundColor) * opacity).roundToInt()
+            }
+            canvas.drawRoundRect(plate, size * 0.25f, size * 0.25f, back)
+        }
+        if (motion != null && motion.plateAlpha > 0f) {
+            val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFC400.toInt()
+                alpha = (motion.plateAlpha * opacity * 190).roundToInt()
+            }
+            canvas.drawRect(plate, mark)
+        }
+        canvas.translate(-layout.width / 2f, -textHeight / 2f)
+        val fill = item.colorArgb
+        val fillAlpha = (Color.alpha(fill) * opacity).roundToInt().coerceIn(0, 255)
+        if (item.strokeWidth > 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.strokeWidth = size * 0.28f * item.strokeWidth.coerceIn(0f, 1f)
+            paint.color = item.strokeColor
+            paint.alpha = (Color.alpha(item.strokeColor) * opacity).roundToInt().coerceIn(0, 255)
+            layout.draw(canvas)
+            paint.style = Paint.Style.FILL
+        }
+        paint.color = fill
+        paint.alpha = fillAlpha
+        if (motion != null && motion.glow > 0f) {
+            paint.setShadowLayer(size * 0.45f * motion.glow, 0f, 0f, fill)
+        } else if (item.shadow > 0f) {
+            val s = item.shadow.coerceIn(0f, 1f)
+            paint.setShadowLayer(size * (0.04f + 0.10f * s), size * 0.08f * s, size * 0.08f * s, Color.argb((220 * opacity).roundToInt(), 0, 0, 0))
+        }
+        layout.draw(canvas)
+        if (preset == KineticPreset.KARAOKE && motion != null) {
+            paint.clearShadowLayer()
+            paint.color = 0xFFFFD400.toInt()
+            paint.alpha = fillAlpha
+            var remaining = (0 until layout.lineCount).sumOf { layout.getLineWidth(it).toDouble() }.toFloat() * motion.revealFraction
+            for (line in 0 until layout.lineCount) {
+                if (remaining <= 0f) break
+                val lineWidth = layout.getLineWidth(line)
+                val left = layout.getLineLeft(line)
+                canvas.save()
+                canvas.clipRect(left, layout.getLineTop(line).toFloat(), left + min(remaining, lineWidth), layout.getLineBottom(line).toFloat())
+                layout.draw(canvas)
+                canvas.restore()
+                remaining -= lineWidth
+            }
+        }
+        canvas.restoreToCount(save)
+    }
+
+    companion object {
+        val fonts = listOf(
+            TextFont("sans", "Tebal", "sans-serif", Typeface.BOLD),
+            TextFont("black", "Hitam", "sans-serif-black", Typeface.NORMAL),
+            TextFont("light", "Tipis", "sans-serif-light", Typeface.NORMAL),
+            TextFont("condensed", "Ramping", "sans-serif-condensed", Typeface.BOLD),
+            TextFont("serif", "Serif", "serif", Typeface.BOLD),
+            TextFont("italic", "Miring", "serif", Typeface.BOLD_ITALIC),
+            TextFont("mono", "Mesin tik", "monospace", Typeface.BOLD),
+            TextFont("cursive", "Sambung", "cursive", Typeface.BOLD),
+            TextFont("casual", "Santai", "casual", Typeface.NORMAL),
+            TextFont("caps", "Kapital kecil", "sans-serif-smallcaps", Typeface.BOLD),
+        )
+
+        fun typeface(key: String): Typeface {
+            val font = fonts.firstOrNull { it.key == key } ?: fonts.first()
+            return Typeface.create(font.family, font.style)
+        }
+
+        fun preset(item: TextOverlayItem): KineticPreset? =
+            KineticPreset.entries.firstOrNull { it.name == item.animation }
+
+        private fun kinetic(item: TextOverlayItem, time: Double): KineticSample? {
+            val preset = preset(item) ?: return null
+            return SoftwareText.sampleKinetic(preset, max(0.0, time - item.startSec), item.durationSec, item.text.length)
+        }
+
+        private fun textPaint(item: TextOverlayItem, height: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = (height * 0.045f * item.scale.toFloat()).coerceAtLeast(8f)
+            typeface = typeface(item.font)
+            color = item.colorArgb
+        }
+
+        private fun layout(text: CharSequence, paint: TextPaint, width: Int): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, (width * 0.9f).roundToInt().coerceAtLeast(1))
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setIncludePad(true)
+                .build()
+
+        fun activeOverlays(project: EditProject, time: Double): List<ClipView> =
+            TimelineOps.overlayClips(project.clips).filter { time >= it.start && time < it.start + it.duration }
+
+        fun textBox(item: TextOverlayItem, width: Int, height: Int): LayerBox {
+            item.stickerPlacement?.let {
+                val half = min(width, height) * it.scale / 2f
+                return LayerBox(width * it.x, height * it.y, half, half, item.rotation.toFloat())
+            }
+            val layout = layout(item.text.ifEmpty { " " }, textPaint(item, height), width)
+            val textWidth = (0 until layout.lineCount).maxOf { layout.getLineWidth(it) }
+            return LayerBox(
+                (width * item.x).toFloat(), (height * item.y).toFloat(),
+                textWidth / 2f, layout.height / 2f, item.rotation.toFloat(),
+            )
+        }
+
+        /** The box of an overlay whose source is [aspect] (width / height) before rotation. */
+        fun overlayBox(clip: ClipView, aspect: Float, width: Int, height: Int): LayerBox {
+            val turned = ((clip.rotationDeg % 180) + 180) % 180 != 0
+            val oriented = if (turned) 1f / aspect else aspect
+            val canvasAspect = width.toFloat() / height
+            val w = if (oriented > canvasAspect) width.toFloat() else height * oriented
+            val h = if (oriented > canvasAspect) width / oriented else height.toFloat()
+            val zoom = clip.zoom.toFloat()
+            return LayerBox(
+                width * (0.5f + clip.posX.toFloat()), height * (0.5f + clip.posY.toFloat()),
+                w * zoom / 2f, h * zoom / 2f, clip.angle.toFloat(),
+            )
+        }
+    }
+}
+
+/** Composites [LayerPainter] output onto the software exporter's signed RGB frames. */
+internal class LayerCompositor(private val painter: LayerPainter) {
+    private var bitmap: Bitmap? = null
+
+    fun apply(picture: org.jcodec.common.model.Picture, project: EditProject, time: Double) {
+        val hasLayers = LayerPainter.activeOverlays(project, time).isNotEmpty() ||
+            project.texts.any { EditOps.textOpacity(it, time) > 0.0 }
+        if (!hasLayers) return
+        val width = picture.width
+        val height = picture.height
+        if (width < 2 || height < 2) return
+        val raster = bitmap?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap = it }
+        raster.eraseColor(Color.TRANSPARENT)
+        painter.draw(Canvas(raster), width, height, project, time, includeTransition = false)
+        val overlay = IntArray(width * height)
+        raster.getPixels(overlay, 0, width, 0, 0, width, height)
+        val rgb = picture.getPlaneData(0)
+        for (i in overlay.indices) {
+            val pixel = overlay[i]
+            val alpha = Color.alpha(pixel)
+            if (alpha == 0) continue
+            val offset = i * 3
+            val inverse = 255 - alpha
+            for (channel in 0..2) {
+                val background = rgb[offset + channel].toInt() + 128
+                val foreground = when (channel) { 0 -> Color.red(pixel); 1 -> Color.green(pixel); else -> Color.blue(pixel) }
+                rgb[offset + channel] = (((background * inverse + foreground * alpha + 127) / 255) - 128).toByte()
+            }
+        }
+    }
+}

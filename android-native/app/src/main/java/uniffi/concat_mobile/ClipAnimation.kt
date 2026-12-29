@@ -56,15 +56,24 @@ internal object ClipAnimation {
     }
 
     fun render(source: Picture, key: String, durationSec: Double, localSec: Double): Picture {
-        val transform = sample(key, durationSec, localSec)
-        if (transform == identity) return source
+        val t = sample(key, durationSec, localSec)
+        return render(source, Pose(tx = t.translationX, ty = t.translationY, scale = t.scale, alpha = t.opacity))
+    }
+
+    /** Draw [source] over black with any [Pose]: move, scale, turn, fade and flash. */
+    fun render(source: Picture, pose: Pose): Picture {
+        if (pose.isIdentity) return source
         require(source.color == ColorSpace.RGB) { "Animasi memerlukan frame RGB." }
         val width = source.width
         val height = source.height
         val input = source.getPlaneData(0)
-        if (transform.scale == 1f && transform.translationX == 0f && transform.translationY == 0f) {
+        if (pose.white > 0f) {
+            val white = pose.white.coerceIn(0f, 1f)
+            for (i in input.indices) input[i] = (input[i] + (127 - input[i]) * white).roundToInt().toByte()
+        }
+        if (pose.scale == 1f && pose.tx == 0f && pose.ty == 0f && pose.angle == 0f) {
             // Export owns this frame. Opacity-only presets do not need an extra frame allocation.
-            for (i in input.indices) input[i] = weighted(input[i], transform.opacity)
+            if (pose.alpha < 1f) for (i in input.indices) input[i] = weighted(input[i], pose.alpha)
             return source
         }
         val output = Picture.create(width, height, ColorSpace.RGB)
@@ -72,16 +81,20 @@ internal object ClipAnimation {
         data.fill(-128)
         val centerX = (width - 1) / 2f
         val centerY = (height - 1) / 2f
-        val offsetX = transform.translationX * width
-        val offsetY = transform.translationY * height
-        val invScale = 1f / transform.scale
+        val offsetX = pose.tx * width
+        val offsetY = pose.ty * height
+        val invScale = 1f / pose.scale.coerceAtLeast(0.001f)
+        val radians = Math.toRadians(pose.angle.toDouble())
+        val cosine = kotlin.math.cos(radians).toFloat()
+        val sine = kotlin.math.sin(radians).toFloat()
         for (y in 0 until height) {
-            val sy = (y - centerY - offsetY) * invScale + centerY
-            if (sy < -0.5f || sy > height - 0.5f) continue
+            val dy = y - centerY - offsetY
             for (x in 0 until width) {
-                val sx = (x - centerX - offsetX) * invScale + centerX
-                if (sx < -0.5f || sx > width - 0.5f) continue
-                sampleRgb(input, data, width, height, sx, sy, (y * width + x) * 3, transform.opacity)
+                val dx = x - centerX - offsetX
+                val sx = (cosine * dx + sine * dy) * invScale + centerX
+                val sy = (-sine * dx + cosine * dy) * invScale + centerY
+                if (sx < -0.5f || sx > width - 0.5f || sy < -0.5f || sy > height - 0.5f) continue
+                sampleRgb(input, data, width, height, sx, sy, (y * width + x) * 3, pose.alpha)
             }
         }
         return output

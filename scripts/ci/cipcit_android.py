@@ -229,6 +229,11 @@ def open_project(component, package):
         pick_clip()
         if not wait_for_editor(90):
             raise RuntimeError("the editor did not open after picking the clip")
+        # A truncated copy shows up as a preview error; record what was copied.
+        time.sleep(3)
+        report.note("app copy of the clip: " + shell(f"run-as {package} ls -l files/media", check=False).strip())
+        if find(dump(), "Media3 preview error", contains=True):
+            report.note("the preview reports a Media3 error after import")
         return
     # The picker differs between system images. The app's own `import` extra
     # opens the same editor, so the rest is still exercised; the failure above

@@ -261,6 +261,18 @@ internal object TimelineOps {
             setTransition(done, cut.outgoing.id, cut.incoming.id, style, duration.coerceIn(0.1, cut.maxDuration))
         }
 
+    /** Give every title, captions included, the look and place of [sourceId]; words and times stay. */
+    fun applyTextStyleToAll(project: EditProject, sourceId: String): EditProject {
+        val from = project.texts.firstOrNull { it.id == sourceId } ?: throw IllegalArgumentException("Teks tidak ada.")
+        return project.copy(texts = project.texts.map {
+            if (it.stickerPlacement != null) it.copy() else it.copy(
+                font = from.font, colorArgb = from.colorArgb, strokeColor = from.strokeColor,
+                strokeWidth = from.strokeWidth, shadow = from.shadow, backgroundColor = from.backgroundColor,
+                animation = from.animation, x = from.x, y = from.y, scale = from.scale, rotation = from.rotation,
+            )
+        })
+    }
+
     fun moveText(project: EditProject, textId: String, startSec: Double): EditProject =
         updateText(project, textId) { it.copy(startSec = startSec.coerceAtLeast(0.0)) }
 

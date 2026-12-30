@@ -30,7 +30,7 @@ import gen_sfx  # noqa: E402
 import gen_stickers  # noqa: E402
 import gen_text  # noqa: E402
 import licences  # noqa: E402
-from common import AUTHOR, COMMITTED, REPO  # noqa: E402
+from common import AUTHOR, COMMITTED, REPO, slug  # noqa: E402
 
 CRATES = REPO / "src" / "crates"
 PACKAGE_ID = re.compile(rf"^{AUTHOR}\.[a-z0-9-]+$")
@@ -237,6 +237,18 @@ class Android(unittest.TestCase):
             self.assertEqual(len({entry["id"] for entry in listed}), count)
             self.assertTrue(all((folder / entry["file"]).is_file() for entry in listed))
             self.assertGreaterEqual(len(list((folder / "licenses").iterdir())), count)
+
+    def test_the_apps_title_templates_name_real_fonts_and_animations(self):
+        app = REPO / "android-native" / "app" / "src" / "main" / "java"
+        templates = (app / "org" / "standalones" / "concat" / "spike" / "TextTemplates.kt").read_text(encoding="utf-8")
+        presets = (app / "uniffi" / "concat_mobile" / "SoftwareText.kt").read_text(encoding="utf-8")
+        known = {slug(e["family"]) for e in build_pack.read_fetch()["files"] if e["kind"] == "font"}
+        used = set(re.findall(r'"font:([^"]+)"', templates))
+        self.assertTrue(used)
+        self.assertEqual(used - known, set())
+        kinetic = re.search(r"enum class KineticPreset \{(.*?)\}", presets, re.S).group(1)
+        moves = set(re.findall(r'animation = "([A-Z]+)"', templates))
+        self.assertEqual(moves - set(re.findall(r"[A-Z]+", kinetic)), set())
 
 
 if __name__ == "__main__":

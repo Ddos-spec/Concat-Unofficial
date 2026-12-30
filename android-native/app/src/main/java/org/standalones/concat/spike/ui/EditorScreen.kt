@@ -273,6 +273,14 @@ internal fun CapCutStudioEditorScreen(
                     onDeleteTextOverlay(draft.id)
                 }
             },
+            onSaveAll = if (isNew) null else {
+                { edited ->
+                    onEditProject(true) { current ->
+                        val saved = TimelineOps.updateText(current, edited.id) { edited.copy(startSec = it.startSec) }
+                        TimelineOps.applyTextStyleToAll(saved, edited.id)
+                    }
+                }
+            },
         )
     }
     if (showStickerDialog) {

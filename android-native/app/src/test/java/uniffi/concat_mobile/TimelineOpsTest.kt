@@ -81,6 +81,18 @@ class TimelineOpsTest {
         assertEquals(listOf("wipe", "wipe"), after.transitions.map { it.type })
     }
 
+    @Test fun oneTitlesLookReachesEveryTitleButNotItsWords() {
+        val first = TextOverlayItem("t1", "satu", "Bold", 0.0, 1.0, font = "serif", animation = "POP", y = 0.2)
+        val second = TextOverlayItem("t2", "dua", "Bold", 1.0, 1.0)
+        val before = project(clip("a", 0.0, 4.0)).copy(texts = listOf(first, second))
+        val after = TimelineOps.applyTextStyleToAll(before, "t1").texts[1]
+        assertEquals("dua", after.text)
+        assertEquals(1.0, after.startSec, 1e-9)
+        assertEquals("serif", after.font)
+        assertEquals("POP", after.animation)
+        assertEquals(0.2, after.y, 1e-9)
+    }
+
     @Test fun photosStretchPastAnySource() {
         val before = project(ClipView("p", "p", 0u, 0.0, 3.0, "p.jpg"))
         assertEquals(20.0, TimelineOps.trimEdge(before, "p", false, 17.0).clips[0].duration, 1e-9)

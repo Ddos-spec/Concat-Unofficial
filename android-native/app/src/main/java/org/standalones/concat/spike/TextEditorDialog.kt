@@ -137,6 +137,7 @@ internal fun TextEditorDialog(
     onDismiss: () -> Unit,
     onSave: (TextOverlayItem) -> Unit,
     onDelete: (() -> Unit)?,
+    onSaveAll: ((TextOverlayItem) -> Unit)? = null,
 ) {
     var draft by remember(initial.id) { mutableStateOf(initial.copy()) }
     var clock by remember { mutableDoubleStateOf(0.0) }
@@ -187,6 +188,10 @@ internal fun TextEditorDialog(
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Isi teks" },
                     )
+                    Text("Gaya", color = Color(0xFFD0D2D8), fontSize = 12.sp)
+                    Choices(TextTemplates.all.map { it to it.name }, TextTemplates.all.firstOrNull { it.styled(draft) == draft }, "Gaya") {
+                        if (it != null) draft = it.styled(draft)
+                    }
                     Text("Font", color = Color(0xFFD0D2D8), fontSize = 12.sp)
                     Choices(LayerPainter.fonts.map { it.key to it.label } + PackArt.faces.map { it.key to it.label }, draft.font, "Font") { draft = draft.copy(font = it) }
                     Text("Warna", color = Color(0xFFD0D2D8), fontSize = 12.sp)
@@ -224,6 +229,12 @@ internal fun TextEditorDialog(
                     }
                     Setting("Durasi tampil", draft.durationSec.toFloat(), 0.3f..longest, "%.1f dtk".format(draft.durationSec)) {
                         draft = draft.copy(durationSec = it.toDouble().coerceAtLeast(0.3))
+                    }
+                    if (onSaveAll != null) {
+                        TextButton(enabled = draft.text.isNotBlank(), onClick = {
+                            onSaveAll(draft.copy(text = draft.text.trim()))
+                            onDismiss()
+                        }) { Text("Terapkan gaya ke semua teks") }
                     }
                     if (onDelete != null) {
                         TextButton(onClick = onDelete, modifier = Modifier.padding(top = 4.dp)) {

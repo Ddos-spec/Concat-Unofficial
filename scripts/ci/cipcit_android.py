@@ -20,7 +20,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-from cipcit_common import Report, changed, colours, run
+from cipcit_common import Report, colours, run
 
 PACKAGE = "app.cipcit.editor"
 CLIP = "cipcit-clip.mp4"
@@ -312,6 +312,17 @@ def panels():
                 raise RuntimeError("the adjust panel did not replace the toolbar")
 
 
+def red_bar(path, box=None):
+    """The mean red of the pixels reading as the test card's red bar, and their share.
+    A pack look pulls that red down; a layout shift cannot."""
+    from PIL import Image
+
+    picture = Image.open(path).convert("RGB")
+    picture = (picture.crop(box) if box else picture).resize((270, 270), Image.NEAREST)
+    reds = [r for r, g, b in picture.getdata() if r > 150 and g < 60 and b < 60]
+    return (sum(reds) / len(reds) if reds else 0.0), len(reds) / (270 * 270)
+
+
 def pack_art():
     """The asset pack's looks and stickers are in the APK and reach the picture."""
     width, height = screen_size()
@@ -323,8 +334,10 @@ def pack_art():
         before = screenshot("12b-pack-filter-off")
         tap(wait_for("Harbor Teal", seconds=20, lowest=0.6), 6)
         after = screenshot("12c-pack-filter-on")
-        share = changed(before, after, preview)
-        report.check("the preview's pixels changed", share > 0.2, f"{share:.0%} of the preview")
+        (plain, seen), (graded, kept) = red_bar(before, preview), red_bar(after, preview)
+        report.check("the preview's red bar takes the look",
+                     plain > 245 and seen > 0.03 and kept > 0.03 and graded < plain - 12,
+                     f"red {plain:.0f} to {graded:.0f}")
         kinds = colours(after)
         report.check("the graded preview is not blank", kinds > 100, f"{kinds} colours")
     with report.step("a sticker from the asset pack"):
@@ -396,6 +409,8 @@ def export(package):
     frame = os.path.join(out, "export-frame.png")
     run(["ffmpeg", "-v", "error", "-y", "-ss", "2", "-i", local, "-frames:v", "1", frame])
     report.check("the exported picture is not blank", colours(frame) > 20, f"{colours(frame)} colours")
+    red, share = red_bar(frame)
+    report.check("the exported picture carries the pack look", share > 0.03 and red < 243, f"red {red:.0f}")
 
 
 def check_logcat(path, package):

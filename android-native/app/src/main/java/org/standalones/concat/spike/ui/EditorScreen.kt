@@ -5,6 +5,7 @@ import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
+import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
 import uniffi.concat_mobile.ClipMotion
@@ -475,7 +476,7 @@ internal fun CapCutStudioEditorScreen(
             val badges = buildList {
                 if (previewClip?.reversed == true) add("Mundur")
                 if (previewClip?.frozen == true) add("Beku")
-                if (!previewClip?.filterName.isNullOrBlank()) add(previewClip!!.filterName)
+                if (!previewClip?.filterName.isNullOrBlank()) add(previewClip!!.filterName.let { PackArt.look(it)?.label ?: it })
                 addAll(activeEffects.take(2))
             }
             if (!isFullscreenPreview && badges.isNotEmpty()) {

@@ -91,8 +91,12 @@ internal class VideoPreviewPlayer(context: Context) {
         }
         val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,clip.mask,clip.chroma,clip.opacity,request.effects,ColorGrade.params(clip))
         if(key!=effectKey){
+            // New effects join with the next input stream. A paused player has none
+            // coming, and a seek's flush drops the change: prepare it again instead.
+            val again=!changed && !request.playing
+            if(again)p.stop()
             p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));sizeOutput(p);effectKey=key
-            if(!changed && !request.playing)p.seekTo(request.milliseconds)
+            if(again){p.seekTo(request.milliseconds);p.prepare()}
         }
         if(changed)p.prepare()
         p.volume=clip.volume.toFloat().coerceIn(0f,1f)

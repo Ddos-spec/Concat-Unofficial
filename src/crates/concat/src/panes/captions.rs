@@ -1143,6 +1143,55 @@ fn heard_captions(heard: Heard, subject: &Subject, base: Option<&TextStyle>) -> 
     commands
 }
 
+/// The words said in `start..end` of a transcript, as lit lyric-style
+/// captions on a timeline that begins at `start`: what a short carries.
+pub(crate) fn window_captions(
+    segments: &[Segment],
+    start: f64,
+    end: f64,
+    base: Option<TextStyle>,
+) -> Vec<Command> {
+    let shifted: Vec<Segment> = segments
+        .iter()
+        .filter(|segment| segment.end > start && segment.start < end)
+        .map(|segment| {
+            let held = |at: f64| (at.min(end) - start).max(0.0);
+            Segment {
+                start: held(segment.start),
+                end: held(segment.end),
+                text: segment.text.clone(),
+                words: segment
+                    .words
+                    .iter()
+                    .filter(|word| word.end > start && word.start < end)
+                    .map(|word| concat_speech::transcribe::Word {
+                        start: held(word.start),
+                        end: held(word.end),
+                        text: word.text.clone(),
+                    })
+                    .collect(),
+            }
+        })
+        .collect();
+    // Small enough that a line of thirty letters fits a tall frame.
+    let subject = Subject {
+        start: 0.0,
+        speed: 1.0,
+        look: (0.2, 0.03),
+        model: String::new(),
+        windows: 0.0,
+        lyrics: true,
+    };
+    heard_captions(
+        Heard {
+            said: lyric_lines(&shifted),
+            english: Vec::new(),
+        },
+        &subject,
+        Some(&lyric_look(base)),
+    )
+}
+
 /// Convert a Whisper segment to the same undoable title command used by the
 /// captions pane. Word offsets are relative to the caption on timeline time.
 fn segment_caption(

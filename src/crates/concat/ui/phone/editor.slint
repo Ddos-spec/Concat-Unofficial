@@ -1317,6 +1317,11 @@ export component PhoneEditor inherits Rectangle {
                 label: I18n.t("studio.deflicker");
                 clicked => { Editor.shortcut("deflicker"); }
             }
+            if root.is-video: ToolItem {
+                glyph: Glyph.split;
+                label: I18n.t("shorts.menu");
+                clicked => { Editor.shortcut("make-shorts"); }
+            }
             if root.is-picture || root.is-shape: ToolItem {
                 glyph: Glyph.flip-h;
                 label: I18n.t("timelinePane.mirror");

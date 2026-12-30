@@ -55,6 +55,40 @@ pub fn pauses_in(
         .collect())
 }
 
+/// How loud each second of the stretch `from..to` of `path`'s sound is: its
+/// RMS, `0..=1`. Reads the sound, so it belongs on a background worker.
+pub fn loudness_per_second(
+    path: &str,
+    from: f64,
+    to: f64,
+    stream: Option<u32>,
+) -> Result<Vec<f32>, String> {
+    if !from.is_finite() || !to.is_finite() || from < 0.0 || to <= from {
+        return Err("invalid stretch of sound".to_owned());
+    }
+    let mut decoder = AudioDecoder::open(
+        path,
+        &AudioOptions {
+            start: Some(from),
+            duration: Some(to - from),
+            filters: Vec::new(),
+            rate: 16_000,
+            channels: 1,
+            format: SampleFormat::F32,
+            stream: stream.map(|index| index as usize),
+        },
+    )
+    .map_err(|error| error.to_string())?;
+    let pcm = decoder.collect_f32().map_err(|error| error.to_string())?;
+    Ok(pcm
+        .chunks(16_000)
+        .map(|second| {
+            let power: f32 = second.iter().map(|sample| sample * sample).sum();
+            (power / second.len() as f32).sqrt()
+        })
+        .collect())
+}
+
 /// The filler words in a transcript of a window `window` seconds long, in the
 /// window's seconds. Words the model timed outside it are held to it.
 pub fn fillers_heard(segments: &[Segment], window: f64) -> Result<Vec<CutRange>, &'static str> {

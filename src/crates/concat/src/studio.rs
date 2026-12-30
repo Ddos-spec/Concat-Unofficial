@@ -51,6 +51,7 @@ mod doodle;
 use consolidate::MergeJob;
 mod grade;
 mod masking;
+mod shorts;
 mod sync;
 mod tighten;
 mod transcript;
@@ -14427,6 +14428,15 @@ impl Studio {
                     !locked,
                 ));
             }
+            if clip.kind == model::ClipKind::Video {
+                rows.push(action(
+                    "make-shorts",
+                    t("shorts.menu"),
+                    Glyph::Split,
+                    "",
+                    steady && !installed(&self.settings.transcribers).is_empty(),
+                ));
+            }
             // What it says, written out, to cut by the words.
             rows.push(action(
                 "edit-words",
@@ -15104,6 +15114,11 @@ impl Studio {
                     self.deflicker_clip(&id);
                 }
             }
+            "make-shorts" => {
+                if let Some(id) = self.sole_selection() {
+                    self.make_shorts(&id);
+                }
+            }
             "freeze" => {
                 self.menu_target = None;
                 self.freeze_at_playhead();
@@ -15244,6 +15259,7 @@ impl Studio {
             "edit-words" => self.open_transcript(id),
             "sync-sound" => self.sync_by_sound(id),
             "deflicker" => self.deflicker_clip(id),
+            "make-shorts" => self.make_shorts(id),
             "toggle-disabled" => {
                 let ids = if self.selection.iter().any(|held| held == id) {
                     self.selection.clone()

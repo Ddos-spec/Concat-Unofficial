@@ -90,6 +90,10 @@ pub const ACTIONS: &[Action] = &[
         defaults: &["ctrl+alt+v"],
     },
     Action {
+        id: "toggle-disabled",
+        defaults: &["shift+v"],
+    },
+    Action {
         id: "duplicate",
         defaults: &["ctrl+d"],
     },
@@ -235,6 +239,7 @@ pub fn name(id: &str) -> String {
         "copy" => i18n::t("common.copy"),
         "paste" => i18n::t("studio.paste"),
         "paste-attributes" => i18n::t("studio.pasteAttributes"),
+        "toggle-disabled" => i18n::t("studio.disableClip"),
         "duplicate" => i18n::t("studio.duplicate"),
         "split" => i18n::t("studio.splitAtPlayhead"),
         "delete" => i18n::t("common.delete"),

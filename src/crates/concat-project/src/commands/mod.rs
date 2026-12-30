@@ -115,6 +115,10 @@ pub struct ClipPatch {
     /// deleted gets its voice back.
     #[serde(default)]
     pub muted: Option<bool>,
+    /// Switch the clip off (true) or back on (false). A disabled clip keeps
+    /// its place but is neither seen nor heard, in preview or export.
+    #[serde(default)]
+    pub disabled: Option<bool>,
     /// Mirror left to right.
     #[serde(default)]
     pub flip_h: Option<bool>,

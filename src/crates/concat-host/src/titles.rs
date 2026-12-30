@@ -246,6 +246,9 @@ impl Titles {
         let timeline = project.active();
         let mut out = Vec::new();
         for clip in &timeline.clips {
+            if clip.disabled {
+                continue;
+            }
             let (text, shape);
             let painting = match clip.kind {
                 ModelClipKind::Text => {

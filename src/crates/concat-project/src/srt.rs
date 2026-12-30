@@ -160,7 +160,7 @@ pub fn title_cues(timeline: &Timeline, track_id: Option<&str>) -> Vec<Cue> {
     let mut cues: Vec<Cue> = timeline
         .clips
         .iter()
-        .filter(|clip| clip.kind == ClipKind::Text)
+        .filter(|clip| clip.kind == ClipKind::Text && !clip.disabled)
         .filter(|clip| track_id.is_none_or(|id| clip.track_id == id))
         .filter_map(|clip| {
             Some(Cue {

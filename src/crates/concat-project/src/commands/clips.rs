@@ -1399,6 +1399,9 @@ pub fn why_not_merge(timeline: &Timeline, clip_ids: &[String]) -> Option<String>
     {
         return Some("Merged clips must play the same audio track.".to_owned());
     }
+    if clips.iter().any(|clip| clip.disabled != clips[0].disabled) {
+        return Some("Merged clips must all be on, or all off.".to_owned());
+    }
 
     let mut ordered = clips.clone();
     ordered.sort_by(|left, right| left.start.total_cmp(&right.start));
@@ -1441,6 +1444,10 @@ pub fn consolidation_clips(
         })
         .collect::<Result<_, _>>()?;
     clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+    // A render leaves out what is off, which would delete it without saying.
+    if clips.iter().any(|clip| clip.disabled) {
+        return Err(refuse("Turn disabled clips back on before merging."));
+    }
     let first = &clips[0];
     if clips
         .iter()

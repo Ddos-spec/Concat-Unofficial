@@ -548,13 +548,14 @@ component Clip inherits Rectangle {
     // The lane at the complementary alpha, so the clip fades toward what it
     // sits on as the opacity did, in either theme - `Theme.scrim` is black
     // and would invert the effect on the light one.
-    if root.locked: Rectangle {
+    // A clip switched off wears the same veil, heavier.
+    if root.locked || root.item.disabled: Rectangle {
         x: 0;
         y: 0;
         width: parent.width;
         height: parent.height;
         border-radius: Theme.r-sm;
-        background: Theme.lane.with-alpha(0.45);
+        background: Theme.lane.with-alpha(root.item.disabled ? 0.65 : 0.45);
     }
 
     // ── the gesture ──────────────────────────────────────────────────────

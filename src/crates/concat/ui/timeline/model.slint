@@ -132,6 +132,9 @@ export struct ClipData {
     /// of the clip's, since only the window on screen is built.
     wave-from: float,
     wave-span: float,
+    /// Switched off: kept on the lane, veiled, and left out of the picture
+    /// and the mix.
+    disabled: bool,
     /// Whether the clip has sound: a sound clip, or a video whose file
     /// carries an audio stream. A silent video draws no sound band.
     has-audio: bool,

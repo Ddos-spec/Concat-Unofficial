@@ -2135,6 +2135,10 @@ pub struct Clip {
     /// True when a video clip's embedded audio is detached out of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub muted: Option<bool>,
+    /// Switched off: the clip keeps its place on the timeline and is
+    /// neither seen nor heard, in the preview or the export.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disabled: bool,
     /// On a detached audio clip: the video clip the sound came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detached_from: Option<String>,
@@ -2299,6 +2303,7 @@ impl Clip {
             shape: None,
             background: None,
             compound_timeline_id: None,
+            disabled: false,
             extra: Map::new(),
         }
     }
@@ -3229,7 +3234,9 @@ impl Timeline {
             .find(|track| {
                 self.clips
                     .iter()
-                    .any(|clip| clip.track_id == track.id && clip.kind.is_visual())
+                    .any(|clip| {
+                        clip.track_id == track.id && clip.kind.is_visual() && !clip.disabled
+                    })
             })
             .map(|track| track.id.as_str())
     }

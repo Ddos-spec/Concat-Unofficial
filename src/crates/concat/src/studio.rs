@@ -9906,6 +9906,26 @@ impl Studio {
         self.clipboard = held;
     }
 
+    /// Switches `ids` off or back on, as one step, leaving locked lanes be.
+    pub fn set_disabled(&mut self, ids: &[String], disabled: bool) {
+        self.flush_commit();
+        let commands: Vec<Command> = ids
+            .iter()
+            .filter_map(|id| self.clip(id))
+            .filter(|clip| clip.disabled != disabled && !self.locked(&clip.track_id))
+            .map(|clip| Command::UpdateClip {
+                clip_id: clip.id.clone(),
+                patch: ClipPatch {
+                    disabled: Some(disabled),
+                    ..ClipPatch::default()
+                },
+            })
+            .collect();
+        if !commands.is_empty() {
+            self.apply(Command::Batch { commands });
+        }
+    }
+
     /// The first copied clip's look and sound laid on `ids`, as one step;
     /// see [`concat_project::attributes::with_attributes`].
     pub fn paste_attributes(&mut self, ids: &[String]) {
@@ -11425,6 +11445,7 @@ impl Studio {
                         wave: wave.0,
                         wave_from: wave.1,
                         wave_span: wave.2,
+                        disabled: clip.disabled,
                         has_audio: self.clip_has_sound(clip),
                         beat_markers: ModelRc::new(VecModel::from(
                             clip.beat_markers()
@@ -13808,6 +13829,17 @@ impl Studio {
                 &keymap::label(&self.prefs, "paste-attributes"),
                 !self.clipboard.is_empty() && !locked,
             ),
+            action(
+                "toggle-disabled",
+                if clip.disabled {
+                    t("studio.enableClip")
+                } else {
+                    t("studio.disableClip")
+                },
+                Glyph::Eye,
+                &keymap::label(&self.prefs, "toggle-disabled"),
+                !locked,
+            ),
             rule(),
             action(
                 "split",
@@ -14714,6 +14746,14 @@ impl Studio {
                 let ids = self.selection.clone();
                 self.paste_attributes(&ids);
             }
+            // Off when any of the selection is on, otherwise all back on.
+            "toggle-disabled" => {
+                let ids = self.selection.clone();
+                let off = ids
+                    .iter()
+                    .any(|id| self.clip(id).is_some_and(|clip| !clip.disabled));
+                self.set_disabled(&ids, off);
+            }
             _ => {}
         }
     }
@@ -14804,6 +14844,14 @@ impl Studio {
                     vec![id.to_owned()]
                 };
                 self.paste_attributes(&ids);
+            }
+            "toggle-disabled" => {
+                let ids = if self.selection.iter().any(|held| held == id) {
+                    self.selection.clone()
+                } else {
+                    vec![id.to_owned()]
+                };
+                self.set_disabled(&ids, !clip.disabled);
             }
             "split" => {
                 let at = self.playhead;

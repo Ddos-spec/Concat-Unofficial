@@ -64,6 +64,9 @@ fn flatten_timeline_depth(
 
     let mut out = Vec::new();
     for clip in &timeline.clips {
+        if clip.disabled {
+            continue;
+        }
         // Titles and shapes rasterise separately and rejoin as stills;
         // see concat-host's titles.
         if matches!(clip.kind, ModelClipKind::Text | ModelClipKind::Shape) {
@@ -411,6 +414,26 @@ mod tests {
             .created_id
             .expect("mints an id");
         (editor, media_id, clip_id)
+    }
+
+    #[test]
+    fn a_disabled_clip_is_left_out_until_it_is_switched_back_on() {
+        let (mut editor, _, clip_id) = project_with_clip();
+        let set = |editor: &mut Editor, disabled: bool| {
+            editor
+                .apply(Command::UpdateClip {
+                    clip_id: clip_id.clone(),
+                    patch: ClipPatch {
+                        disabled: Some(disabled),
+                        ..ClipPatch::default()
+                    },
+                })
+                .expect("switches");
+        };
+        set(&mut editor, true);
+        assert!(flatten_timeline(editor.project(), None).is_empty());
+        set(&mut editor, false);
+        assert_eq!(flatten_timeline(editor.project(), None).len(), 1);
     }
 
     #[test]

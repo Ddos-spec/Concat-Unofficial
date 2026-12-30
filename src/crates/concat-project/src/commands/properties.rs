@@ -65,6 +65,9 @@ pub(super) fn apply(
                 // a `muted: false` that means the same as nothing.
                 applied |= assign(&mut clip.muted, muted.then_some(true));
             }
+            if let Some(disabled) = patch.disabled {
+                applied |= assign(&mut clip.disabled, disabled);
+            }
             if let Some(flip) = patch.flip_h {
                 applied |= assign(&mut clip.flip_h, flip);
             }

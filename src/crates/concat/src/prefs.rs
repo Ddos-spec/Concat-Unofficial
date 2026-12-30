@@ -138,6 +138,9 @@ pub struct Preferences {
     /// by Settings › Shortcuts; resolved in [`crate::keymap`].
     #[serde(default)]
     pub keybinds: BTreeMap<String, String>,
+    /// The colour grade kept by the clip menu's "Save grade", to be put on
+    /// other clips, in this project or another.
+    pub saved_grade: Vec<concat_project::model::AppliedFilter>,
 }
 
 /// The voiceover panel's choices, kept from one take to the next and one

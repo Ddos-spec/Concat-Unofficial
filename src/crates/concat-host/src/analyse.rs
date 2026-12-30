@@ -290,6 +290,68 @@ pub fn colour_numbers(path: &str, seconds: f64) -> Result<([f32; 3], [f32; 3]), 
     Ok((stats.mean, stats.spread))
 }
 
+/// The Adjust panel settings that bring `path`'s picture, measured at each
+/// of `times`, towards an ordinary exposure, contrast and white.
+pub fn auto_adjust(path: &str, times: &[f64]) -> Result<[(&'static str, f64); 5], String> {
+    let mut mean = [0f32; 3];
+    let mut spread = [0f32; 3];
+    let mut measured = 0f32;
+    let mut failure = format!("{path}: no picture to measure");
+    // A time past the end of the file is skipped, not fatal.
+    for &seconds in times {
+        match colour_of(path, seconds) {
+            Ok(stats) => {
+                for c in 0..3 {
+                    mean[c] += stats.mean[c];
+                    spread[c] += stats.spread[c];
+                }
+                measured += 1.0;
+            }
+            Err(error) => failure = error,
+        }
+    }
+    if measured == 0.0 {
+        return Err(failure);
+    }
+    Ok(auto_params(
+        mean.map(|sum| sum / measured),
+        spread.map(|sum| sum / measured),
+    ))
+}
+
+/// The settings for a picture with this Lab mean and spread, as Adjust panel
+/// keys and values. Deliberately gentle: a sunset is meant to be warm, so
+/// only the excess of a cast is taken out, and a good picture is left alone.
+pub fn auto_params(mean: [f32; 3], spread: [f32; 3]) -> [(&'static str, f64); 5] {
+    let [light, green_magenta, blue_yellow] = mean.map(f64::from);
+    // What lies beyond `slack` on either side of zero.
+    let excess = |value: f64, slack: f64| value.signum() * (value.abs() - slack).max(0.0);
+    let brightness = (excess(52.0 - light, 6.0) * 1.2).clamp(-30.0, 30.0);
+    let flatness = f64::from(spread[0]);
+    let contrast = if flatness > 1.0 {
+        ((20.0 / flatness - 1.0) * 60.0).clamp(0.0, 30.0)
+    } else {
+        0.0
+    };
+    let chroma = f64::from(spread[1].hypot(spread[2]));
+    // Under 2 is a black and white picture, which stays one.
+    let saturation = if chroma > 2.0 {
+        ((11.0 / chroma - 1.0) * 40.0).clamp(0.0, 20.0)
+    } else {
+        0.0
+    };
+    // A higher temperature in the panel cools the picture.
+    let kelvin = (6500.0 + excess(blue_yellow, 8.0) * 50.0).clamp(5500.0, 8000.0);
+    let tint = (-excess(green_magenta, 4.0)).clamp(-12.0, 12.0);
+    [
+        ("brightness", brightness.round()),
+        ("contrast", contrast.round()),
+        ("saturation", saturation.round()),
+        ("temperature", (kelvin / 50.0).round() * 50.0),
+        ("tint", tint.round()),
+    ]
+}
+
 /// How the picture at `seconds` into `path` is graded.
 pub fn colour_of(path: &str, seconds: f64) -> Result<Stats, String> {
     let mut decoder = open(path, seconds)?;
@@ -432,6 +494,42 @@ pub fn follow_region(
         }
     }
     Err("Tracking exceeds the 3600 frame analysis limit; shorten the clip".into())
+}
+
+#[cfg(test)]
+mod auto_tests {
+    use super::auto_params;
+
+    #[test]
+    fn a_good_picture_is_left_alone() {
+        let settings = auto_params([52.0, 1.0, 5.0], [24.0, 9.0, 12.0]);
+        assert_eq!(
+            settings,
+            [
+                ("brightness", 0.0),
+                ("contrast", 0.0),
+                ("saturation", 0.0),
+                ("temperature", 6500.0),
+                ("tint", 0.0),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_dark_flat_warm_picture_is_lifted_and_cooled() {
+        let settings = auto_params([25.0, 2.0, 20.0], [10.0, 4.0, 4.0]);
+        let value = |key: &str| {
+            settings
+                .iter()
+                .find(|(name, _)| *name == key)
+                .expect("key")
+                .1
+        };
+        assert!(value("brightness") > 10.0);
+        assert!(value("contrast") > 10.0);
+        assert!(value("saturation") > 0.0);
+        assert!(value("temperature") > 6500.0);
+    }
 }
 
 #[cfg(test)]

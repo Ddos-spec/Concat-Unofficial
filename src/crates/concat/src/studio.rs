@@ -48,6 +48,7 @@ mod backdrop;
 mod consolidate;
 use consolidate::MergeJob;
 mod masking;
+mod grade;
 mod tighten;
 use masking::{MaskFrame, MaskGrip};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -14079,6 +14080,38 @@ impl Studio {
         // in the bin. For anything with sound in it; a clip whose track is
         // muted still renders, since the file is the clip's and not the
         // mix's.
+        // Its colour: from its own picture, kept, or lent to the others.
+        if grade::takes_grade(clip.kind) {
+            let graded = clip.video_effects.iter().any(|link| {
+                Catalogue::builtin()
+                    .get(&link.id)
+                    .is_some_and(|package| package.manifest.effect.kind == PackageKind::Filter)
+            });
+            if clip.kind != model::ClipKind::Compound {
+                rows.push(action(
+                    "auto-adjust",
+                    t("studio.autoAdjust"),
+                    Glyph::Plus,
+                    "",
+                    !locked,
+                ));
+            }
+            rows.push(action(
+                "grade-save",
+                t("studio.saveGrade"),
+                Glyph::Plus,
+                "",
+                graded,
+            ));
+            rows.push(action(
+                "grade-apply",
+                t("studio.applyGrade"),
+                Glyph::Plus,
+                "",
+                !locked && !self.prefs.saved_grade.is_empty(),
+            ));
+            rows.push(action("grade-all", t("studio.gradeAll"), Glyph::Plus, "", graded));
+        }
         if clip.kind == model::ClipKind::Audio || clip.kind == model::ClipKind::Video {
             rows.push(action(
                 "export-audio",
@@ -14866,6 +14899,18 @@ impl Studio {
                 };
                 self.paste_attributes(&ids);
             }
+            "auto-adjust" => self.auto_adjust_clip(id),
+            "grade-save" => self.save_grade(id),
+            "grade-apply" => {
+                let ids = if self.selection.iter().any(|held| held == id) {
+                    self.selection.clone()
+                } else {
+                    vec![id.to_owned()]
+                };
+                let grade = self.prefs.saved_grade.clone();
+                self.put_grade(&ids, &grade);
+            }
+            "grade-all" => self.grade_every_clip(id),
             "remove-pauses" => self.tighten_clip(id, tighten::Tighten::Pauses),
             "remove-fillers" => self.tighten_clip(id, tighten::Tighten::Fillers),
             "toggle-disabled" => {

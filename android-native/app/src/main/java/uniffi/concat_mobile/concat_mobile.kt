@@ -165,6 +165,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             ConcatCatalog.usePackSounds(it)
             PackArt.use(it)
         }
+        context?.filesDir?.let { PackArt.useImported(java.io.File(it, "luts")) }
     }
 
     private val clipList = mutableListOf<ClipView>()

@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import org.json.JSONObject
@@ -36,9 +37,21 @@ object PackArt {
     @Volatile
     private var assets: AssetManager? = null
 
+    /** The category that holds the looks the user brought in. */
+    const val IMPORTED = "Impor"
+    private const val IMPORTED_PREFIX = LOOK_PREFIX + "user-"
+
     @Volatile
-    var looks: List<Look> = emptyList()
-        private set
+    private var packLooks: List<Look> = emptyList()
+
+    @Volatile
+    private var importedLooks: List<Look> = emptyList()
+
+    @Volatile
+    private var importFolder: File? = null
+
+    val looks: List<Look>
+        get() = packLooks + importedLooks
 
     @Volatile
     var stickers: List<Sticker> = emptyList()
@@ -54,11 +67,33 @@ object PackArt {
 
     fun use(from: AssetManager) {
         assets = from
-        read(from, "$FILTERS/manifest.json")?.let { looks = runCatching { parseLooks(it) }.getOrDefault(emptyList()) }
+        read(from, "$FILTERS/manifest.json")?.let { packLooks = runCatching { parseLooks(it) }.getOrDefault(emptyList()) }
         read(from, "$STICKERS/manifest.json")?.let {
             stickers = runCatching { parseStickers(it) }.getOrDefault(emptyList())
         }
         read(from, "$FONTS/manifest.json")?.let { faces = runCatching { parseFaces(it) }.getOrDefault(emptyList()) }
+    }
+
+    /** Offer the tables saved in [folder] by [importLut]. */
+    fun useImported(folder: File) {
+        importFolder = folder
+        importedLooks = folder.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".lut17") }
+            .sortedBy { it.name }
+            .map { Look(IMPORTED_PREFIX + it.name.removeSuffix(".lut17"), it.name.removeSuffix(".lut17"), IMPORTED, it.name) }
+    }
+
+    /** Keep the `.cube` text [cube] under [name]; the returned look is ready to apply. */
+    fun importLut(name: String, cube: String): Look {
+        val folder = checkNotNull(importFolder) { "Penyimpanan LUT belum siap." }
+        val table = CubeLut.parse(cube)
+        val plain = name.substringBeforeLast('.').filter { it.isLetterOrDigit() || it in " -_" }
+            .trim().take(40).ifEmpty { "LUT" }
+        check(folder.isDirectory || folder.mkdirs()) { "LUT tidak bisa disimpan." }
+        File(folder, "$plain.lut17").writeBytes(table)
+        tables.remove(IMPORTED_PREFIX + plain)
+        useImported(folder)
+        return importedLooks.first { it.key == IMPORTED_PREFIX + plain }
     }
 
     private fun read(from: AssetManager, path: String): String? =
@@ -105,7 +140,10 @@ object PackArt {
     fun table(key: String): ByteArray? {
         val look = look(key) ?: return null
         tables[key]?.let { return it }
-        val bytes = runCatching { assets?.open("$FILTERS/${look.file}")?.use { it.readBytes() } }.getOrNull()
+        val bytes = runCatching {
+            if (look.category == IMPORTED) importFolder?.let { File(it, look.file).readBytes() }
+            else assets?.open("$FILTERS/${look.file}")?.use { it.readBytes() }
+        }.getOrNull()
         if (bytes == null || bytes.size != SIZE * SIZE * SIZE * 3) return null
         tables[key] = bytes
         return bytes

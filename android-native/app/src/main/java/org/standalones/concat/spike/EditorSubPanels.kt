@@ -199,6 +199,29 @@ internal fun ClipFilterPanel(
     val basics = "Dasar"
     val shelves = listOf(basics) + PackArt.looks.map { it.category }.distinct()
     var shelf by remember(active.id) { mutableStateOf(PackArt.look(active.filterName)?.category ?: basics) }
+    val importContext = LocalContext.current
+    val importScope = rememberCoroutineScope()
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = importContext.contentResolver
+                        .query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "LUT"
+                    val text = importContext.contentResolver.openInputStream(uri)
+                        ?.use { it.reader().readText() } ?: error("Berkas tidak bisa dibaca.")
+                    PackArt.importLut(name, text)
+                }
+            }
+            result.onSuccess { look ->
+                shelf = PackArt.IMPORTED
+                onEdit(active.id, true) { it.copy(filterName = look.key, filterIntensity = 1f) }
+            }.onFailure {
+                Toast.makeText(importContext, it.message ?: "LUT tidak bisa dibaca.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val tiles = listOf("" to "Asli") + if (shelf == basics) {
         ColorGrade.filters.map { it.key to it.label }
     } else {
@@ -221,6 +244,7 @@ internal fun ClipFilterPanel(
                 onChangeFinished = { undoRecorded = false },
             )
         }
+        StudioActionPill("Impor LUT .cube", false) { importer.launch(arrayOf("*/*")) }
         if (shelves.size > 1) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

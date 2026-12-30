@@ -13,22 +13,9 @@ The MCP server is inside the `cipcit` binary. Point your client at it with the a
 
 Android and iOS builds have no MCP server.
 
-## Claude Code
+## Any MCP client that reads a JSON file
 
-```sh
-# macOS
-claude mcp add --transport stdio --scope user cipcit -- /Applications/CipCit.app/Contents/MacOS/cipcit --mcp
-
-# Linux
-claude mcp add --transport stdio --scope user cipcit -- /usr/bin/cipcit --mcp
-```
-
-```powershell
-# Windows (PowerShell)
-claude mcp add --transport stdio --scope user cipcit -- "$env:LOCALAPPDATA\Programs\CipCit\cipcit.exe" --mcp
-```
-
-Or, for one project, in `.mcp.json` at its root:
+The shape most clients take, usually as `.mcp.json` at a project's root:
 
 ```json
 {
@@ -40,8 +27,6 @@ Or, for one project, in `.mcp.json` at its root:
   }
 }
 ```
-
-Check it with `claude mcp list`, or `/mcp` inside a session.
 
 ## Codex CLI
 

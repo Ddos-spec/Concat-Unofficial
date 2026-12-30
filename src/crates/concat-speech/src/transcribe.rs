@@ -839,6 +839,7 @@ mod tests {
                     source_start: 0.0,
                     window,
                     model_id,
+                    translate: false,
                 },
                 |_| {},
             )

@@ -887,6 +887,44 @@ mod tests {
         assert!(serde_json::from_value::<Command>(wire).is_err());
     }
 
+    #[test]
+    fn a_marked_range_lands_as_that_stretch_of_the_file() {
+        let (mut editor, media_id, first) = fixture();
+        let add = |from: f64, length: f64| Command::AddMediaRange {
+            media_id: media_id.clone(),
+            start: 2.0,
+            from,
+            length,
+        };
+        let id = editor
+            .apply(add(3.0, 4.0))
+            .expect("adds")
+            .created_id
+            .expect("id");
+        let timeline = editor.project().active();
+        let clip = timeline.clips.iter().find(|clip| clip.id == id).unwrap();
+        assert_eq!(
+            (clip.start, clip.source_start, clip.duration),
+            (2.0, 3.0, 4.0)
+        );
+        // The lane under it is taken, so it went to another.
+        let held = timeline.clips.iter().find(|clip| clip.id == first).unwrap();
+        assert_ne!(clip.track_id, held.track_id);
+
+        // No further than the file goes, and nothing at all past its end.
+        let id = editor
+            .apply(add(8.0, 9.0))
+            .expect("adds")
+            .created_id
+            .expect("id");
+        let clips = &editor.project().active().clips;
+        assert_eq!(
+            clips.iter().find(|clip| clip.id == id).unwrap().duration,
+            2.0
+        );
+        assert!(!editor.apply(add(10.0, 1.0)).expect("applies").applied);
+    }
+
     /// Editor with one media item and one clip at [0, 10) on track one.
     fn fixture() -> (Editor, String, String) {
         let mut editor = Editor::new();

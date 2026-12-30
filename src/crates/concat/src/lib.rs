@@ -1680,6 +1680,13 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         state.handle(Msg::Speech(SpeechMsg::ClearStyle));
     }));
     app.global::<SourcePreview>()
+        .on_mark(on_window!(|state, out: bool| {
+            state.source_mark(out);
+        }));
+    app.global::<SourcePreview>().on_place(on_window!(|state| {
+        state.source_place();
+    }));
+    app.global::<SourcePreview>()
         .on_seek(on_window!(|state, seconds: f32| {
             state.source_seek(f64::from(seconds));
         }));

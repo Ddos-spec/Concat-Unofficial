@@ -66,6 +66,45 @@ pub(super) fn apply(
             })
         }
 
+        Command::AddMediaRange {
+            media_id,
+            start,
+            from,
+            length,
+        } => {
+            let media = project
+                .media_by_id(&media_id)
+                .ok_or(CommandError::MediaGone)?
+                .clone();
+            // A still has no time of its own to start part-way through.
+            let (from, length) = if media.kind == MediaKind::Image {
+                (0.0, length)
+            } else {
+                let whole = clip_length(&media);
+                let from = from.clamp(0.0, whole);
+                (from, length.min(whole - from))
+            };
+            if length < ranges::MIN_CLIP_DURATION {
+                return Ok(Outcome {
+                    created_id: None,
+                    applied: false,
+                });
+            }
+            let start = start.max(0.0);
+            let timeline = project.active_mut();
+            let track_id = first_free_track(timeline, start, length)
+                .unwrap_or_else(|| fresh_track(timeline, mint));
+            let id = mint.next("c");
+            let mut clip = default_clip(id.clone(), track_id, &media, start);
+            clip.source_start = from;
+            clip.duration = length;
+            timeline.clips.push(Arc::new(clip));
+            Ok(Outcome {
+                created_id: Some(id),
+                applied: true,
+            })
+        }
+
         Command::AddClipsInSequence {
             media_ids,
             track_id,

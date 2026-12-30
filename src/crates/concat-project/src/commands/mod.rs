@@ -347,6 +347,21 @@ pub enum Command {
         /// Timeline position in seconds, floored at 0.
         start: f64,
     },
+    /// A stretch of a bin item, on the lowest lane free for it: what the
+    /// source view's in and out marks place. A video or a sound plays
+    /// `length` seconds of the file from `from`; a still shows for `length`.
+    /// Nothing happens when what is left inside the file is too short to be
+    /// a clip.
+    AddMediaRange {
+        /// The bin item to cut from.
+        media_id: String,
+        /// Timeline position in seconds, floored at 0.
+        start: f64,
+        /// Where in the file the clip begins, in seconds.
+        from: f64,
+        /// How long it runs, in seconds.
+        length: f64,
+    },
     /// Several bin items one after another on one lane, as one step: what
     /// a selection of cards dragged from the bin, or added at the playhead,
     /// lands as. Each clip starts where the one before it ends. Naming a
@@ -1187,6 +1202,12 @@ impl Command {
             Command::AddClip { start, .. }
             | Command::AddClipAtFirstFree { start, .. }
             | Command::AddClipsInSequence { start, .. } => bad([*start]),
+            Command::AddMediaRange {
+                start,
+                from,
+                length,
+                ..
+            } => bad([*start, *from, *length]),
             Command::AddShapeClip {
                 start,
                 duration,
@@ -1390,6 +1411,7 @@ pub fn apply(
         | Command::SetMediaColorRange { .. }) => media::apply(project, mint, command),
         command @ (Command::AddClip { .. }
         | Command::AddClipAtFirstFree { .. }
+        | Command::AddMediaRange { .. }
         | Command::AddClipsInSequence { .. }
         | Command::AddTextClip { .. }
         | Command::AddShapeClip { .. }

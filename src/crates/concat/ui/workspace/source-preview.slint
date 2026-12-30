@@ -4,6 +4,10 @@
 /// The library file lent to the monitor and the speakers, published by
 /// Rust (see concat's source.rs): its card shows how far it has played,
 /// the monitor names it, and its transport runs through it.
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Button } from "../primitives/modal.slint";
+
 export global SourcePreview {
     in property <bool> open;
     in property <string> name;
@@ -19,4 +23,53 @@ export global SourcePreview {
     callback closed();
     /// The monitor's timecode moved through the source.
     callback seek(seconds: float);
+    /// A video or a sound from the bin: a stretch of it can be marked.
+    in property <bool> trimmable;
+    /// The marked stretch, "0:01.2 – 0:04.5".
+    in property <string> marks;
+    /// Mark where the source stands as the start, or with `out` the end.
+    callback mark(out: bool);
+    /// Put the marked stretch on the timeline.
+    callback place();
+}
+
+// The in and out marks over a source on the monitor.
+export component SourceTrimBar inherits Rectangle {
+    width: row.preferred-width;
+    height: row.preferred-height;
+    border-radius: Theme.r;
+    background: Theme.scrim;
+
+    // Its own presses are not the picture's.
+    TouchArea { }
+
+    row := VerticalLayout {
+        padding: 6px;
+        spacing: 4px;
+
+        Text {
+            text: SourcePreview.marks;
+            color: Theme.on-scrim;
+            font-size: Theme.fs-sm;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            Button {
+                label: I18n.t("previewPane.markIn");
+                clicked => { SourcePreview.mark(false); }
+            }
+            Button {
+                label: I18n.t("previewPane.markOut");
+                clicked => { SourcePreview.mark(true); }
+            }
+            Button {
+                label: I18n.t("previewPane.placeMarked");
+                primary: true;
+                clicked => { SourcePreview.place(); }
+            }
+        }
+    }
 }

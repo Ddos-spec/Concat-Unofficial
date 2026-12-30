@@ -39,6 +39,42 @@ pub struct Source {
     pub playing: bool,
     /// Follows the speakers' clock while it plays.
     timer: slint::Timer,
+    /// The stretch marked for placing: the whole file until it is marked.
+    pub mark_in: f64,
+    pub mark_out: f64,
+}
+
+/// The least a marked stretch may be, in seconds.
+const MIN_MARKED: f64 = 0.1;
+
+/// The marks after one of them is set at `time`, in a file `duration` long:
+/// `out` sets the end, otherwise the start. A mark set past the other one
+/// lets the other go back to its end of the file.
+fn marked(marks: (f64, f64), time: f64, duration: f64, out: bool) -> (f64, f64) {
+    let (mut from, mut to) = marks;
+    if out {
+        to = time.clamp(MIN_MARKED.min(duration), duration);
+        if from > to - MIN_MARKED {
+            from = 0.0;
+        }
+    } else {
+        from = time.clamp(0.0, (duration - MIN_MARKED).max(0.0));
+        if to < from + MIN_MARKED {
+            to = duration;
+        }
+    }
+    (from, to)
+}
+
+/// A mark as minutes, seconds and tenths.
+fn mark_time(seconds: f64) -> String {
+    let tenths = (seconds.max(0.0) * 10.0).round() as u64;
+    format!(
+        "{}:{:02}.{}",
+        tenths / 600,
+        (tenths / 10) % 60,
+        tenths % 10
+    )
 }
 
 /// The project as it is, with its active timeline holding only `media_id`
@@ -119,6 +155,8 @@ impl Studio {
             time: 0.0,
             playing: false,
             timer: slint::Timer::default(),
+            mark_in: 0.0,
+            mark_out: duration,
         });
         if media.kind == MediaKind::Audio {
             self.source_toggle();
@@ -199,6 +237,8 @@ impl Studio {
             time: 0.0,
             playing: false,
             timer: slint::Timer::default(),
+            mark_in: 0.0,
+            mark_out: duration,
         });
         self.source_toggle();
         self.request_preview();
@@ -276,6 +316,43 @@ impl Studio {
         self.request_preview();
     }
 
+    /// Set the start of the stretch to place, or its end with `out`, where
+    /// the source stands.
+    pub fn source_mark(&mut self, out: bool) {
+        let Some(source) = self.source.as_mut() else {
+            return;
+        };
+        (source.mark_in, source.mark_out) = marked(
+            (source.mark_in, source.mark_out),
+            source.time,
+            source.duration,
+            out,
+        );
+    }
+
+    /// Place the marked stretch at the playhead, and give the monitor back
+    /// to the timeline.
+    pub fn source_place(&mut self) {
+        let Some(source) = self.source.as_ref().filter(|source| source.card.is_empty()) else {
+            return;
+        };
+        let (media_id, from, length) = (
+            source.media_id.clone(),
+            source.mark_in,
+            source.mark_out - source.mark_in,
+        );
+        self.close_source();
+        let start = f64::from(self.playhead.max(0.0));
+        if let Some(id) = self.apply(Command::AddMediaRange {
+            media_id,
+            start,
+            from,
+            length,
+        }) {
+            self.select_clip(&id);
+        }
+    }
+
     /// What the window shows of the source: the chip, the card's line, the
     /// monitor's readout.
     pub fn publish_source(&self, app: &crate::ui::App) {
@@ -289,6 +366,17 @@ impl Studio {
                 preview.set_time(source.time as f32);
                 preview.set_duration(source.duration as f32);
                 preview.set_playing(source.playing);
+                // A still has no time to mark, and a card's sound is not in
+                // the bin to be placed from.
+                preview.set_trimmable(source.card.is_empty() && source.kind != MediaKind::Image);
+                preview.set_marks(
+                    format!(
+                        "{} – {}",
+                        mark_time(source.mark_in),
+                        mark_time(source.mark_out)
+                    )
+                    .into(),
+                );
                 preview.set_progress(if source.duration > 0.0 {
                     (source.time / source.duration) as f32
                 } else {
@@ -302,5 +390,22 @@ impl Studio {
                 preview.set_playing(false);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marks_stay_in_order_inside_the_file() {
+        let whole = (0.0, 10.0);
+        let cut = marked(whole, 3.0, 10.0, false);
+        assert_eq!(cut, (3.0, 10.0));
+        assert_eq!(marked(cut, 7.0, 10.0, true), (3.0, 7.0));
+        // An end set before the start frees the start, and the other way.
+        assert_eq!(marked((3.0, 7.0), 2.0, 10.0, true), (0.0, 2.0));
+        assert_eq!(marked((3.0, 7.0), 8.0, 10.0, false), (8.0, 10.0));
+        assert_eq!(mark_time(63.44), "1:03.4");
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
 
+import { SourcePreview, SourceTrimBar } from "source-preview.slint";
 import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Fmt } from "../util.slint";
@@ -1288,6 +1289,12 @@ export component PreviewPane inherits Rectangle {
                         }
                     }
                 }
+            }
+
+            // The marks that pick the stretch of the file to place.
+            if root.source-name != "" && SourcePreview.trimmable: SourceTrimBar {
+                x: (parent.width - self.width) / 2;
+                y: stage.y + stage.height - self.height - 8px;
             }
 
             // A library file on the monitor: its name, and the cross that

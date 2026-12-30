@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import uniffi.concat_mobile.AudioItem
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.ConcatCatalog
@@ -330,10 +332,30 @@ internal fun ClipAdjustPanel(
 ) {
     val active = clip ?: return EmptyClipFallback("Sesuaikan", "Pilih klip di timeline untuk mengatur pencahayaan & warna.", onDone)
     var undoRecorded by remember(active.id) { mutableStateOf(false) }
+    val autoScope = rememberCoroutineScope()
+    var reading by remember(active.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        StudioActionPill(if (reading) "Membaca gambar…" else "Warna otomatis", false) {
+            if (!reading) {
+                autoScope.launch {
+                    reading = true
+                    val suggestion = withContext(Dispatchers.Default) {
+                        // The middle of the clip stands for the whole of it.
+                        FreezeFrame.picture(active, active.start + active.duration / 2.0)?.let { frame ->
+                            val small = android.graphics.Bitmap.createScaledBitmap(frame, 96, 96, true)
+                            val pixels = IntArray(96 * 96)
+                            small.getPixels(pixels, 0, 96, 0, 0, 96, 96)
+                            AutoColor.suggest(pixels)
+                        }
+                    }
+                    if (suggestion != null) onEdit(active.id, true) { suggestion.applyTo(it) }
+                    reading = false
+                }
+            }
+        }
         Column(
             Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),

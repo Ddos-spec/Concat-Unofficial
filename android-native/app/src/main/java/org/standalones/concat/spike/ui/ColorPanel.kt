@@ -43,6 +43,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.concat_mobile.AutoEnhance
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.ColorGrade
 import uniffi.concat_mobile.ColorTools
@@ -64,6 +65,7 @@ internal fun ColorPanel(
     onDone: () -> Unit,
 ) {
     var page by remember { mutableStateOf("Kurva") }
+    val enhanceScope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -74,6 +76,12 @@ internal fun ColorPanel(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Kurva", "Roda warna", "HSL", "Samakan").forEach { name ->
                     StudioActionPill(name, page == name) { page = name }
+                }
+                StudioActionPill("Perjelas otomatis", false) {
+                    enhanceScope.launch {
+                        val pixels = withContext(Dispatchers.Default) { middlePixels(clip) } ?: return@launch
+                        onEdit(clip.id, true) { AutoEnhance.apply(it, pixels) }
+                    }
                 }
                 StudioActionPill("Reset warna", false) { onEdit(clip.id, true) { it.copy(curves = "", hsl = "") } }
             }

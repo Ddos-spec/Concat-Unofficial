@@ -17,6 +17,7 @@ import android.text.style.ForegroundColorSpan
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -70,13 +71,8 @@ internal class LayerPainter(private val frames: FrameSource) {
         val local = (time - clip.start).coerceIn(0.0, max(0.0, clip.duration - 0.04))
         var pose = ClipMotion.sample(clip, local) + ClipMotion.transitionPose(transition, clip.id)
         pose = pose.copy(alpha = pose.alpha * transition.partnerAlpha * ClipMotion.opacity(clip, local))
-        val clipRect = if (transition.style != TransitionStyle.WIPE) null else {
-            val edge = width * (1f - transition.mix)
-            if (transition.beforeCut) RectF(edge, 0f, width.toFloat(), height.toFloat())
-            else RectF(0f, 0f, edge, height.toFloat())
-        }
         val save = canvas.save()
-        if (clipRect != null) canvas.clipRect(clipRect)
+        clipToTransition(canvas, width.toFloat(), height.toFloat(), transition)
         if (CanvasBackground.parse(clip.background) == null) {
             drawPicture(canvas, width, height, clip, local, pose, fill = true)
         } else {
@@ -488,4 +484,73 @@ internal class LayerCompositor(private val painter: LayerPainter) {
             }
         }
     }
+}
+
+/** The region of the canvas where a shaped transition shows the incoming picture; see [TransitionStyle.reveals]. */
+internal fun transitionShape(style: TransitionStyle, mix: Float, width: Float, height: Float): Path {
+    val path = Path()
+    fun rect(left: Float, top: Float, right: Float, bottom: Float) {
+        if (right > left && bottom > top) path.addRect(left, top, right, bottom, Path.Direction.CW)
+    }
+    val cx = width / 2f
+    val cy = height / 2f
+    val reach = hypot(width, height) / 2f
+    when (style) {
+        TransitionStyle.WIPE -> rect(width * (1f - mix), 0f, width, height)
+        TransitionStyle.WIPE_RIGHT -> rect(0f, 0f, width * mix, height)
+        TransitionStyle.WIPE_UP -> rect(0f, height * (1f - mix), width, height)
+        TransitionStyle.WIPE_DOWN -> rect(0f, 0f, width, height * mix)
+        TransitionStyle.CIRCLE -> if (mix > 0f) path.addCircle(cx, cy, reach * mix, Path.Direction.CW)
+        TransitionStyle.CIRCLE_CLOSE -> {
+            path.fillType = Path.FillType.EVEN_ODD
+            rect(0f, 0f, width, height)
+            if (mix < 1f) path.addCircle(cx, cy, reach * (1f - mix), Path.Direction.CW)
+        }
+        TransitionStyle.DIAMOND -> if (mix > 0f) {
+            path.moveTo(cx - mix * width, cy)
+            path.lineTo(cx, cy - mix * height)
+            path.lineTo(cx + mix * width, cy)
+            path.lineTo(cx, cy + mix * height)
+            path.close()
+        }
+        TransitionStyle.SPLIT -> rect(width * (0.5f - mix / 2f), 0f, width * (0.5f + mix / 2f), height)
+        TransitionStyle.BLINDS -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
+            val slat = width / TransitionStyle.BLIND_COUNT
+            rect(i * slat, 0f, (i + mix) * slat, height)
+        }
+        TransitionStyle.DIAGONAL -> if (mix > 0f) {
+            path.moveTo(0f, 0f)
+            path.lineTo(2f * mix * width, 0f)
+            path.lineTo(0f, 2f * mix * height)
+            path.close()
+        }
+        TransitionStyle.CLOCK -> if (mix >= 0.999f) {
+            rect(0f, 0f, width, height)
+        } else if (mix > 0f) {
+            path.moveTo(cx, cy)
+            path.arcTo(cx - reach, cy - reach, cx + reach, cy + reach, -90f, 360f * mix, false)
+            path.close()
+        }
+        TransitionStyle.CHECKER -> {
+            val count = TransitionStyle.CHECKER_COUNT
+            for (row in 0 until count) {
+                for (column in 0 until count) {
+                    val open = TransitionStyle.checkerProgress(column + row, mix)
+                    rect(
+                        column * width / count, row * height / count,
+                        (column + open) * width / count, (row + 1) * height / count,
+                    )
+                }
+            }
+        }
+        else -> Unit
+    }
+    return path
+}
+
+/** Before the cut the partner is the incoming picture, inside the shape; after it, the outgoing one around it. */
+internal fun clipToTransition(canvas: Canvas, width: Float, height: Float, transition: ActiveTransition) {
+    if (!transition.style.shaped) return
+    val shape = transitionShape(transition.style, transition.mix.coerceIn(0f, 1f), width, height)
+    if (transition.beforeCut) canvas.clipPath(shape) else canvas.clipOutPath(shape)
 }

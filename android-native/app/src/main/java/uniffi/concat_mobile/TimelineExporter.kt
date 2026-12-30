@@ -70,13 +70,16 @@ internal object TimelineExporter {
                 val shown = if (transition == null) {
                     paint(EditOps.topClip(ordered, whenSec) ?: ordered.last())
                 } else when (transition.style) {
-                    TransitionStyle.DISSOLVE, TransitionStyle.ZOOM ->
+                    TransitionStyle.DISSOLVE, TransitionStyle.ZOOM, TransitionStyle.ZOOM_OUT ->
                         blend(paint(transition.outgoing), paint(transition.incoming), transition.mix.toDouble())
-                    TransitionStyle.SLIDE_LEFT, TransitionStyle.SLIDE_UP ->
+                    TransitionStyle.SLIDE_LEFT, TransitionStyle.SLIDE_UP,
+                    TransitionStyle.SLIDE_RIGHT, TransitionStyle.SLIDE_DOWN ->
                         lighten(paint(transition.outgoing), paint(transition.incoming))
-                    TransitionStyle.WIPE ->
-                        wipe(paint(transition.outgoing), paint(transition.incoming), transition.mix)
-                    else -> paint(if (transition.beforeCut) transition.outgoing else transition.incoming)
+                    else -> if (transition.style.shaped) {
+                        reveal(paint(transition.outgoing), paint(transition.incoming), transition.style, transition.mix)
+                    } else {
+                        paint(if (transition.beforeCut) transition.outgoing else transition.incoming)
+                    }
                 }
                 project.audios.forEach { item ->
                     check(EditOps.audioGain(item, whenSec).isFinite())
@@ -102,13 +105,18 @@ internal object TimelineExporter {
         return a
     }
 
-    private fun wipe(outgoing: Picture, incoming: Picture, mix: Float): Picture {
+    internal fun reveal(outgoing: Picture, incoming: Picture, style: TransitionStyle, mix: Float): Picture {
         val data = outgoing.getPlaneData(0)
         val next = incoming.getPlaneData(0)
-        val edge = (outgoing.width * (1f - mix)).roundToInt().coerceIn(0, outgoing.width)
-        for (y in 0 until outgoing.height) {
-            val row = y * outgoing.width * 3
-            next.copyInto(data, row + edge * 3, row + edge * 3, row + outgoing.width * 3)
+        val width = outgoing.width
+        val height = outgoing.height
+        val aspect = width.toFloat() / height
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (!style.reveals((x + 0.5f) / width, (y + 0.5f) / height, mix, aspect)) continue
+                val at = (y * width + x) * 3
+                next.copyInto(data, at, at, at + 3)
+            }
         }
         return outgoing
     }

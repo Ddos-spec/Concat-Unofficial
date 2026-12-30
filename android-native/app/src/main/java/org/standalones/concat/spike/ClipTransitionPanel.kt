@@ -65,6 +65,7 @@ import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.TransitionBoundary
 import uniffi.concat_mobile.TransitionStyle
+import uniffi.concat_mobile.clipToTransition
 
 @Composable
 internal fun ClipTransitionIcon(color: Color = Color.White) {
@@ -131,10 +132,7 @@ private fun drawSample(
     val partner = active.partner
     val pose = ClipMotion.transitionPose(active, partner.id)
     val save = canvas.save()
-    if (active.style == TransitionStyle.WIPE) {
-        val edge = width * (1f - active.mix)
-        if (active.beforeCut) canvas.clipRect(edge, 0f, width, height) else canvas.clipRect(0f, 0f, edge, height)
-    }
+    clipToTransition(canvas, width, height, active)
     drawPosed(canvas, width, height, picture(partner), tint(partner), pose, pose.alpha * active.partnerAlpha)
     canvas.restoreToCount(save)
 }

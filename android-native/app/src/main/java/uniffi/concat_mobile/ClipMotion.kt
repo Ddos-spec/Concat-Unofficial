@@ -2,6 +2,7 @@ package uniffi.concat_mobile
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -34,17 +35,75 @@ internal data class Pose(
 /** A selectable motion preset; the key is what drafts store. */
 internal data class MotionPreset(val key: String, val label: String)
 
-internal enum class TransitionStyle(val key: String, val label: String, val usesPartner: Boolean) {
+internal enum class TransitionStyle(
+    val key: String,
+    val label: String,
+    val usesPartner: Boolean,
+    /** The incoming picture is revealed inside a growing shape, see [reveals]. */
+    val shaped: Boolean = false,
+) {
     DISSOLVE("dissolve", "Larut", true),
     FADE_BLACK("fade_black", "Pudar hitam", false),
     FADE_WHITE("fade_white", "Kilat putih", false),
     SLIDE_LEFT("slide_left", "Geser kiri", true),
     SLIDE_UP("slide_up", "Geser atas", true),
-    WIPE("wipe", "Sapuan", true),
+    WIPE("wipe", "Sapuan", true, shaped = true),
     ZOOM("zoom", "Perbesar", true),
-    SPIN("spin", "Putar", false);
+    SPIN("spin", "Putar", false),
+    SLIDE_RIGHT("slide_right", "Geser kanan", true),
+    SLIDE_DOWN("slide_down", "Geser bawah", true),
+    ZOOM_OUT("zoom_out", "Perkecil", true),
+    WIPE_RIGHT("wipe_right", "Sapu kanan", true, shaped = true),
+    WIPE_UP("wipe_up", "Sapu atas", true, shaped = true),
+    WIPE_DOWN("wipe_down", "Sapu bawah", true, shaped = true),
+    CIRCLE("circle", "Lingkaran", true, shaped = true),
+    CIRCLE_CLOSE("circle_close", "Tutup bulat", true, shaped = true),
+    DIAMOND("diamond", "Wajik", true, shaped = true),
+    SPLIT("split", "Belah", true, shaped = true),
+    BLINDS("blinds", "Tirai", true, shaped = true),
+    DIAGONAL("diagonal", "Diagonal", true, shaped = true),
+    CLOCK("clock", "Jarum jam", true, shaped = true),
+    CHECKER("checker", "Kotak-kotak", true, shaped = true);
+
+    /**
+     * Whether the incoming picture shows at ([x], [y]), both 0..1 across the canvas, when the
+     * transition is [mix] of the way through. [aspect] is canvas width over height.
+     * The software exporter asks this per pixel; [transitionShape] draws the same regions.
+     */
+    fun reveals(x: Float, y: Float, mix: Float, aspect: Float): Boolean {
+        val dx = (x - 0.5f) * aspect
+        val dy = y - 0.5f
+        val corner = 0.25f * (aspect * aspect + 1f)
+        return when (this) {
+            WIPE -> x >= 1f - mix
+            WIPE_RIGHT -> x < mix
+            WIPE_UP -> y >= 1f - mix
+            WIPE_DOWN -> y < mix
+            CIRCLE -> dx * dx + dy * dy < mix * mix * corner
+            CIRCLE_CLOSE -> dx * dx + dy * dy > (1f - mix) * (1f - mix) * corner
+            DIAMOND -> abs(x - 0.5f) + abs(y - 0.5f) < mix
+            SPLIT -> abs(x - 0.5f) < mix / 2f
+            BLINDS -> (x * BLIND_COUNT) % 1f < mix
+            DIAGONAL -> (x + y) / 2f < mix
+            CLOCK -> ((atan2(dx, -dy) / (2f * PI.toFloat()) + 1f) % 1f) < mix
+            CHECKER -> {
+                val column = (x * CHECKER_COUNT).toInt()
+                val row = (y * CHECKER_COUNT).toInt()
+                (x * CHECKER_COUNT) % 1f < checkerProgress(column + row, mix)
+            }
+            else -> false
+        }
+    }
 
     companion object {
+        const val BLIND_COUNT = 8
+        const val CHECKER_COUNT = 6
+
+        /** Every other square opens in the first half, the rest in the second. */
+        fun checkerProgress(cell: Int, mix: Float): Float =
+            (if (cell % 2 == 0) mix * 2f else mix * 2f - 1f).coerceIn(0f, 1f)
+
+
         fun fromKey(key: String): TransitionStyle = entries.firstOrNull { it.key == key } ?: DISSOLVE
     }
 }
@@ -63,7 +122,7 @@ internal data class ActiveTransition(
     /** Opacity of the partner drawn over the base picture. */
     val partnerAlpha: Float
         get() = when (style) {
-            TransitionStyle.DISSOLVE, TransitionStyle.ZOOM -> if (beforeCut) mix else 1f - mix
+            TransitionStyle.DISSOLVE, TransitionStyle.ZOOM, TransitionStyle.ZOOM_OUT -> if (beforeCut) mix else 1f - mix
             else -> 1f
         }
 }
@@ -189,16 +248,20 @@ internal object ClipMotion {
         if (!outgoing && clipId != active.incoming.id) return Pose.IDENTITY
         val m = active.mix.coerceIn(0f, 1f)
         return when (active.style) {
-            TransitionStyle.DISSOLVE, TransitionStyle.WIPE -> Pose.IDENTITY
             TransitionStyle.FADE_BLACK -> Pose(alpha = abs(1f - 2f * m))
             TransitionStyle.FADE_WHITE -> Pose(white = 1f - abs(1f - 2f * m))
             TransitionStyle.SLIDE_LEFT -> Pose(tx = if (outgoing) -m else 1f - m)
             TransitionStyle.SLIDE_UP -> Pose(ty = if (outgoing) -m else 1f - m)
             TransitionStyle.ZOOM -> Pose(scale = 1f + 0.3f * if (outgoing) m else 1f - m)
+            TransitionStyle.ZOOM_OUT -> Pose(scale = 1f - 0.3f * if (outgoing) m else 1f - m)
+            TransitionStyle.SLIDE_RIGHT -> Pose(tx = if (outgoing) m else m - 1f)
+            TransitionStyle.SLIDE_DOWN -> Pose(ty = if (outgoing) m else m - 1f)
             TransitionStyle.SPIN -> {
                 val away = if (outgoing) m else 1f - m
                 Pose(angle = (if (outgoing) 180f else -180f) * away, scale = max(0.05f, 1f - away))
             }
+            // Dissolves and shapes leave both pictures where they are.
+            else -> Pose.IDENTITY
         }
     }
 

@@ -249,6 +249,8 @@ internal object TimelineExporter {
         /** The frame the decoder reads next, and the one it read last. */
         private var next = -1
         private var last: Picture? = null
+        /** The two frames slow motion is mixing from, as RGB. */
+        private val converted = LinkedHashMap<Int, Picture>()
 
         init {
             val meta = grab.videoTrack.meta
@@ -286,6 +288,21 @@ internal object TimelineExporter {
                 read()
             }
             return read().also { last = it }
+        }
+
+        /** Frame [index] as RGB, in a picture the caller may change. */
+        fun rgb(index: Int): Picture {
+            val wanted = index.coerceIn(0, frameCount - 1)
+            val kept = converted[wanted] ?: frame(wanted).let { decoded ->
+                val out = Picture.create(decoded.width, decoded.height, ColorSpace.RGB)
+                ColorUtil.getTransform(decoded.color, ColorSpace.RGB).transform(decoded, out)
+                if (converted.size >= 2) converted.remove(converted.keys.first())
+                converted[wanted] = out
+                out
+            }
+            val copy = Picture.create(kept.width, kept.height, ColorSpace.RGB)
+            kept.getPlaneData(0).copyInto(copy.getPlaneData(0))
+            return copy
         }
 
         private fun read(): Picture {
@@ -328,15 +345,11 @@ internal object TimelineExporter {
         val position = source.position(second)
         val index = position.toInt()
         val t = (position - index).toFloat()
-        fun rgb(at: Int): Picture {
-            val src = source.frame(at)
-            val out = Picture.create(src.width, src.height, ColorSpace.RGB)
-            ColorUtil.getTransform(src.color, ColorSpace.RGB).transform(src, out)
-            return out
+        if (t < 0.05f || t > 0.95f) {
+            return fitRgb(source.rgb(position.roundToInt()), width, height, source.rotationDeg, clip, inside)
         }
-        if (t < 0.05f || t > 0.95f) return fitRgb(rgb(position.roundToInt()), width, height, source.rotationDeg, clip, inside)
-        val first = fitRgb(rgb(index), width, height, source.rotationDeg, clip, inside)
-        val second2 = fitRgb(rgb(index + 1), width, height, source.rotationDeg, clip, inside)
+        val first = fitRgb(source.rgb(index), width, height, source.rotationDeg, clip, inside)
+        val second2 = fitRgb(source.rgb(index + 1), width, height, source.rotationDeg, clip, inside)
         fun argb(picture: Picture): IntArray {
             val data = picture.getPlaneData(0)
             return IntArray(picture.width * picture.height) { i ->

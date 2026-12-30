@@ -206,6 +206,29 @@ object EditOps {
         return project.copy(clips = repack(clips), speedPreset = clean)
     }
 
+    /** The clip's speed at five evenly spaced moments, for the curve editor. */
+    fun speedPoints(clip: ClipView): List<Double> = List(5) { i ->
+        if (clip.speedCurve.size >= 2) interpolate(clip.speedCurve, clip.duration * i / 4.0) else clip.playbackRate
+    }
+
+    /** Retime a clip so that it plays at [speeds], evenly spaced from its start to its end. */
+    fun setCustomSpeed(project: EditProject, clipId: String, speeds: List<Double>): EditProject {
+        require(speeds.size >= 2) { "Kurva butuh dua titik." }
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: error("Klip tidak ada.")
+        require(!MediaKind.isPhoto(clip.sourcePath)) { "Foto tidak punya kecepatan." }
+        val unit = speeds.mapIndexed { i, speed -> i.toDouble() / (speeds.size - 1) to speed.coerceIn(0.25, 4.0) }
+        // The average speed decides how long the same footage now lasts.
+        val rate = integrateCurve(unit, 1.0)
+        val duration = sourceSpan(clip) / rate
+        val updated = stretchMotion(clip, duration / clip.duration).copy(
+            duration = duration,
+            playbackRate = rate,
+            speedPreset = "Kustom",
+            speedCurve = unit.map { (u, speed) -> u * duration to speed },
+        )
+        return project.copy(clips = repack(project.clips.map { if (it.id == clipId) updated else it.copy() }))
+    }
+
     fun setClipSpeedPreset(project: EditProject, clipId: String, preset: String): EditProject {
         val selected = project.clips.firstOrNull { it.id == clipId } ?: error("Klip tidak ada.")
         val updated = setSpeedPreset(project.copy(clips = listOf(selected)), preset).clips.single()

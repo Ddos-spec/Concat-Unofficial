@@ -1101,6 +1101,9 @@ internal fun CapCutStudioEditorScreen(
                             }
                         }
                     }
+                    activeClip?.takeIf { !MediaKind.isPhoto(it.sourcePath) }?.let { clip ->
+                        SpeedCurveEditor(clip) { speeds -> onEditProject(true) { EditOps.setCustomSpeed(it, clip.id, speeds) } }
+                    }
                     EditorPanelHeader("Efek Kecepatan", onDone = { onSelectTab("KecepatanMenu") })
                 }
             }

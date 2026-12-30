@@ -1241,6 +1241,7 @@ dependencies = [
  "concat-text",
  "concat-vision",
  "dirs",
+ "gif",
  "image",
  "libc",
  "log",

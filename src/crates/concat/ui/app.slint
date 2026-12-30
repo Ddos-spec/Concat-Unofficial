@@ -378,6 +378,7 @@ export component App inherits Window {
     callback export-codec-changed(index: int);
     callback export-ten-bit-changed(on: bool);
     callback export-sound-only-changed(on: bool);
+    callback export-gif-changed(on: bool);
     callback export-hdr-changed(on: bool);
     callback export-bitrate-changed(mbps: float);
     callback export-start();
@@ -1012,6 +1013,7 @@ export component App inherits Window {
         codec-changed(index) => { root.export-codec-changed(index); }
         ten-bit-changed(on) => { root.export-ten-bit-changed(on); }
         sound-only-changed(on) => { root.export-sound-only-changed(on); }
+        gif-changed(on) => { root.export-gif-changed(on); }
         hdr-changed(on) => { root.export-hdr-changed(on); }
         bitrate-changed(mbps) => { root.export-bitrate-changed(mbps); }
         begin => { root.export-start(); }

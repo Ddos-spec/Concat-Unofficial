@@ -2121,6 +2121,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.on_export_sound_only_changed(on_window!(|state, on: bool| {
         state.handle(Msg::Export(ExportMsg::SoundOnlyChanged(on)));
     }));
+    app.on_export_gif_changed(on_window!(|state, on: bool| {
+        state.handle(Msg::Export(ExportMsg::GifChanged(on)));
+    }));
     app.on_export_ten_bit_changed(on_window!(|state, on: bool| {
         state.handle(Msg::Export(ExportMsg::TenBitChanged(on)));
     }));

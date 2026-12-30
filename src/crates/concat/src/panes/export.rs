@@ -38,6 +38,8 @@ pub enum ExportMsg {
     TenBitChanged(bool),
     /// The timeline's sound alone, as an M4A.
     SoundOnlyChanged(bool),
+    /// The picture as a GIF.
+    GifChanged(bool),
     /// For an HDR timeline: written HDR (true), or tone-mapped to SDR.
     HdrChanged(bool),
     /// The target bitrate field, in Mbps: the bitrate becomes a custom one.
@@ -83,6 +85,8 @@ pub struct ExportPane {
     pub ten_bit: bool,
     /// The sound alone, written as an M4A; no picture.
     pub sound_only: bool,
+    /// The picture as a GIF: small, silent, no longer than [`GIF_MAX_SECONDS`].
+    pub gif: bool,
     /// An HDR timeline written tone-mapped to SDR rather than as it is.
     pub sdr: bool,
     /// The typed bitrate in kbps, the one written when `custom`.
@@ -137,6 +141,7 @@ impl Default for ExportPane {
             codec: 0,
             ten_bit: false,
             sound_only: false,
+            gif: false,
             sdr: false,
             bitrate: 8000,
             phase: ExportPhase::Idle,
@@ -181,7 +186,14 @@ impl ExportPane {
                 }
             }
             ExportMsg::TenBitChanged(on) => self.ten_bit = on,
-            ExportMsg::SoundOnlyChanged(on) => self.sound_only = on,
+            ExportMsg::SoundOnlyChanged(on) => {
+                self.sound_only = on;
+                self.gif &= !on;
+            }
+            ExportMsg::GifChanged(on) => {
+                self.gif = on;
+                self.sound_only &= !on;
+            }
             ExportMsg::HdrChanged(on) => self.sdr = !on,
             ExportMsg::BitrateChanged(mbps) => {
                 if mbps.is_finite() {
@@ -242,7 +254,10 @@ impl ExportPane {
                 // the sheet says "finished" once it is there.
                 // A gallery takes pictures and video; a sound file stays in
                 // the folder it was written to.
+                // A GIF stays there too: the phone's video gallery does not
+                // take one.
                 let handed = !written.ends_with(".m4a")
+                    && !written.ends_with(".gif")
                     && platform::publish_export(written.into(), |result| {
                         on_ui(move |studio, _, _| {
                             studio.handle(Msg::Export(ExportMsg::Published(result)));
@@ -470,6 +485,8 @@ impl ExportPane {
     fn extension(&self, studio: &Studio) -> &'static str {
         if self.sound_only {
             "m4a"
+        } else if self.gif {
+            "gif"
         } else {
             self.codec(studio).container()
         }
@@ -495,6 +512,11 @@ impl ExportPane {
         // The name is a file's, or the sheet says what is wrong with it: an
         // empty one wrote a hidden `.mp4`, and a slash made folders (audit
         // 2026-10-09, finding 7).
+        if self.gif && studio.duration() > GIF_MAX_SECONDS {
+            self.phase = ExportPhase::Failed;
+            self.message = t("export.gifTooLong");
+            return;
+        }
         let Some(name) = file_name(&self.name) else {
             self.phase = ExportPhase::Failed;
             self.message = t("export.nameNeedsToBeAFileName");
@@ -562,6 +584,24 @@ impl ExportPane {
         // the timeline holds when the render ends.
         self.credits = concat_host::openlib::clip_credits(&request.clips).join("\n");
 
+        // A GIF is drawn a frame at a time by the monitor, so it looks as
+        // the preview does, and written here; the engine's encoders have no
+        // part in it.
+        let gif = self.gif.then(|| {
+            let (width, height) = gif_size(request.width, request.height);
+            let video = session.project().active().video;
+            Gif {
+                monitor: studio.host.monitor.clone(),
+                clips: std::sync::Arc::new(request.clips.clone()),
+                settings: session.settings(),
+                width,
+                height,
+                seconds: f64::from(studio.duration()),
+                color_space: video.color_space,
+                canvas: video.canvas,
+                output: output.clone().into(),
+            }
+        });
         studio.pause();
         // The monitor's readers that sit idle are closed now rather than
         // ten seconds on by the sweep: on a phone up to three of them hold
@@ -593,6 +633,14 @@ impl ExportPane {
         spawn(
             move || {
                 let job = job;
+                if let Some(gif) = gif {
+                    return gif.write(job.cancel_flag(), |fraction| {
+                        let stage = t("export.renderingGif");
+                        on_ui(move |studio, _, _| {
+                            studio.handle(Msg::Export(ExportMsg::Progress { fraction, stage }));
+                        });
+                    });
+                }
                 export::run_on(&request, compositor, job.cancel_flag(), |progress| {
                     let fraction = if progress.total > 0 {
                         progress.frame as f32 / progress.total as f32
@@ -635,7 +683,7 @@ impl ExportPane {
             // Where the file ends up: on a phone, the folder its gallery
             // shows, not the app's own that the export writes into.
             // The name as it will be written: trimmed, as `begin` trims it.
-            path: match platform::published_folder().filter(|_| !self.sound_only) {
+            path: match platform::published_folder().filter(|_| !self.sound_only && !self.gif) {
                 Some(folder) => std::path::PathBuf::from(folder)
                     .join(format!("{}.{container}", self.name.trim()))
                     .to_string_lossy()
@@ -696,6 +744,7 @@ impl ExportPane {
             rate_controlled: self.codec(studio).rate_controlled(),
             ten_bit: self.ten_bit,
             sound_only: self.sound_only,
+            gif: self.gif,
             hdr_timeline: studio.timeline().video.color_space.is_hdr(),
             hdr: self.hdr(studio),
             deep_available: concat_media::VideoCodec::ALL
@@ -728,14 +777,21 @@ impl ExportPane {
                 if codec.hardware_encoded(true, self.deep(studio)) {
                     words.push(format!("· {}", t("export.hardware")));
                 }
-                if self.sound_only {
+                if self.gif {
+                    "GIF".to_owned()
+                } else if self.sound_only {
                     "AAC · M4A".to_owned()
                 } else {
                     words.join(" ")
                 }
             }
             .into(),
-            size_chosen: bytes(self.size_bytes(studio)).into(),
+            // A GIF's size follows its picture; nothing says it beforehand.
+            size_chosen: if self.gif {
+                "—".into()
+            } else {
+                bytes(self.size_bytes(studio)).into()
+            },
             phase: self.phase,
             progress: self.progress,
             stage: self.stage.as_str().into(),
@@ -750,9 +806,125 @@ impl ExportPane {
                 slint::SharedString::new()
             },
             message: self.message.as_str().into(),
-            done_size: bytes(self.size_bytes(studio)).into(),
+            done_size: match std::fs::metadata(&self.written) {
+                Ok(file) if self.gif => bytes(file.len() as f32),
+                _ => bytes(self.size_bytes(studio)),
+            }
+            .into(),
             empty: clips == 0,
         }
+    }
+}
+
+/// The longest timeline written as a GIF; past it the file runs to hundreds
+/// of megabytes that nothing will play.
+const GIF_MAX_SECONDS: f32 = 60.0;
+/// A GIF's longer side, in pixels, at most.
+const GIF_SIDE: u32 = 480;
+/// How long each frame shows, in hundredths of a second: 12.5 a second.
+const GIF_DELAY: u16 = 8;
+
+/// The frame a GIF of a `width` by `height` picture is drawn at: the same
+/// shape, its longer side no more than [`GIF_SIDE`].
+fn gif_size(width: u32, height: u32) -> (u32, u32) {
+    let long = width.max(height).max(1);
+    if long <= GIF_SIDE {
+        return (width.max(1), height.max(1));
+    }
+    let scaled = |side: u32| ((side * GIF_SIDE + long / 2) / long).max(1);
+    (scaled(width), scaled(height))
+}
+
+/// Writes `count` pictures as a GIF that loops, asking `frame` for each as
+/// raw RGBA of `width` by `height`.
+fn write_gif(
+    out: impl std::io::Write,
+    width: u16,
+    height: u16,
+    count: usize,
+    mut frame: impl FnMut(usize) -> Result<Vec<u8>, String>,
+) -> Result<(), String> {
+    let failed = |error: gif::EncodingError| format!("could not write the GIF: {error}");
+    let mut encoder = gif::Encoder::new(out, width, height, &[]).map_err(failed)?;
+    encoder.set_repeat(gif::Repeat::Infinite).map_err(failed)?;
+    for index in 0..count {
+        let mut pixels = frame(index)?;
+        if pixels.len() != usize::from(width) * usize::from(height) * 4 {
+            return Err("the frame came back the wrong size".to_owned());
+        }
+        let mut picture = gif::Frame::from_rgba_speed(width, height, &mut pixels, 10);
+        picture.delay = GIF_DELAY;
+        encoder.write_frame(&picture).map_err(failed)?;
+    }
+    encoder
+        .into_inner()
+        .and_then(|mut out| std::io::Write::flush(&mut out).map_err(Into::into))
+        .map_err(failed)
+}
+
+/// Everything a worker needs to write the timeline as a GIF.
+struct Gif {
+    monitor: concat_host::preview::Monitor,
+    clips: std::sync::Arc<Vec<concat_export::ExportClip>>,
+    settings: concat_project::DocumentSettings,
+    width: u32,
+    height: u32,
+    seconds: f64,
+    color_space: concat_project::model::ColorSpace,
+    canvas: [u8; 4],
+    output: std::path::PathBuf,
+}
+
+impl Gif {
+    /// Writes the file beside the output and renames it over at the end,
+    /// so a failed or cancelled run leaves what was there.
+    fn write(
+        &self,
+        cancel: &std::sync::atomic::AtomicBool,
+        progress: impl Fn(f32),
+    ) -> Result<String, String> {
+        if let Some(folder) = self.output.parent() {
+            std::fs::create_dir_all(folder)
+                .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
+        }
+        let rate = 100.0 / f64::from(GIF_DELAY);
+        let count = ((self.seconds * rate).ceil() as usize).max(1);
+        let partial = self.output.with_extension("gif.part");
+        let file = std::fs::File::create(&partial)
+            .map_err(|error| format!("could not write {}: {error}", partial.display()))?;
+        let written = write_gif(
+            std::io::BufWriter::new(file),
+            self.width as u16,
+            self.height as u16,
+            count,
+            |index| {
+                if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                    return Err("export cancelled".to_owned());
+                }
+                let spec = concat_host::preview::FrameSpec {
+                    time: index as f64 / rate,
+                    width: self.width,
+                    height: self.height,
+                    moving: true,
+                    proxy: false,
+                    color_space: self.color_space,
+                    canvas: self.canvas,
+                };
+                let pixels =
+                    self.monitor
+                        .frame(std::sync::Arc::clone(&self.clips), &self.settings, spec)?;
+                progress(index as f32 / count as f32);
+                Ok(pixels)
+            },
+        )
+        .and_then(|()| {
+            std::fs::rename(&partial, &self.output)
+                .map_err(|error| format!("could not write {}: {error}", self.output.display()))
+        });
+        if written.is_err() {
+            let _ = std::fs::remove_file(&partial);
+        }
+        written.map(|()| self.output.to_string_lossy().into_owned())
     }
 }
 
@@ -787,6 +959,30 @@ mod tests {
         ] {
             assert_eq!(file_name(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_gif_is_small_loops_and_keeps_its_shape() {
+        assert_eq!(gif_size(1920, 1080), (480, 270));
+        assert_eq!(gif_size(1080, 1920), (270, 480));
+        assert_eq!(gif_size(320, 240), (320, 240));
+
+        let mut file = Vec::new();
+        write_gif(&mut file, 4, 2, 3, |index| {
+            Ok([index as u8 * 80, 0, 0, 255].repeat(8))
+        })
+        .unwrap();
+        assert!(file.starts_with(b"GIF89a"));
+        assert_eq!(file.last(), Some(&0x3b));
+        // The loop extension, and a delay of eight on each frame.
+        assert!(file.windows(11).any(|w| w == b"NETSCAPE2.0"));
+        assert_eq!(
+            file.windows(4)
+                .filter(|w| w[0] == 0x21 && w[1] == 0xf9 && w[2] == 4)
+                .count(),
+            3
+        );
+        assert!(write_gif(Vec::new(), 4, 2, 1, |_| Ok(vec![0; 3])).is_err());
     }
 
     /// The timeline's rate leads the list and is not offered twice; the

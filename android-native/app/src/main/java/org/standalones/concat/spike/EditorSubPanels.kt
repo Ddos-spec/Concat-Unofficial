@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -792,13 +793,27 @@ internal fun InlineSfxPanel(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        var group by remember { mutableStateOf("Dasar") }
+        var query by remember { mutableStateOf("") }
         Text("Ketuk SFX untuk memasang di playhead", color = Color(0xFFD0D2D8), fontSize = 12.sp)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            for (name in ConcatCatalog.sfx) {
-                StudioActionPill(name, false) { onAddSfx(name) }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(40) },
+            placeholder = { Text("Cari suara di aplikasi", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
+        )
+        if (query.isBlank()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ConcatCatalog.sfxGroups().keys.toList()) { name ->
+                    StudioActionPill(if (name == "Music") "Musik" else name, group == name) { group = name }
+                }
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(ConcatCatalog.findSfx(group, query)) { name ->
+                StudioActionPill(ConcatCatalog.sfxTitle(name), false) { onAddSfx(name) }
             }
         }
         EditorPanelHeader("Efek Suara (SFX)", onDone)

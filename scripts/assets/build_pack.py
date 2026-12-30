@@ -213,8 +213,8 @@ def build(out: Path, only: set[str], cache: Path, workers: int, offline: bool) -
 
 
 def android_subset(assets: Path, per_category: int, workers: int) -> int:
-    """The sounds an APK carries, under `<assets>/pack-audio`: a spread of
-    each effect category and one track of each music style."""
+    """The sounds an APK carries, under `<assets>/pack-audio`: up to
+    `per_category` of each effect category and two tracks of each music style."""
     folder = assets / "pack-audio"
     picked: list[tuple[str, str, str]] = []
     categories: dict[str, list[str]] = {}
@@ -225,7 +225,7 @@ def android_subset(assets: Path, per_category: int, workers: int) -> int:
             ids = ids[::3]
         step = max(1, len(ids) // per_category)
         picked += [("sfx", ident, str(folder)) for ident in ids[::step][:per_category]]
-    picked += [("music", spec["id"], str(folder)) for spec in gen_music.specs() if spec["index"] == 0]
+    picked += [("music", spec["id"], str(folder)) for spec in gen_music.specs() if spec["index"] < 2]
     sounds = render_sounds(picked, workers)
     write_json(folder / "manifest.json", {"version": 1, "sounds": sounds})
     return len(sounds)
@@ -298,7 +298,7 @@ def main() -> int:
     parser.add_argument("--zip", type=Path, help="also pack --out into this archive")
     parser.add_argument("--android", type=Path,
                         help="write the APK's sounds, filters, stickers and fonts into this assets folder")
-    parser.add_argument("--android-per-category", type=int, default=8)
+    parser.add_argument("--android-per-category", type=int, default=1000)
     parser.add_argument("--cache", type=Path, help="downloads kept between builds (default <out>.cache)")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument("--offline", action="store_true", help="download nothing")

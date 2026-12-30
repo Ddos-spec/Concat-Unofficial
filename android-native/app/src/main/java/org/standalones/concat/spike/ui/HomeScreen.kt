@@ -24,6 +24,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -161,8 +163,8 @@ internal fun CatalogPage(
             }
         }
         Text("Efek Suara SFX (ketuk untuk pasang ke timeline)", color = InkBlack, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ConcatCatalog.sfx.forEach { name ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ConcatCatalog.sfx) { name ->
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))

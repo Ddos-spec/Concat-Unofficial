@@ -35,6 +35,19 @@ object ConcatCatalog {
         packAssets = assets
     }
 
+    /** [names] sorted into their categories; the made-up tones have none and go under "Dasar". */
+    fun sfxGroups(names: List<String> = sfx): Map<String, List<String>> =
+        names.groupBy { if (": " in it) it.substringBefore(": ") else "Dasar" }
+
+    /** What a chip or a row calls [name], without the category in front. */
+    fun sfxTitle(name: String): String = name.substringAfter(": ")
+
+    /** The sounds of [group], or of every group when [query] is being searched. */
+    fun findSfx(group: String, query: String, names: List<String> = sfx): List<String> {
+        val wanted = query.trim()
+        return if (wanted.isEmpty()) sfxGroups(names)[group].orEmpty() else names.filter { it.contains(wanted, ignoreCase = true) }
+    }
+
     /** Label ("Category: Name") to file name, in the manifest's order. */
     internal fun parsePackSounds(manifest: String): Map<String, String> {
         val sounds = org.json.JSONObject(manifest).getJSONArray("sounds")

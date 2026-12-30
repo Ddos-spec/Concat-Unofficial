@@ -67,10 +67,10 @@ jobs:
   engine:
     name: Engine tests and lints
     runs-on: ubuntu-24.04
-    # The steps that can run long have timeouts of their own, 135 minutes
+    # The steps that can run long have timeouts of their own, 160 minutes
     # between them, so a stuck step is named by its own timeout; this is
     # for a job stuck anywhere else. A warm run takes about twenty minutes.
-    timeout-minutes: 155
+    timeout-minutes: 180
     env:
       # See build-app.yml: the version the ort crate is built against.
       # scripts/ci/deps.lock pins the file.
@@ -167,14 +167,19 @@ jobs:
       # before tests: they finish in a fraction of the time and catch the
       # most.
       # Warnings are left as warnings so every crate is reached, then any
-      # finding in ours fails the job. Two jobs: at the runner's full width
-      # the app's own crate takes more memory than the machine has.
+      # finding in ours fails the job. The app's own crate (and the Android
+      # shell over it) goes last and one compiler at a time: beside anything
+      # else it takes more memory than the machine has, and the runner dies.
       - name: Clippy
-        timeout-minutes: 40
+        timeout-minutes: 60
         working-directory: src
         run: |
           set -o pipefail
-          cargo clippy --workspace --all-targets -j 2 2>&1 | tee ../clippy.log
+          sudo fallocate -l 8G /mnt/cipcit-swap && sudo chmod 600 /mnt/cipcit-swap \
+            && sudo mkswap /mnt/cipcit-swap && sudo swapon /mnt/cipcit-swap || true
+          free -h
+          cargo clippy --workspace --exclude concat --exclude concat-android --all-targets 2>&1 | tee ../clippy.log
+          cargo clippy -p concat -p concat-android --all-targets -j 1 2>&1 | tee -a ../clippy.log
           if grep -qE '^ *--> crates/' ../clippy.log; then
             echo "::error::clippy has findings"
             exit 1

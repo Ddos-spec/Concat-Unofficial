@@ -391,6 +391,10 @@ def export(package):
             raise RuntimeError("the export stopped without writing a video")
         time.sleep(5)
     screenshot("14-export-done")
+    offered = any(find(dump(), "Lanjut di CapCut") for _ in range(3))
+    report.check("a finished export offers to go on in CapCut", offered, "")
+    if offered:
+        tap(wait_for("Selesai", seconds=10), 2)
     path = max(new, key=new.get)
     report.check("the export lands in the gallery (Movies/)", path.startswith(("/sdcard/Movies/", "/storage/emulated/0/Movies/")),
                  path)

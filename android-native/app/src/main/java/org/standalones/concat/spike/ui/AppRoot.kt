@@ -152,6 +152,7 @@ internal fun CapCutAppRoot(
     var exportFps by remember { mutableStateOf(60) }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableStateOf(0f) }
+    var exportedVideo by remember { mutableStateOf<Uri?>(null) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var replaceTarget by remember { mutableStateOf<String?>(null) }
 
@@ -1392,6 +1393,20 @@ internal fun CapCutAppRoot(
                     },
                 )
 
+                exportedVideo?.let { video ->
+                    AlertDialog(
+                        onDismissRequest = { exportedVideo = null },
+                        title = { Text("Video tersimpan di galeri") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                exportedVideo = null
+                                org.standalones.concat.spike.ShareVideo.toCapCut(context, video)
+                            }) { Text("Lanjut di CapCut") }
+                        },
+                        dismissButton = { TextButton(onClick = { exportedVideo = null }) { Text("Selesai") } },
+                    )
+                }
+
                 if (currentScreen == "ExportModal") {
                     val startExport = {
                         if (!exporting) {
@@ -1403,12 +1418,12 @@ internal fun CapCutAppRoot(
                                 }
                                 exporting = false
                                 exported.onSuccess { uri ->
-                                    val saved = if (uri.scheme == "content") {
-                                        "Video tersimpan di galeri"
+                                    // Another app can only be given a gallery entry, not a file path.
+                                    if (uri.scheme == "content") {
+                                        exportedVideo = uri
                                     } else {
-                                        "Video tersimpan di file lokal"
+                                        Toast.makeText(context, "Video tersimpan di file lokal", Toast.LENGTH_LONG).show()
                                     }
-                                    Toast.makeText(context, saved, Toast.LENGTH_LONG).show()
                                     currentScreen = "Editor"
                                 }.onFailure { err ->
                                     val reason = if (err is java.util.concurrent.CancellationException) "Ekspor dibatalkan" else err.message ?: "Ekspor gagal"

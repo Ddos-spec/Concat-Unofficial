@@ -1361,7 +1361,9 @@ fn wrap_caption(sentence: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{TextStyle, restyled, script_captions, source_label};
+    use super::{
+        Segment, TextStyle, lyric_lines, lyric_look, restyled, script_captions, source_label,
+    };
 
     #[test]
     fn a_song_is_cut_into_short_lines_without_the_music_notes() {

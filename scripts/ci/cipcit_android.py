@@ -565,6 +565,16 @@ def preview_dark():
     return sum(1 for r, g, b in picture.getdata() if r < 24 and g < 24 and b < 24) / (270 * 270)
 
 
+def settled(read, done, seconds=40):
+    """Reads the preview until it shows what it should: a slow device rebuilds its player first."""
+    deadline = time.time() + seconds
+    while True:
+        value = read()
+        if done(value) or time.time() > deadline:
+            return value
+        time.sleep(2)
+
+
 def scrub(share):
     """Slides the timeline: a positive share of the width moves the playhead later."""
     width, height = screen_size()
@@ -952,7 +962,8 @@ def new_effect():
             before, dark = preview_red(), preview_dark()
             tap(node, 6)
             saved("the two-colour effect is on the project", lambda d: "Dua Warna" in d["effects"])
-            after, darker = preview_red(), preview_dark()
+            after = settled(preview_red, lambda red: red < before * 0.3)
+            darker = preview_dark()
             screenshot("42-new-effect")
             report.check("the shader draws it", before > 0.02 and after < before * 0.3 and darker < dark + 0.3,
                          f"red {before:.3f} to {after:.3f}, black {dark:.3f} to {darker:.3f}")
@@ -997,7 +1008,7 @@ def track_heads():
         try:
             tap(in_row("Sembunyikan video", "Kunci video"), 3)
             saved("the hidden track is saved", lambda d: "main:hide" in d.get("laneFlags", []))
-            after = preview_dark()
+            after = settled(preview_dark, lambda dark: dark > before + 0.1)
             screenshot("37-track-hidden")
             report.check("the preview loses the hidden track", after > before + 0.1, f"black {before:.2f} -> {after:.2f}")
             tap(in_row("Tersembunyi: video", "Kunci video"), 3)

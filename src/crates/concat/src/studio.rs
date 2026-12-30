@@ -8553,13 +8553,18 @@ impl Studio {
         let Some((clips, settings)) = self.preview_clips() else {
             return;
         };
-        let Some(project) = self.session.as_ref().map(|session| session.path().to_owned()) else {
+        let Some(project) = self
+            .session
+            .as_ref()
+            .map(|session| session.path().to_owned())
+        else {
             return;
         };
         let (width, height) = self.output_size();
         // A cover is a card's picture: 720 on its longer side is plenty.
         let long = width.max(height).max(1);
-        let scaled = |side: u32| (u64::from(side) * u64::from(long.min(720)) / u64::from(long)) as u32;
+        let scaled =
+            |side: u32| (u64::from(side) * u64::from(long.min(720)) / u64::from(long)) as u32;
         let (width, height) = (scaled(width).max(2), scaled(height).max(2));
         let spec = concat_host::preview::FrameSpec {
             time: f64::from(self.playhead),

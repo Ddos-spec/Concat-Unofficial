@@ -150,7 +150,12 @@ impl Studio {
         let window = |studio: &Studio, clip: &Clip| {
             let path = studio.project().media_by_id(&clip.media_id)?.path.clone();
             let from = clip.source_start;
-            Some((path, from, from + clip.duration.min(LISTEN), clip.audio_stream))
+            Some((
+                path,
+                from,
+                from + clip.duration.min(LISTEN),
+                clip.audio_stream,
+            ))
         };
         let Some(anchor) = window(self, &reference) else {
             return;
@@ -303,10 +308,7 @@ mod tests {
         let reference = span("a", "low", 1.0, 20.0);
         assert_eq!(
             lay(&reference, &[span("b", "mid", -2.5, 20.0)], &[], &lanes),
-            [
-                placed("a", 3.5, Some("low")),
-                placed("b", 0.0, Some("mid"))
-            ]
+            [placed("a", 3.5, Some("low")), placed("b", 0.0, Some("mid"))]
         );
     }
 }

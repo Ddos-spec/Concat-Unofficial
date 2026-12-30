@@ -193,9 +193,7 @@ impl Studio {
                             .flat_map(|segment| segment.words)
                             .filter(|word| word.start < window && word.end > word.start)
                             .collect();
-                        panel
-                            .words
-                            .sort_by(|a, b| a.start.total_cmp(&b.start));
+                        panel.words.sort_by(|a, b| a.start.total_cmp(&b.start));
                         if panel.words.is_empty() {
                             panel.message = t("captions.nothingSaidClip");
                         }

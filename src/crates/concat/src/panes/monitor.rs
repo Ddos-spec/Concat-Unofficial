@@ -237,11 +237,11 @@ impl MonitorPane {
                 match result {
                     Ok(read) if self.scopes_shown => {
                         let picture = |bytes: &[u8], (width, height): (u32, u32)| {
-                            slint::Image::from_rgba8(slint::SharedPixelBuffer::<
-                                slint::Rgba8Pixel,
-                            >::clone_from_slice(
-                                bytes, width, height
-                            ))
+                            slint::Image::from_rgba8(
+                                slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                                    bytes, width, height,
+                                ),
+                            )
                         };
                         self.scopes = [
                             picture(&read.histogram, scopes::HISTOGRAM),

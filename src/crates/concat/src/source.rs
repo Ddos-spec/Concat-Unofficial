@@ -69,12 +69,7 @@ fn marked(marks: (f64, f64), time: f64, duration: f64, out: bool) -> (f64, f64) 
 /// A mark as minutes, seconds and tenths.
 fn mark_time(seconds: f64) -> String {
     let tenths = (seconds.max(0.0) * 10.0).round() as u64;
-    format!(
-        "{}:{:02}.{}",
-        tenths / 600,
-        (tenths / 10) % 60,
-        tenths % 10
-    )
+    format!("{}:{:02}.{}", tenths / 600, (tenths / 10) % 60, tenths % 10)
 }
 
 /// The project as it is, with its active timeline holding only `media_id`

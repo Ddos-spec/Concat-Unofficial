@@ -89,17 +89,13 @@ pub fn sound_lag(reference: &[f32], other: &[f32], rate: u32, max_lag: f64) -> O
     let limit = (max_lag.max(0.0) * FINE as f64) as i64;
 
     let binned = |series: &[f32]| -> Vec<f32> {
-        series
-            .chunks(COARSE)
-            .map(|bin| bin.iter().sum())
-            .collect()
+        series.chunks(COARSE).map(|bin| bin.iter().sum()).collect()
     };
     let (rough_reference, rough_other) = (binned(&reference), binned(&other));
     let rough_limit = limit / COARSE as i64;
     let mut rough: Vec<(f32, i64)> = (-rough_limit..=rough_limit)
         .filter_map(|lag| {
-            likeness(&rough_reference, &rough_other, lag, least / COARSE)
-                .map(|score| (score, lag))
+            likeness(&rough_reference, &rough_other, lag, least / COARSE).map(|score| (score, lag))
         })
         .collect();
     rough.sort_by(|a, b| b.0.total_cmp(&a.0));

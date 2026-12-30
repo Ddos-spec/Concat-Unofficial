@@ -1531,10 +1531,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         .on_group_picked(on_window!(|state, index: i32| {
             state.stickers.pick(index.max(0) as usize);
         }));
-    app.global::<ui::PackStickers>()
-        .on_placed(on_window!(|state, id: SharedString, motion: i32| {
+    app.global::<ui::PackStickers>().on_placed(on_window!(
+        |state, id: SharedString, motion: i32| {
             state.place_sticker(id.as_str(), motion.max(0) as usize);
-        }));
+        }
+    ));
     app.global::<ui::PackStickers>()
         .on_searched(on_window!(|state, query: SharedString| {
             state.stickers.search(query.as_str());
@@ -1595,9 +1596,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.global::<ui::Transcript>().on_cut(on_window!(|state| {
         state.transcript_cut();
     }));
-    app.global::<ui::Transcript>().on_closed(on_window!(|state| {
-        state.transcript_close();
-    }));
+    app.global::<ui::Transcript>()
+        .on_closed(on_window!(|state| {
+            state.transcript_close();
+        }));
 
     // ── the library's Audio page ──
     {

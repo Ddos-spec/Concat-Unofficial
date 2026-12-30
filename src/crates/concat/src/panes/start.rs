@@ -514,7 +514,9 @@ impl StartPane {
                         .collect::<Vec<_>>()
                 },
                 move |studio, _, _, results| {
-                    studio.handle(crate::panes::Msg::Start(StartMsg::ToolProbed(tool, results)));
+                    studio.handle(crate::panes::Msg::Start(StartMsg::ToolProbed(
+                        tool, results,
+                    )));
                 },
             ),
             StartMsg::ToolProbed(tool, results) => self.start_tool(tool, results, studio),

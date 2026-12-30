@@ -376,8 +376,7 @@ pub fn share_file(path: &str) -> Result<(), String> {
         ];
         // An iPad shows it as a popover, which must be told what it comes
         // from; an iPhone has none, and nothing is told.
-        let popover: Option<Retained<AnyObject>> =
-            msg_send![&sheet, popoverPresentationController];
+        let popover: Option<Retained<AnyObject>> = msg_send![&sheet, popoverPresentationController];
         if let Some(popover) = popover {
             let view: Option<Retained<AnyObject>> = msg_send![&top, view];
             if let Some(view) = view {
@@ -648,9 +647,9 @@ fn save_to_photos(path: &Path) -> Result<String, String> {
     }
     let url = NSURL::from_file_path(path).ok_or("the export's path is not a file URL")?;
     // A saved frame and a GIF are pictures to Photos, not videos.
-    let picture = path.extension().is_some_and(|ext| {
-        ext.eq_ignore_ascii_case("png") || ext.eq_ignore_ascii_case("gif")
-    });
+    let picture = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("png") || ext.eq_ignore_ascii_case("gif"));
     let change = RcBlock::new(move || {
         // SAFETY: a PHAssetChangeRequest, made inside a change block as
         // Photos requires.

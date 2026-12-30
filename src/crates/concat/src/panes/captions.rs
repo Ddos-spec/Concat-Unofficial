@@ -1022,7 +1022,14 @@ fn heard_captions(heard: Heard, subject: &Subject, base: Option<&TextStyle>) -> 
                 offset_y + TRANSLATION_GAP * 0.55,
                 font_size * TRANSLATION_SIZE,
             );
-            commands.push(caption_clip(english, start, duration, look, base, Vec::new()));
+            commands.push(caption_clip(
+                english,
+                start,
+                duration,
+                look,
+                base,
+                Vec::new(),
+            ));
         }
     }
     commands

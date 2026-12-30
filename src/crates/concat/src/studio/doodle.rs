@@ -222,8 +222,8 @@ pub fn rasterize(strokes: &[Stroke], width: u32, height: u32) -> Vec<u8> {
                 let under = f32::from(pixel[3]) / 255.0;
                 let out = ink + under * (1.0 - ink);
                 for (value, pen) in pixel.iter_mut().zip(stroke.colour) {
-                    let mixed = (f32::from(pen) * ink + f32::from(*value) * under * (1.0 - ink))
-                        / out;
+                    let mixed =
+                        (f32::from(pen) * ink + f32::from(*value) * under * (1.0 - ink)) / out;
                     *value = mixed.round() as u8;
                 }
                 pixel[3] = (out * 255.0).round() as u8;

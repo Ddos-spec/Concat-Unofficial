@@ -236,8 +236,9 @@ impl ExportPane {
                 }
                 let shared = match upload_page(&to) {
                     // The file is shown so it can be dragged onto the page.
-                    Some(url) => platform::reveal(&self.written)
-                        .and_then(|()| platform::open_link(url)),
+                    Some(url) => {
+                        platform::reveal(&self.written).and_then(|()| platform::open_link(url))
+                    }
                     None => platform::share_file(&self.written),
                 };
                 if let Err(error) = shared {

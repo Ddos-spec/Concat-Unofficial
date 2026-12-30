@@ -1998,8 +1998,8 @@ fn paint(
                     layers
                         .into_iter()
                         .filter_map(|(path, colour)| {
-                            let path = path
-                                .transform(Transform::from_translate(left + indent, baseline))?;
+                            let path =
+                                path.transform(Transform::from_translate(left + indent, baseline))?;
                             let path = match bend {
                                 Some(bend) => bend.path(&path, baseline, step)?,
                                 None => path,
@@ -2305,14 +2305,7 @@ fn paint(
                         quality: FilterQuality::Bilinear,
                         ..PixmapPaint::default()
                     },
-                    Transform::from_row(
-                        scale_x,
-                        0.0,
-                        0.0,
-                        scale_y,
-                        *x + shift_x,
-                        *y + shift_y,
-                    ),
+                    Transform::from_row(scale_x, 0.0, 0.0, scale_y, *x + shift_x, *y + shift_y),
                     None,
                 );
             }

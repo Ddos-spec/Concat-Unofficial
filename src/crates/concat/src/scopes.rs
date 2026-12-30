@@ -65,7 +65,13 @@ fn histogram(rgba: &[u8]) -> Vec<u8> {
             let on = bars.map(|bar| from_floor <= bar);
             if on.contains(&true) {
                 let value = on.map(|lit| if lit { 220 } else { 30 });
-                put(&mut picture, width, x, y, [value[0], value[1], value[2], 255]);
+                put(
+                    &mut picture,
+                    width,
+                    x,
+                    y,
+                    [value[0], value[1], value[2], 255],
+                );
             }
         }
     }
@@ -173,8 +179,14 @@ mod tests {
         let scopes = read(&flat([255, 0, 0]), 64);
         let (width, height) = HISTOGRAM;
         let floor = height - 1;
-        assert_eq!(pixel(&scopes.histogram, width, 255, floor), [220, 30, 30, 255]);
-        assert_eq!(pixel(&scopes.histogram, width, 0, floor), [30, 220, 220, 255]);
+        assert_eq!(
+            pixel(&scopes.histogram, width, 255, floor),
+            [220, 30, 30, 255]
+        );
+        assert_eq!(
+            pixel(&scopes.histogram, width, 0, floor),
+            [30, 220, 220, 255]
+        );
         assert_eq!(pixel(&scopes.histogram, width, 128, floor), GROUND);
         // Red sits above the middle of the vectorscope, grey in it.
         let (x, y) = chroma_point(255, 0, 0);

@@ -694,7 +694,11 @@ mod tests {
             assert!((animation.scale.value_at(start, 1.0) - 1.0).abs() < 1e-9);
             assert!((animation.scale.value_at(start + 0.125, 1.0) - 1.12).abs() < 1e-9);
         }
-        assert!(LOOPS.iter().all(|name| names(AnimationSlot::Combo).contains(name)));
+        assert!(
+            LOOPS
+                .iter()
+                .all(|name| names(AnimationSlot::Combo).contains(name))
+        );
     }
 
     #[test]

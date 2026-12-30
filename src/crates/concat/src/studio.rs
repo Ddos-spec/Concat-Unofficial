@@ -15624,7 +15624,7 @@ pub fn apply_pose_to_body_effects(
     let eye_cy = f64::from((skel.left_eye.y + skel.right_eye.y) * 50.0).clamp(0.0, 100.0);
     let eye_spread = f64::from((skel.right_eye.x - skel.left_eye.x).abs() * 100.0).clamp(2.0, 40.0);
     let halo_x = f64::from(skel.nose.x * 100.0).clamp(0.0, 100.0);
-    let halo_y = f64::from(((skel.bounds[1] + skel.nose.y) * 50.0 - 3.5)).clamp(0.0, 100.0);
+    let halo_y = f64::from((skel.bounds[1] + skel.nose.y) * 50.0 - 3.5).clamp(0.0, 100.0);
     let hip_cx = f64::from((skel.left_hip.x + skel.right_hip.x) * 50.0).clamp(0.0, 100.0);
     let hip_cy = f64::from((skel.left_hip.y + skel.right_hip.y) * 50.0).clamp(0.0, 100.0);
     for fx in chain {

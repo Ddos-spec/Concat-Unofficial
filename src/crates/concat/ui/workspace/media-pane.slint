@@ -2653,6 +2653,12 @@ export component MediaPane inherits Rectangle {
                         current: Sounds.concat-category;
                         changed(index) => { Sounds.concat-category-changed(index); }
                     }
+                    SearchField {
+                        height: Theme.h + 4px;
+                        text <=> Sounds.concat-query;
+                        placeholder: I18n.t("sounds.search");
+                        edited(query) => { Sounds.concat-search(query); }
+                    }
                     SoundList {
                         items: Sounds.concat;
                     }

@@ -166,6 +166,14 @@ jobs:
       # public item without documentation fails here, not in review. Lints
       # before tests: they finish in a fraction of the time and catch the
       # most.
+      # Every lint at once: a denied one stops cargo at its crate, so the
+      # gate below would show one crate's at a time.
+      - name: List every lint
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: src
+        run: cargo clippy --workspace --all-targets
+
       - run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
         timeout-minutes: 25
         working-directory: src

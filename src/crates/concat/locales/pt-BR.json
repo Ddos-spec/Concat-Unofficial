@@ -572,6 +572,7 @@
   "sounds.offline": "Não foi possível acessar os sons do CipCit. Verifique a conexão e tente de novo.",
   "sounds.openProjectFirst": "Abra um projeto primeiro",
   "sounds.removed": "{0} foi removido da sua biblioteca",
+  "sounds.search": "Pesquisar sons",
   "sounds.sounds": "Sons",
   "speech.aboutInCharacters": "Cerca de {0}:{1} em {2} · {3} caracteres",
   "speech.american": "Americano",

@@ -163,6 +163,7 @@ fn command_args(
 
 /// Prepare a local regular file on a worker. Long video spans must be split
 /// by the caller; silently truncating source media is forbidden.
+#[allow(clippy::too_many_arguments)]
 pub fn prepare(
     ffmpeg: &Path,
     source: &Path,

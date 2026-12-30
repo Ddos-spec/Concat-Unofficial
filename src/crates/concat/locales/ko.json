@@ -572,6 +572,7 @@
   "sounds.offline": "CipCit 사운드에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
   "sounds.openProjectFirst": "먼저 프로젝트를 여세요",
   "sounds.removed": "라이브러리에서 {0}을(를) 제거했습니다",
+  "sounds.search": "사운드 검색",
   "sounds.sounds": "사운드",
   "speech.aboutInCharacters": "약 {0}:{1} ({2}) · {3}자",
   "speech.american": "미국식",

@@ -1544,6 +1544,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         sounds.on_concat_category_changed(on_window!(|state, index: i32| {
             state.handle(Msg::Sounds(SoundsMsg::ConcatCategory(index)));
         }));
+        sounds.on_concat_search(on_window!(|state, query: SharedString| {
+            state.handle(Msg::Sounds(SoundsMsg::Search(query.to_string())));
+        }));
         sounds.on_voice_open(on_window!(|state, id: SharedString| {
             state.open_voice(id.as_str());
         }));

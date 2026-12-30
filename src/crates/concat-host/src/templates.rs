@@ -73,8 +73,11 @@ pub struct SlotInfo {
 /// either analysis. The command itself is a single undoable atomic batch.
 #[derive(Debug)]
 pub struct ViralPresetPlan {
+    /// The one batch that applies the preset.
     pub command: Command,
+    /// The caller still has to run beat detection.
     pub requires_beat_sync: bool,
+    /// The caller still has to run tracked reframing.
     pub requires_auto_reframe: bool,
 }
 

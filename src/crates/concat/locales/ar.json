@@ -572,6 +572,7 @@
   "sounds.offline": "تعذّر الوصول إلى أصوات CipCit. تحقّق من الاتصال وحاول مجددًا.",
   "sounds.openProjectFirst": "افتح مشروعًا أولًا",
   "sounds.removed": "أُزيل {0} من مكتبتك",
+  "sounds.search": "ابحث في الأصوات",
   "sounds.sounds": "الأصوات",
   "speech.aboutInCharacters": "نحو {0}:{1} بصوت {2} · {3} حرفًا",
   "speech.american": "أمريكي",

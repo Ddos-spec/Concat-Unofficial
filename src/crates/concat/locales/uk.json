@@ -572,6 +572,7 @@
   "sounds.offline": "Не вдалося отримати звуки CipCit. Перевірте з’єднання та спробуйте ще раз.",
   "sounds.openProjectFirst": "Спершу відкрийте проєкт",
   "sounds.removed": "{0} вилучено з вашої бібліотеки",
+  "sounds.search": "Пошук звуків",
   "sounds.sounds": "Звуки",
   "speech.aboutInCharacters": "Близько {0}:{1}, голос {2} · символів: {3}",
   "speech.american": "американський",

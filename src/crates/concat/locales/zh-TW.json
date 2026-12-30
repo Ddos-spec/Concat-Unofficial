@@ -572,6 +572,7 @@
   "sounds.offline": "無法連線到 CipCit 聲音。請檢查網路連線後再試一次。",
   "sounds.openProjectFirst": "請先開啟一個專案",
   "sounds.removed": "已從你的資料庫移除 {0}",
+  "sounds.search": "搜尋聲音",
   "sounds.sounds": "聲音",
   "speech.aboutInCharacters": "約 {0}:{1}（{2}）· {3} 個字元",
   "speech.american": "美式",

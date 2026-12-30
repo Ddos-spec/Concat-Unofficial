@@ -324,7 +324,15 @@ jobs:
         if: matrix.platform == 'macos'
         run: |
           set -euo pipefail
-          brew install ffmpeg cmake dylibbundler
+          # Homebrew has no Intel bottle for some of what ffmpeg needs, and
+          # the Python it then builds cannot link over the runner's own:
+          # link every Python by force and ask once more.
+          brew install ffmpeg cmake dylibbundler || {
+            for python in $(brew list --formula | grep '^python@' | sort -V); do
+              brew link --overwrite "$python" || true
+            done
+            brew install ffmpeg cmake dylibbundler
+          }
           echo "FFMPEG_DIR=$(brew --prefix ffmpeg)" >> "$GITHUB_ENV"
           # ggml's Metal code asks `@available(macOS 15, *)` before using
           # residency sets. Below that deployment target the question is

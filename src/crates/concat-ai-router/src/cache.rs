@@ -143,10 +143,10 @@ impl ResultCache {
             return Err(io::Error::other("result exceeds cache capacity"));
         }
         let path = self.root.join(key.name());
-        if let Ok(meta) = fs::symlink_metadata(&path) {
-            if !meta.is_file() || meta.file_type().is_symlink() {
-                return Err(io::Error::other("unsafe cache entry"));
-            }
+        if let Ok(meta) = fs::symlink_metadata(&path)
+            && (!meta.is_file() || meta.file_type().is_symlink())
+        {
+            return Err(io::Error::other("unsafe cache entry"));
         }
         let mut entries = Vec::new();
         let mut used = 0u64;

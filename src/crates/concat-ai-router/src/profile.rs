@@ -167,12 +167,12 @@ fn platform_vram_mb(pci: &str) -> Option<u64> {
         let path = std::path::Path::new("/sys/bus/pci/devices")
             .join(pci)
             .join("mem_info_vram_total");
-        return std::fs::read_to_string(path)
+        std::fs::read_to_string(path)
             .ok()?
             .trim()
             .parse::<u64>()
             .ok()
-            .map(|v| v / (1024 * 1024));
+            .map(|v| v / (1024 * 1024))
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -275,118 +275,6 @@ impl HardwareProfile {
         if let Some(value) = telemetry.vram_mb {
             self.vram_mb = Some(value);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    #[cfg(windows)]
-    fn windows_existing_directory_has_disk_space() {
-        let dir = std::env::temp_dir();
-        let profile = HardwareProfile::collect(&dir).expect("collect temp directory");
-        assert!(
-            profile.disk_free_mb.is_some(),
-            "no mount matched {}",
-            dir.display()
-        );
-    }
-    #[test]
-    #[cfg(windows)]
-    fn windows_mount_comparison_handles_verbatim_and_case() {
-        assert!(path_on_mount(
-            std::path::Path::new(r"\\?\C:\Users\Lenovo"),
-            std::path::Path::new(r"c:\")
-        ));
-        assert!(!path_on_mount(
-            std::path::Path::new(r"C:\foobar"),
-            std::path::Path::new(r"C:\foo")
-        ));
-    }
-    #[test]
-    fn thermal_trip_requires_an_actual_hot_or_critical_crossing() {
-        assert_eq!(
-            thermal_state_from_trip(99_000, 100_000, "critical"),
-            ThermalState::Unknown
-        );
-        assert_eq!(
-            thermal_state_from_trip(100_000, 100_000, "critical"),
-            ThermalState::Critical
-        );
-        assert_eq!(
-            thermal_state_from_trip(90_000, 80_000, "hot"),
-            ThermalState::Severe
-        );
-        assert_eq!(
-            thermal_state_from_trip(90_000, 80_000, "passive"),
-            ThermalState::Unknown
-        );
-        assert_eq!(
-            thermal_state_from_trip(90_000, 0, "critical"),
-            ThermalState::Unknown
-        );
-    }
-    #[test]
-    fn networkmanager_metering_requires_explicit_status() {
-        assert_eq!(parse_nm_metered("u 1\n"), Some(true));
-        assert_eq!(parse_nm_metered("u 2"), Some(false));
-        for status in ["u 0", "u 3", "u 4", "u 5", "true"] {
-            assert_eq!(parse_nm_metered(status), None);
-        }
-    }
-    #[test]
-    fn pmset_battery_parser_ignores_ups_and_bad_values() {
-        assert_eq!(
-            parse_pmset_battery(
-                "Now drawing from AC Power\n -InternalBattery-0 (id=1) 85%; charging;"
-            ),
-            Some(85)
-        );
-        assert_eq!(parse_pmset_battery("-UPS (id=1) 90%; present"), None);
-        assert_eq!(
-            parse_pmset_battery("-InternalBattery-0 255%; unknown"),
-            None
-        );
-    }
-    #[test]
-    fn apply_telemetry_preserves_unknowns_and_rejects_invalid_values() {
-        let mut profile = HardwareProfile {
-            os: "android".into(),
-            arch: "arm64".into(),
-            total_ram_mb: 4096,
-            free_ram_mb: 2048,
-            vram_mb: None,
-            gpu_vendor: None,
-            gpu_available: None,
-            npu_available: None,
-            thermal_headroom: None,
-            thermal_state: ThermalState::Unknown,
-            battery_pct: None,
-            metered_network: None,
-            disk_free_mb: None,
-            low_memory: false,
-            local_oom: false,
-        };
-        profile.apply_platform_telemetry(&PlatformTelemetry {
-            battery_pct: Some(150),
-            thermal_headroom: Some(f32::NAN),
-            ..Default::default()
-        });
-        assert_eq!(profile.battery_pct, None);
-        assert_eq!(profile.thermal_headroom, None);
-        assert_eq!(profile.metered_network, None);
-        profile.apply_platform_telemetry(&PlatformTelemetry {
-            npu_available: Some(true),
-            thermal_state: Some(ThermalState::Severe),
-            battery_pct: Some(42),
-            metered_network: Some(true),
-            ..Default::default()
-        });
-        assert!(profile.has_accelerator());
-        assert_eq!(profile.battery_pct, Some(42));
-        assert_eq!(profile.metered_network, Some(true));
-        assert_eq!(profile.tier(), ComputeTier::CloudOffload);
     }
 }
 
@@ -547,4 +435,116 @@ fn path_on_mount(path: &std::path::Path, mount: &std::path::Path) -> bool {
 #[cfg(not(windows))]
 fn path_on_mount(path: &std::path::Path, mount: &std::path::Path) -> bool {
     path.starts_with(mount)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    #[cfg(windows)]
+    fn windows_existing_directory_has_disk_space() {
+        let dir = std::env::temp_dir();
+        let profile = HardwareProfile::collect(&dir).expect("collect temp directory");
+        assert!(
+            profile.disk_free_mb.is_some(),
+            "no mount matched {}",
+            dir.display()
+        );
+    }
+    #[test]
+    #[cfg(windows)]
+    fn windows_mount_comparison_handles_verbatim_and_case() {
+        assert!(path_on_mount(
+            std::path::Path::new(r"\\?\C:\Users\Lenovo"),
+            std::path::Path::new(r"c:\")
+        ));
+        assert!(!path_on_mount(
+            std::path::Path::new(r"C:\foobar"),
+            std::path::Path::new(r"C:\foo")
+        ));
+    }
+    #[test]
+    fn thermal_trip_requires_an_actual_hot_or_critical_crossing() {
+        assert_eq!(
+            thermal_state_from_trip(99_000, 100_000, "critical"),
+            ThermalState::Unknown
+        );
+        assert_eq!(
+            thermal_state_from_trip(100_000, 100_000, "critical"),
+            ThermalState::Critical
+        );
+        assert_eq!(
+            thermal_state_from_trip(90_000, 80_000, "hot"),
+            ThermalState::Severe
+        );
+        assert_eq!(
+            thermal_state_from_trip(90_000, 80_000, "passive"),
+            ThermalState::Unknown
+        );
+        assert_eq!(
+            thermal_state_from_trip(90_000, 0, "critical"),
+            ThermalState::Unknown
+        );
+    }
+    #[test]
+    fn networkmanager_metering_requires_explicit_status() {
+        assert_eq!(parse_nm_metered("u 1\n"), Some(true));
+        assert_eq!(parse_nm_metered("u 2"), Some(false));
+        for status in ["u 0", "u 3", "u 4", "u 5", "true"] {
+            assert_eq!(parse_nm_metered(status), None);
+        }
+    }
+    #[test]
+    fn pmset_battery_parser_ignores_ups_and_bad_values() {
+        assert_eq!(
+            parse_pmset_battery(
+                "Now drawing from AC Power\n -InternalBattery-0 (id=1) 85%; charging;"
+            ),
+            Some(85)
+        );
+        assert_eq!(parse_pmset_battery("-UPS (id=1) 90%; present"), None);
+        assert_eq!(
+            parse_pmset_battery("-InternalBattery-0 255%; unknown"),
+            None
+        );
+    }
+    #[test]
+    fn apply_telemetry_preserves_unknowns_and_rejects_invalid_values() {
+        let mut profile = HardwareProfile {
+            os: "android".into(),
+            arch: "arm64".into(),
+            total_ram_mb: 4096,
+            free_ram_mb: 2048,
+            vram_mb: None,
+            gpu_vendor: None,
+            gpu_available: None,
+            npu_available: None,
+            thermal_headroom: None,
+            thermal_state: ThermalState::Unknown,
+            battery_pct: None,
+            metered_network: None,
+            disk_free_mb: None,
+            low_memory: false,
+            local_oom: false,
+        };
+        profile.apply_platform_telemetry(&PlatformTelemetry {
+            battery_pct: Some(150),
+            thermal_headroom: Some(f32::NAN),
+            ..Default::default()
+        });
+        assert_eq!(profile.battery_pct, None);
+        assert_eq!(profile.thermal_headroom, None);
+        assert_eq!(profile.metered_network, None);
+        profile.apply_platform_telemetry(&PlatformTelemetry {
+            npu_available: Some(true),
+            thermal_state: Some(ThermalState::Severe),
+            battery_pct: Some(42),
+            metered_network: Some(true),
+            ..Default::default()
+        });
+        assert!(profile.has_accelerator());
+        assert_eq!(profile.battery_pct, Some(42));
+        assert_eq!(profile.metered_network, Some(true));
+        assert_eq!(profile.tier(), ComputeTier::CloudOffload);
+    }
 }

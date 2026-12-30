@@ -171,7 +171,7 @@ pub fn sample(preset: Preset, word: &TimedWord, time: f64) -> Option<Sample> {
             let hash = frame
                 .wrapping_mul(0x9e3779b97f4a7c15)
                 .wrapping_add(word.first as u64);
-            s.alpha = if p < 1.0 && hash % 5 == 0 { 0.25 } else { 1.0 };
+            s.alpha = if p < 1.0 && hash.is_multiple_of(5) { 0.25 } else { 1.0 };
         }
         Preset::Zoom => {
             s.scale = 0.4 + 0.6 * smooth + 0.35 * (p * std::f64::consts::PI).sin().powi(2)

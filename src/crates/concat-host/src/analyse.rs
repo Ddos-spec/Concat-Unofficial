@@ -84,7 +84,9 @@ pub fn scene_cuts(path: &str, threshold: f32, min_shot: usize) -> Result<Vec<f64
 /// Beat sets in source-media seconds, measured from the selected audio stream.
 #[derive(Clone, Debug)]
 pub struct BeatSets {
+    /// The main onsets (Beat 1).
     pub primary: Vec<concat_media::beat_sync::BeatMarker>,
+    /// The additional onsets between them (Beat 2).
     pub secondary: Vec<concat_media::beat_sync::BeatMarker>,
 }
 

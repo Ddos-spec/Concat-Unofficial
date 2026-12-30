@@ -149,6 +149,7 @@ impl Default for OpenRouter {
 impl OpenRouter {
     /// Execute one bounded structured request. Explicit 429/503 retries each
     /// reserve their own maximum; transport ambiguity is never replayed.
+    #[allow(clippy::too_many_arguments)]
     pub fn execute(
         &self,
         key: &str,

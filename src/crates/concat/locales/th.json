@@ -572,6 +572,7 @@
   "sounds.offline": "เข้าถึงเสียงของ CipCit ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "sounds.openProjectFirst": "เปิดโปรเจกต์ก่อน",
   "sounds.removed": "นำ {0} ออกจากคลังของคุณแล้ว",
+  "sounds.search": "ค้นหาเสียง",
   "sounds.sounds": "เสียง",
   "speech.aboutInCharacters": "ประมาณ {0}:{1} ด้วยเสียง {2} · {3} ตัวอักษร",
   "speech.american": "อเมริกัน",

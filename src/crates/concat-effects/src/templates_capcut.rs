@@ -92,7 +92,8 @@ impl ViralTemplate {
     }
 }
 
-/// Built-in library of 100% free viral templates (unlocked from CapCut Pro).
+/// The built-in templates: each one an aspect, a speed curve and a chain of
+/// this project's own effect packages.
 pub fn builtin_templates() -> Vec<ViralTemplate> {
     vec![
         ViralTemplate::new(
@@ -149,6 +150,96 @@ pub fn builtin_templates() -> Vec<ViralTemplate> {
             false,
             true,
         ),
+        ViralTemplate::new(
+            "template.golden-hour-travel",
+            "Golden Hour Travel",
+            "Travel",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Montage,
+            &["concat.golden-hour", "concat.glow"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.night-city",
+            "Night City",
+            "Travel",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Hero,
+            &["concat.cyberpunk", "concat.chromatic-aberration"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.retro-camcorder",
+            "Retro Camcorder",
+            "Retro",
+            AspectPreset::Portrait4x5,
+            SpeedRampPreset::Normal,
+            &["concat.digicam", "concat.film-grain"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.film-diary",
+            "Film Diary",
+            "Retro",
+            AspectPreset::Portrait4x5,
+            SpeedRampPreset::Normal,
+            &["concat.film", "concat.halation"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.black-and-white-beat",
+            "Black and White Beat",
+            "Trending",
+            AspectPreset::Square1x1,
+            SpeedRampPreset::JumpCut,
+            &["concat.high-contrast-mono", "concat.film-grain"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.soft-dream",
+            "Soft Dream",
+            "Aesthetic",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Normal,
+            &["concat.dreamy", "concat.glow"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.flash-reveal",
+            "Flash Reveal",
+            "Velocity",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::FlashIn,
+            &["concat.contrast-pop"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.flash-exit",
+            "Flash Exit",
+            "Velocity",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::FlashOut,
+            &["concat.moody"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.comic-pop",
+            "Comic Pop",
+            "Trending",
+            AspectPreset::Square1x1,
+            SpeedRampPreset::JumpCut,
+            &["concat.halftone", "concat.contrast-pop"],
+            false,
+            false,
+        ),
     ]
 }
 
@@ -175,8 +266,11 @@ mod tests {
             assert!(w > 0 && h > 0);
             assert!(!tpl.aspect.label().is_empty());
             for effect_id in &tpl.effect_ids {
+                // Applying a template refuses a package with no shader.
                 assert!(
-                    catalogue.get(effect_id).is_some(),
+                    catalogue
+                        .get(effect_id)
+                        .is_some_and(|package| package.shader().is_some()),
                     "Template {} references missing effect {}",
                     tpl.id,
                     effect_id
@@ -184,5 +278,9 @@ mod tests {
             }
         }
         assert!(find_template("template.jedag-jedug-bass").is_some());
+        let mut ids: Vec<&str> = templates.iter().map(|tpl| tpl.id.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), templates.len(), "two templates share an id");
     }
 }

@@ -316,6 +316,103 @@ internal object TimelineOps {
         return result
     }
 
+    private fun freshId(project: EditProject, base: String): String {
+        val ids = project.clips.mapTo(HashSet()) { it.id }
+        var id = base
+        var n = 2
+        while (!ids.add(id)) id = "$base${n++}"
+        return id
+    }
+
+    /** Hold the frame under [atSec] for [seconds] as a still of its own, cutting the clip around it. */
+    fun insertFreeze(project: EditProject, clipId: String, atSec: Double, seconds: Double = 3.0): EditProject {
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: throw IllegalArgumentException("Klip tidak ada.")
+        require(!MediaKind.isPhoto(clip.sourcePath)) { "Foto sudah diam; panjangkan saja klipnya." }
+        require(!clip.frozen) { "Klip ini sudah beku." }
+        val local = (atSec - clip.start).coerceIn(0.0, clip.duration)
+        // The still keeps the picture as it looked at that moment.
+        val still = ClipMotion.posed(clip, local).copy(
+            id = freshId(project, "${clip.id}_beku"),
+            name = "${clip.name} (beku)",
+            duration = seconds,
+            frozen = true,
+            frozenSourceSec = EditOps.sampleSourceTime(clip, local),
+            reversed = false,
+            speedCurve = emptyList(),
+            playbackRate = 1.0,
+            speedPreset = "Normal",
+            volume = 0.0,
+            fadeIn = 0.0,
+            fadeOut = 0.0,
+            animation = "",
+            animIn = "",
+            animOut = "",
+            animCombo = "",
+            motionX = emptyList(),
+            motionY = emptyList(),
+            motionScale = emptyList(),
+            motionRotation = emptyList(),
+            motionOpacity = emptyList(),
+            motionVolume = emptyList(),
+        )
+        var base = project
+        var before = clipId
+        var after: String? = null
+        if (local > 0.1 && local < clip.duration - 0.1) {
+            val known = project.clips.mapTo(HashSet()) { it.id }
+            base = EditOps.split(project, clipId, clip.start + local)
+            val pieces = base.clips.filter { it.id !in known }
+            before = pieces.first().id
+            after = pieces.last().id
+        }
+        val clips = base.clips.toMutableList()
+        val index = clips.indexOfFirst { it.id == before }
+        val atStart = local <= 0.1
+        val start = if (atStart) clip.start else clip.start + local.coerceAtMost(clip.duration)
+        clips.add(if (atStart) index else index + 1, still.copy(start = start))
+        // An overlay is not repacked, so what follows the still has to move along by hand.
+        if (clip.lane != 0u) {
+            val pushed = if (atStart) before else after
+            clips.indices.filter { clips[it].id == pushed }.forEach {
+                clips[it] = clips[it].copy(start = clips[it].start + seconds)
+            }
+        }
+        return base.copy(clips = EditOps.repack(clips))
+    }
+
+    /** Put a copied clip after the one playing at [atSec]; a copied overlay lands at [atSec]. */
+    fun pasteClip(project: EditProject, copied: ClipView, atSec: Double): EditProject {
+        val id = freshId(project, "${copied.id}_tempel")
+        val clips = project.clips.toMutableList()
+        if (copied.lane != 0u) {
+            val lane = (clips.maxOfOrNull { it.lane } ?: 0u) + 1u
+            clips.add(copied.copy(id = id, lane = lane, start = atSec.coerceAtLeast(0.0)))
+        } else {
+            val under = clips.indexOfFirst { it.lane == 0u && atSec >= it.start && atSec < it.start + it.duration }
+            clips.add(if (under < 0) clips.size else under + 1, copied.copy(id = id))
+        }
+        return project.copy(clips = EditOps.repack(clips))
+    }
+
+    /** Give [toId] the look, framing and sound settings of [from]; its footage and length stay. */
+    fun pasteAttributes(project: EditProject, from: ClipView, toId: String): EditProject =
+        project.copy(clips = project.clips.map {
+            if (it.id != toId) it else it.copy(
+                filterName = from.filterName, filterIntensity = from.filterIntensity, adjust = from.adjust,
+                brightness = from.brightness, contrast = from.contrast, saturation = from.saturation,
+                exposure = from.exposure, temperature = from.temperature, tint = from.tint,
+                highlights = from.highlights, shadows = from.shadows, sharpen = from.sharpen,
+                vignette = from.vignette, fade = from.fade,
+                mirror = from.mirror, rotationDeg = from.rotationDeg, crop = from.crop,
+                background = from.background, mask = from.mask, chroma = from.chroma, blend = from.blend,
+                posX = from.posX, posY = from.posY, zoom = from.zoom, angle = from.angle, opacity = from.opacity,
+                fadeIn = min(from.fadeIn, it.duration), fadeOut = min(from.fadeOut, it.duration),
+                animation = from.animation, animIn = from.animIn, animInSec = from.animInSec,
+                animOut = from.animOut, animOutSec = from.animOutSec, animCombo = from.animCombo,
+                volume = from.volume, denoise = from.denoise, voice = from.voice,
+            )
+        })
+
     /** Give every clip the filter and colour sliders of [sourceId]. */
     fun applyGradeToAll(project: EditProject, sourceId: String): EditProject {
         val from = project.clips.firstOrNull { it.id == sourceId } ?: throw IllegalArgumentException("Klip tidak ada.")

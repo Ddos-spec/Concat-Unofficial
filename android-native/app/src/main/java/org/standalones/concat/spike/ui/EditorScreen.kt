@@ -211,6 +211,9 @@ internal fun CapCutStudioEditorScreen(
     val editorPrefs = LocalContext.current.getSharedPreferences("editor", Context.MODE_PRIVATE)
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
+    var copiedClip by remember { mutableStateOf<ClipView?>(null) }
+    // The cut whose button was tapped, so that the transition panel opens on it.
+    var tappedCut by remember { mutableStateOf<Double?>(null) }
     var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
     // The caption being written; an empty id means it is new, null means the editor is closed.
     var textDraft by remember { mutableStateOf<TextOverlayItem?>(null) }
@@ -725,6 +728,27 @@ internal fun CapCutStudioEditorScreen(
                                         )
                                     }
                                 }
+                                // A button on every cut; the selected clip keeps its edges free for trimming.
+                                for (cut in EditOps.transitionBoundaries(project.clips)) {
+                                    if (clipSelected && (cut.outgoing.id == activeClip?.id || cut.incoming.id == activeClip?.id)) continue
+                                    val set = EditOps.transitionAt(project, cut) != null
+                                    Box(
+                                        Modifier
+                                            .offset(x = dpPerSec * cut.atSec.toFloat() - 10.dp)
+                                            .align(Alignment.CenterStart)
+                                            .size(20.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(if (set) Color.White else Color(0xCC1C1C1C))
+                                            .clickable {
+                                                tappedCut = cut.atSec
+                                                onSelectTab("Transisi")
+                                            }
+                                            .semantics { contentDescription = "Transisi di ${formatTimecode(cut.atSec)}" },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text("⋈", color = if (set) Color.Black else Color.White, fontSize = 11.sp)
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
                             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -1065,13 +1089,15 @@ internal fun CapCutStudioEditorScreen(
                     EditorPanelHeader("Efek Kecepatan", onDone = { onSelectTab("KecepatanMenu") })
                 }
             }
-            "Transisi" -> ClipTransitionPanel(
-                project = project,
-                position = position,
-                onEdit = onEditProject,
-                onSeek = onSeek,
-                onDone = { onSelectTab("Root") },
-            )
+            "Transisi" -> key(tappedCut) {
+                ClipTransitionPanel(
+                    project = project,
+                    position = tappedCut ?: position,
+                    onEdit = onEditProject,
+                    onSeek = onSeek,
+                    onDone = { onSelectTab("Root") },
+                )
+            }
             "Overlay" -> OverlayPanel(onAdd = onAddOverlay, onDone = { onSelectTab("Root") })
             "SubtitleLokal" -> LocalCaptionPanel(
                 clip = activeClip,
@@ -1263,6 +1289,20 @@ internal fun CapCutStudioEditorScreen(
                                         onEditProject(true) { TimelineOps.setOverlay(it, clip.id, !layered, clip.start) }
                                     }
                                 }
+                                EditorBarIconItem("Bingkai\nbeku", { CapCutIcons.EditorActionIcon("freeze") }) {
+                                    activeClip?.let { clip -> onEditProject(true) { TimelineOps.insertFreeze(it, clip.id, position) } }
+                                }
+                                EditorBarIconItem("Salin", { CapCutIcons.EditorActionIcon("duplicate") }) {
+                                    copiedClip = activeClip?.copy()
+                                }
+                                copiedClip?.let { copied ->
+                                    EditorBarIconItem("Tempel", { CapCutIcons.EditorActionIcon("duplicate") }) {
+                                        onEditProject(true) { TimelineOps.pasteClip(it, copied, position) }
+                                    }
+                                    EditorBarIconItem("Tempel\ngaya", { CapCutIcons.EditorActionIcon("filter") }) {
+                                        activeClip?.let { clip -> onEditProject(true) { TimelineOps.pasteAttributes(it, copied, clip.id) } }
+                                    }
+                                }
                                 EditorBarIconItem("Warna ke\nsemua", { CapCutIcons.EditorActionIcon("filter") }) {
                                     activeClip?.let { clip -> onEditProject(true) { TimelineOps.applyGradeToAll(it, clip.id) } }
                                 }
@@ -1304,7 +1344,10 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Teks", { CapCutIcons.TextT() }) { onSelectTab("Teks") }
                                 EditorBarIconItem("Stiker", { CapCutIcons.PeeledStickerIcon() }) { openSticker() }
                                 EditorBarIconItem("Efek", { CapCutIcons.MagicStar() }) { onSelectTab("EfekGrid") }
-                                EditorBarIconItem("Transisi", { ClipTransitionIcon() }) { onSelectTab("Transisi") }
+                                EditorBarIconItem("Transisi", { ClipTransitionIcon() }) {
+                                    tappedCut = null
+                                    onSelectTab("Transisi")
+                                }
                                 EditorBarIconItem("Overlay", { CapCutIcons.EditorActionIcon("duplicate") }) { onSelectTab("Overlay") }
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }

@@ -29,7 +29,8 @@ on:
 # green, and cancelling it leaves a gap where the answer should be.
 concurrency:
   group: ci-${{ inputs.ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A scratch branch for checking work: only its newest push is worth waiting for.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/cipcit-tests' }}
 
 jobs:
   # The checks that need no libraries, in a job of their own: a string

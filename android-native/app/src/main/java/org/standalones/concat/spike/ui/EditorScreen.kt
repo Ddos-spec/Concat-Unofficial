@@ -249,6 +249,35 @@ internal fun CapCutStudioEditorScreen(
         showStickerDialog = true
     }
 
+    /** Makes the picked text or sticker follow what it sits on, or lets it go again. */
+    @Composable
+    fun TrackItem() {
+        val element = texts.firstOrNull { it.id == selectedElementId } ?: return
+        if (element.trackX.isNotEmpty()) {
+            EditorBarIconItem("Lepas\nlacak", { CapCutIcons.EditorActionIcon("transform") }) {
+                onEditProject(true) { TimelineOps.updateText(it, element.id) { text -> text.copy(trackX = emptyList(), trackY = emptyList()) } }
+            }
+            return
+        }
+        EditorBarIconItem("Lacak\ngerak", { CapCutIcons.EditorActionIcon("transform") }) {
+            val from = position
+            val under = TimelineOps.mainClips(project.clips).firstOrNull { from >= it.start && from < it.start + it.duration }
+            Toast.makeText(freezeContext, "Melacak gerak…", Toast.LENGTH_SHORT).show()
+            freezeScope.launch {
+                val result = withContext(Dispatchers.Default) {
+                    runCatching { tracked(element, under?.let(EditOps::shown), from, canvasAspect) }.getOrNull()
+                }
+                if (result == null) {
+                    Toast.makeText(freezeContext, "Letakkan playhead saat teks berada di atas video.", Toast.LENGTH_LONG).show()
+                } else {
+                    onEditProject(true) {
+                        TimelineOps.updateText(it, element.id) { text -> text.copy(trackX = result.trackX, trackY = result.trackY) }
+                    }
+                }
+            }
+        }
+    }
+
     fun openText(item: TextOverlayItem? = null) {
         engine.pause()
         textDraft = item ?: TextOverlayItem(id = "", text = "", stylePreset = "Bold", startSec = position, durationSec = 3.0)
@@ -1410,6 +1439,29 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Kurva &\nHSL", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Warna") }
+                                activeClip?.takeIf { !MediaKind.isPhoto(it.sourcePath) && !it.frozen }?.let { clip ->
+                                    EditorBarIconItem(if (clip.stabilize) "Lepas\nstabil" else "Stabilkan", { CapCutIcons.EditorActionIcon("transform") }) {
+                                        if (clip.stabilize) {
+                                            onEditClip(clip.id, true) { unstabilised(it) }
+                                        } else if (clip.motionX.isNotEmpty() || clip.motionY.isNotEmpty() || clip.motionScale.isNotEmpty()) {
+                                            Toast.makeText(freezeContext, "Hapus dulu keyframe posisi dan skala klip ini.", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            Toast.makeText(freezeContext, "Menganalisis gerak…", Toast.LENGTH_SHORT).show()
+                                            freezeScope.launch {
+                                                val still = withContext(Dispatchers.Default) { runCatching { stabilised(clip, canvasAspect) } }
+                                                val result = still.getOrNull()
+                                                if (result != null) {
+                                                    onEditClip(clip.id, true) {
+                                                        it.copy(stabilize = true, motionX = result.motionX, motionY = result.motionY, motionScale = result.motionScale)
+                                                    }
+                                                } else {
+                                                    val message = if (still.isSuccess) "Klip ini sudah stabil." else "Gerak klip tidak bisa dibaca."
+                                                    Toast.makeText(freezeContext, message, Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 activeClip?.let { clip ->
                                     EditorBarIconItem(if (clip.cutout.isEmpty()) "Buang\nlatar" else "Kembalikan\nlatar", { CapCutIcons.RetouchFace(Color.White) }) {
                                         onEditClip(clip.id, true) { it.copy(cutout = if (it.cutout.isEmpty()) PersonCutout.KEY else "") }
@@ -1485,6 +1537,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Tambahkan\nteks", { CapCutIcons.TextAddAIcon() }) {
                                     openText()
                                 }
+                                TrackItem()
                                 if (LocalWhisper.available) {
                                     EditorBarIconItem("Subtitle\notomatis", { CapCutIcons.CaptionsCc() }) {
                                         onSelectTab("SubtitleLokal")
@@ -1507,6 +1560,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("SFX", { CapCutIcons.MagicStar() }) { onSelectTab("SfxPanel") }
                             }
                             else -> {
+                                TrackItem()
                                 EditorBarIconItem("Edit", { CapCutIcons.ScissorsNav(color = Color.White) }) { onSelectTab("ClipEdit") }
                                 EditorBarIconItem("Audio", { CapCutIcons.AudioNote() }) { onSelectTab("Audio") }
                                 EditorBarIconItem("Teks", { CapCutIcons.TextT() }) { onSelectTab("Teks") }

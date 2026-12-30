@@ -173,6 +173,9 @@ data class TextOverlayItem(
     var glowColor: Int = 0,
     /** The people in the main picture stand in front of this text. */
     var behind: Boolean = false,
+    /** Where a tracked text stands, as (seconds from [startSec], share of the canvas). */
+    var trackX: List<Pair<Double, Double>> = emptyList(),
+    var trackY: List<Pair<Double, Double>> = emptyList(),
 )
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {

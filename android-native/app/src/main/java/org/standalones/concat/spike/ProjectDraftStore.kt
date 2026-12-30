@@ -292,6 +292,8 @@ internal object ProjectDraftStore {
                                 .put("glow", t.glow.toDouble())
                                 .put("glowColor", t.glowColor)
                                 .put("behind", t.behind)
+                                .put("trackX", keyArray(t.trackX))
+                                .put("trackY", keyArray(t.trackY))
                                 .put("wordStarts", JSONArray().apply { t.wordStarts.forEach { put(it) } })
                         )
                     }
@@ -314,7 +316,7 @@ internal object ProjectDraftStore {
                                 .put("playbackRate", a.playbackRate)
                                 .put("pitchPreserve", a.pitchPreserve)
                                 .put("voice", a.voice)
-                                .put("volumeKeys", JSONArray(a.volumeKeys.map { JSONArray().put(it.first).put(it.second) }))
+                                .put("volumeKeys", keyArray(a.volumeKeys))
                         )
                     }
                 },
@@ -460,6 +462,8 @@ internal object ProjectDraftStore {
                     glow = o.optDouble("glow", 0.0).toFloat(),
                     glowColor = o.optInt("glowColor", 0),
                     behind = o.optBoolean("behind", false),
+                    trackX = keyList(o.optJSONArray("trackX")),
+                    trackY = keyList(o.optJSONArray("trackY")),
                     wordStarts = o.optJSONArray("wordStarts")
                         ?.let { times -> (0 until times.length()).map { times.optDouble(it, 0.0) } }
                         .orEmpty(),
@@ -483,11 +487,7 @@ internal object ProjectDraftStore {
                     playbackRate = o.optDouble("playbackRate", 1.0).coerceIn(0.25, 4.0),
                     pitchPreserve = o.optBoolean("pitchPreserve", true),
                     voice = o.optString("voice", ""),
-                    volumeKeys = o.optJSONArray("volumeKeys")?.let { keys ->
-                        (0 until keys.length()).mapNotNull { k ->
-                            keys.optJSONArray(k)?.let { it.optDouble(0, 0.0) to it.optDouble(1, 1.0).coerceIn(0.0, 2.0) }
-                        }
-                    }.orEmpty(),
+                    volumeKeys = keyList(o.optJSONArray("volumeKeys")).map { it.first to it.second.coerceIn(0.0, 2.0) },
                 )
             }
 

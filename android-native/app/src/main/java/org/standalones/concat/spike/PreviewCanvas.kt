@@ -151,24 +151,33 @@ private fun transformed(
         is Held.Element -> {
             val start = held.item
             val sticker = start.stickerPlacement
+            // A tracked element is dragged by shifting its whole path.
+            val followed = start.trackX.isNotEmpty()
+            val px = if (followed) 0.0 else dx
+            val py = if (followed) 0.0 else dy
             TimelineOps.updateText(project, start.id) { item ->
-                if (sticker != null) {
+                val changed = if (sticker != null) {
                     item.copy(
                         stylePreset = sticker.copy(
-                            x = move(sticker.x.toDouble(), dx, 0.5, 0.0, 1.0).toFloat(),
-                            y = move(sticker.y.toDouble(), dy, 0.5, 0.0, 1.0).toFloat(),
+                            x = move(sticker.x.toDouble(), px, 0.5, 0.0, 1.0).toFloat(),
+                            y = move(sticker.y.toDouble(), py, 0.5, 0.0, 1.0).toFloat(),
                             scale = (sticker.scale * zoom).toFloat().coerceIn(0.1f, 0.65f),
                         ).encode(),
                         rotation = turned(start.rotation),
                     )
                 } else {
                     item.copy(
-                        x = move(start.x, dx, 0.5, 0.0, 1.0),
-                        y = move(start.y, dy, 0.5, 0.0, 1.0),
+                        x = move(start.x, px, 0.5, 0.0, 1.0),
+                        y = move(start.y, py, 0.5, 0.0, 1.0),
                         scale = (start.scale * zoom).coerceIn(0.3, 6.0),
                         rotation = turned(start.rotation),
                     )
                 }
+                if (!followed) changed
+                else changed.copy(
+                    trackX = start.trackX.map { it.first to it.second + dx },
+                    trackY = start.trackY.map { it.first to it.second + dy },
+                )
             }
         }
         is Held.Picture -> {
@@ -237,7 +246,7 @@ internal fun PreviewCanvas(
         val elements = visibleElements()
         // The selected element wins over whatever is stacked above it.
         val ordered = elements.filter { it.id == selectedElementId } + elements.asReversed()
-        ordered.firstOrNull { LayerPainter.textBox(it, width, height).contains(x, y, slop) }
+        ordered.firstOrNull { LayerPainter.textBox(it.posed(time), width, height).contains(x, y, slop) }
             ?.let { return Held.Element(it) }
         LayerPainter.activeOverlays(project, time).asReversed()
             .firstOrNull { overlayBox(it, width, height).contains(x, y) }
@@ -343,7 +352,7 @@ internal fun PreviewCanvas(
         }
 
         val box = visibleElements().firstOrNull { it.id == selectedElementId }
-            ?.let { LayerPainter.textBox(it, width, height) }
+            ?.let { LayerPainter.textBox(it.posed(time), width, height) }
             ?: LayerPainter.activeOverlays(project, time).firstOrNull { it.id == selectedClipId }
                 ?.let { overlayBox(it, width, height) }
         if (box != null) {

@@ -1187,6 +1187,30 @@ object EditOps {
         }
     }
 
+    /** [item] where its tracked path puts it at [time]; itself when it follows nothing. */
+    fun posedText(item: TextOverlayItem, time: Double): TextOverlayItem {
+        if (item.trackX.isEmpty() && item.trackY.isEmpty()) return item
+        val local = time - item.startSec
+        val sticker = item.stickerPlacement
+        return if (sticker != null) {
+            item.copy(
+                stylePreset = sticker.copy(
+                    x = keyed(item.trackX, local, sticker.x.toDouble()).toFloat().coerceIn(0f, 1f),
+                    y = keyed(item.trackY, local, sticker.y.toDouble()).toFloat().coerceIn(0f, 1f),
+                ).encode(),
+                trackX = emptyList(),
+                trackY = emptyList(),
+            )
+        } else {
+            item.copy(
+                x = keyed(item.trackX, local, item.x),
+                y = keyed(item.trackY, local, item.y),
+                trackX = emptyList(),
+                trackY = emptyList(),
+            )
+        }
+    }
+
     /** [clip] as the preview and the exporters see it: a deactivated clip is black and silent. */
     fun shown(clip: ClipView): ClipView = if (!clip.off) clip else clip.copy(
         opacity = 0.0,

@@ -74,7 +74,8 @@ internal class LayerPainter(private val frames: FrameSource) {
             drawPicture(canvas, width, height, person, local, pose, fill = CanvasBackground.parse(base.background) == null)
         }
         activeOverlays(project, time).forEach { drawOverlay(canvas, width, height, it, time) }
-        project.texts.forEach { item ->
+        project.texts.forEach {
+            val item = EditOps.posedText(it, time)
             if (item.stickerPlacement != null) drawSticker(canvas, width, height, item, time)
             else if (!item.behind || !(between || behindDone)) drawText(canvas, width, height, item, time)
         }
@@ -83,7 +84,7 @@ internal class LayerPainter(private val frames: FrameSource) {
     /** Only the texts that people stand in front of. */
     fun drawBehind(canvas: Canvas, width: Int, height: Int, project: EditProject, time: Double) {
         project.texts.filter { it.behind && it.stickerPlacement == null }
-            .forEach { drawText(canvas, width, height, it, time) }
+            .forEach { drawText(canvas, width, height, EditOps.posedText(it, time), time) }
     }
 
     /** The main-track frame under the layers, for a preview that has to mix with it. */

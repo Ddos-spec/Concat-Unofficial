@@ -3,10 +3,12 @@ package uniffi.concat_mobile
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Where a picture sits at one instant. tx/ty are fractions of the canvas, angle is degrees
@@ -63,7 +65,17 @@ internal enum class TransitionStyle(
     BLINDS("blinds", "Tirai", true, shaped = true),
     DIAGONAL("diagonal", "Diagonal", true, shaped = true),
     CLOCK("clock", "Jarum jam", true, shaped = true),
-    CHECKER("checker", "Kotak-kotak", true, shaped = true);
+    CHECKER("checker", "Kotak-kotak", true, shaped = true),
+    HEART("heart", "Hati", true, shaped = true),
+    STAR("star", "Bintang mekar", true, shaped = true),
+    HEXAGON("hexagon", "Segi enam", true, shaped = true),
+    CROSS("cross", "Palang", true, shaped = true),
+    CORNERS("corners", "Empat sudut", true, shaped = true),
+    BARS("bars", "Bilah silang", true, shaped = true),
+    RINGS("rings", "Riak", true, shaped = true),
+    FAN("fan", "Baling-baling", true, shaped = true),
+    DOTS("dots", "Titik mekar", true, shaped = true),
+    SLIDE_CORNER("slide_corner", "Geser serong", true);
 
     /**
      * Whether the incoming picture shows at ([x], [y]), both 0..1 across the canvas, when the
@@ -91,13 +103,40 @@ internal enum class TransitionStyle(
                 val row = (y * CHECKER_COUNT).toInt()
                 (x * CHECKER_COUNT) % 1f < checkerProgress(column + row, mix)
             }
+            HEART, STAR, HEXAGON -> {
+                val scale = mix * outlineScale * sqrt(aspect * aspect + 1f) / 2f
+                scale > 0f && TransitionOutline.holds(outline()!!, dx / scale, dy / scale)
+            }
+            CROSS -> abs(x - 0.5f) < mix / 2f || abs(y - 0.5f) < mix / 2f
+            CORNERS -> (x <= mix / 2f || x >= 1f - mix / 2f) && (y <= mix / 2f || y >= 1f - mix / 2f) && mix > 0f
+            BARS -> if ((y * BLIND_COUNT).toInt() % 2 == 0) x < mix else x >= 1f - mix
+            RINGS -> (sqrt(dx * dx + dy * dy) / (sqrt(aspect * aspect + 1f) / 2f) * RING_COUNT) % 1f < mix
+            FAN -> ((atan2(dx, -dy) / (2f * PI.toFloat()) + 1f) * FAN_COUNT) % 1f < mix
+            DOTS -> {
+                val u = (x * CHECKER_COUNT) % 1f - 0.5f
+                val v = (y * CHECKER_COUNT) % 1f - 0.5f
+                u * u * aspect * aspect + v * v < mix * mix * (aspect * aspect + 1f) / 4f
+            }
             else -> false
         }
     }
 
+    /** The outline of a shape that grows from the middle, or null for the other styles. */
+    fun outline(): FloatArray? = when (this) {
+        HEART -> TransitionOutline.heart
+        STAR -> TransitionOutline.star
+        HEXAGON -> TransitionOutline.hexagon
+        else -> null
+    }
+
+    /** How far [outline] has to grow, in half diagonals, to take in the whole picture. */
+    val outlineScale: Float by lazy { outline()?.let { 1.02f / TransitionOutline.inradius(it) } ?: 0f }
+
     companion object {
         const val BLIND_COUNT = 8
         const val CHECKER_COUNT = 6
+        const val RING_COUNT = 5
+        const val FAN_COUNT = 4
 
         /** Every other square opens in the first half, the rest in the second. */
         fun checkerProgress(cell: Int, mix: Float): Float =
@@ -105,6 +144,68 @@ internal enum class TransitionStyle(
 
 
         fun fromKey(key: String): TransitionStyle = entries.firstOrNull { it.key == key } ?: DISSOLVE
+    }
+}
+
+/**
+ * Outlines as x, y pairs round (0, 0), y downwards. Each can be seen whole from that point, so
+ * growing it only ever takes more of the picture in.
+ */
+internal object TransitionOutline {
+    val heart: FloatArray = FloatArray(80).also { out ->
+        for (i in 0 until 40) {
+            val t = 2.0 * PI * i / 40
+            val s = sin(t)
+            out[2 * i] = (16.0 * s * s * s / 17.0).toFloat()
+            // Moved up by three units, so that the middle of the heart is at (0, 0).
+            val up = 13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t) + 3.0
+            out[2 * i + 1] = (-up / 17.0).toFloat()
+        }
+    }
+
+    private fun ringed(points: Int, radius: (Int) -> Double): FloatArray = FloatArray(points * 2).also { out ->
+        for (i in 0 until points) {
+            val t = 2.0 * PI * i / points
+            out[2 * i] = (radius(i) * sin(t)).toFloat()
+            out[2 * i + 1] = (-radius(i) * cos(t)).toFloat()
+        }
+    }
+
+    val star: FloatArray = ringed(10) { if (it % 2 == 0) 1.0 else 0.5 }
+    val hexagon: FloatArray = ringed(6) { 1.0 }
+
+    /** The distance from (0, 0) to the nearest point of the outline. */
+    fun inradius(outline: FloatArray): Float {
+        var least = Float.MAX_VALUE
+        val points = outline.size / 2
+        for (i in 0 until points) {
+            val ax = outline[2 * i]
+            val ay = outline[2 * i + 1]
+            val bx = outline[2 * ((i + 1) % points)] - ax
+            val by = outline[2 * ((i + 1) % points) + 1] - ay
+            val length = bx * bx + by * by
+            val along = if (length > 0f) (-(ax * bx + ay * by) / length).coerceIn(0f, 1f) else 0f
+            val px = ax + bx * along
+            val py = ay + by * along
+            least = minOf(least, sqrt(px * px + py * py))
+        }
+        return least
+    }
+
+    fun holds(outline: FloatArray, x: Float, y: Float): Boolean {
+        var inside = false
+        val points = outline.size / 2
+        var j = points - 1
+        for (i in 0 until points) {
+            val yi = outline[2 * i + 1]
+            val yj = outline[2 * j + 1]
+            if ((yi > y) != (yj > y)) {
+                val at = outline[2 * i] + (y - yi) / (yj - yi) * (outline[2 * j] - outline[2 * i])
+                if (x < at) inside = !inside
+            }
+            j = i
+        }
+        return inside
     }
 }
 
@@ -256,6 +357,10 @@ internal object ClipMotion {
             TransitionStyle.ZOOM_OUT -> Pose(scale = 1f - 0.3f * if (outgoing) m else 1f - m)
             TransitionStyle.SLIDE_RIGHT -> Pose(tx = if (outgoing) m else m - 1f)
             TransitionStyle.SLIDE_DOWN -> Pose(ty = if (outgoing) m else m - 1f)
+            TransitionStyle.SLIDE_CORNER -> {
+                val at = if (outgoing) -m else 1f - m
+                Pose(tx = at, ty = at)
+            }
             TransitionStyle.SPIN -> {
                 val away = if (outgoing) m else 1f - m
                 Pose(angle = (if (outgoing) 180f else -180f) * away, scale = max(0.05f, 1f - away))

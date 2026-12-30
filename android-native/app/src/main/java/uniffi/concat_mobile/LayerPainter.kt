@@ -719,6 +719,64 @@ internal fun transitionShape(style: TransitionStyle, mix: Float, width: Float, h
                 }
             }
         }
+        TransitionStyle.HEART, TransitionStyle.STAR, TransitionStyle.HEXAGON -> {
+            val outline = style.outline()!!
+            val scale = mix * style.outlineScale * reach
+            if (scale > 0f) {
+                path.moveTo(cx + outline[0] * scale, cy + outline[1] * scale)
+                for (i in 1 until outline.size / 2) {
+                    path.lineTo(cx + outline[2 * i] * scale, cy + outline[2 * i + 1] * scale)
+                }
+                path.close()
+            }
+        }
+        TransitionStyle.CROSS -> {
+            rect(width * (0.5f - mix / 2f), 0f, width * (0.5f + mix / 2f), height)
+            rect(0f, height * (0.5f - mix / 2f), width, height * (0.5f + mix / 2f))
+        }
+        TransitionStyle.CORNERS -> {
+            val w = width * mix / 2f
+            val h = height * mix / 2f
+            rect(0f, 0f, w, h)
+            rect(width - w, 0f, width, h)
+            rect(0f, height - h, w, height)
+            rect(width - w, height - h, width, height)
+        }
+        TransitionStyle.BARS -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
+            val top = i * height / TransitionStyle.BLIND_COUNT
+            val bottom = (i + 1) * height / TransitionStyle.BLIND_COUNT
+            if (i % 2 == 0) rect(0f, top, width * mix, bottom) else rect(width * (1f - mix), top, width, bottom)
+        }
+        TransitionStyle.RINGS -> {
+            // Circles inside one another: with even-odd filling every other band is left open.
+            path.fillType = Path.FillType.EVEN_ODD
+            for (i in 0 until TransitionStyle.RING_COUNT) {
+                val step = reach / TransitionStyle.RING_COUNT
+                if (i > 0) path.addCircle(cx, cy, i * step, Path.Direction.CW)
+                if (mix > 0f) path.addCircle(cx, cy, (i + mix) * step, Path.Direction.CW)
+            }
+            if (mix <= 0f) path.reset()
+        }
+        TransitionStyle.FAN -> if (mix >= 0.999f) {
+            rect(0f, 0f, width, height)
+        } else if (mix > 0f) {
+            val blade = 360f / TransitionStyle.FAN_COUNT
+            for (i in 0 until TransitionStyle.FAN_COUNT) {
+                path.moveTo(cx, cy)
+                path.arcTo(cx - reach, cy - reach, cx + reach, cy + reach, -90f + i * blade, blade * mix, false)
+                path.close()
+            }
+        }
+        TransitionStyle.DOTS -> if (mix > 0f) {
+            val cellW = width / TransitionStyle.CHECKER_COUNT
+            val cellH = height / TransitionStyle.CHECKER_COUNT
+            val radius = mix * hypot(cellW, cellH) / 2f
+            for (row in 0 until TransitionStyle.CHECKER_COUNT) {
+                for (column in 0 until TransitionStyle.CHECKER_COUNT) {
+                    path.addCircle((column + 0.5f) * cellW, (row + 0.5f) * cellH, radius, Path.Direction.CW)
+                }
+            }
+        }
         else -> Unit
     }
     return path

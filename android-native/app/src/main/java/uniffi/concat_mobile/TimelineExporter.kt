@@ -114,7 +114,7 @@ internal object TimelineExporter {
                 TransitionStyle.DISSOLVE, TransitionStyle.ZOOM, TransitionStyle.ZOOM_OUT ->
                     blend(paint(transition.outgoing), paint(transition.incoming), transition.mix.toDouble())
                 TransitionStyle.SLIDE_LEFT, TransitionStyle.SLIDE_UP,
-                TransitionStyle.SLIDE_RIGHT, TransitionStyle.SLIDE_DOWN ->
+                TransitionStyle.SLIDE_RIGHT, TransitionStyle.SLIDE_DOWN, TransitionStyle.SLIDE_CORNER ->
                     lighten(paint(transition.outgoing), paint(transition.incoming))
                 else -> if (transition.style.shaped) {
                     reveal(paint(transition.outgoing), paint(transition.incoming), transition.style, transition.mix)

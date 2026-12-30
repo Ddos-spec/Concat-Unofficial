@@ -60,6 +60,16 @@ class TransitionShapeTest {
     }
 
     @Test
+    fun everyShapeTakesInAnUprightPictureToo() {
+        for (style in shaped) {
+            val hidden = (0 until height * width).count {
+                !style.reveals((it % height + 0.5f) / height, (it / height + 0.5f) / width, 1f, 1f / aspect)
+            }
+            assertEquals(style.key, 0, hidden)
+        }
+    }
+
+    @Test
     fun everyTransitionKeyIsItsOwn() {
         val keys = TransitionStyle.entries.map { it.key }
         assertEquals(keys.size, keys.toSet().size)

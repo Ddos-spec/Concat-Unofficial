@@ -482,7 +482,7 @@ internal object TimelineOps {
     fun applyTextStyleToAll(project: EditProject, sourceId: String): EditProject {
         val from = project.texts.firstOrNull { it.id == sourceId } ?: throw IllegalArgumentException("Teks tidak ada.")
         return project.copy(texts = project.texts.map {
-            if (it.stickerPlacement != null) it.copy() else it.copy(
+            if (it.stickerPlacement != null || it.isAdjust) it.copy() else it.copy(
                 font = from.font, colorArgb = from.colorArgb, strokeColor = from.strokeColor,
                 strokeWidth = from.strokeWidth, shadow = from.shadow, backgroundColor = from.backgroundColor,
                 animation = from.animation, x = from.x, y = from.y, scale = from.scale, rotation = from.rotation,

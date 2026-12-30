@@ -565,7 +565,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val root = File(storageDir, "projects").apply { mkdirs() }
         val snap = synchronized(this) { snapshot() }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-        return DesktopProjectWriter.write(root, "CipCit $stamp", snap.clips, snap.texts, snap.video, snap.audios)
+        return DesktopProjectWriter.write(root, "CipCit $stamp", snap.clips, snap.texts.filterNot { it.isAdjust }, snap.video, snap.audios)
     }
 
     private fun fileSafe(value: String) = value.lowercase().replace(Regex("[^a-z0-9]+"), "-")

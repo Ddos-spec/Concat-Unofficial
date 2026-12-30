@@ -874,7 +874,7 @@ internal fun CapCutAppRoot(
                 ) -> activeEditorTab = "ClipEdit"
                 activeEditorTab in listOf("RekamAudio", "SfxPanel", "AudioInspector", "NoiseReduction", "TeksSuara") -> activeEditorTab = "Audio"
                 activeEditorTab in listOf(
-                    "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi", "Overlay",
+                    "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi", "Overlay", "LapisanWarna",
                 ) -> activeEditorTab = "Root"
                 else -> {
                     engine.pause()

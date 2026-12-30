@@ -7,6 +7,8 @@ import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.PersonCutout
+import uniffi.concat_mobile.AdjustLayer
+import uniffi.concat_mobile.isAdjust
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
 import uniffi.concat_mobile.ColorTools
@@ -240,7 +242,8 @@ internal fun CapCutStudioEditorScreen(
     var editingSticker by remember { mutableStateOf<TextOverlayItem?>(null) }
     var stickerStart by remember { mutableStateOf(0.0) }
     var inspectingAudioId by remember { mutableStateOf<String?>(null) }
-    val (stickers, captions) = remember(texts) { texts.partition { it.stickerPlacement != null } }
+    val (stickers, captions) = remember(texts) { texts.filterNot { it.isAdjust }.partition { it.stickerPlacement != null } }
+    val adjustments = remember(texts) { texts.filter { it.isAdjust } }
 
     fun openSticker(item: TextOverlayItem? = null) {
         engine.pause()
@@ -252,7 +255,7 @@ internal fun CapCutStudioEditorScreen(
     /** Makes the picked text or sticker follow what it sits on, or lets it go again. */
     @Composable
     fun TrackItem() {
-        val element = texts.firstOrNull { it.id == selectedElementId } ?: return
+        val element = texts.firstOrNull { it.id == selectedElementId && !it.isAdjust } ?: return
         if (element.trackX.isNotEmpty()) {
             EditorBarIconItem("Lepas\nlacak", { CapCutIcons.EditorActionIcon("transform") }) {
                 onEditProject(true) { TimelineOps.updateText(it, element.id) { text -> text.copy(trackX = emptyList(), trackY = emptyList()) } }
@@ -328,7 +331,7 @@ internal fun CapCutStudioEditorScreen(
         ?: if (mainTrack.isNotEmpty() && position >= (mainTrack.last().let { it.start + it.duration } - 0.02)) mainTrack.last() else mainTrack.firstOrNull()
     val activeClip = sortedClips.firstOrNull { it.id == selectedClipId } ?: clipUnderPlayhead
     // What is on screen: a deactivated clip is drawn black.
-    val previewClip = clipUnderPlayhead?.let(EditOps::shown)
+    val previewClip = clipUnderPlayhead?.let(EditOps::shown)?.let { AdjustLayer.applied(project, it, position) }
     val previewProject = remember(project) { EditOps.rendered(project) }
     var previewReady by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
@@ -943,6 +946,35 @@ internal fun CapCutStudioEditorScreen(
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }
+                            if (adjustments.isNotEmpty()) {
+                                Box(Modifier.fillMaxWidth().height(24.dp)) {
+                                    for (t in adjustments) {
+                                        key(t.id) {
+                                            TimelineBar(
+                                                id = t.id,
+                                                startSec = t.startSec,
+                                                durationSec = t.durationSec,
+                                                dpPerSec = dpPerSec,
+                                                color = Color(0xFF6D4C9F),
+                                                label = t.text,
+                                                description = "lapisan penyesuaian",
+                                                selected = selectedElementId == t.id,
+                                                snapTargets = barTargets(t.id),
+                                                onTap = {
+                                                    selectedElementId = t.id
+                                                    if (position < t.startSec || position > t.startSec + t.durationSec) {
+                                                        onSeek(t.startSec + minOf(t.durationSec / 2, 0.5))
+                                                    }
+                                                    onSelectTab("LapisanWarna")
+                                                },
+                                                onMove = { to -> onEditProject(true) { TimelineOps.moveText(it, t.id, to) } },
+                                                onTrim = { left, delta -> onEditProject(true) { TimelineOps.trimText(it, t.id, left, delta) } },
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
                             // Effects are layers too: one without its own times covers the whole video.
                             for (name in effectNames) {
                                 if (TimelineOps.effectPercent(activeEffects, name) == null) continue
@@ -1165,6 +1197,11 @@ internal fun CapCutStudioEditorScreen(
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Latar" -> BackgroundPanel(clip = previewClip, onEdit = onEditProject, onDone = { onSelectTab("Root") })
+            "LapisanWarna" -> AdjustLayerPanel(
+                item = adjustments.firstOrNull { it.id == selectedElementId },
+                onEdit = onEditProject,
+                onDone = { onSelectTab("Root") },
+            )
             "Crop" -> CropPanel(
                 clip = activeClip,
                 position = position,
@@ -1608,7 +1645,7 @@ internal fun CapCutStudioEditorScreen(
                                 }
                                 EditorBarIconItem("Subtitle\nSRT", { CapCutIcons.CaptionsCc() }) { onSelectTab("SubtitleSrt") }
                                 Text(
-                                    if (texts.isEmpty()) "Ketuk Tambahkan teks untuk menulis" else "${texts.size} teks aktif (ketuk di timeline untuk edit)",
+                                    if (texts.isEmpty()) "Ketuk Tambahkan teks untuk menulis" else "${captions.size + stickers.size} teks aktif (ketuk di timeline untuk edit)",
                                     color = StudioMuted,
                                     fontSize = 11.sp,
                                 )
@@ -1641,6 +1678,15 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Rasio aspek", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Rasio") }
                                 EditorBarIconItem("Latar", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Latar") }
+                                EditorBarIconItem("Lapisan\nwarna", { CapCutIcons.EditorActionIcon("adjust") }) {
+                                    val start = position.coerceIn(0.0, (duration - 0.3).coerceAtLeast(0.0))
+                                    onEditProject(true) {
+                                        val added = EditOps.addText(it, AdjustLayer.LABEL, start, 3.0, AdjustLayer().encode())
+                                        selectedElementId = added.texts.last().id
+                                        added
+                                    }
+                                    onSelectTab("LapisanWarna")
+                                }
                             }
                         }
                     }

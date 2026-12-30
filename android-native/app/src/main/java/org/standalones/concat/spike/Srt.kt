@@ -5,6 +5,7 @@ import kotlin.math.roundToLong
 import uniffi.concat_mobile.CaptionLine
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.stickerPlacement
+import uniffi.concat_mobile.isAdjust
 
 /** SubRip subtitle files. Times here are timeline seconds. */
 internal object Srt {
@@ -35,7 +36,7 @@ internal object Srt {
 
     /** Titles and captions as a subtitle file, in time order. Stickers carry no words. */
     fun write(texts: List<TextOverlayItem>): String = buildString {
-        texts.filter { it.stickerPlacement == null && it.text.isNotBlank() }
+        texts.filter { it.stickerPlacement == null && it.text.isNotBlank() && !it.isAdjust }
             .sortedBy { it.startSec }
             .forEachIndexed { index, item ->
                 append(index + 1).append('\n')

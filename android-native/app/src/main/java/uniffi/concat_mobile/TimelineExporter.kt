@@ -66,7 +66,10 @@ internal object TimelineExporter {
                 val whenSec = i.toDouble() / fps
                 val transition = ClipMotion.activeTransition(project, whenSec)
                 fun paint(clip: ClipView) =
-                    paintClip(byId[clip.id], frames, clip, whenSec, width, height, project.effects, transition)
+                    paintClip(
+                        byId[clip.id], frames, AdjustLayer.applied(project, clip, whenSec), whenSec, width, height,
+                        project.effects, transition,
+                    )
                 val shown = if (transition == null) {
                     paint(EditOps.topClip(ordered, whenSec) ?: ordered.last())
                 } else when (transition.style) {

@@ -73,8 +73,10 @@ internal class LayerPainter(private val frames: FrameSource) {
             val person = base.copy(cutout = PersonCutout.KEY)
             drawPicture(canvas, width, height, person, local, pose, fill = CanvasBackground.parse(base.background) == null)
         }
-        activeOverlays(project, time).forEach { drawOverlay(canvas, width, height, it, time) }
+        activeOverlays(project, time).forEach { drawOverlay(canvas, width, height, AdjustLayer.applied(project, it, time), time) }
         project.texts.forEach {
+            // An adjustment layer grades what is under it; it has no picture of its own.
+            if (it.isAdjust) return@forEach
             val item = EditOps.posedText(it, time)
             if (item.stickerPlacement != null) drawSticker(canvas, width, height, item, time)
             else if (!item.behind || !(between || behindDone)) drawText(canvas, width, height, item, time)
@@ -103,7 +105,7 @@ internal class LayerPainter(private val frames: FrameSource) {
     fun drawTransitionPartner(canvas: Canvas, width: Int, height: Int, project: EditProject, time: Double) {
         val transition = ClipMotion.activeTransition(project, time) ?: return
         if (!transition.style.usesPartner) return
-        val clip = transition.partner
+        val clip = AdjustLayer.applied(project, transition.partner, time)
         val local = (time - clip.start).coerceIn(0.0, max(0.0, clip.duration - 0.04))
         var pose = ClipMotion.sample(clip, local) + ClipMotion.transitionPose(transition, clip.id)
         pose = pose.copy(alpha = pose.alpha * transition.partnerAlpha * ClipMotion.opacity(clip, local))

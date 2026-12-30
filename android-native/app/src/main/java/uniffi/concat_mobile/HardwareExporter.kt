@@ -82,6 +82,8 @@ internal object HardwareExporter {
         if (!TimelineOps.overlayClips(p.clips).all { File(it.sourcePath).isFile }) return false
         // Text behind people needs the pixels of each finished frame.
         if (p.texts.any { it.behind }) return false
+        // An adjustment layer changes a clip's grade part way through it.
+        if (p.texts.any { it.isAdjust }) return false
         // The layer bitmap is laid over the video, so it cannot mix with it; the software path can.
         if (TimelineOps.overlayClips(p.clips).any { Blend.of(it) != null }) return false
         return p.audios.all { a -> a.duration > 0.0 && File(a.sourcePath).isFile }

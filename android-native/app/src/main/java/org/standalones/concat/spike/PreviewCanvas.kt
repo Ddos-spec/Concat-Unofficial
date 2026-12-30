@@ -51,6 +51,7 @@ import uniffi.concat_mobile.PersonCutout
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.stickerPlacement
+import uniffi.concat_mobile.isAdjust
 
 /**
  * Frames for the editor preview. Decoding runs off the UI thread; until a frame arrives the last
@@ -240,7 +241,7 @@ internal fun PreviewCanvas(
     // Where a frame with mixing layers is put together before it is shown.
     val mixed = remember { arrayOfNulls<Bitmap>(1) }
 
-    fun visibleElements() = project.texts.filter { time >= it.startSec && time <= it.startSec + it.durationSec }
+    fun visibleElements() = project.texts.filter { !it.isAdjust && time >= it.startSec && time <= it.startSec + it.durationSec }
 
     fun overlayBox(clip: ClipView, width: Int, height: Int): LayerBox {
         val local = (time - clip.start).coerceIn(0.0, clip.duration)

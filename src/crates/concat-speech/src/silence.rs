@@ -1,5 +1,76 @@
 //! Deterministic candidates for silence and filler removal, in source seconds.
-use crate::transcribe::Word;
+use concat_media::{AudioDecoder, AudioOptions, SampleFormat};
+
+use crate::transcribe::{Segment, Word};
+
+/// Below this level a stretch of sound counts as a pause.
+const PAUSE_DB: f64 = -35.0;
+/// A pause shorter than this is part of the way someone talks.
+const PAUSE_SECONDS: f64 = 0.5;
+/// Room tone left on each side of a pause that is cut.
+const PAUSE_PADDING: f64 = 0.1;
+
+/// Words that carry nothing, in the languages that write them down. Words
+/// that mean something in one of them ("er", "eh") are left out.
+const FILLERS: &[&str] = &[
+    "um", "umm", "uh", "uhh", "uhm", "erm", "hmm", "hm", "mm", "mmm", "mhm", "äh", "ähm", "euh",
+    "eee", "eeh", "emm", "ehm",
+];
+
+/// The pauses in the stretch `from..to` of `path`'s sound, in the file's own
+/// seconds. Reads the sound, so it belongs on a background worker.
+pub fn pauses_in(
+    path: &str,
+    from: f64,
+    to: f64,
+    stream: Option<u32>,
+) -> Result<Vec<CutRange>, String> {
+    if !from.is_finite() || !to.is_finite() || from < 0.0 || to <= from {
+        return Err("invalid stretch of sound".to_owned());
+    }
+    let mut decoder = AudioDecoder::open(
+        path,
+        &AudioOptions {
+            start: Some(from),
+            duration: Some(to - from),
+            filters: Vec::new(),
+            rate: 16_000,
+            channels: 1,
+            format: SampleFormat::F32,
+            stream: stream.map(|index| index as usize),
+        },
+    )
+    .map_err(|error| error.to_string())?;
+    let pcm = decoder.collect_f32().map_err(|error| error.to_string())?;
+    if pcm.is_empty() {
+        return Err("no sound in that clip".to_owned());
+    }
+    let found = silence_ranges(&pcm, 16_000, PAUSE_DB, PAUSE_SECONDS, PAUSE_PADDING)?;
+    Ok(found
+        .into_iter()
+        .map(|range| CutRange {
+            start: range.start + from,
+            end: range.end + from,
+        })
+        .collect())
+}
+
+/// The filler words in a transcript of a window `window` seconds long, in the
+/// window's seconds. Words the model timed outside it are held to it.
+pub fn fillers_heard(segments: &[Segment], window: f64) -> Result<Vec<CutRange>, &'static str> {
+    let mut words: Vec<Word> = segments
+        .iter()
+        .flat_map(|segment| segment.words.iter())
+        .map(|word| Word {
+            start: word.start.clamp(0.0, window.max(0.0)),
+            end: word.end.clamp(0.0, window.max(0.0)),
+            text: word.text.clone(),
+        })
+        .filter(|word| word.end > word.start)
+        .collect();
+    words.sort_by(|a, b| a.start.total_cmp(&b.start));
+    filler_ranges(&words, FILLERS, false, window)
+}
 
 /// A nonempty source interval proposed for removal.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,6 +246,40 @@ pub fn kept_intervals(cuts: &[CutRange], duration: f64) -> Result<Vec<CutRange>,
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_fillers_are_picked_out_of_a_transcript() {
+        let word = |start: f64, end: f64, text: &str| Word {
+            start,
+            end,
+            text: text.to_owned(),
+        };
+        let segments = [Segment {
+            start: 0.0,
+            end: 3.0,
+            text: "Um, so er um".to_owned(),
+            words: vec![
+                word(0.0, 0.4, "Um,"),
+                word(0.5, 0.8, "so"),
+                word(1.0, 1.4, "er"),
+                word(2.6, 3.5, "um"),
+            ],
+        }];
+        let cuts = fillers_heard(&segments, 3.0).expect("words");
+        assert_eq!(
+            cuts,
+            [
+                CutRange {
+                    start: 0.0,
+                    end: 0.4
+                },
+                CutRange {
+                    start: 2.6,
+                    end: 3.0
+                }
+            ]
+        );
+    }
+
     #[test]
     fn finds_two_seconds_and_retains_padding() {
         let rate = 16_000;

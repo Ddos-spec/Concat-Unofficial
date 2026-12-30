@@ -48,6 +48,7 @@ mod backdrop;
 mod consolidate;
 use consolidate::MergeJob;
 mod masking;
+mod tighten;
 use masking::{MaskFrame, MaskGrip};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
@@ -14086,6 +14087,26 @@ impl Studio {
                 "",
                 self.clip_has_sound(clip),
             ));
+            // Its dead air and its "um"s cut out, gaps closed. Both need
+            // source time to run straight along the timeline.
+            let steady = !locked
+                && self.clip_has_sound(clip)
+                && clip.speed_curve.is_none()
+                && clip.extra.get("reverse").and_then(|v| v.as_bool()) != Some(true);
+            rows.push(action(
+                "remove-pauses",
+                t("studio.removePauses"),
+                Glyph::Split,
+                "",
+                steady,
+            ));
+            rows.push(action(
+                "remove-fillers",
+                t("studio.removeFillers"),
+                Glyph::Split,
+                "",
+                steady && !installed(&self.settings.transcribers).is_empty(),
+            ));
             // What is said in it, as titles on the timeline: the captions
             // sheet, opened on this clip. Here so the transcriber is found
             // where the sound is, not only on the tray (#302). The captions
@@ -14845,6 +14866,8 @@ impl Studio {
                 };
                 self.paste_attributes(&ids);
             }
+            "remove-pauses" => self.tighten_clip(id, tighten::Tighten::Pauses),
+            "remove-fillers" => self.tighten_clip(id, tighten::Tighten::Fillers),
             "toggle-disabled" => {
                 let ids = if self.selection.iter().any(|held| held == id) {
                     self.selection.clone()

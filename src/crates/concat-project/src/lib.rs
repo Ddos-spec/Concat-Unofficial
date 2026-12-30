@@ -45,6 +45,50 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn cutting_source_ranges_closes_the_gaps_in_one_step() {
+        use crate::commands::{Command, SourceRange};
+        let (mut editor, _, clip_id) = fixture();
+        let range = |start: f64, end: f64| SourceRange { start, end };
+        let pieces = |editor: &crate::Editor| {
+            let mut pieces: Vec<(f64, f64, f64)> = editor
+                .project()
+                .active()
+                .clips
+                .iter()
+                .map(|clip| (clip.start, clip.duration, clip.source_start))
+                .collect();
+            pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+            pieces
+        };
+        // Ten seconds of source: out with the head, a middle said in two
+        // overlapping parts, and a tail that runs past the file.
+        editor
+            .apply(Command::CutRanges {
+                clip_id,
+                cuts: vec![
+                    range(8.0, 12.0),
+                    range(0.0, 1.0),
+                    range(3.0, 4.0),
+                    range(3.5, 5.0),
+                ],
+            })
+            .expect("cuts");
+        let expected = [(0.0, 2.0, 1.0), (2.0, 3.0, 5.0)];
+        let got = pieces(&editor);
+        assert_eq!(got.len(), expected.len(), "{got:?}");
+        for (got, want) in got.iter().zip(expected) {
+            assert!(
+                (got.0 - want.0).abs() < 1e-9
+                    && (got.1 - want.1).abs() < 1e-9
+                    && (got.2 - want.2).abs() < 1e-9,
+                "{got:?} != {want:?}"
+            );
+        }
+        assert!(editor.undo());
+        assert_eq!(pieces(&editor), [(0.0, 10.0, 0.0)]);
+    }
+
+    #[test]
     fn beat_markers_persist_and_undo_without_losing_other_metadata() {
         use crate::commands::{ClipPatch, Command};
         use crate::model::BeatMarker;

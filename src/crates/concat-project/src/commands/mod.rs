@@ -259,6 +259,17 @@ pub struct NewMedia {
     pub color_space: ColorSpace,
 }
 
+/// A stretch of a media file, in the file's own seconds.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceRange {
+    /// Where it starts.
+    pub start: f64,
+    /// Where it ends.
+    pub end: f64,
+}
+
 /// Every edit, as the window sends it: a tagged `op` plus camelCase
 /// fields. [`apply`] is the single place each variant's meaning lives; the
 /// notes here state the contract - clamps, tolerances, what gets minted -
@@ -737,6 +748,17 @@ pub enum Command {
         #[serde(default)]
         ripple: bool,
     },
+    /// Takes stretches of what a clip plays out of it and closes the gaps,
+    /// as an edit by transcript does: `cuts` are in seconds of the clip's
+    /// media, so they are where words and pauses were heard. What the clip
+    /// does not play is ignored. Errs for a clip with a speed curve or one
+    /// playing backwards.
+    CutRanges {
+        /// The clip to cut. An unknown id is a no-op.
+        clip_id: String,
+        /// The stretches to take out.
+        cuts: Vec<SourceRange>,
+    },
     /// Applies a [`ClipPatch`]: only the fields present change, with the
     /// clamps documented on the patch. An unknown clip is a no-op.
     UpdateClip {
@@ -1019,6 +1041,13 @@ pub enum CommandError {
     /// one stored would poison every duration and key that touched it.
     #[error("A number in that edit is not finite.")]
     NotANumber,
+    /// [`Command::CutRanges`] named a clip whose source time cannot be
+    /// mapped onto the timeline simply.
+    #[error("{reason}")]
+    CannotCut {
+        /// Why, as a sentence.
+        reason: String,
+    },
     /// Grouping or nesting would create a cyclic compound timeline reference.
     #[error("A compound clip cannot contain itself.")]
     CompoundCycle,
@@ -1213,6 +1242,9 @@ impl Command {
             Command::MoveClips { moves } => bad(moves.iter().map(|wanted| wanted.start)),
             Command::TrimClip { delta, .. } => bad([*delta]),
             Command::SplitClips { time, .. } => bad([*time]),
+            Command::CutRanges { cuts, .. } => {
+                bad(cuts.iter().flat_map(|cut| [cut.start, cut.end]))
+            }
             Command::FreezeFrame { time, duration, .. } => bad([*time]) || bad(*duration),
             Command::ReplaceClipMedia {
                 item,
@@ -1358,6 +1390,7 @@ pub fn apply(
         | Command::MoveClips { .. }
         | Command::TrimClip { .. }
         | Command::SplitClips { .. }
+        | Command::CutRanges { .. }
         | Command::FreezeFrame { .. }
         | Command::ReplaceClipMedia { .. }
         | Command::ReplaceClip { .. }

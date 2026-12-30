@@ -300,6 +300,13 @@ pub fn catalogue() -> Vec<Tool> {
             "splitClips",
         ),
         command(
+            "clip_cut_ranges",
+            "Cut stretches out of a clip",
+            "Removes parts of what a clip plays and closes the gaps, in one undoable step: `cuts` is a list of {start, end} in seconds of the clip's media file (not of the timeline), such as the pauses or filler words in a transcript. Refused for a clip with a speed curve or playing backwards.",
+            "cutRanges",
+        )
+        .destroying(),
+        command(
             "clips_move",
             "Move clips",
             "Moves clips in one undoable step: each to a new `start` (seconds, at least 0) and `trackId`. Unknown ids are skipped.",
@@ -315,7 +322,7 @@ pub fn catalogue() -> Vec<Tool> {
         command(
             "clip_update",
             "Change a clip",
-            "Changes only the fields given in `patch`: volume (gain, 1 is unchanged, may exceed 1), fadeIn/fadeOut (seconds), opacity (0-1), muted, flipH/flipV, blend, crop (fractions off each edge, null to remove), videoEffects and filters (the whole chain: a list of {id, params}; ids from `effects_list`), transitionIn ({id, duration} on the cut into the clip, null to remove), text (a title's style, null to remove), mask (see `clip_mask`), background (the clip's own background, null to follow the timeline's) and audioStream.",
+            "Changes only the fields given in `patch`: volume (gain, 1 is unchanged, may exceed 1), fadeIn/fadeOut (seconds), opacity (0-1), muted, disabled (kept on the lane but neither seen nor heard), flipH/flipV, blend, crop (fractions off each edge, null to remove), videoEffects and filters (the whole chain: a list of {id, params}; ids from `effects_list`), transitionIn ({id, duration} on the cut into the clip, null to remove), text (a title's style, null to remove), mask (see `clip_mask`), background (the clip's own background, null to follow the timeline's) and audioStream.",
             "updateClip",
         ),
         Tool {
@@ -1066,6 +1073,10 @@ mod tests {
             (
                 "clips_add_sequence",
                 json!({ "path": "/tmp/Cut", "mediaIds": ["m1", "m2"], "start": 0.0 }),
+            ),
+            (
+                "clip_cut_ranges",
+                json!({ "path": "/tmp/Cut", "clipId": "c1", "cuts": [{ "start": 1.0, "end": 1.5 }] }),
             ),
             (
                 "clip_mask",

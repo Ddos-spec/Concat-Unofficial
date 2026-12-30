@@ -849,6 +849,50 @@ pub(super) fn apply(
             })
         }
 
+        Command::CutRanges { clip_id, cuts } => {
+            let Some(clip) = project.active().clip(&clip_id) else {
+                return Ok(Outcome::default());
+            };
+            if clip.speed_curve.is_some()
+                || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
+            {
+                return Err(CommandError::CannotCut {
+                    reason: "Only a clip playing forward at a constant speed can be cut this way."
+                        .to_owned(),
+                });
+            }
+            let (start, duration) = (clip.start, clip.duration);
+            let spans = cut_spans(clip, &cuts);
+            let split = |time: f64| Command::SplitClips {
+                clip_ids: vec![clip_id.clone()],
+                time,
+            };
+            let mut applied = false;
+            // Last first: what is cut off the tail leaves the earlier spans
+            // where they were, and the head keeps the clip's id.
+            for &(from, to) in spans.iter().rev() {
+                if to < duration {
+                    apply(project, mint, split(start + to))?;
+                }
+                let doomed = if from > 0.0 {
+                    apply(project, mint, split(start + from))?.created_id
+                } else {
+                    Some(clip_id.clone())
+                };
+                if let Some(doomed) = doomed {
+                    let remove = Command::RemoveClips {
+                        clip_ids: vec![doomed],
+                        ripple: true,
+                    };
+                    applied |= apply(project, mint, remove)?.applied;
+                }
+            }
+            Ok(Outcome {
+                created_id: None,
+                applied,
+            })
+        }
+
         Command::RemoveClips { clip_ids, ripple } => {
             let timeline = project.active_mut();
             let doomed: HashSet<&str> = clip_ids.iter().map(String::as_str).collect();
@@ -1078,6 +1122,36 @@ pub(super) fn apply(
 
 /// How far apart two clips may sit and still count as touching, in seconds.
 const JOIN_EPSILON: f64 = 1e-6;
+
+/// `cuts`, in seconds of the clip's media, as spans measured along the
+/// timeline from the clip's start: held to what the clip plays, joined where
+/// they meet, and widened over any sliver too short to be left as a clip.
+fn cut_spans(clip: &Clip, cuts: &[SourceRange]) -> Vec<(f64, f64)> {
+    // A piece shorter than this could not be split off on its own.
+    let sliver = 2.0 * ranges::MIN_CLIP_DURATION;
+    let speed = clip.speed.max(0.0625);
+    let along = |source: f64| ((source - clip.source_start) / speed).clamp(0.0, clip.duration);
+    let mut spans: Vec<(f64, f64)> = cuts
+        .iter()
+        .map(|cut| (along(cut.start), along(cut.end)))
+        .filter(|(from, to)| to - from >= sliver)
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut joined: Vec<(f64, f64)> = Vec::new();
+    for (mut from, mut to) in spans {
+        if from < sliver {
+            from = 0.0;
+        }
+        if clip.duration - to < sliver {
+            to = clip.duration;
+        }
+        match joined.last_mut() {
+            Some(last) if from - last.1 < sliver => last.1 = last.1.max(to),
+            _ => joined.push((from, to)),
+        }
+    }
+    joined
+}
 
 /// The ripple of a delete: pulls every clip that sits after a removed
 /// span left by the length of the removed spans before it, on that clip's

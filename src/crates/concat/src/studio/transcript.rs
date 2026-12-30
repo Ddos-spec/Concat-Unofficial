@@ -174,6 +174,7 @@ impl Studio {
             source_start: clip.source_start,
             window,
             model_id,
+            translate: false,
         };
         let dirs = self.host.dirs.clone();
         let transcriber = Arc::clone(&self.host.transcriber);

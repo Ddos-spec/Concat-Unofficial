@@ -1589,6 +1589,7 @@ mod real_voice {
                     source_start: 0.0,
                     window: spoken.duration + 1.0,
                     model_id: "tiny.en".to_owned(),
+                    translate: false,
                 },
                 |_| {},
             )
@@ -1673,6 +1674,7 @@ mod real_additional_voices {
                     source_start: 0.0,
                     window: spoken.duration + 1.0,
                     model_id: "tiny.en".into(),
+                    translate: false,
                 },
                 |_| {},
             )

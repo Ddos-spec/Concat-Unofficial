@@ -372,6 +372,10 @@ pub struct TranscribeRequest {
     pub window: f64,
     /// Which model to use, e.g. "base.en".
     pub model_id: String,
+    /// Writes what is said in English whatever language it was said in.
+    /// Only a multilingual model can; an English-only one ignores it.
+    #[serde(default)]
+    pub translate: bool,
 }
 
 struct LoadedModel {
@@ -621,6 +625,7 @@ impl Transcriber {
         } else {
             "en"
         }));
+        params.set_translate(request.translate && context.is_multilingual());
         params.set_print_special(false);
         params.set_print_progress(false);
         params.set_print_realtime(false);
@@ -771,6 +776,7 @@ mod tests {
             source_start: 0.0,
             window: 1.0,
             model_id: "not-loaded".into(),
+            translate: false,
         }
     }
 
@@ -944,6 +950,7 @@ mod real_audio {
             source_start: 0.0,
             window: 30.0,
             model_id: "tiny.en".to_owned(),
+            translate: false,
         };
         let segments = transcriber
             .transcribe(&dirs, &request, |stage| eprintln!("{stage:?}"))
@@ -1001,6 +1008,7 @@ mod real_audio {
             source_start: 0.0,
             window: 30.0,
             model_id: "tiny.en".to_owned(),
+            translate: false,
         };
         let segments = transcriber
             .transcribe(&dirs, &request, |stage| eprintln!("{stage:?}"))

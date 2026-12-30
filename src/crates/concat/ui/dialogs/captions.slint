@@ -66,6 +66,10 @@ export struct CaptionsSheetData {
     templates: [string],
     template: int,
     captioned: bool,
+    /// A second line in English under each caption, and whether the chosen
+    /// model can write one.
+    translate: bool,
+    can-translate: bool,
 }
 
 export component CaptionsDialog inherits Modal {
@@ -85,6 +89,7 @@ export component CaptionsDialog inherits Modal {
     callback export-srt();
     callback template-changed(index: int);
     callback apply-template();
+    callback translate-toggled(on: bool);
 
     property <bool> from-voice: root.data.from-voice;
 
@@ -212,6 +217,27 @@ export component CaptionsDialog inherits Modal {
                     placeholder: I18n.t("common.noneInstalled");
                     enabled: root.models.length > 0;
                     changed(index) => { root.model-changed(index); }
+                }
+            }
+
+            if root.data.can-translate: HorizontalLayout {
+                spacing: 10px;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: I18n.t("captions.addEnglish");
+                    color: Theme.fg;
+                    font-size: Theme.fs;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        checked: root.data.translate;
+                        toggled(on) => { root.translate-toggled(on); }
+                    }
                 }
             }
 

@@ -67,7 +67,9 @@ pub enum CaptionsMsg {
     /// The transcriber's worker reporting the stage it is in.
     Progress(JobStage),
     /// The transcriber's worker is done: what was said, or why not.
-    Finished(Result<Vec<Segment>, String>),
+    Finished(Result<Heard, String>),
+    /// The "English translation" switch.
+    TranslateToggled(bool),
     /// Asks for a SubRip file to read in.
     ImportSrt,
     /// The SubRip file chosen: its cues as captions.
@@ -80,6 +82,14 @@ pub enum CaptionsMsg {
     TemplateChanged(i32),
     /// The chosen template on every caption at once.
     ApplyTemplate,
+}
+
+/// What a run heard: the words as they were said and, when the English was
+/// asked for, the same sound put into English.
+#[derive(Clone, Debug, Default)]
+pub struct Heard {
+    said: Vec<Segment>,
+    english: Vec<Segment>,
 }
 
 /// The clip a transcription is running over, as the finished segments
@@ -127,6 +137,8 @@ pub struct CaptionsPane {
     pub size: usize,
     /// Row in the list of caption templates.
     pub template: usize,
+    /// A second line in English under each caption.
+    pub translate: bool,
     pub running: bool,
     /// A per-run token guards preflight and suppresses stale UI callbacks.
     active_cancel: Option<Arc<AtomicBool>>,
@@ -162,6 +174,7 @@ impl CaptionsPane {
             }
             CaptionsMsg::OpenOnClip(id) => self.open_on(studio, Some(id), true),
             CaptionsMsg::Close => self.open = false,
+            CaptionsMsg::TranslateToggled(on) => self.translate = on,
             CaptionsMsg::VoiceToggled(on) => {
                 self.from_voice = on;
                 self.message.clear();
@@ -218,16 +231,17 @@ impl CaptionsPane {
                         .keep(&subject.model, self.pace.learned(subject.windows));
                 }
                 match result {
-                    Ok(segments) => {
+                    Ok(heard) => {
                         let Some(subject) = subject else {
                             return;
                         };
                         let base = studio.prefs.title_style.clone();
-                        let commands: Vec<Command> = segments
-                            .into_iter()
-                            .filter_map(|segment| segment_caption(segment, &subject, base.as_ref()))
-                            .collect();
-                        let count = commands.len();
+                        let count = heard
+                            .said
+                            .iter()
+                            .filter(|segment| !segment.text.trim().is_empty())
+                            .count();
+                        let commands = heard_captions(heard, &subject, base.as_ref());
                         self.open = false;
                         if count == 0 {
                             studio.notify(&t("captions.nothingSaidClip"), true);
@@ -553,7 +567,11 @@ impl CaptionsPane {
             source_start: clip.source_start,
             window: clip.duration * clip.speed,
             model_id: model.clone(),
+            translate: false,
         };
+        // The English is a second pass over the same sound.
+        let translate = self.translate && can_translate(&model);
+        let passes = if translate { 2.0 } else { 1.0 };
         let dirs = studio.host.dirs.clone();
         let transcriber = Arc::clone(&studio.host.transcriber);
         // The run as the bar lays it out: the sound read in at a few
@@ -574,14 +592,14 @@ impl CaptionsPane {
         self.pace = Pace::new(vec![
             (Stage::Reading, 0.2 + request.window as f32 / 400.0),
             (Stage::Loading, load),
-            (Stage::Working, windows * per_window),
+            (Stage::Working, windows * per_window * passes),
         ]);
         self.subject = Some(Subject {
             start: clip.start,
             speed: clip.speed,
             look: self.look(),
             model,
-            windows,
+            windows: windows * passes,
         });
         self.running = true;
         self.message.clear();
@@ -595,7 +613,9 @@ impl CaptionsPane {
             move || {
                 let prepare_dirs = dirs.data.clone();
                 let model_id = request.model_id.clone();
-                transcriber.transcribe_cancellable(
+                let again = Arc::clone(&worker_cancel);
+                let again_progress = Arc::clone(&progress_cancel);
+                let said = transcriber.transcribe_cancellable(
                     &dirs,
                     &request,
                     worker_cancel,
@@ -640,14 +660,41 @@ impl CaptionsPane {
                         Ok(())
                     },
                     move |stage| {
-                        let token = Arc::clone(&progress_cancel);
-                        on_ui_in_project(epoch, move |studio, _, _| {
-                            if studio.captions.accepts_callback(&token) {
-                                studio.handle(Msg::Captions(CaptionsMsg::Progress(stage)));
-                            }
-                        });
+                        let stage = match stage {
+                            JobStage::Working { done, next } if translate => JobStage::Working {
+                                done: done / 2.0,
+                                next: next / 2.0,
+                            },
+                            stage => stage,
+                        };
+                        report(epoch, &progress_cancel, stage);
                     },
-                )
+                )?;
+                let english = if translate {
+                    let request = concat_speech::transcribe::TranscribeRequest {
+                        translate: true,
+                        ..request
+                    };
+                    transcriber.transcribe_cancellable(
+                        &dirs,
+                        &request,
+                        again,
+                        || Ok(()),
+                        move |stage| {
+                            // Reading and loading were the first pass's.
+                            if let JobStage::Working { done, next } = stage {
+                                let stage = JobStage::Working {
+                                    done: 0.5 + done / 2.0,
+                                    next: 0.5 + next / 2.0,
+                                };
+                                report(epoch, &again_progress, stage);
+                            }
+                        },
+                    )?
+                } else {
+                    Vec::new()
+                };
+                Ok(Heard { said, english })
             },
             move |studio, _, _, result| {
                 if studio.captions.accepts_callback(&finished_cancel) {
@@ -702,6 +749,10 @@ impl CaptionsPane {
             }
             .into(),
             ready: !installed(&studio.settings.transcribers).is_empty(),
+            translate: self.translate,
+            can_translate: installed(&studio.settings.transcribers)
+                .get(self.model)
+                .is_some_and(|model| can_translate(&model.id)),
             message: self.message.as_str().into(),
         }
     }
@@ -877,6 +928,97 @@ fn source_label(name: &str, start: f64) -> String {
     } else {
         format!("{name} · {minutes}:{seconds:02}")
     }
+}
+
+/// Tells the sheet how far a run has got, unless it has been called off.
+fn report(epoch: u64, token: &Arc<AtomicBool>, stage: JobStage) {
+    let token = Arc::clone(token);
+    on_ui_in_project(epoch, move |studio, _, _| {
+        if studio.captions.accepts_callback(&token) {
+            studio.handle(Msg::Captions(CaptionsMsg::Progress(stage)));
+        }
+    });
+}
+
+/// Whether a transcriber model hears more than English, and so can put
+/// what it hears into English. The English-only ones say so in their names.
+fn can_translate(model: &str) -> bool {
+    !model.contains(".en")
+}
+
+/// For each caption of `said`, its English: every translated segment goes
+/// to the caption it shares the most time with, or the nearest one when it
+/// shares none. Empty where there is nothing to add - no translation fell
+/// there, or it only repeats what was said.
+fn pair_translation(said: &[Segment], english: &[Segment]) -> Vec<String> {
+    let mut lines = vec![String::new(); said.len()];
+    for segment in english {
+        let text = segment.text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        let middle = (segment.start + segment.end) / 2.0;
+        let shared = |other: &Segment| segment.end.min(other.end) - segment.start.max(other.start);
+        let away = |other: &Segment| ((other.start + other.end) / 2.0 - middle).abs();
+        let best = (0..said.len()).max_by(|&a, &b| {
+            shared(&said[a])
+                .max(0.0)
+                .total_cmp(&shared(&said[b]).max(0.0))
+                .then_with(|| away(&said[b]).total_cmp(&away(&said[a])))
+        });
+        if let Some(best) = best {
+            if !lines[best].is_empty() {
+                lines[best].push(' ');
+            }
+            lines[best].push_str(text);
+        }
+    }
+    let plain = |text: &str| -> String {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    for (line, original) in lines.iter_mut().zip(said) {
+        if plain(line) == plain(&original.text) {
+            line.clear();
+        }
+    }
+    lines
+}
+
+/// How far a translated pair sits apart, as a fraction of the frame: the
+/// said line rises by under half of it and the English sits the rest below.
+const TRANSLATION_GAP: f64 = 0.1;
+/// The English line's size beside the said one's.
+const TRANSLATION_SIZE: f64 = 0.8;
+
+/// A run's captions: one title for each thing said, and under it, when
+/// there is one, another for its English with the same timing.
+fn heard_captions(heard: Heard, subject: &Subject, base: Option<&TextStyle>) -> Vec<Command> {
+    let english = pair_translation(&heard.said, &heard.english);
+    let (offset_y, font_size) = subject.look;
+    let mut commands = Vec::new();
+    for (segment, english) in heard.said.into_iter().zip(english) {
+        let start = subject.start + segment.start / subject.speed;
+        let duration = ((segment.end - segment.start) / subject.speed).max(0.2);
+        let mut raised = subject.clone();
+        if !english.is_empty() {
+            raised.look.0 = offset_y - TRANSLATION_GAP * 0.45;
+        }
+        let Some(said) = segment_caption(segment, &raised, base) else {
+            continue;
+        };
+        commands.push(said);
+        if !english.is_empty() {
+            let look = (
+                offset_y + TRANSLATION_GAP * 0.55,
+                font_size * TRANSLATION_SIZE,
+            );
+            commands.push(caption_clip(english, start, duration, look, base, Vec::new()));
+        }
+    }
+    commands
 }
 
 /// Convert a Whisper segment to the same undoable title command used by the
@@ -1117,6 +1259,65 @@ mod tests {
         assert_eq!(spoken[1].text, "world");
         assert!((spoken[1].start - 0.6).abs() < 1e-6);
         assert!((spoken[1].end - 0.9).abs() < 1e-6);
+    }
+
+    #[test]
+    fn each_caption_gets_its_english_under_it_with_the_same_timing() {
+        use super::{Heard, Subject, can_translate, heard_captions, pair_translation};
+        use concat_speech::transcribe::Segment;
+
+        let line = |start: f64, end: f64, text: &str| Segment {
+            start,
+            end,
+            text: text.into(),
+            words: Vec::new(),
+        };
+        let said = vec![
+            line(0.0, 2.0, "selamat pagi"),
+            line(2.0, 5.0, "apa kabar"),
+            line(6.0, 7.0, "OK!"),
+        ];
+        let english = vec![
+            line(0.0, 1.8, "Good morning."),
+            line(1.8, 3.0, "How are"),
+            line(3.0, 4.6, "you?"),
+            line(6.0, 7.0, "Ok"),
+        ];
+        // What only repeats the original adds no line.
+        assert_eq!(
+            pair_translation(&said, &english),
+            ["Good morning.", "How are you?", ""]
+        );
+        assert!(pair_translation(&[], &english).is_empty());
+
+        let subject = Subject {
+            start: 10.0,
+            speed: 1.0,
+            look: (0.35, 0.05),
+            model: "base".into(),
+            windows: 2.0,
+        };
+        let commands = heard_captions(Heard { said, english }, &subject, None);
+        assert_eq!(commands.len(), 5);
+        let mut editor = concat_project::Editor::new();
+        editor
+            .apply(concat_project::Command::Batch { commands })
+            .unwrap();
+        let clips = &editor.project().active().clips;
+        let of = |words: &str| {
+            clips
+                .iter()
+                .find(|clip| clip.text.as_ref().is_some_and(|t| t.content == words))
+                .unwrap()
+        };
+        let (said, english) = (of("selamat pagi"), of("Good morning."));
+        assert_eq!(
+            (said.start, said.duration),
+            (english.start, english.duration)
+        );
+        assert_ne!(said.track_id, english.track_id);
+        assert!(english.offset_y > said.offset_y);
+        assert!(can_translate("base") && !can_translate("tiny.en"));
     }
 
     #[test]

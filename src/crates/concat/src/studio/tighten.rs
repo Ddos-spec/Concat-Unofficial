@@ -77,6 +77,7 @@ impl Studio {
                     source_start: from,
                     window,
                     model_id,
+                    translate: false,
                 };
                 let segments = transcriber.transcribe(&dirs, &request, |_| {})?;
                 Ok(silence::fillers_heard(&segments, window)?

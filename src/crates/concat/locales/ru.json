@@ -7,6 +7,7 @@
   "animation.none": "Нет",
   "animation.out": "Выход",
   "captions.addCaptions": "Добавить субтитры",
+  "captions.addEnglish": "Add an English line",
   "captions.addedCaptions": "Добавлено субтитров: {0}",
   "captions.applyToAll": "Применить ко всем",
   "captions.captionStyle": "Стиль",

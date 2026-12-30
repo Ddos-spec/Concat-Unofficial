@@ -2,6 +2,7 @@ package org.standalones.concat.spike
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -23,10 +24,10 @@ class OwnTemplatesTest {
         for (template in OwnTemplates.all) {
             val project = OwnTemplates.project(template.id)
             for (clip in project.clips) {
-                assert(clip.filterName.isEmpty() || ColorGrade.hasFilter(clip.filterName)) { clip.filterName }
-                assert(clip.animIn in motions && clip.animCombo in motions) { "${clip.animIn} ${clip.animCombo}" }
+                assertTrue(clip.filterName, clip.filterName.isEmpty() || ColorGrade.hasFilter(clip.filterName))
+                assertTrue(clip.animIn, clip.animIn in motions && clip.animCombo in motions)
             }
-            for (cut in project.transitions) assert(TransitionStyle.entries.any { it.key == cut.type }) { cut.type }
+            for (cut in project.transitions) assertTrue(cut.type, TransitionStyle.entries.any { it.key == cut.type })
         }
     }
 

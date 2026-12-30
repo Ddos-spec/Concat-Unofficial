@@ -33,10 +33,13 @@ class TextCurveGlowTest {
     private fun inkedRows(pixels: IntArray) = (0 until 400).count { y -> (0 until 400).any { Color.alpha(pixels[y * 400 + it]) > 0 } }
 
     @Test fun aBentTitleCoversMoreRowsAndHitsStillFindIt() {
-        val straight = drawn(title)
-        val bent = drawn(title.copy(curve = 1f))
-        assertTrue(inkedRows(bent) > inkedRows(straight) * 2)
-        assertTrue(LayerPainter.textBox(title.copy(curve = 1f), 400, 400).halfH > LayerPainter.textBox(title, 400, 400).halfH)
+        // One word, so that it stays on one line: a wrapped title already covers two bands of rows,
+        // and bends each line on an arc of its own.
+        val word = title.copy(text = "LENGKUNG")
+        val straight = drawn(word)
+        val bent = drawn(word.copy(curve = 1f))
+        assertTrue("${inkedRows(straight)} -> ${inkedRows(bent)}", inkedRows(bent) > inkedRows(straight) * 2)
+        assertTrue(LayerPainter.textBox(word.copy(curve = 1f), 400, 400).halfH > LayerPainter.textBox(word, 400, 400).halfH)
         assertEquals(0f, LayerPainter.arcSag(100f, 0f), 0f)
     }
 

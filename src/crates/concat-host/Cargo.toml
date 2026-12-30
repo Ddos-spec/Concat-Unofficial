@@ -80,7 +80,15 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_Threading",
   # route.rs: the per-user proxy settings, and the proxy script they name.
   "Win32_Networking_WinHttp",
+  # screen.rs: screen recording through GDI, and the pointer drawn into it.
+  "Win32_Graphics_Gdi",
+  "Win32_UI_WindowsAndMessaging",
 ] }
+
+# screen.rs: screen recording on an X11 desktop. The version the window
+# system already builds, so nothing new is compiled for it.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
 
 [dev-dependencies]
 tempfile = "3"

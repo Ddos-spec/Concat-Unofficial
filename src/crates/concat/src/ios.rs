@@ -190,6 +190,38 @@ define_class!(
         fn document_picker_was_cancelled(&self, _picker: &AnyObject) {
             finish(Vec::new());
         }
+
+        /// UIImagePickerControllerDelegate: the recording the camera made,
+        /// a file in tmp/.
+        #[unsafe(method(imagePickerController:didFinishPickingMediaWithInfo:))]
+        fn camera_did_finish(&self, picker: &AnyObject, info: &AnyObject) {
+            let none: Option<&Block<dyn Fn()>> = None;
+            // SAFETY: a view controller, on the main thread.
+            let _: () = unsafe { msg_send![picker, dismissViewControllerAnimated: true, completion: none] };
+            // The key's value is its own name.
+            let key = NSString::from_str("UIImagePickerControllerMediaURL");
+            // SAFETY: the info is an NSDictionary, and the value under this
+            // key is an NSURL.
+            let url: Option<Retained<NSURL>> = unsafe { msg_send![info, objectForKey: &*key] };
+            let Some(from) = url.and_then(|url| url.to_file_path()) else {
+                finish(Vec::new());
+                return;
+            };
+            let moved = std::thread::Builder::new()
+                .name("ios camera".into())
+                .spawn(move || finish(adopt(&from, "Camera.mov").into_iter().collect()));
+            if moved.is_err() {
+                finish(Vec::new());
+            }
+        }
+
+        #[unsafe(method(imagePickerControllerDidCancel:))]
+        fn camera_was_cancelled(&self, picker: &AnyObject) {
+            let none: Option<&Block<dyn Fn()>> = None;
+            // SAFETY: a view controller, on the main thread.
+            let _: () = unsafe { msg_send![picker, dismissViewControllerAnimated: true, completion: none] };
+            finish(Vec::new());
+        }
     }
 );
 
@@ -272,15 +304,20 @@ fn choose(_mtm: MainThreadMarker) -> Result<(), &'static str> {
             message: message,
             preferredStyle: style
         ];
-        let actions: [(
-            String,
-            isize,
-            fn(MainThreadMarker) -> Result<(), &'static str>,
-        ); 3] = [
+        type Show = fn(MainThreadMarker) -> Result<(), &'static str>;
+        let mut actions: Vec<(String, isize, Show)> = vec![
             (t("phone.fromPhotos"), 0, show_photos),
             (t("phone.fromFiles"), 0, show_files),
-            (t("common.cancel"), 1, |_| Err("cancelled")),
         ];
+        // The camera records video: offered where video was asked for and
+        // the device has one (the simulator has none).
+        let video = matches!(wanted(), PickKinds::Media { video: true, .. });
+        let camera: bool =
+            msg_send![class!(UIImagePickerController), isSourceTypeAvailable: 1isize];
+        if video && camera {
+            actions.push((t("phone.fromCamera"), 0, show_camera));
+        }
+        actions.push((t("common.cancel"), 1, |_| Err("cancelled")));
         for (label, action_style, show) in actions {
             let label = NSString::from_str(&label);
             let handler = RcBlock::new(move |_action: *mut AnyObject| {
@@ -308,6 +345,30 @@ fn choose(_mtm: MainThreadMarker) -> Result<(), &'static str> {
         let none: Option<&Block<dyn Fn()>> = None;
         let _: () =
             msg_send![&top, presentViewController: &*alert, animated: true, completion: none];
+    }
+    Ok(())
+}
+
+/// The system camera, set to record video. UIImagePickerController asks for
+/// the camera and microphone itself, with the words in Info.plist.
+fn show_camera(mtm: MainThreadMarker) -> Result<(), &'static str> {
+    let top = top_view_controller()?;
+    let delegate = PickDelegate::shared(mtm);
+    let types = NSArray::from_retained_slice(&[NSString::from_str("public.movie")]);
+    // SAFETY: UIKit on the main thread; the constants are UIKit's (source
+    // type camera 1, video quality high 0, capture mode video 1). The media
+    // types are set before the capture mode, which needs video among them.
+    unsafe {
+        let picker: Allocated<AnyObject> = msg_send![class!(UIImagePickerController), alloc];
+        let picker: Retained<AnyObject> = msg_send![picker, init];
+        let _: () = msg_send![&picker, setSourceType: 1isize];
+        let _: () = msg_send![&picker, setMediaTypes: &*types];
+        let _: () = msg_send![&picker, setVideoQuality: 0isize];
+        let _: () = msg_send![&picker, setCameraCaptureMode: 1isize];
+        let _: () = msg_send![&picker, setDelegate: &*delegate];
+        let none: Option<&Block<dyn Fn()>> = None;
+        let _: () =
+            msg_send![&top, presentViewController: &*picker, animated: true, completion: none];
     }
     Ok(())
 }

@@ -1075,6 +1075,8 @@ pub struct Studio {
     pub(crate) transcript: transcript::TranscriptPanel,
     /// The sheet for drawing over the picture; see `doodle`.
     pub(crate) doodle: doodle::DoodlePanel,
+    /// The screen recording under way, when there is one.
+    screen: Option<concat_host::screen::Recording>,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -2610,6 +2612,7 @@ impl Studio {
             stickers: crate::panes::stickers::StickerShelf::open(&host.dirs),
             transcript: transcript::TranscriptPanel::default(),
             doodle: doodle::DoodlePanel::default(),
+            screen: None,
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),
@@ -7941,6 +7944,44 @@ impl Studio {
         );
     }
 
+    /// Starts recording the screen into the project's folder, or ends the
+    /// recording and imports it; see `concat_host::screen`.
+    pub fn toggle_screen_recording(&mut self) {
+        if let Some(recording) = self.screen.take() {
+            self.notify(&t("screen.saving"), false);
+            spawn_in_project(
+                move || recording.stop(),
+                |studio, _, _, result| match result {
+                    Ok(path) => studio.handle(crate::panes::Msg::Media(
+                        crate::panes::media_bin::MediaMsg::Import(vec![path]),
+                    )),
+                    Err(error) => studio.notify(&error, true),
+                },
+            );
+            return;
+        }
+        let Some(session) = self.session.as_ref() else {
+            return;
+        };
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|since| since.as_millis())
+            .unwrap_or_default();
+        let path = std::path::PathBuf::from(session.path())
+            .join("recordings")
+            .join(format!(
+                "screen-{stamp}.{}",
+                concat_host::screen::extension()
+            ));
+        match concat_host::screen::start(&path) {
+            Ok(recording) => {
+                self.screen = Some(recording);
+                self.notify(&t("screen.recording"), false);
+            }
+            Err(error) => self.notify(&error, true),
+        }
+    }
+
     /// Writes the span clip `id` covers of its file backwards into the
     /// project's cache, and points the clip at the copy when it is there;
     /// see `concat_host::reverse`. The import is never touched.
@@ -10757,6 +10798,9 @@ impl Studio {
         self.speech.pace = Default::default();
         self.transcript_close();
         self.doodle_close();
+        // A recording running as the project closes is ended, its file
+        // kept in the project's folder.
+        self.screen = None;
         // No dialog about files the project that just closed could not
         // find stays up over the launch screen.
         self.relink = Default::default();
@@ -13830,6 +13874,8 @@ impl Studio {
         editor.set_media_filter(self.media.filter);
         editor.set_media_jump_token(self.media_jump);
         editor.set_importing(false);
+        editor.set_can_record_screen(concat_host::screen::unavailable().is_none());
+        editor.set_screen_recording(self.screen.is_some());
 
         let (width, height) = self.output_size();
         editor.set_output_width(width as i32);

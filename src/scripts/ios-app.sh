@@ -124,7 +124,8 @@ cat > "$app/Info.plist" <<PLIST
   <key>LSSupportsOpeningDocumentsInPlace</key><true/>
   <key>NSPhotoLibraryUsageDescription</key><string>CipCit imports the clips you pick.</string>
   <key>NSPhotoLibraryAddUsageDescription</key><string>CipCit saves your finished videos to Photos.</string>
-  <key>NSMicrophoneUsageDescription</key><string>CipCit records voice-over.</string>
+  <key>NSMicrophoneUsageDescription</key><string>CipCit records voice-over and the sound of your videos.</string>
+  <key>NSCameraUsageDescription</key><string>CipCit records video clips for your project.</string>
   <key>NSHumanReadableCopyright</key><string>AGPL-3.0-or-later. See THIRD_PARTY_NOTICES.md.</string>
 </dict>
 </plist>

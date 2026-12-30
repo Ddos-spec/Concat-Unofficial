@@ -1854,6 +1854,10 @@ export component MediaPane inherits Rectangle {
     /// how many of the whole bin are selected, not how many of `items` are
     in property <int> selected-count;
     in property <bool> importing;
+    /// Whether this machine can record its screen, and whether it is.
+    in property <bool> can-record-screen;
+    in property <bool> screen-recording;
+    callback record-screen();
 
     /// What the bin is narrowed to. Rust's: a row of the sidebar reports
     /// its pick and the answer comes back here, so the editor can narrow
@@ -2616,6 +2620,13 @@ export component MediaPane inherits Rectangle {
                         horizontal-stretch: 0;
                         busy: root.importing;
                         clicked => { root.import-media(); }
+                    }
+                    if root.can-record-screen: ImportButton {
+                        height: Theme.h;
+                        horizontal-stretch: 0;
+                        label: root.screen-recording ? I18n.t("screen.stop") : I18n.t("screen.record");
+                        glyph: root.screen-recording ? Glyph.stop : Glyph.film;
+                        clicked => { root.record-screen(); }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     // Sort, and sort only: narrowing the bin by kind is the

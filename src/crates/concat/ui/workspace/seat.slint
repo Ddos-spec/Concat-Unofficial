@@ -105,6 +105,9 @@ export component Seat inherits Rectangle {
             count-processed: Editor.media-count-processed;
             selected-count: Editor.media-selected-count;
             importing: Editor.importing;
+            can-record-screen: Editor.can-record-screen;
+            screen-recording: Editor.screen-recording;
+            record-screen => { Editor.record-screen(); }
             filter: Editor.media-filter;
             jump-token: Editor.media-jump-token;
 

@@ -931,6 +931,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     // the dialog is asked on a turn of its own with the studio unborrowed;
     // a phone's picker is another screen, and its files come back later.
     // See `host::pick_files_then`.
+    editor.on_record_screen(on_window!(|state| {
+        state.toggle_screen_recording();
+    }));
     editor.on_import_media(|| {
         Shell::with(|shell, _| {
             if shell.studio.borrow().session.is_none() {

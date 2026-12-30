@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.concat_mobile.ClipMotion
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.EditProject
@@ -100,8 +101,19 @@ private fun snapAngle(degrees: Double): Double {
     return angle
 }
 
-/** The project after moving [held] by a fraction of the canvas, scaling and turning it. */
-private fun transformed(project: EditProject, held: Held, dx: Double, dy: Double, zoom: Double, turn: Double): EditProject {
+/**
+ * The project after moving [held] by a fraction of the canvas, scaling and turning it. [time] is
+ * the playhead: a keyframed value changes there, any other changes for the whole clip.
+ */
+private fun transformed(
+    project: EditProject,
+    held: Held,
+    time: Double,
+    dx: Double,
+    dy: Double,
+    zoom: Double,
+    turn: Double,
+): EditProject {
     fun move(start: Double, delta: Double, centre: Double, low: Double, high: Double) =
         if (delta == 0.0) start else snapTo((start + delta).coerceIn(low, high), centre, 0.015)
     fun turned(start: Double) = if (turn == 0.0) start else snapAngle(start + turn)
@@ -131,14 +143,15 @@ private fun transformed(project: EditProject, held: Held, dx: Double, dy: Double
         }
         is Held.Picture -> {
             val start = held.clip
-            TimelineOps.updateClip(project, start.id) {
-                it.copy(
-                    posX = move(start.posX, dx, 0.0, -1.0, 1.0),
-                    posY = move(start.posY, dy, 0.0, -1.0, 1.0),
-                    zoom = if (zoom == 1.0) start.zoom else (start.zoom * zoom).coerceIn(0.1, 4.0),
-                    angle = turned(start.angle),
-                )
+            var next = project
+            fun set(channel: String, value: Double) {
+                next = EditOps.setMotionValue(next, start.id, channel, time - start.start, value)
             }
+            if (dx != 0.0) set("x", move(start.posX, dx, 0.0, -1.0, 1.0))
+            if (dy != 0.0) set("y", move(start.posY, dy, 0.0, -1.0, 1.0))
+            if (zoom != 1.0) set("scale", (start.zoom * zoom).coerceIn(0.1, 4.0))
+            if (turn != 0.0) set("rotation", turned(start.angle))
+            next
         }
     }
 }
@@ -183,8 +196,10 @@ internal fun PreviewCanvas(
         val local = (time - clip.start).coerceIn(0.0, clip.duration)
         val frame = frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), max(width, height))
         val aspect = if (frame != null) frame.width.toFloat() / frame.height else width.toFloat() / height
-        return LayerPainter.overlayBox(clip, aspect, width, height)
+        return LayerPainter.overlayBox(ClipMotion.posed(clip, local), aspect, width, height)
     }
+
+    fun picture(clip: ClipView) = Held.Picture(ClipMotion.posed(clip, time - clip.start))
 
     fun hit(x: Float, y: Float, width: Int, height: Int, slop: Float): Held? {
         val elements = visibleElements()
@@ -194,13 +209,13 @@ internal fun PreviewCanvas(
             ?.let { return Held.Element(it) }
         LayerPainter.activeOverlays(project, time).asReversed()
             .firstOrNull { overlayBox(it, width, height).contains(x, y) }
-            ?.let { return Held.Picture(it) }
-        return baseClip?.let { Held.Picture(it) }
+            ?.let { return picture(it) }
+        return baseClip?.let { picture(it) }
     }
 
     fun selected(): Held? =
         visibleElements().firstOrNull { it.id == selectedElementId }?.let { Held.Element(it) }
-            ?: LayerPainter.activeOverlays(project, time).firstOrNull { it.id == selectedClipId }?.let { Held.Picture(it) }
+            ?: LayerPainter.activeOverlays(project, time).firstOrNull { it.id == selectedClipId }?.let { picture(it) }
 
     fun tap(held: Held?) {
         when (held) {
@@ -219,6 +234,7 @@ internal fun PreviewCanvas(
     val editNow by rememberUpdatedState(onEdit)
     val selectNow by rememberUpdatedState(onSelectElement)
     val startNow by rememberUpdatedState(onGestureStart)
+    val timeNow by rememberUpdatedState(time)
 
     Canvas(
         modifier
@@ -259,9 +275,10 @@ internal fun PreviewCanvas(
                             val z = zoom.toDouble()
                             val r = turn.toDouble()
                             val before = projectNow
+                            val at = timeNow
                             // One undo step per gesture: recorded by the first change that does something.
-                            if (recorded || transformed(before, target, dx, dy, z, r) != before) {
-                                editNow(!recorded) { transformed(it, target, dx, dy, z, r) }
+                            if (recorded || transformed(before, target, at, dx, dy, z, r) != before) {
+                                editNow(!recorded) { transformed(it, target, at, dx, dy, z, r) }
                                 recorded = true
                             }
                             event.changes.forEach { it.consume() }

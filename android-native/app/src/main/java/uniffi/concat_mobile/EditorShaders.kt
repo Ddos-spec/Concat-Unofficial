@@ -160,7 +160,9 @@ internal class MotionEffect(
             val time = clip.start + (presentationTimeUs - originUs) / 1_000_000.0
             val transition = ClipMotion.activeTransition(project, time)
             val pose = if (!transitionOnly) {
-                ClipMotion.at(clip, time, transition)
+                val placed = ClipMotion.at(clip, time, transition)
+                if (clip.motionOpacity.isEmpty()) placed
+                else placed.copy(alpha = placed.alpha * ClipMotion.opacity(clip, time - clip.start))
             } else {
                 transition?.let { ClipMotion.transitionPose(it, clip.id) } ?: Pose.IDENTITY
             }
@@ -238,7 +240,7 @@ internal class CanvasFillEffect(
             program.setFloatsUniform("uOffset", floatArrayOf(pose.tx * width, pose.ty * height))
             program.setFloatsUniform("uTurn", floatArrayOf(cos(radians).toFloat(), sin(radians).toFloat()))
             program.setFloatUniform("uScale", pose.scale.coerceAtLeast(0.001f))
-            program.setFloatUniform("uAlpha", (pose.alpha * clip.opacity.toFloat()).coerceIn(0f, 1f))
+            program.setFloatUniform("uAlpha", (pose.alpha * ClipMotion.opacity(clip, local)).coerceIn(0f, 1f))
             program.setFloatUniform("uWhite", pose.white.coerceIn(0f, 1f))
         }
     }

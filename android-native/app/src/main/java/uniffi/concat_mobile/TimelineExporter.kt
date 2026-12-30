@@ -124,7 +124,7 @@ internal object TimelineExporter {
         // publish a successful-looking export with missing or out-of-sync sound.
         withContext(Dispatchers.IO) {
             for (clip in project.clips) {
-                if (clip.volume <= 0.001 || !HardwareExporter.hasAudioTrack(clip.sourcePath)) continue
+                if (EditOps.peakVolume(clip) <= 0.001 || !HardwareExporter.hasAudioTrack(clip.sourcePath)) continue
                 require(clip.speedCurve.size < 2 || clip.pitchPreserve) {
                     "Audio kurva tanpa menjaga nada belum didukung. Matikan volume klip atau ubah efek sebelum ekspor."
                 }

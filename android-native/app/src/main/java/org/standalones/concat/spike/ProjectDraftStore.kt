@@ -157,6 +157,17 @@ internal object ProjectDraftStore {
         }
     }
 
+    private fun keyArray(values: List<Pair<Double, Double>>): JSONArray =
+        JSONArray().also { array -> values.forEach { (time, value) -> array.put(JSONArray().put(time).put(value)) } }
+
+    private fun keyList(array: JSONArray?): List<Pair<Double, Double>> {
+        if (array == null) return emptyList()
+        return List(array.length()) { i ->
+            val key = array.getJSONArray(i)
+            key.getDouble(0) to key.getDouble(1)
+        }
+    }
+
     private fun encode(project: EditProject): JSONObject {
         val doc = JSONObject()
             .put(
@@ -192,6 +203,12 @@ internal object ProjectDraftStore {
                                 .put("mirror", c.mirror)
                                 .put("crop", c.crop)
                                 .put("background", c.background)
+                                .put("motionX", keyArray(c.motionX))
+                                .put("motionY", keyArray(c.motionY))
+                                .put("motionScale", keyArray(c.motionScale))
+                                .put("motionRotation", keyArray(c.motionRotation))
+                                .put("motionOpacity", keyArray(c.motionOpacity))
+                                .put("motionVolume", keyArray(c.motionVolume))
                                 .put("mask", c.mask)
                                 .put("blend", c.blend)
                                 .put("fadeIn", c.fadeIn)
@@ -343,6 +360,12 @@ internal object ProjectDraftStore {
                         mirror = o.optString("mirror", ""),
                         crop = o.optString("crop", ""),
                         background = o.optString("background", ""),
+                        motionX = keyList(o.optJSONArray("motionX")),
+                        motionY = keyList(o.optJSONArray("motionY")),
+                        motionScale = keyList(o.optJSONArray("motionScale")),
+                        motionRotation = keyList(o.optJSONArray("motionRotation")),
+                        motionOpacity = keyList(o.optJSONArray("motionOpacity")),
+                        motionVolume = keyList(o.optJSONArray("motionVolume")),
                         mask = o.optString("mask", ""),
                         blend = o.optString("blend", ""),
                         fadeIn = o.optDouble("fadeIn", 0.0).coerceAtLeast(0.0),

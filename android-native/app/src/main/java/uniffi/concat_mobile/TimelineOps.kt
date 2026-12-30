@@ -119,7 +119,9 @@ internal object TimelineOps {
         val moved = if (clip.lane != 0u && leftEdge) {
             trimmed.copy(start = (clip.start + clip.duration - trimmed.duration).coerceAtLeast(0.0))
         } else trimmed
-        return project.copy(clips = EditOps.repack(project.clips.map { if (it.id == clipId) moved else it.copy() }))
+        val cut = if (leftEdge) clip.duration - moved.duration else 0.0
+        val kept = EditOps.sliceMotion(moved, cut, cut + moved.duration)
+        return project.copy(clips = EditOps.repack(project.clips.map { if (it.id == clipId) kept else it.copy() }))
     }
 
     fun moveOverlay(project: EditProject, clipId: String, startSec: Double): EditProject =

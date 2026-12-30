@@ -70,7 +70,7 @@ class HardwareExporterTest {
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = listOf(0.0 to 1.0, 2.0 to 2.0))))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(mask = "Kotak")))))
         assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animation = ClipAnimationPreset.FADE_IN.key)))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(motionOpacity = listOf(0.0 to 1.0, 1.0 to 0.5))))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(motionOpacity = listOf(0.0 to 1.0, 1.0 to 0.5))))))
         assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeIn = 0.2)))))
         assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(fadeOut = 0.2)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(playbackRate = 0.2)))))

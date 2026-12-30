@@ -59,6 +59,7 @@ data class ClipView(
     var motionScale: List<Pair<Double, Double>> = emptyList(),
     var motionRotation: List<Pair<Double, Double>> = emptyList(),
     var motionOpacity: List<Pair<Double, Double>> = emptyList(),
+    var motionVolume: List<Pair<Double, Double>> = emptyList(),
     var sourceDuration: Double = 0.0,
     var brightness: Float = 0f,
     var contrast: Float = 0f,
@@ -980,7 +981,14 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     @Synchronized
     fun setClipVolume(clipId: String, volume: Double, recordUndo: Boolean = false): List<ClipView> {
         if (recordUndo) pushUndo()
-        adopt(EditOps.setClipVolume(snapshot(), clipId, volume))
+        val clip = clipList.firstOrNull { it.id == clipId }
+        adopt(
+            if (clip != null && clip.motionVolume.isNotEmpty()) {
+                EditOps.setMotionValue(snapshot(), clipId, "volume", currentPos - clip.start, volume)
+            } else {
+                EditOps.setClipVolume(snapshot(), clipId, volume)
+            },
+        )
         syncPlayerToPosition(currentPos, forceSeek = false)
         return clips()
     }
@@ -1044,7 +1052,14 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         recordUndo: Boolean = false,
     ): List<ClipView> {
         if (recordUndo) pushUndo()
-        adopt(EditOps.setClipOpacityFade(snapshot(), clipId, opacity, fadeIn, fadeOut))
+        val clip = clipList.firstOrNull { it.id == clipId }
+        if (clip != null && clip.motionOpacity.isNotEmpty()) {
+            // The slider edits the keyframe under the playhead; the fades stay plain values.
+            val keyed = EditOps.setMotionValue(snapshot(), clipId, "opacity", currentPos - clip.start, opacity)
+            adopt(EditOps.setClipOpacityFade(keyed, clipId, clip.opacity, fadeIn, fadeOut))
+        } else {
+            adopt(EditOps.setClipOpacityFade(snapshot(), clipId, opacity, fadeIn, fadeOut))
+        }
         return clips()
     }
 
@@ -1428,7 +1443,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         }
         videoPreview?.update(clip, activeEffects.toList(), targetMs, speed,
             if (clip.pitchPreserve) 1f else speed, playingState, forceSeek,
-            videoInfo.width.toFloat() / videoInfo.height.toFloat().coerceAtLeast(1f))
+            videoInfo.width.toFloat() / videoInfo.height.toFloat().coerceAtLeast(1f),
+            EditOps.motionAt(clip, "volume", local).toFloat())
     }
 
     private fun syncAudioPlayersToPosition(timelineSec: Double, forceSeek: Boolean) {

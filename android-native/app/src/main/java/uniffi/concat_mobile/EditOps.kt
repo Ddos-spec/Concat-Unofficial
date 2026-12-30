@@ -20,6 +20,8 @@ data class AudioItem(
     val fadeOut: Double,
     val playbackRate: Double = 1.0,
     val pitchPreserve: Boolean = true,
+    /** Volume keyframes, seconds from [start]; when present they replace [volume]. */
+    val volumeKeys: List<Pair<Double, Double>> = emptyList(),
 )
 
 data class TransitionCut(
@@ -86,9 +88,10 @@ object EditOps {
         val clip = clips[idx]
         if (MediaKind.isPhoto(clip.sourcePath)) {
             require(sourceOut > sourceIn + 0.05) { "Potongan kosong." }
-            clips[idx] = clip.copy(
+            val length = (sourceOut - sourceIn).coerceAtMost(MediaKind.MAX_PHOTO_SEC)
+            clips[idx] = sliceMotion(clip, 0.0, length).copy(
                 sourceOffset = 0.0,
-                duration = (sourceOut - sourceIn).coerceAtMost(MediaKind.MAX_PHOTO_SEC),
+                duration = length,
                 speedCurve = emptyList(),
             )
             return project.copy(clips = repack(clips))
@@ -101,7 +104,8 @@ object EditOps {
             "Potongan di luar sumber."
         }
         val span = sourceOut - sourceIn
-        clips[idx] = clip.copy(
+        val from = (if (clip.reversed) spanEnd - sourceOut else sourceIn - clip.sourceOffset) / clip.playbackRate
+        clips[idx] = sliceMotion(clip, from, from + span / clip.playbackRate).copy(
             sourceOffset = sourceIn.coerceAtLeast(0.0),
             duration = span / clip.playbackRate,
             speedCurve = emptyList(),
@@ -151,8 +155,8 @@ object EditOps {
             playbackRate = if (curved) (totalSource - firstSource) / (clip.duration - local) else clip.playbackRate,
             speedCurve = segmentCurve(local, clip.duration),
         )
-        clips[idx] = first
-        clips.add(idx + 1, second)
+        clips[idx] = sliceMotion(first, 0.0, local)
+        clips.add(idx + 1, sliceMotion(second, local, clip.duration))
         return project.copy(clips = repack(clips))
     }
 
@@ -163,7 +167,7 @@ object EditOps {
         require(idx >= 0) { "Klip tidak ada." }
         val clip = clips[idx]
         val span = sourceSpan(clip)
-        clips[idx] = clip.copy(
+        clips[idx] = stretchMotion(clip, span / rate / clip.duration).copy(
             duration = span / rate,
             playbackRate = rate,
             speedPreset = preset,
@@ -190,7 +194,7 @@ object EditOps {
             val span = sourceSpan(clip)
             val newDur = span / rate
             val mappedCurve = curve?.map { (u, mult) -> (u * newDur) to mult } ?: emptyList()
-            clip.copy(
+            stretchMotion(clip, newDur / clip.duration).copy(
                 duration = newDur,
                 playbackRate = rate,
                 speedPreset = clean,
@@ -262,9 +266,9 @@ object EditOps {
     }
 
     fun toggleMuteAllClips(project: EditProject): EditProject {
-        val shouldMute = project.clips.any { it.volume > 0.01 }
+        val shouldMute = project.clips.any { peakVolume(it) > 0.01 }
         val target = if (shouldMute) 0.0 else 1.0
-        return project.copy(clips = project.clips.map { it.copy(volume = target) })
+        return project.copy(clips = project.clips.map { it.copy(volume = target, motionVolume = emptyList()) })
     }
 
     fun setClipFilter(project: EditProject, clipId: String, filterName: String): EditProject {
@@ -430,34 +434,146 @@ object EditOps {
             .maxWithOrNull(compareBy<ClipView> { it.lane }.thenBy { it.start })
     }
 
-    fun putKeyframe(project: EditProject, clipId: String, channel: String, time: Double, value: Double): EditProject {
-        val clips = project.clips.map { it.copy() }.toMutableList()
-        val idx = clips.indexOfFirst { it.id == clipId }
-        require(idx >= 0) { "Klip tidak ada." }
-        val clip = clips[idx]
-        fun put(keys: List<Pair<Double, Double>>) = (keys.filterNot { kotlin.math.abs(it.first - time) < 0.0001 } + (time to value)).sortedBy { it.first }
-        clips[idx] = when (channel) {
-            "x" -> clip.copy(motionX = put(clip.motionX))
-            "y" -> clip.copy(motionY = put(clip.motionY))
-            "scale" -> clip.copy(motionScale = put(clip.motionScale))
-            "rotation" -> clip.copy(motionRotation = put(clip.motionRotation))
-            "opacity" -> clip.copy(motionOpacity = put(clip.motionOpacity))
-            else -> error("Kanal tidak dikenal.")
-        }
-        return project.copy(clips = clips)
+    /** Picture and sound values that can change over a clip; times are seconds from its start. */
+    val motionChannels = listOf("x", "y", "scale", "rotation", "opacity", "volume")
+
+    /** Keys this close together are the same keyframe. */
+    const val KEY_TOLERANCE = 0.05
+
+    fun motionKeys(clip: ClipView, channel: String): List<Pair<Double, Double>> = when (channel) {
+        "x" -> clip.motionX
+        "y" -> clip.motionY
+        "scale" -> clip.motionScale
+        "rotation" -> clip.motionRotation
+        "opacity" -> clip.motionOpacity
+        "volume" -> clip.motionVolume
+        else -> error("Kanal tidak dikenal.")
     }
 
-    fun motionAt(clip: ClipView, channel: String, time: Double): Double {
-        val keys = when (channel) {
-            "x" -> clip.motionX
-            "y" -> clip.motionY
-            "scale" -> clip.motionScale
-            "rotation" -> clip.motionRotation
-            "opacity" -> clip.motionOpacity
-            else -> error("Kanal tidak dikenal.")
-        }
-        return interpolate(keys, time)
+    private fun withKeys(clip: ClipView, channel: String, keys: List<Pair<Double, Double>>): ClipView = when (channel) {
+        "x" -> clip.copy(motionX = keys)
+        "y" -> clip.copy(motionY = keys)
+        "scale" -> clip.copy(motionScale = keys)
+        "rotation" -> clip.copy(motionRotation = keys)
+        "opacity" -> clip.copy(motionOpacity = keys)
+        "volume" -> clip.copy(motionVolume = keys)
+        else -> error("Kanal tidak dikenal.")
     }
+
+    /** The value used while [channel] has no keyframes. */
+    private fun staticValue(clip: ClipView, channel: String): Double = when (channel) {
+        "x" -> clip.posX
+        "y" -> clip.posY
+        "scale" -> clip.zoom
+        "rotation" -> clip.angle
+        "opacity" -> clip.opacity
+        "volume" -> clip.volume
+        else -> error("Kanal tidak dikenal.")
+    }
+
+    private fun withStatic(clip: ClipView, channel: String, value: Double): ClipView = when (channel) {
+        "x" -> clip.copy(posX = value)
+        "y" -> clip.copy(posY = value)
+        "scale" -> clip.copy(zoom = value)
+        "rotation" -> clip.copy(angle = value)
+        "opacity" -> clip.copy(opacity = value.coerceIn(0.0, 1.0))
+        "volume" -> clip.copy(volume = value.coerceIn(0.0, 2.0))
+        else -> error("Kanal tidak dikenal.")
+    }
+
+    fun keyed(keys: List<Pair<Double, Double>>, time: Double, fallback: Double): Double = when (keys.size) {
+        0 -> fallback
+        1 -> keys[0].second
+        else -> interpolate(keys, time)
+    }
+
+    private fun putKey(keys: List<Pair<Double, Double>>, time: Double, value: Double): List<Pair<Double, Double>> =
+        (keys.filterNot { kotlin.math.abs(it.first - time) <= KEY_TOLERANCE } + (time to value)).sortedBy { it.first }
+
+    private fun changeClip(project: EditProject, clipId: String, change: (ClipView) -> ClipView): EditProject {
+        require(project.clips.any { it.id == clipId }) { "Klip tidak ada." }
+        return project.copy(clips = project.clips.map { if (it.id == clipId) change(it) else it.copy() })
+    }
+
+    fun putKeyframe(project: EditProject, clipId: String, channel: String, time: Double, value: Double): EditProject =
+        changeClip(project, clipId) { withKeys(it, channel, putKey(motionKeys(it, channel), time, value)) }
+
+    fun motionAt(clip: ClipView, channel: String, time: Double): Double =
+        keyed(motionKeys(clip, channel), time, staticValue(clip, channel))
+
+    /** Every moment of the clip that holds a keyframe on any channel. */
+    fun keyframeTimes(clip: ClipView): List<Double> {
+        val times = ArrayList<Double>()
+        motionChannels.flatMap { motionKeys(clip, it) }.map { it.first }.sorted().forEach {
+            if (times.isEmpty() || it - times.last() > KEY_TOLERANCE) times.add(it)
+        }
+        return times
+    }
+
+    fun keyframeNear(clip: ClipView, time: Double): Double? =
+        keyframeTimes(clip).firstOrNull { kotlin.math.abs(it - time) <= KEY_TOLERANCE }
+
+    /** Change one value at [time]: a keyframed channel gets a key there, another changes as a whole. */
+    fun setMotionValue(project: EditProject, clipId: String, channel: String, time: Double, value: Double): EditProject =
+        changeClip(project, clipId) { clip ->
+            val keys = motionKeys(clip, channel)
+            if (keys.isEmpty()) {
+                withStatic(clip, channel, value)
+            } else {
+                val at = keyframeNear(clip, time) ?: time.coerceIn(0.0, clip.duration)
+                withKeys(clip, channel, putKey(keys, at, value))
+            }
+        }
+
+    /** Add a keyframe holding the current values at [time], or remove the one already there. */
+    fun toggleKeyframe(project: EditProject, clipId: String, time: Double): EditProject =
+        changeClip(project, clipId) { clip ->
+            val at = time.coerceIn(0.0, clip.duration)
+            val near = keyframeNear(clip, at)
+            motionChannels.fold(clip) { next, channel ->
+                val keys = motionKeys(clip, channel)
+                if (near == null) {
+                    withKeys(next, channel, putKey(keys, at, motionAt(clip, channel, at)))
+                } else {
+                    val rest = keys.filterNot { kotlin.math.abs(it.first - near) <= KEY_TOLERANCE }
+                    val removed = withKeys(next, channel, rest)
+                    // Removing the last key keeps the value it held, so nothing jumps.
+                    if (keys.isNotEmpty() && rest.isEmpty()) withStatic(removed, channel, motionAt(clip, channel, near)) else removed
+                }
+            }
+        }
+
+    /** Remove all keyframes, keeping the values shown at [time]. */
+    fun clearKeyframes(project: EditProject, clipId: String, time: Double): EditProject =
+        changeClip(project, clipId) { clip ->
+            motionChannels.fold(clip) { next, channel ->
+                if (motionKeys(clip, channel).isEmpty()) {
+                    next
+                } else {
+                    withKeys(withStatic(next, channel, motionAt(clip, channel, time)), channel, emptyList())
+                }
+            }
+        }
+
+    /** The keyframes of [clip] cut to the part from [from] to [to] seconds, counted from the new start. */
+    fun sliceMotion(clip: ClipView, from: Double, to: Double): ClipView =
+        motionChannels.fold(clip) { next, channel ->
+            val keys = motionKeys(clip, channel).sortedBy { it.first }
+            if (keys.isEmpty()) return@fold next
+            val inner = keys.filter { it.first > from + 1e-6 && it.first < to - 1e-6 }.map { (it.first - from) to it.second }
+            val head = if (keys.first().first <= from + 1e-6) listOf(0.0 to keyed(keys, from, 0.0)) else emptyList()
+            val tail = if (keys.last().first >= to - 1e-6) listOf((to - from) to keyed(keys, to, 0.0)) else emptyList()
+            withKeys(next, channel, (head + inner + tail).ifEmpty { listOf(0.0 to keyed(keys, from, 0.0)) })
+        }
+
+    /** Keyframes move with the picture when a clip is slowed down or sped up. */
+    private fun stretchMotion(clip: ClipView, factor: Double): ClipView =
+        motionChannels.fold(clip) { next, channel ->
+            withKeys(next, channel, motionKeys(clip, channel).map { (time, value) -> time * factor to value })
+        }
+
+    /** The loudest the clip gets. */
+    fun peakVolume(clip: ClipView): Double = clip.motionVolume.maxOfOrNull { it.second } ?: clip.volume
 
     fun setSpeedCurve(project: EditProject, clipId: String, curve: List<Pair<Double, Double>>): EditProject {
         require(curve.size >= 2) { "Kurva butuh dua titik." }
@@ -585,7 +701,7 @@ object EditOps {
         )
         return project.copy(
             clips = project.clips.map {
-                if (it.id == clip.id) it.copy(volume = 0.0, extracted = true, denoise = true) else it
+                if (it.id == clip.id) it.copy(volume = 0.0, motionVolume = emptyList(), extracted = true, denoise = true) else it
             },
             audios = project.audios + item,
         )
@@ -610,7 +726,9 @@ object EditOps {
             pitchPreserve = clip.pitchPreserve,
         )
         // Mute source clip so HardwareExporter / preview never double-mixes the extracted audio.
-        val clips = project.clips.map { if (it.id == clipId) it.copy(extracted = true, volume = 0.0) else it.copy() }
+        val clips = project.clips.map {
+            if (it.id == clipId) it.copy(extracted = true, volume = 0.0, motionVolume = emptyList()) else it.copy()
+        }
         return project.copy(clips = clips, audios = project.audios + item)
     }
 
@@ -666,7 +784,7 @@ object EditOps {
     }
 
     fun pictureWeight(clip: ClipView, localSec: Double): Double {
-        val base = if (clip.motionOpacity.size >= 2) interpolate(clip.motionOpacity, localSec) else clip.opacity
+        val base = keyed(clip.motionOpacity, localSec, clip.opacity)
         val local = localSec.coerceAtLeast(0.0)
         val intro = if (clip.fadeIn <= 0.0) 1.0 else (local / clip.fadeIn).coerceIn(0.0, 1.0)
         val untilEnd = clip.duration - local

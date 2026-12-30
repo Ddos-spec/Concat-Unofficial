@@ -38,13 +38,13 @@ internal class VideoPreviewPlayer(context: Context) {
     @Volatile var ready:Boolean=false
         private set
     private data class Request(val clip:ClipView?,val effects:List<String>,val milliseconds:Long,val speed:Float,
-        val pitch:Float,val playing:Boolean,val forceSeek:Boolean,val canvasAspect:Float)
+        val pitch:Float,val playing:Boolean,val forceSeek:Boolean,val canvasAspect:Float,val volume:Float?)
 
     fun update(clip:ClipView?,effects:List<String>,milliseconds:Long,speed:Float,pitch:Float,playing:Boolean,forceSeek:Boolean,
-        canvasAspect:Float=0f){
+        canvasAspect:Float=0f,volume:Float?=null){
         synchronized(lock){
             if(closed)return
-            pending=Request(clip?.copy(),effects.toList(),milliseconds,speed,pitch,playing,forceSeek || pending?.forceSeek==true,canvasAspect)
+            pending=Request(clip?.copy(),effects.toList(),milliseconds,speed,pitch,playing,forceSeek || pending?.forceSeek==true,canvasAspect,volume)
             if(!posted){posted=true;main.post(drain)}
         }
     }
@@ -111,7 +111,8 @@ internal class VideoPreviewPlayer(context: Context) {
         val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,
             clip.mask,clip.chroma,clip.opacity,request.effects,clip.exposure,clip.temperature,clip.tint,
             clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade,
-            clip.crop,clip.mirror,clip.rotationDeg,clip.background,request.canvasAspect)
+            clip.crop,clip.mirror,clip.rotationDeg,clip.background,request.canvasAspect,
+            clip.motionOpacity.isEmpty())
         // A player keeps the effects its pipeline started with when it is paused:
         // setting others changes nothing on screen. So a paused player is replaced,
         // once a slider has settled.
@@ -135,7 +136,7 @@ internal class VideoPreviewPlayer(context: Context) {
             p.setVideoEffects(HardwareExporter.previewEffects(clip,request.effects,request.canvasAspect));sizeOutput(p);effectKey=key
         }
         if(changed)p.prepare()
-        p.volume=clip.volume.toFloat().coerceIn(0f,1f)
+        p.volume=(request.volume ?: clip.volume.toFloat()).coerceIn(0f,1f)
         val play=request.playing && !clip.reversed && !clip.frozen
         if(abs(p.playbackParameters.speed-request.speed)>0.02f || abs(p.playbackParameters.pitch-request.pitch)>0.02f){
             p.playbackParameters=PlaybackParameters(request.speed,request.pitch)

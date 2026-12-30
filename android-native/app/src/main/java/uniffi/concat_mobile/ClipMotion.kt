@@ -142,7 +142,10 @@ internal object ClipMotion {
     /** User transform + presets + fades at [local] seconds into the clip (no transition). */
     fun sample(clip: ClipView, local: Double, fades: Boolean = true): Pose {
         val at = local.coerceIn(0.0, max(0.0, clip.duration))
-        var pose = Pose(clip.posX.toFloat(), clip.posY.toFloat(), clip.zoom.toFloat(), clip.angle.toFloat())
+        var pose = Pose(
+            EditOps.motionAt(clip, "x", at).toFloat(), EditOps.motionAt(clip, "y", at).toFloat(),
+            EditOps.motionAt(clip, "scale", at).toFloat(), EditOps.motionAt(clip, "rotation", at).toFloat(),
+        )
         pose += legacy(clip, at)
         // In and out share the clip when their windows would overlap.
         val wantIn = if (clip.animIn.isEmpty()) 0.0 else clip.animInSec.coerceAtLeast(0.1)
@@ -157,6 +160,27 @@ internal object ClipMotion {
         if (clip.animCombo.isNotEmpty()) pose += combo(clip.animCombo, at.toFloat(), clip.duration.toFloat())
         if (fades) pose += Pose(alpha = fadeEnvelope(clip, at))
         return pose
+    }
+
+    /** The clip's own opacity at [local] seconds, keyframed or not; fades are separate. */
+    fun opacity(clip: ClipView, local: Double): Float =
+        EditOps.motionAt(clip, "opacity", local.coerceIn(0.0, max(0.0, clip.duration))).toFloat().coerceIn(0f, 1f)
+
+    /** Keyframed opacity is applied with the pose, so the colour chain must not apply the plain one. */
+    fun withoutKeyedOpacity(clip: ClipView): ClipView = if (clip.motionOpacity.isEmpty()) clip else clip.copy(opacity = 1.0)
+
+    /** [clip] with its keyframed values at [local] seconds written into the plain fields. */
+    fun posed(clip: ClipView, local: Double): ClipView {
+        if (EditOps.keyframeTimes(clip).isEmpty()) return clip
+        val at = local.coerceIn(0.0, max(0.0, clip.duration))
+        return clip.copy(
+            posX = EditOps.motionAt(clip, "x", at),
+            posY = EditOps.motionAt(clip, "y", at),
+            zoom = EditOps.motionAt(clip, "scale", at),
+            angle = EditOps.motionAt(clip, "rotation", at),
+            opacity = EditOps.motionAt(clip, "opacity", at),
+            volume = EditOps.motionAt(clip, "volume", at),
+        )
     }
 
     /** The extra pose a transition applies to [clipId] (outgoing or incoming). */
@@ -206,6 +230,8 @@ internal object ClipMotion {
     fun animates(clip: ClipView, project: EditProject): Boolean =
         clip.posX != 0.0 || clip.posY != 0.0 || clip.zoom != 1.0 || clip.angle != 0.0 ||
             clip.animation.isNotEmpty() || clip.animIn.isNotEmpty() || clip.animOut.isNotEmpty() ||
+            clip.motionX.isNotEmpty() || clip.motionY.isNotEmpty() || clip.motionScale.isNotEmpty() ||
+            clip.motionRotation.isNotEmpty() || clip.motionOpacity.isNotEmpty() ||
             clip.animCombo.isNotEmpty() || clip.fadeIn > 0.0 || clip.fadeOut > 0.0 ||
             hasTransition(clip, project)
 }

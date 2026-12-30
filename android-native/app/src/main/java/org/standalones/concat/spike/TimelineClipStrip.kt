@@ -30,6 +30,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import uniffi.concat_mobile.EditOps
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -186,6 +189,17 @@ internal fun TimelineClipStrip(
                     }
                 }
             }
+        }
+        EditOps.keyframeTimes(clip).forEach { time ->
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = dpPerSec * time.toFloat() - 4.dp)
+                    .size(8.dp)
+                    .rotate(45f)
+                    .background(Color.White)
+                    .border(1.dp, Color.Black),
+            )
         }
         if (selected) {
             if (width > 60.dp) {

@@ -94,10 +94,14 @@ class ProjectLibraryTest {
     fun framingAndBackgroundSurviveARestart() {
         val dir = folder("framing")
         val saved = project(dir, "potong.mp4")
-        ProjectDraftStore.save(dir, saved.copy(clips = listOf(saved.clips.single().copy(crop = "0.1,0,0.5,1", background = "blur:2"))), "a")
+        ProjectDraftStore.save(dir, saved.copy(clips = listOf(saved.clips.single().copy(
+            crop = "0.1,0,0.5,1", background = "blur:2", motionX = listOf(0.0 to 0.1, 1.5 to -0.4), motionVolume = listOf(0.5 to 0.0),
+        ))), "a")
         val loaded = ProjectDraftStore.load(dir, "a")!!.clips.single()
         assertEquals("0.1,0,0.5,1", loaded.crop)
         assertEquals("blur:2", loaded.background)
+        assertEquals(listOf(0.0 to 0.1, 1.5 to -0.4), loaded.motionX)
+        assertEquals(listOf(0.5 to 0.0), loaded.motionVolume)
     }
 
     @Test

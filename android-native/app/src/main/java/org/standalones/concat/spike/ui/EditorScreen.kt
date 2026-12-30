@@ -378,7 +378,8 @@ internal fun CapCutStudioEditorScreen(
             val pictureAspect = rememberPictureAspect(onBackdrop)
             val photo = previewClip?.takeIf { MediaKind.isPhoto(it.sourcePath) }
             // Video opacity is part of the Media3 effect chain; stills need it applied here.
-            val previewAlpha = pose.alpha * ((photo ?: onBackdrop)?.opacity?.toFloat() ?: 1f)
+            val alphaHere = previewClip?.takeIf { it.motionOpacity.isNotEmpty() || photo != null || onBackdrop != null }
+            val previewAlpha = pose.alpha * (alphaHere?.let { ClipMotion.opacity(it, position - it.start) } ?: 1f)
             // Crop, mirror and rotation are part of the player's effects; a still gets them here.
             val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg) }, photo?.let { ColorGrade.params(it) }) {
                 val still = photo
@@ -879,7 +880,7 @@ internal fun CapCutStudioEditorScreen(
         // 5. Contextual Sub-Panels & Bottom Action Bars (100% Genuine End-to-End Controls)
         when (activeTab) {
             "Volume" -> ClipVolumePanel(
-                clip = activeClip,
+                clip = activeClip?.let { ClipMotion.posed(it, position - it.start) },
                 onChangeVolume = onChangeClipVolume,
                 onDone = { onSelectTab("ClipEdit") },
             )
@@ -916,8 +917,15 @@ internal fun CapCutStudioEditorScreen(
                 onDone = { onSelectTab("ClipEdit") },
             )
             "OpacityFade" -> ClipOpacityFadePanel(
-                clip = activeClip,
+                clip = activeClip?.let { ClipMotion.posed(it, position - it.start) },
                 onUpdate = onOpacityFadeClip,
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "Keyframe" -> KeyframePanel(
+                clip = activeClip,
+                position = position,
+                onEdit = onEditProject,
+                onSeek = onSeek,
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Latar" -> BackgroundPanel(clip = previewClip, onEdit = onEditProject, onDone = { onSelectTab("Root") })
@@ -1157,6 +1165,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Putar/Cermin", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Transform") }
                                 EditorBarIconItem("Potong\nbingkai", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Crop") }
                                 EditorBarIconItem("Animasi", { ClipAnimationIcon() }) { onSelectTab("Animasi") }
+                                EditorBarIconItem("Keyframe", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Keyframe") }
                                 EditorBarIconItem("Opasitas", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("OpacityFade") }
                                 EditorBarIconItem("Balik", { CapCutIcons.EditorActionIcon("reverse") }) { onToggleBalik() }
                                 EditorBarIconItem("Bekukan", { CapCutIcons.EditorActionIcon("freeze") }) { onToggleFreeze() }

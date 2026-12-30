@@ -52,8 +52,8 @@ import kotlinx.coroutines.withContext
  * Export through the phone's hardware codecs (Media3 Transformer / MediaCodec): audio is kept
  * and mixed across added audio tracks, color filters/retouch/effects run on GPU shaders, and text
  * overlays are real text. Motion, fades, transitions, photos and overlay (picture-in-picture)
- * clips are all rendered here; only speed curves, reverse, freeze, masks outside the matte set,
- * opacity keyframes and timeline gaps on the main track fall back to [TimelineExporter].
+ * clips are all rendered here; only speed curves, reverse, freeze, masks outside the matte set
+ * and timeline gaps on the main track fall back to [TimelineExporter].
  */
 internal object HardwareExporter {
     fun supports(p: EditProject): Boolean {
@@ -64,7 +64,6 @@ internal object HardwareExporter {
             if (abs(c.start - cursor) > 0.03) return false // gaps/overlaps need a compositor
             cursor = c.start + c.duration
             val plain = c.speedCurve.size < 2 && !c.reversed && !c.frozen && GlShaderEffects.supportsMatte(c) &&
-                c.motionOpacity.size < 2 &&
                 c.playbackRate in 0.25..4.0 && c.duration > 0.0 && File(c.sourcePath).isFile
             if (!plain) return false
         }
@@ -75,7 +74,7 @@ internal object HardwareExporter {
 
     /** Sound of overlay clips, mixed like added audio tracks. */
     internal fun overlayAudio(p: EditProject): List<AudioItem> = TimelineOps.overlayClips(p.clips)
-        .filter { !MediaKind.isPhoto(it.sourcePath) && it.volume > 0.001 && !it.reversed && !it.frozen && hasAudioTrack(it.sourcePath) }
+        .filter { !MediaKind.isPhoto(it.sourcePath) && EditOps.peakVolume(it) > 0.001 && !it.reversed && !it.frozen && hasAudioTrack(it.sourcePath) }
         .map {
             AudioItem(
                 id = "overlay-${it.id}",
@@ -84,6 +83,7 @@ internal object HardwareExporter {
                 duration = it.duration,
                 sourceOffset = it.sourceOffset,
                 volume = it.volume,
+                volumeKeys = it.motionVolume,
                 fadeIn = it.fadeIn,
                 fadeOut = it.fadeOut,
                 playbackRate = it.playbackRate,
@@ -115,6 +115,57 @@ internal object HardwareExporter {
     private fun audioGainProcessors(volume: Double): List<AudioProcessor> {
         if (abs(volume - 1.0) <= 0.01) return emptyList()
         return listOf(GainAudioProcessor(volume.toFloat().coerceIn(0f, 4f)))
+    }
+
+    internal fun volumeProcessors(volume: Double, keys: List<Pair<Double, Double>>): List<AudioProcessor> =
+        if (keys.isEmpty()) audioGainProcessors(volume) else listOf(VolumeKeysProcessor(keys))
+
+    /** Gain that follows volume keyframes; runs after any speed change, so time is timeline time. */
+    private class VolumeKeysProcessor(private val keys: List<Pair<Double, Double>>) : BaseAudioProcessor() {
+        private var sampleRate = 44100
+        private var channels = 2
+        private var framesDone = 0L
+        private var gain = 0f
+
+        override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+            if (inputAudioFormat.encoding != 2) return AudioProcessor.AudioFormat.NOT_SET
+            sampleRate = inputAudioFormat.sampleRate.coerceAtLeast(1)
+            channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+            return inputAudioFormat
+        }
+
+        override fun queueInput(inputBuffer: ByteBuffer) {
+            val remaining = inputBuffer.remaining()
+            if (remaining == 0) return
+            val out = replaceOutputBuffer(remaining)
+            out.order(ByteOrder.LITTLE_ENDIAN)
+            val prevOrder = inputBuffer.order()
+            inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+            var first = true
+            while (inputBuffer.remaining() >= channels * 2) {
+                // Every few milliseconds is smooth enough and far cheaper than every frame.
+                if (first || framesDone % 256L == 0L) {
+                    gain = EditOps.keyed(keys, framesDone.toDouble() / sampleRate, 1.0).toFloat().coerceIn(0f, 4f)
+                    first = false
+                }
+                for (channel in 0 until channels) {
+                    val scaled = (inputBuffer.short * gain).roundToInt()
+                    out.putShort(scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                }
+                framesDone++
+            }
+            while (inputBuffer.hasRemaining()) out.put(inputBuffer.get())
+            inputBuffer.order(prevOrder)
+            out.flip()
+        }
+
+        override fun onFlush() {
+            framesDone = 0L
+        }
+
+        override fun onReset() {
+            framesDone = 0L
+        }
     }
 
     private class GainAudioProcessor(private val gain: Float) : BaseAudioProcessor() {
@@ -280,7 +331,7 @@ internal object HardwareExporter {
         if (background == null) {
             add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
             addAll(colors.filterIsInstance<GradeEffect>())
-            addAll(GlShaderEffects.matte(c))
+            addAll(GlShaderEffects.matte(ClipMotion.withoutKeyedOpacity(c)))
             if (ClipMotion.animates(c, project)) add(MotionEffect(c, project))
         } else {
             // Grade and matte the picture alone; the canvas step blends its opacity over the background.
@@ -305,7 +356,7 @@ internal object HardwareExporter {
             add(Presentation.createForAspectRatio(canvasAspect, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
         }
         addAll(colors.filterIsInstance<GradeEffect>())
-        addAll(GlShaderEffects.matte(if (whole) clip.copy(opacity = 1.0) else clip))
+        addAll(GlShaderEffects.matte(if (whole) clip.copy(opacity = 1.0) else ClipMotion.withoutKeyedOpacity(clip)))
         addAll(effects.distinct().flatMap(::effectForName))
     }
 
@@ -353,7 +404,7 @@ internal object HardwareExporter {
                 if (clipHasAudio) {
                     hasAnyAudio = true
                     // Always keep 0-gain audio stream if track exists so clip transitions never drop the audio graph.
-                    audio.addAll(audioGainProcessors(c.volume))
+                    audio.addAll(volumeProcessors(c.volume, c.motionVolume))
                 }
                 video.addAll(Framing.geometryEffects(c))
                 video.addAll(canvasEffects(project, c, w, h))
@@ -440,7 +491,7 @@ internal object HardwareExporter {
             var clipCursorUs = 0L
             var hasClipAudio = false
             for (c in ordered) {
-                if (c.volume <= 0.001 || !hasAudioTrack(c.sourcePath)) continue
+                if (EditOps.peakVolume(c) <= 0.001 || !hasAudioTrack(c.sourcePath)) continue
                 val startUs = (c.start * 1_000_000.0).roundToLong().coerceAtLeast(clipCursorUs)
                 val durUs = (c.duration * 1_000_000.0).roundToLong().coerceAtLeast(50_000L)
                 if (startUs > clipCursorUs + 10_000L) clipAudioSeq.addGap(startUs - clipCursorUs)
@@ -490,7 +541,7 @@ internal object HardwareExporter {
                         }
                     )
                 }
-                processors.addAll(audioGainProcessors(c.volume))
+                processors.addAll(volumeProcessors(c.volume, c.motionVolume))
                 clipAudioSeq.addItem(
                     EditedMediaItem.Builder(media)
                         .setRemoveVideo(true)
@@ -536,7 +587,8 @@ internal object HardwareExporter {
     ): List<EditedMediaItemSequence> {
         val audioLanes = ArrayList<Pair<Long, EditedMediaItemSequence.Builder>>()
         for (a in audios.sortedBy { it.start }) {
-            if (a.volume <= 0.001 || a.duration <= 0.05 || !File(a.sourcePath).isFile) continue
+            val loudest = a.volumeKeys.maxOfOrNull { it.second } ?: a.volume
+            if (loudest <= 0.001 || a.duration <= 0.05 || !File(a.sourcePath).isFile) continue
             if (!hasAudioTrack(a.sourcePath)) continue
             if (a.start >= videoTotalSec - 0.02) continue
             val maxLenSec = min(a.duration, (videoTotalSec - a.start).coerceAtLeast(0.05))
@@ -570,7 +622,7 @@ internal object HardwareExporter {
                     )
                 )
             }
-            processors.addAll(audioGainProcessors(a.volume))
+            processors.addAll(volumeProcessors(a.volume, a.volumeKeys))
             val item = EditedMediaItem.Builder(media)
                 .setRemoveVideo(true)
                 .setEffects(Effects(processors, emptyList()))

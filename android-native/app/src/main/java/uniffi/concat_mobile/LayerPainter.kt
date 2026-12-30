@@ -69,7 +69,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         val clip = transition.partner
         val local = (time - clip.start).coerceIn(0.0, max(0.0, clip.duration - 0.04))
         var pose = ClipMotion.sample(clip, local) + ClipMotion.transitionPose(transition, clip.id)
-        pose = pose.copy(alpha = pose.alpha * transition.partnerAlpha * clip.opacity.toFloat())
+        pose = pose.copy(alpha = pose.alpha * transition.partnerAlpha * ClipMotion.opacity(clip, local))
         val clipRect = if (transition.style != TransitionStyle.WIPE) null else {
             val edge = width * (1f - transition.mix)
             if (transition.beforeCut) RectF(edge, 0f, width.toFloat(), height.toFloat())
@@ -90,7 +90,7 @@ internal class LayerPainter(private val frames: FrameSource) {
             val frame = frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), max(width, height).coerceAtMost(1920))
             drawBackdrop(canvas, width, height, clip, frame, shown)
             val own = ClipMotion.sample(clip, local)
-            val picture = own.copy(alpha = own.alpha * shown * clip.opacity.toFloat(), white = moved.white)
+            val picture = own.copy(alpha = own.alpha * shown * ClipMotion.opacity(clip, local), white = moved.white)
             drawPicture(canvas, width, height, clip, local, picture, fill = false)
         }
         canvas.restoreToCount(save)
@@ -149,7 +149,7 @@ internal class LayerPainter(private val frames: FrameSource) {
     fun drawOverlay(canvas: Canvas, width: Int, height: Int, clip: ClipView, time: Double) {
         val local = (time - clip.start).coerceIn(0.0, clip.duration)
         var pose = ClipMotion.sample(clip, local)
-        pose = pose.copy(alpha = pose.alpha * clip.opacity.toFloat())
+        pose = pose.copy(alpha = pose.alpha * ClipMotion.opacity(clip, local))
         drawPicture(canvas, width, height, clip, local, pose, fill = false)
     }
 

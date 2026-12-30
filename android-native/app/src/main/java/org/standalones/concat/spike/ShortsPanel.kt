@@ -98,8 +98,10 @@ internal fun ShortsPanel(
             val wanted = count
             val tall = upright
             val words = captions
-            val refused = unfit(project, source, wanted)
-                ?: "Klip terlalu pendek untuk dipotong jadi klip $seconds detik.".takeIf { source.duration < seconds * 0.7 }
+            // Length first: undoing a speed curve or a freeze does not make a short clip long enough.
+            val refused = "Klip terlalu pendek untuk dipotong jadi klip $seconds detik."
+                .takeIf { source.duration < seconds * 0.7 }
+                ?: unfit(project, source, wanted)
             if (refused != null) {
                 status = refused
                 return@Button

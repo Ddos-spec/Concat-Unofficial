@@ -3,7 +3,8 @@
 # it, and fails if it does not come up and stay up: nothing else in the
 # phone build ever runs what it packages.
 #
-#   smoke-ios.sh [--out DIR] [--wait SECS] [--device UDID] [--no-smoke] CipCit.app
+#   smoke-ios.sh [--out DIR] [--wait SECS] [--device UDID] [--no-smoke]
+#                [--project DIR] CipCit.app
 #
 # CipCit.app is the bundle scripts/ios-app.sh lays out for
 # aarch64-apple-ios-sim; a device build cannot run on a simulator, and the
@@ -24,6 +25,10 @@
 #      `preview: ...`, #312); and failing at the end unless the app's
 #      first log line (the logger's "CipCit <version> · ios ...") is there.
 #
+# --project DIR adds a third part: DIR (a project, with its media beside it
+# in DIR/..) is copied into the app's Documents, the app is started again with
+# --project on it, and editor.png is the screen after WAIT seconds.
+#
 # --no-smoke leaves out the first part. Whatever the outcome it leaves in
 # DIR (smoke-ios by default): the app's own output from both runs, the
 # system log of its process, a screenshot at the end, and any crash report
@@ -35,9 +40,10 @@ out="smoke-ios"
 wait_secs=45
 device=""
 smoke=1
+project=""
 
 usage() {
-  echo "usage: $0 [--out DIR] [--wait SECS] [--device UDID] [--no-smoke] CipCit.app" >&2
+  echo "usage: $0 [--out DIR] [--wait SECS] [--device UDID] [--no-smoke] [--project DIR] CipCit.app" >&2
   exit 2
 }
 
@@ -47,6 +53,7 @@ while [ $# -gt 0 ]; do
     --wait) wait_secs=${2:?}; shift 2 ;;
     --device) device=${2:?}; shift 2 ;;
     --no-smoke) smoke=0; shift ;;
+    --project) project=${2:?}; shift 2 ;;
     -h|--help) usage ;;
     --*) usage ;;
     *) break ;;
@@ -221,4 +228,46 @@ echo "-- the app's output --"
 head -n 40 "$out/console.txt"
 echo
 echo "the app is up after ${wait_secs}s with nothing fatal in its output; see $out/"
+
+if [ -n "$project" ]; then
+  say "the editor on $(basename "$project")"
+  kill "$launch_pid" 2>/dev/null || true
+  wait "$launch_pid" 2>/dev/null || true
+  launch_pid=""
+  xcrun simctl terminate "$device" "$bundle_id" > /dev/null 2>&1 || true
+  home=$(xcrun simctl get_app_container "$device" "$bundle_id" data) || fail "no data container"
+  dest=$home/Documents/ci
+  mkdir -p "$dest"
+  cp -R "$(dirname "$project")/." "$dest/"
+  # The project names its media by the machine that made it.
+  python3 -I - "$dest" <<'PY'
+import pathlib, re, sys
+dest = sys.argv[1]
+for path in pathlib.Path(dest).rglob("*"):
+    if path.is_file() and path.stat().st_size < 4_000_000 and path.suffix not in (".mp4", ".png", ".jpg"):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        moved = re.sub(r'"/[^"]*/(shots\.mp4|moving\.mp4)"', lambda m: f'"{dest}/{m.group(1)}"', text)
+        if moved != text:
+            path.write_text(moved, encoding="utf-8")
+            print(f"media paths rewritten in {path.name}")
+PY
+  xcrun simctl launch --console-pty --terminate-running-process "$device" "$bundle_id" \
+    --project "$dest/$(basename "$project")" > "$out/editor-console.txt" 2>&1 &
+  launch_pid=$!
+  sleep "$wait_secs"
+  if found=$(grep -E -m 5 "$fatal" "$out/editor-console.txt"); then
+    fail "the editor failed: $(head -n 1 <<< "$found")"
+  fi
+  kill -0 "$launch_pid" 2>/dev/null || fail "the app's process is gone with the project open"
+  xcrun simctl io "$device" screenshot "$out/editor.png" > /dev/null || fail "no screenshot of the editor"
+  # Back to the launch screen for the picture the caller has always had.
+  kill "$launch_pid" 2>/dev/null || true
+  wait "$launch_pid" 2>/dev/null || true
+  launch_pid=""
+  xcrun simctl launch "$device" "$bundle_id" > /dev/null 2>&1 || true
+  sleep 10
+fi
 say "ok"

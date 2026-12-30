@@ -2,6 +2,9 @@ package org.standalones.concat.spike
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,11 +61,14 @@ internal fun DenoisePanel(
     var job by remember { mutableStateOf<Job?>(null) }
     var processing by remember { mutableStateOf(false) }
     var status by remember(clip?.id) { mutableStateOf<String?>(null) }
+    var mode by remember(clip?.id) {
+        mutableStateOf(if (RnnoiseDenoiser.isAvailable) CleanMode.DENOISE else CleanMode.CLARIFY)
+    }
     val limit = if (profile.lowEnd) DenoiseAudioFile.lowEndMaxSeconds else DenoiseAudioFile.maxSeconds
     val spec = clip?.let { DenoiseClipSpec.fromClip(it) }
     val reason = when {
         clip == null -> "Pilih klip yang berisi suara."
-        !RnnoiseDenoiser.isAvailable -> "Pengurang noise belum tersedia untuk arsitektur perangkat ini."
+        mode.needsDenoiser && !RnnoiseDenoiser.isAvailable -> "Pengurang noise belum tersedia untuk arsitektur perangkat ini."
         clip.denoise -> "Audio bersih sudah dipasang pada klip ini."
         clip.extracted -> "Audio klip ini sudah berada di jalur audio terpisah."
         clip.reversed || clip.speedCurve.size >= 2 -> "Bersihkan audio sebelum memakai balik atau kurva kecepatan."
@@ -77,9 +83,20 @@ internal fun DenoisePanel(
     ) {
         Text("Bersihkan suara", color = Color.White, fontSize = 16.sp)
         Text(
-            "Kurangi noise latar pada dialog. Hasilnya dibuat sebagai audio mono yang bisa diedit.",
+            when (mode) {
+                CleanMode.DENOISE -> "Kurangi noise latar pada dialog. Hasilnya dibuat sebagai audio mono yang bisa diedit."
+                CleanMode.CLARIFY -> "Buang dengung, ratakan naik turun suara, dan samakan kenyaringannya."
+                CleanMode.LEVEL -> "Samakan kenyaringan tanpa mengubah karakter suara."
+                CleanMode.VOCALS -> "Pertahankan suara orang dan tekan musik latar. Paling cocok untuk ucapan, bukan nyanyian."
+                CleanMode.BACKING -> "Hapus suara di tengah campuran stereo. Instrumen yang juga di tengah ikut hilang."
+            },
             color = Color.LightGray, fontSize = 13.sp,
         )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CleanMode.values().forEach { choice ->
+                StudioActionPill(choice.label, mode == choice) { if (!processing) mode = choice }
+            }
+        }
         if (profile.lowEnd) {
             Text(
                 "Perangkat ini mungkin bekerja lebih lambat. Maksimal $limit detik audio sumber per klip.",
@@ -106,7 +123,7 @@ internal fun DenoisePanel(
                                 check(!LocalWhisper.deviceProfile(context).lowMemoryNow) {
                                     "RAM sedang penuh. Tutup aplikasi lain sebelum membersihkan audio."
                                 }
-                                DenoiseAudioFile.render(spec, output, profile.lowEnd)
+                                DenoiseAudioFile.render(spec, output, profile.lowEnd, mode)
                                 onApply(spec, output)
                                 adopted = true
                                 status = "Audio bersih sudah dipasang."
@@ -122,7 +139,7 @@ internal fun DenoisePanel(
                         }
                     }
                 },
-            ) { Text("Kurangi noise") }
+            ) { Text(if (mode == CleanMode.DENOISE) "Kurangi noise" else "Proses") }
             EditorPanelHeader("Audio dari klip", onDone)
         }
     }

@@ -24,13 +24,13 @@ internal object DenoiseAudioFile {
     private const val CHANGE_GRACE_FRAMES = 2L
 
     /** Writes a new WAV with a zero-based time origin, leaving the media source untouched. */
-    suspend fun render(spec: DenoiseClipSpec, output: File, lowEnd: Boolean): Unit =
+    suspend fun render(spec: DenoiseClipSpec, output: File, lowEnd: Boolean, mode: CleanMode = CleanMode.DENOISE): Unit =
         withContext(Dispatchers.IO) {
             val source = File(spec.source)
             require(source.isFile && source.canonicalFile != output.canonicalFile && !output.exists()) {
                 "File audio sumber atau tujuan tidak valid."
             }
-            check(RnnoiseDenoiser.isAvailable) { "Pengurang noise lokal belum tersedia di perangkat ini." }
+            check(!mode.needsDenoiser || RnnoiseDenoiser.isAvailable) { "Pengurang noise lokal belum tersedia di perangkat ini." }
             val limit = if (lowEnd) lowEndMaxSeconds else maxSeconds
             require(spec.offset.isFinite() && spec.offset >= 0 && spec.span.isFinite() && spec.span in 0.01..limit.toDouble()) {
                 "Pangkas klip menjadi paling lama $limit detik audio sumber."
@@ -41,9 +41,21 @@ internal object DenoiseAudioFile {
             check(folder.usableSpace > count * 2L + 1024 * 1024) { "Penyimpanan audio penuh." }
             val context = currentCoroutineContext()
             val checkCancelled = { context.ensureActive() }
-            val decoded = decodeMono(source, spec, checkCancelled)
+            val decoded = decodeMono(source, spec, checkCancelled, side = mode == CleanMode.BACKING)
             val resampled = resample(decoded.first, decoded.second, count, checkCancelled)
-            val result = RnnoiseDenoiser.process(resampled, checkCancelled)
+            val rate = RnnoiseDenoiser.sampleRate
+            val result = when (mode) {
+                CleanMode.DENOISE -> RnnoiseDenoiser.process(resampled, checkCancelled)
+                CleanMode.CLARIFY -> AudioPolish.clarify(
+                    if (RnnoiseDenoiser.isAvailable) RnnoiseDenoiser.process(resampled, checkCancelled) else resampled,
+                    rate,
+                )
+                CleanMode.LEVEL -> AudioPolish.level(resampled, rate)
+                CleanMode.VOCALS -> AudioPolish.level(
+                    AudioPolish.highPass(RnnoiseDenoiser.process(resampled, checkCancelled), rate, 120.0), rate,
+                )
+                CleanMode.BACKING -> resampled
+            }
             val temporary = File.createTempFile("noise-", ".part", folder)
             try {
                 writeWav(temporary, result, checkCancelled)
@@ -55,7 +67,7 @@ internal object DenoiseAudioFile {
         }
 
     private fun decodeMono(
-        file: File, spec: DenoiseClipSpec, checkCancelled: () -> Unit,
+        file: File, spec: DenoiseClipSpec, checkCancelled: () -> Unit, side: Boolean,
     ): Pair<ShortArray, Int> {
         val extractor = MediaExtractor()
         try {
@@ -75,7 +87,7 @@ internal object DenoiseAudioFile {
             try {
                 codec.configure(input, null, null, 0)
                 codec.start()
-                return readAudio(codec, extractor, startUs, endUs, timestampShift, checkCancelled)
+                return readAudio(codec, extractor, startUs, endUs, timestampShift, checkCancelled, side)
             } finally {
                 runCatching { codec.stop() }
                 codec.release()
@@ -87,7 +99,7 @@ internal object DenoiseAudioFile {
 
     private fun readAudio(
         codec: MediaCodec, extractor: MediaExtractor, startUs: Long, endUs: Long,
-        timestampShift: Long, checkCancelled: () -> Unit,
+        timestampShift: Long, checkCancelled: () -> Unit, side: Boolean,
     ): Pair<ShortArray, Int> {
         var rate = 0
         var channels = 0
@@ -128,6 +140,7 @@ internal object DenoiseAudioFile {
                     require(newRate in 8000..96000 && newChannels in 1..8 && encoding == AudioFormat.ENCODING_PCM_16BIT) {
                         "Format audio ini belum bisa dibersihkan."
                     }
+                    require(!side || newChannels >= 2) { "Audio mono tidak bisa dipisah dari vokalnya." }
                     require(output.isEmpty() || (newRate == rate && newChannels == channels)) {
                         "Format berubah di tengah klip."
                     }
@@ -146,7 +159,7 @@ internal object DenoiseAudioFile {
                             val buffer = checkNotNull(codec.getOutputBuffer(index)).duplicate().order(ByteOrder.nativeOrder())
                             buffer.limit(info.offset + info.size)
                             buffer.position(info.offset)
-                            copied += downmix(buffer, channels, frames, frameStart, output)
+                            copied += downmix(buffer, channels, frames, frameStart, output, side)
                             previousEnd = frameStart + frames
                             outputDone = frameStart + frames >= output.size
                         }
@@ -166,15 +179,24 @@ internal object DenoiseAudioFile {
 
     internal fun downmix(
         input: ByteBuffer, channels: Int, frames: Int, frameStart: Long, output: ShortArray,
+        /** Keep left minus right: what is mixed to the centre, usually the voice, cancels out. */
+        side: Boolean = false,
     ): Int {
         val first = (-frameStart).coerceIn(0, frames.toLong()).toInt()
         val last = (output.size - frameStart).coerceIn(0, frames.toLong()).toInt()
         if (last <= first) return 0
         input.position(input.position() + first * channels * 2)
         for (frame in first until last) {
-            var sum = 0
-            repeat(channels) { sum += input.short.toInt() }
-            output[(frameStart + frame).toInt()] = (sum / channels).toShort()
+            if (side && channels >= 2) {
+                val left = input.short.toInt()
+                val right = input.short.toInt()
+                repeat(channels - 2) { input.short }
+                output[(frameStart + frame).toInt()] = ((left - right) / 2).toShort()
+            } else {
+                var sum = 0
+                repeat(channels) { sum += input.short.toInt() }
+                output[(frameStart + frame).toInt()] = (sum / channels).toShort()
+            }
         }
         return last - first
     }

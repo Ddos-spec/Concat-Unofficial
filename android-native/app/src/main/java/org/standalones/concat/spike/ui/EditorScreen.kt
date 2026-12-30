@@ -1564,7 +1564,7 @@ internal fun CapCutStudioEditorScreen(
                                     }
                                 }
                                 activeClip?.let { clip ->
-                                    EditorBarIconItem(if (clip.cutout.isEmpty()) "Buang\nlatar" else "Kembalikan\nlatar", { CapCutIcons.RetouchFace(Color.White) }) {
+                                    EditorBarIconItem(if (clip.cutout.isEmpty()) "Buang\nlatar" else "Kembalikan\nlatar", { CapCutIcons.RetouchFace(color = Color.White) }) {
                                         onEditClip(clip.id, true) { it.copy(cutout = if (it.cutout.isEmpty()) PersonCutout.KEY else "") }
                                     }
                                 }

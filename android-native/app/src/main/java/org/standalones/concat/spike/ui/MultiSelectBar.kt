@@ -25,6 +25,7 @@ internal fun MultiSelectBar(
     onPick: (Set<String>) -> Unit,
     onEdit: (Boolean, (EditProject) -> EditProject) -> Unit,
     onDone: () -> Unit,
+    onCompound: (Set<String>) -> Unit,
 ) {
     val chosen = project.clips.filter { it.id in picked }
     Column(
@@ -43,6 +44,9 @@ internal fun MultiSelectBar(
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioActionPill("Pilih semua", false) { onPick(project.clips.mapTo(HashSet()) { it.id }) }
+            StudioActionPill("Gabungkan jadi majemuk", false) {
+                if (chosen.isNotEmpty()) onCompound(chosen.mapTo(HashSet()) { it.id })
+            }
             StudioActionPill("Hapus terpilih", false) {
                 if (chosen.isNotEmpty()) {
                     onEdit(true) { TimelineOps.removeClips(it, picked) }

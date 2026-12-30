@@ -145,6 +145,7 @@ import uniffi.concat_mobile.ConcatCatalog
 import uniffi.concat_mobile.HardwareExporter
 import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.Engine
+import uniffi.concat_mobile.Timelines
 import uniffi.concat_mobile.TemplateSlot
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.StickerPlacement
@@ -259,6 +260,10 @@ internal fun CapCutStudioEditorScreen(
     }
     // The system back gesture ends the picking before it leaves anything else.
     BackHandler(enabled = picked != null) { picked = null }
+    val compound = rememberCompoundJob(engine, onEditProject) {
+        picked = null
+        onSeek(0.0)
+    }
     val freezeScope = rememberCoroutineScope()
     val freezeContext = LocalContext.current.applicationContext
     // The cut whose button was tapped, so that the transition panel opens on it.
@@ -688,6 +693,11 @@ internal fun CapCutStudioEditorScreen(
                     modifier = Modifier.matchParentSize(),
                 )
                 PreviewGuides(guides, videoWidth, videoHeight, Modifier.matchParentSize())
+                if (project.openRender.isNotEmpty()) {
+                    StudioActionPill("Selesai majemuk", true, Modifier.align(Alignment.TopCenter).padding(6.dp)) {
+                        compound.finish()
+                    }
+                }
                 if (showScopes) ScopesOverlay(previewProject, position, Modifier.align(Alignment.BottomCenter))
             }
 
@@ -1215,8 +1225,15 @@ internal fun CapCutStudioEditorScreen(
                 onPick = { picked = it },
                 onEdit = onEditProject,
                 onDone = { picked = null },
+                onCompound = { compound.group(it) },
             )
         } else when (activeTab) {
+            "Linimasa" -> TimelinesPanel(
+                project = project,
+                onEdit = onEditProject,
+                onSwitched = { onSeek(0.0) },
+                onDone = { onSelectTab("Root") },
+            )
             "Volume" -> ClipVolumePanel(
                 clip = activeClip?.let { ClipMotion.posed(it, position - it.start) },
                 onChangeVolume = onChangeClipVolume,
@@ -1741,6 +1758,21 @@ internal fun CapCutStudioEditorScreen(
                                         onEditClip(clip.id, true) { it.copy(off = !it.off) }
                                     }
                                 }
+                                activeClip?.let { clip ->
+                                    if (Timelines.compoundOf(project, clip) != null) {
+                                        EditorBarIconItem("Buka\nmajemuk", { CapCutIcons.EditorActionIcon("extract") }) {
+                                            onEditProject(true) { Timelines.openCompound(it, clip.id) }
+                                            onSeek(0.0)
+                                        }
+                                        EditorBarIconItem("Urai\nmajemuk", { CapCutIcons.EditorActionIcon("extract") }) {
+                                            onEditProject(true) { Timelines.uncompound(it, clip.id) }
+                                        }
+                                    } else if (clip.lane == 0u) {
+                                        EditorBarIconItem("Klip\nmajemuk", { CapCutIcons.EditorActionIcon("duplicate") }) {
+                                            compound.group(setOf(clip.id))
+                                        }
+                                    }
+                                }
                                 EditorBarIconItem("Pilih\nbanyak", { CapCutIcons.EditorActionIcon("duplicate") }) {
                                     picked = setOfNotNull(activeClip?.id)
                                 }
@@ -1823,6 +1855,7 @@ internal fun CapCutStudioEditorScreen(
                                     engine.pause()
                                     drawing = true
                                 }
+                                EditorBarIconItem("Linimasa", { CapCutIcons.EditorActionIcon("duplicate") }) { onSelectTab("Linimasa") }
                                 EditorBarIconItem("Bin\nmedia", { CapCutIcons.EditorActionIcon("duplicate") }) {
                                     engine.pause()
                                     showBin = true

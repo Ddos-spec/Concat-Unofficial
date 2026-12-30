@@ -180,6 +180,22 @@ internal object TimelineExporter {
         fps: Int,
         onProgress: (Float) -> Unit = {},
     ): Uri {
+        val finished = render(context, project, maxHeight, fps, onProgress)
+        return try {
+            withContext(Dispatchers.IO) { publish(context, finished) }
+        } finally {
+            runCatching { finished.delete() }
+        }
+    }
+
+    /** The finished video, sound included, as a file in the cache. */
+    suspend fun render(
+        context: Context,
+        project: EditProject,
+        maxHeight: Int,
+        fps: Int,
+        onProgress: (Float) -> Unit = {},
+    ): File {
         requireMixableSound(project)
         val rawOut = File(context.cacheDir, "concat-export-${System.currentTimeMillis()}.mp4")
         val rendered = try {
@@ -193,14 +209,11 @@ internal object TimelineExporter {
             throw e
         }
         return try {
-            val finalFile = HardwareExporter.muxProjectAudioOverRenderedVideo(context, rendered, project)
-            try {
-                withContext(Dispatchers.IO) { publish(context, finalFile) }
-            } finally {
-                if (finalFile != rendered) runCatching { finalFile.delete() }
-            }
-        } finally {
-            runCatching { rendered.delete() }
+            // The mux writes a new file and removes the silent one; without sound it hands it back.
+            HardwareExporter.muxProjectAudioOverRenderedVideo(context, rendered, project)
+        } catch (e: Throwable) {
+            rendered.delete()
+            throw e
         }
     }
 

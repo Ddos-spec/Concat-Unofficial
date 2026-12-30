@@ -391,6 +391,22 @@ internal object HardwareExporter {
         fps: Int,
         onProgress: (Float) -> Unit = {},
     ): Uri {
+        val out = render(context, project, maxHeight, fps, onProgress)
+        return try {
+            withContext(Dispatchers.IO) { TimelineExporter.publish(context, out) }
+        } finally {
+            runCatching { out.delete() }
+        }
+    }
+
+    /** The finished video as a file in the cache, for the caller to keep or publish. */
+    suspend fun render(
+        context: Context,
+        project: EditProject,
+        maxHeight: Int,
+        fps: Int,
+        onProgress: (Float) -> Unit = {},
+    ): File {
         val ordered = TimelineOps.mainClips(project.clips)
         val (w, h) = withContext(Dispatchers.IO) { targetSize(project, ordered.first(), maxHeight) }
         val videoTotalSec = TimelineOps.duration(project.clips)
@@ -474,10 +490,12 @@ internal object HardwareExporter {
         try {
             runTransformer(context, composition, out, onProgress)
             require(out.isFile && out.length() > 1024L) { "Encoder tidak menghasilkan video." }
-            return withContext(Dispatchers.IO) { TimelineExporter.publish(context, out) }
+            return out
+        } catch (error: Throwable) {
+            runCatching { out.delete() }
+            throw error
         } finally {
             frames.close()
-            runCatching { out.delete() }
         }
     }
 

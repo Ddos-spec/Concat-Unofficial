@@ -14,8 +14,10 @@ import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.MediaKind
+import uniffi.concat_mobile.SavedTimeline
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.TimelineOps
+import uniffi.concat_mobile.Timelines
 import uniffi.concat_mobile.TransitionCut
 import uniffi.concat_mobile.VideoInfo
 
@@ -60,6 +62,17 @@ internal object ProjectDraftStore {
         runCatching { write(File(File(filesDir, FOLDER), CURRENT_FILE), id) }
     }
 
+    /** Whether any of its timelines holds a clip. */
+    private fun hasClips(project: EditProject): Boolean =
+        project.clips.isNotEmpty() || project.timelines.any { it.project.clips.isNotEmpty() }
+
+    /** The clips a project is known by: the open timeline's, or another's when that one is empty. */
+    private fun shownClips(project: EditProject): List<ClipView> =
+        project.clips.ifEmpty {
+            project.timelines.sortedBy { it.render.isNotEmpty() }
+                .firstOrNull { it.project.clips.isNotEmpty() }?.project?.clips.orEmpty()
+        }
+
     /** A project without clips has nothing to reopen, so saving it removes its file. */
     @Synchronized
     fun save(
@@ -69,7 +82,7 @@ internal object ProjectDraftStore {
         now: Long = System.currentTimeMillis(),
     ) {
         val file = fileFor(filesDir, id)
-        if (project.clips.isEmpty()) {
+        if (!hasClips(project)) {
             file.delete()
             return
         }
@@ -103,13 +116,23 @@ internal object ProjectDraftStore {
         val file = fileFor(filesDir, id)
         val doc = readDoc(file) ?: return
         sourceEntries(doc).filter { it.optString("sourcePath") == from }.forEach { it.put("sourcePath", to) }
+        // A compound clip is known by the file it plays.
+        if (doc.optString("openRender") == from) doc.put("openRender", to)
+        timelineDocs(doc).filter { it.optString("render") == from }.forEach { it.put("render", to) }
         write(file, doc.toString())
     }
 
-    private fun sourceEntries(doc: JSONObject): List<JSONObject> = listOf("clips", "audios").flatMap { key ->
+    private fun objects(doc: JSONObject, key: String): List<JSONObject> {
         val list = doc.optJSONArray(key)
-        (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
+        return (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
     }
+
+    private fun timelineDocs(doc: JSONObject): List<JSONObject> = objects(doc, "timelines")
+
+    /** Every clip and sound of every timeline in a stored project. */
+    internal fun sourceEntries(doc: JSONObject): List<JSONObject> =
+        objects(doc, "clips") + objects(doc, "audios") +
+            timelineDocs(doc).flatMap { line -> line.optJSONObject("content")?.let(::sourceEntries).orEmpty() }
 
     /** Every project that can still be opened, the most recently changed first. */
     @Synchronized
@@ -120,13 +143,14 @@ internal object ProjectDraftStore {
         return (listOf(FIRST_ID to File(filesDir, FIRST_FILE)) + saved).mapNotNull { (id, file) ->
             val doc = readDoc(file) ?: return@mapNotNull null
             val project = decode(doc) ?: return@mapNotNull null
+            val clips = shownClips(project)
             ProjectSummary(
                 id = id,
                 name = doc.optString("name").ifBlank { defaultName(project) },
                 updatedAt = doc.optLong("updatedAt", file.lastModified()),
-                durationSec = TimelineOps.duration(project.clips),
-                clipCount = project.clips.size,
-                lead = TimelineOps.mainClips(project.clips).firstOrNull(),
+                durationSec = TimelineOps.duration(clips),
+                clipCount = clips.size,
+                lead = TimelineOps.mainClips(clips).firstOrNull(),
                 coverPath = project.coverImagePath,
             )
         }.sortedByDescending { it.updatedAt }
@@ -160,7 +184,7 @@ internal object ProjectDraftStore {
     }
 
     private fun defaultName(project: EditProject): String =
-        TimelineOps.mainClips(project.clips).firstOrNull()?.name.orEmpty()
+        TimelineOps.mainClips(shownClips(project)).firstOrNull()?.name.orEmpty()
             // Imported files carry a random prefix that means nothing to the user.
             .replaceFirst(Regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}_"), "")
             .substringBeforeLast('.')
@@ -369,10 +393,33 @@ internal object ProjectDraftStore {
                     }
                 },
             )
+        // Only when there is something to say, so a project with one timeline is stored as before.
+        if (project.timelineId != Timelines.FIRST) doc.put("timelineId", project.timelineId)
+        if (project.timelineName.isNotEmpty()) doc.put("timelineName", project.timelineName)
+        if (project.openRender.isNotEmpty()) doc.put("openRender", project.openRender)
+        if (project.timelines.isNotEmpty()) {
+            doc.put(
+                "timelines",
+                JSONArray().apply {
+                    for (line in project.timelines) {
+                        put(
+                            JSONObject()
+                                .put("id", line.id)
+                                .put("name", line.name)
+                                .put("render", line.render)
+                                .put("content", encode(line.project)),
+                        )
+                    }
+                },
+            )
+        }
         return doc
     }
 
-    private fun decode(doc: JSONObject): EditProject? {
+    private fun decode(doc: JSONObject): EditProject? = content(doc)?.takeIf(::hasClips)
+
+    /** One timeline of a stored project, which may be empty. */
+    private fun content(doc: JSONObject): EditProject? {
         return runCatching {
             val vObj = doc.optJSONObject("video")
             val video = VideoInfo(
@@ -469,8 +516,6 @@ internal object ProjectDraftStore {
                     )
                 )
             }
-            if (clips.isEmpty()) return null
-
             val textsArr = doc.optJSONArray("texts") ?: JSONArray()
             val texts = (0 until textsArr.length()).mapNotNull { i ->
                 val o = textsArr.optJSONObject(i) ?: return@mapNotNull null
@@ -555,6 +600,13 @@ internal object ProjectDraftStore {
                 markers = doc.optJSONArray("markers")?.let { list ->
                     (0 until list.length()).map { list.optDouble(it, -1.0) }.filter { it >= 0.0 }
                 }.orEmpty(),
+                timelineId = doc.optString("timelineId").ifBlank { Timelines.FIRST },
+                timelineName = doc.optString("timelineName"),
+                openRender = doc.optString("openRender"),
+                timelines = timelineDocs(doc).mapNotNull { line ->
+                    val inner = line.optJSONObject("content")?.let(::content) ?: return@mapNotNull null
+                    SavedTimeline(line.optString("id"), line.optString("name"), inner, line.optString("render"))
+                },
             )
         }.getOrNull()
     }

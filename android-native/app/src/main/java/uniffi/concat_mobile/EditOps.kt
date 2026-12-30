@@ -53,6 +53,13 @@ data class EditProject(
     val coverImagePath: String = "",
     /** Timeline moments, in seconds, to cut and line things up against. */
     val markers: List<Double> = emptyList(),
+    /** Which of the project's timelines this one is, and what it is called; see [Timelines]. */
+    val timelineId: String = Timelines.FIRST,
+    val timelineName: String = "",
+    /** Set while the contents of a compound clip are open: the video that clip plays. */
+    val openRender: String = "",
+    /** The other timelines of the project, the contents of compound clips among them. */
+    val timelines: List<SavedTimeline> = emptyList(),
 )
 
 data class PcmAudio(val samples: ShortArray, val sampleRate: Int)

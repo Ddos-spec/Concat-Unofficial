@@ -28,7 +28,9 @@ internal object ProjectPackage {
     private const val DRAFT = "android.json"
 
     fun export(out: OutputStream, name: String, project: EditProject) {
-        val missing = (project.clips.map { it.sourcePath } + project.audios.map { it.sourcePath })
+        val timelines = listOf(project) + project.timelines.map { it.project }
+        val allClips = timelines.flatMap { it.clips }
+        val missing = (allClips.map { it.sourcePath } + timelines.flatMap { line -> line.audios.map { it.sourcePath } })
             .filterNot { File(it).isFile }
         require(missing.isEmpty()) { "Media hilang: ${File(missing.first()).name}" }
         val names = LinkedHashMap<String, String>()
@@ -45,9 +47,9 @@ internal object ProjectPackage {
         Tar.add(out, DRAFT, draft.toString().toByteArray())
         names.forEach { (source, entry) -> Tar.add(out, entry, File(source)) }
         // Only what the project actually uses of the user's own fonts and tables.
-        val fonts = project.texts.map { it.font }.toSet()
+        val fonts = timelines.flatMap { line -> line.texts.map { it.font } }.toSet()
         PackArt.importedFontFiles(fonts).forEach { Tar.add(out, "fonts/${it.name}", it) }
-        val looks = project.clips.map { it.filterName }.toSet()
+        val looks = allClips.map { it.filterName }.toSet()
         PackArt.importedLookFiles(looks).forEach { Tar.add(out, "luts/${it.name}", it) }
         Tar.end(out)
     }
@@ -89,7 +91,9 @@ internal object ProjectPackage {
             } else {
                 fromDesktop(desktop, unpacked)
             }
-            require(project.clips.isNotEmpty()) { "Berkas proyek tidak berisi klip yang bisa dibuka." }
+            require(project.clips.isNotEmpty() || project.timelines.any { it.project.clips.isNotEmpty() }) {
+                "Berkas proyek tidak berisi klip yang bisa dibuka."
+            }
             finished = true
             return project to desktop.optString("name").ifBlank { "Proyek impor" }
         } finally {
@@ -99,15 +103,20 @@ internal object ProjectPackage {
 
     /** Rewrites every file the draft names through [to]. */
     private fun repath(draft: JSONObject, to: (String) -> String) {
-        for (key in listOf("clips", "audios")) {
-            val list = draft.optJSONArray(key) ?: continue
-            for (i in 0 until list.length()) {
-                val item = list.optJSONObject(i) ?: continue
-                item.put("sourcePath", to(item.optString("sourcePath")))
-            }
+        ProjectDraftStore.sourceEntries(draft).forEach { it.put("sourcePath", to(it.optString("sourcePath"))) }
+        fun move(doc: JSONObject, key: String) {
+            val path = doc.optString(key, "")
+            if (path.isNotEmpty()) doc.put(key, to(path))
         }
-        val cover = draft.optString("coverImagePath", "")
-        if (cover.isNotEmpty()) draft.put("coverImagePath", to(cover))
+        move(draft, "coverImagePath")
+        // A compound clip is known by the file it plays, so these move with the clips.
+        move(draft, "openRender")
+        val lines = draft.optJSONArray("timelines")
+        for (i in 0 until (lines?.length() ?: 0)) {
+            val line = lines?.optJSONObject(i) ?: continue
+            move(line, "render")
+            line.optJSONObject("content")?.let { move(it, "coverImagePath") }
+        }
     }
 
     /**

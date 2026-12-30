@@ -295,7 +295,9 @@ internal fun CapCutAppRoot(
         // All on the main thread with nothing suspending, so no autosave can write one project
         // under the other's id.
         val leaving = engine.exportProject()
-        if (leaving.clips.isNotEmpty()) ProjectDraftStore.save(context.filesDir, leaving, projectId)
+        if (leaving.clips.isNotEmpty() || leaving.timelines.isNotEmpty()) {
+            ProjectDraftStore.save(context.filesDir, leaving, projectId)
+        }
         engine.loadProject(next)
         useProjectId(id)
         position = 0.0
@@ -612,7 +614,7 @@ internal fun CapCutAppRoot(
         }
         scope.launch {
             val previousId = projectId
-            val fresh = startFresh && engine.clips().isNotEmpty()
+            val fresh = startFresh && engine.holdsWork()
             startFresh = false
             if (fresh) switchProject(ProjectDraftStore.newId(), blankProject())
             var added = 0
@@ -928,7 +930,7 @@ internal fun CapCutAppRoot(
                 ) -> activeEditorTab = "ClipEdit"
                 activeEditorTab in listOf("RekamAudio", "SfxPanel", "AudioInspector", "NoiseReduction", "TeksSuara", "Lirik") -> activeEditorTab = "Audio"
                 activeEditorTab in listOf(
-                    "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi", "Overlay", "LapisanWarna", "Terjemah",
+                    "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi", "Overlay", "LapisanWarna", "Terjemah", "Linimasa",
                 ) -> activeEditorTab = "Root"
                 else -> {
                     engine.pause()
@@ -1323,7 +1325,7 @@ internal fun CapCutAppRoot(
                             // A template starts its own project; the one on the timeline is kept.
                             val previousId = projectId
                             val previous = engine.exportProject()
-                            val fresh = previous.clips.isNotEmpty()
+                            val fresh = previous.clips.isNotEmpty() || previous.timelines.isNotEmpty()
                             if (fresh) {
                                 ProjectDraftStore.save(context.filesDir, previous, previousId)
                                 useProjectId(ProjectDraftStore.newId())

@@ -205,6 +205,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     private val audioList = mutableListOf<AudioItem>()
     private val transitionList = mutableListOf<TransitionCut>()
     private var markerList: List<Double> = emptyList()
+    private var timelineId = Timelines.FIRST
+    private var timelineName = ""
+    private var openRender = ""
+    private var otherTimelines: List<SavedTimeline> = emptyList()
     private val activeEffects = mutableSetOf<String>()
     private var videoInfo = VideoInfo(1080u, 1920u, 60.0)
     private var currentPos = 0.0
@@ -254,6 +258,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         audioList.clear()
         transitionList.clear()
         markerList = emptyList()
+        timelineId = Timelines.FIRST
+        timelineName = ""
+        openRender = ""
+        otherTimelines = emptyList()
         activeEffects.clear()
         currentSpeedPreset = "Normal"
         faceSmoothness = 0.0
@@ -320,6 +328,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         speedPreset = currentSpeedPreset,
         coverImagePath = coverImagePath,
         markers = markerList,
+        timelineId = timelineId,
+        timelineName = timelineName,
+        openRender = openRender,
+        timelines = otherTimelines,
     )
 
     private fun adopt(project: EditProject) {
@@ -337,6 +349,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         currentSpeedPreset = project.speedPreset.ifBlank { "Normal" }
         coverImagePath = project.coverImagePath
         markerList = project.markers
+        timelineId = project.timelineId
+        timelineName = project.timelineName
+        openRender = project.openRender
+        otherTimelines = project.timelines
         val smoothTag = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
         faceSmoothness = smoothTag?.substringBefore('@')?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
     }
@@ -484,6 +500,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     @Synchronized
     fun clips(): List<ClipView> = clipList.map { it.copy() }
+
+    /** Whether the project holds anything, the open timeline or another one. */
+    @Synchronized
+    fun holdsWork(): Boolean = clipList.isNotEmpty() || otherTimelines.isNotEmpty()
 
     @Synchronized
     fun brand(): BrandKit = brandKit
@@ -1486,6 +1506,38 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 TimelineExporter.export(context, project, maxHeight, fps, onProgress)
             }
+        }
+    }
+
+    /**
+     * Renders [sub] to a video in the app's own storage, for a compound clip to play. Unlike an
+     * export it is not published to the gallery.
+     */
+    internal suspend fun renderCompound(
+        context: android.content.Context,
+        sub: EditProject,
+        onProgress: (Float) -> Unit = {},
+    ): File {
+        require(sub.clips.isNotEmpty()) { "Klip majemuk tidak boleh kosong." }
+        val project = EditOps.rendered(sub).copy(watermark = false)
+        require(EditOps.exportKind(project) == EditOps.ExportKind.TRANSCODE) { "Sumber klip tidak ditemukan." }
+        HardwareExporter.videoMime = androidx.media3.common.MimeTypes.VIDEO_H264
+        val height = project.video.height.toInt().coerceIn(2, 2160)
+        val rendered = if (HardwareExporter.supports(project)) {
+            HardwareExporter.render(context, project, height, 30, onProgress)
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                TimelineExporter.render(context, project, height, 30, onProgress)
+            }
+        }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val folder = File(context.filesDir, "media").apply { mkdirs() }
+            val kept = File(folder, "majemuk-${System.currentTimeMillis()}.mp4")
+            if (!rendered.renameTo(kept)) {
+                rendered.copyTo(kept, overwrite = true)
+                rendered.delete()
+            }
+            kept
         }
     }
 

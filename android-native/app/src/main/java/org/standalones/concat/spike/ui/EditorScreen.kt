@@ -15,6 +15,15 @@ import uniffi.concat_mobile.Framing
 import uniffi.concat_mobile.ClipMotion
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.produceState
@@ -316,7 +325,36 @@ internal fun CapCutStudioEditorScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize().background(StudioBlack)) {
+    val keyFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
+    Column(
+        Modifier.fillMaxSize().background(StudioBlack)
+            .focusRequester(keyFocus)
+            // Only keys nothing else used reach here, so typing in a field stays typing.
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val shortcut = editorShortcut(event.nativeKeyEvent.keyCode, event.isCtrlPressed, event.isShiftPressed)
+                    ?: return@onKeyEvent false
+                when (shortcut) {
+                    EditorShortcut.PLAY -> onTogglePlay()
+                    EditorShortcut.PREVIOUS_FRAME -> onSeek((position - 1.0 / 30.0).coerceAtLeast(0.0))
+                    EditorShortcut.NEXT_FRAME -> onSeek((position + 1.0 / 30.0).coerceAtMost(duration))
+                    EditorShortcut.START -> onSeek(0.0)
+                    EditorShortcut.END -> onSeek(duration)
+                    EditorShortcut.UNDO -> if (canUndo) onUndo()
+                    EditorShortcut.REDO -> if (canRedo) onRedo()
+                    EditorShortcut.SPLIT -> onSplitClip()
+                    EditorShortcut.DELETE -> onDeleteClip()
+                    EditorShortcut.COPY -> copiedClip = activeClip?.copy()
+                    EditorShortcut.PASTE -> copiedClip?.let { copied ->
+                        onEditProject(true) { TimelineOps.pasteClip(it, copied, position) }
+                    }
+                    EditorShortcut.MARKER -> onEditProject(true) { TimelineOps.toggleMarker(it, position) }
+                }
+                true
+            }
+            .focusable(),
+    ) {
         // 1. Clean Top Bar (only when not fullscreen preview)
         if (!isFullscreenPreview) {
             Row(

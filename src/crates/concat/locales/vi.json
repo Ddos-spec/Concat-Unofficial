@@ -858,6 +858,8 @@
   "studio.stabilize": "Chống rung: {0}",
   "studio.stabilizeSkipped": "CipCit đã đóng khi đang đo độ rung của một clip, nên bỏ qua chống rung cho clip đó và mở dự án. Tắt rồi bật lại Chống rung để thử lại.",
   "studio.stereo": "âm thanh nổi",
+  "studio.textBehind": "Đặt sau chủ thể",
+  "studio.textBehindDone": "Một bản sao đã tách nền giờ nằm phía trước. Phân tích ngay trên thiết bị này.",
   "studio.textToSpeech": "Chuyển văn bản thành giọng nói…",
   "studio.timelineNowHdr": "{0} hiện dùng HDR (HLG) do clip HDR đầu tiên. Có thể đổi lại trong mục Chỉnh sửa.",
   "studio.track": "Đường {0}",

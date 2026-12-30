@@ -858,6 +858,8 @@
   "studio.stabilize": "Stabilləşdirmə: {0}",
   "studio.stabilizeSkipped": "CipCit klipin titrəməsini ölçərkən bağlandı, ona görə onun stabilləşdirilməsi buraxıldı və layihə açılır. Yenidən cəhd etmək üçün Stabilləşdir seçimini söndürüb yenidən yandırın.",
   "studio.stereo": "stereo",
+  "studio.textBehind": "Obyektin arxasına qoy",
+  "studio.textBehindDone": "Kəsilmiş nüsxə indi öndədir. Bu cihazda analiz olunur.",
   "studio.textToSpeech": "Mətndən nitqə…",
   "studio.timelineNowHdr": "{0} ilk HDR klipinə görə artıq HDR-dir (HLG). Dəyiş bölməsindən onu geri qaytarmaq olar.",
   "studio.track": "Trek {0}",

@@ -858,6 +858,8 @@
   "studio.stabilize": "Stabilize: {0}",
   "studio.stabilizeSkipped": "CipCit closed while measuring a clip's shake, so its stabilization is skipped and the project opens. Turn Stabilize off and on again to retry.",
   "studio.stereo": "stereo",
+  "studio.textBehind": "Put behind the subject",
+  "studio.textBehindDone": "A cut-out copy now sits in front. It is analysed on this device.",
   "studio.textToSpeech": "Text to speech…",
   "studio.timelineNowHdr": "{0} is now HDR (HLG), for its first HDR clip. Modify can set it back.",
   "studio.track": "Track {0}",

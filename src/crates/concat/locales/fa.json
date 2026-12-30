@@ -858,6 +858,8 @@
   "studio.stabilize": "لرزش‌گیر: {0}",
   "studio.stabilizeSkipped": "CipCit هنگام اندازه‌گیری لرزش یک کلیپ بسته شد، پس لرزش‌گیر آن رد می‌شود و پروژه باز می‌شود. برای تلاش دوباره، لرزش‌گیر را خاموش و دوباره روشن کنید.",
   "studio.stereo": "Stereo",
+  "studio.textBehind": "پشت سوژه قرار بده",
+  "studio.textBehindDone": "یک کپی بریده‌شده اکنون جلو است. روی همین دستگاه تحلیل می‌شود.",
   "studio.textToSpeech": "تبدیل متن به گفتار…",
   "studio.timelineNowHdr": "{0} اکنون HDR (HLG) است، به خاطر نخستین کلیپ HDR آن. در «ویرایش» می‌توانید آن را برگردانید.",
   "studio.track": "ترک {0}",

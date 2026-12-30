@@ -45,6 +45,7 @@ use concat_project::model::{
 use concat_project::{Command, PlayheadSide};
 
 mod backdrop;
+mod behind;
 mod consolidate;
 use consolidate::MergeJob;
 mod masking;
@@ -14189,6 +14190,17 @@ impl Studio {
         // in the bin. For anything with sound in it; a clip whose track is
         // muted still renders, since the file is the clip's and not the
         // mix's.
+        // Words behind the person: the picture under this title, cut out
+        // and laid over it.
+        if matches!(clip.kind, model::ClipKind::Text | model::ClipKind::Shape) {
+            rows.push(action(
+                "behind-subject",
+                t("studio.textBehind"),
+                Glyph::MaskCircle,
+                "",
+                !locked && self.subject_behind(&clip.id).is_some(),
+            ));
+        }
         // A velocity edit: slow on each beat, quick between them.
         if clip.kind == model::ClipKind::Video {
             rows.push(action(
@@ -15061,6 +15073,7 @@ impl Studio {
             "detect-beats" => self.detect_clip_beats(id),
             "cut-beats" => self.cut_clip_on_beats(id),
             "velocity-beats" => self.velocity_on_beats(id),
+            "behind-subject" => self.title_behind_subject(id),
             "sync-body-pose" => self.sync_body_pose(id),
             "group-compound" => self.group_into_compound_selected(),
             "open-compound" => self.open_compound_selected(id),

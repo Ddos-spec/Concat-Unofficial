@@ -4,6 +4,7 @@ import uniffi.concat_mobile.TimelineMath
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.SoundSync
+import androidx.core.content.FileProvider
 import uniffi.concat_mobile.OtherExport
 import uniffi.concat_mobile.TimelineExporter
 import uniffi.concat_mobile.Pose
@@ -232,6 +233,22 @@ internal fun CapCutStudioEditorScreen(
     var guides by remember { mutableStateOf(Guides.entries.getOrElse(editorPrefs.getInt("guides", 0)) { Guides.OFF }) }
     var showScopes by remember { mutableStateOf(false) }
     var drawing by remember { mutableStateOf(false) }
+    // The phone's own camera records into app storage; the path outlives the trip to the camera.
+    var recordingPath by rememberSaveable { mutableStateOf("") }
+    val cameraScope = rememberCoroutineScope()
+    val cameraContext = LocalContext.current.applicationContext
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { recorded ->
+        val file = File(recordingPath)
+        if (!recorded || !file.isFile || file.length() == 0L) {
+            file.delete()
+        } else {
+            cameraScope.launch {
+                withContext(Dispatchers.IO) { runCatching { engine.importVideo(file.absolutePath) } }
+                    .onSuccess { onChangeTransition() }
+                    .onFailure { Toast.makeText(cameraContext, it.message ?: "Rekaman tidak bisa dipakai.", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
     // Ids of the clips picked together; null while one clip is edited at a time.
@@ -1774,6 +1791,15 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Audio", { CapCutIcons.AudioNote() }) { onSelectTab("Audio") }
                                 EditorBarIconItem("Teks", { CapCutIcons.TextT() }) { onSelectTab("Teks") }
                                 EditorBarIconItem("Stiker", { CapCutIcons.PeeledStickerIcon() }) { openSticker() }
+                                EditorBarIconItem("Rekam\nvideo", { CapCutIcons.EditorActionIcon("record") }) {
+                                    engine.pause()
+                                    val folder = File(freezeContext.filesDir, "recordings").apply { mkdirs() }
+                                    val file = File(folder, "${System.currentTimeMillis()}_Rekaman.mp4")
+                                    recordingPath = file.absolutePath
+                                    runCatching {
+                                        camera.launch(FileProvider.getUriForFile(freezeContext, "${freezeContext.packageName}.files", file))
+                                    }.onFailure { Toast.makeText(freezeContext, "Tidak ada aplikasi kamera.", Toast.LENGTH_LONG).show() }
+                                }
                                 EditorBarIconItem("Gambar", { CapCutIcons.EditorActionIcon("mask") }) {
                                     engine.pause()
                                     drawing = true

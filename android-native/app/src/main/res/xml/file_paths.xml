@@ -2,4 +2,6 @@
 <paths>
     <!-- Project zips handed to the share sheet (cache/shared/*.zip). -->
     <cache-path name="shared" path="shared/" />
+    <!-- Where the phone's camera writes a video recorded from the editor. -->
+    <files-path name="recordings" path="recordings/" />
 </paths>

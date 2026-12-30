@@ -82,6 +82,8 @@ internal class VideoPreviewPlayer(context: Context) {
         p.setVideoSurface(surface);sizeOutput(p);player=p
     }
     private fun apply(request:Request){
+        // Whatever was waiting to be rebuilt is for an older request.
+        rebuild?.let(main::removeCallbacks);rebuild=null
         val clip=request.clip
         if(clip==null || !File(clip.sourcePath).isFile){
             player?.stop();player?.clearMediaItems();path="";ready=false;effectKey=null;return
@@ -90,7 +92,6 @@ internal class VideoPreviewPlayer(context: Context) {
         val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,
             clip.mask,clip.chroma,clip.opacity,request.effects,clip.exposure,clip.temperature,clip.tint,
             clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade)
-        rebuild?.let(main::removeCallbacks);rebuild=null
         // A player keeps the effects its pipeline started with when it is paused:
         // setting others changes nothing on screen. So a paused player is replaced,
         // once a slider has settled.

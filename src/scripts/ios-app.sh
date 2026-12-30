@@ -35,6 +35,12 @@ cp -R "$framework/$slice/SherpaOnnxC.framework" "$app/Frameworks/"
 # Loose icon files, named in the Info.plist below. The 1024px one is for a
 # store listing and stays out of the bundle.
 cp "$root"/assets/icons/ios/AppIcon*x*.png "$app/"
+# The asset pack, when the caller built one: the app reads the folder beside
+# its executable (concat-host/src/pack.rs).
+if [ -n "${CIPCIT_PACK:-}" ]; then
+  [ -f "$CIPCIT_PACK/pack.json" ] || { echo "no pack.json in CIPCIT_PACK=$CIPCIT_PACK" >&2; exit 1; }
+  cp -R "$CIPCIT_PACK" "$app/cipcit-pack"
+fi
 
 # The binary was linked against the dylib by the name the linker saw in
 # vendor/; in the bundle it lives in Frameworks/ under the framework's

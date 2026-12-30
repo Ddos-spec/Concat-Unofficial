@@ -200,7 +200,7 @@ internal object GlShaderEffects {
         void main() { gl_Position=vec4(aPosition,0.0,1.0); vUv=aPosition*0.5+0.5; }
     """.trimIndent()
 
-    private fun fragment(es3: Boolean): String {
+    internal fun fragment(es3: Boolean): String {
         val source = """
             precision highp float;
             precision mediump int;
@@ -227,6 +227,89 @@ internal object GlShaderEffects {
             // Picture coordinates with the origin at the top left, like the software renderer.
             vec3 pick(vec2 p) { return sampleAt(vec2(p.x,1.0-p.y)).rgb; }
             float luma(vec3 c) { return dot(c,vec3(0.299,0.587,0.114)); }
+            // Every look returns by itself. As one chain of "else if", some compilers run out of
+            // memory on it, and then no effect, mask or hidden track shows at all.
+            vec3 look(vec3 rgb, vec2 p) {
+                float s=uStrength;
+                vec3 c=srgb(rgb);
+                if(uMode==11) return lin(mix(c,vec3(dot(c,vec3(0.299,0.587,0.114))),s));
+                if(uMode==12) return lin(mix(c,1.0-c,s));
+                if(uMode==13) {
+                    float block=max(1.0,floor(min(uSize.x,uSize.y)*s/24.0));
+                    return pick((floor(p*uSize/block)+0.5)*block/uSize);
+                }
+                if(uMode==14) {
+                    float band=floor(p.y*24.0);
+                    float tick=floor(uTime*12.0);
+                    float move=step(0.7,rnd(band,tick))*(rnd(tick,band)-0.5)*0.15*s;
+                    return vec3(pick(p+vec2(move+0.012*s,0.0)).r,pick(p+vec2(move,0.0)).g,pick(p+vec2(move-0.012*s,0.0)).b);
+                }
+                if(uMode==15) return lin(c*(1.0-s*smoothstep(0.35,1.0,length(p-0.5)*1.414)));
+                if(uMode==16) {
+                    vec2 grain=floor(p*uSize/max(1.0,floor(min(uSize.x,uSize.y)/540.0)));
+                    return lin(c+(rnd(grain.x+floor(uTime*24.0),grain.y)-0.5)*0.35*s);
+                }
+                if(uMode==17) return mix(rgb,pick(vec2(min(p.x,1.0-p.x),p.y)),s);
+                if(uMode==18) return mix(rgb,pick(vec2(min(p.x,1.0-p.x),min(p.y,1.0-p.y))),s);
+                if(uMode==19) return lin(mix(c,vec3(1.0),max(0.0,1.0-fract(uTime*2.0)*5.0)*s));
+                if(uMode==20) {
+                    float beat=1.0-fract(uTime*1.6);
+                    return pick((p-0.5)/(1.0+0.15*s*beat*beat*beat)+0.5);
+                }
+                if(uMode==21) {
+                    vec2 jolt=vec2(sin(uTime*47.0),sin(uTime*61.0+1.7))*0.025*s;
+                    return pick((p-0.5)/(1.0+0.06*s)+0.5+jolt);
+                }
+                if(uMode==22) {
+                    vec2 away=(p-0.5)*0.03*s;
+                    return vec3(pick(p+away).r,rgb.g,pick(p-away).b);
+                }
+                if(uMode==23) {
+                    vec3 brown=vec3(dot(c,vec3(0.393,0.769,0.189)),dot(c,vec3(0.349,0.686,0.168)),dot(c,vec3(0.272,0.534,0.131)));
+                    return lin(mix(c,brown,s));
+                }
+                if(uMode==26) {
+                    float levels=floor(mix(24.0,3.0,s)+0.5);
+                    return lin(floor(c*levels+0.5)/levels);
+                }
+                if(uMode==27) {
+                    float l=luma(c);
+                    vec3 heat=l<0.33 ? mix(vec3(0.05,0.0,0.3),vec3(0.6,0.0,0.6),l/0.33)
+                    : l<0.66 ? mix(vec3(0.6,0.0,0.6),vec3(1.0,0.35,0.0),(l-0.33)/0.33)
+                    : mix(vec3(1.0,0.35,0.0),vec3(1.0,1.0,0.6),(l-0.66)/0.34);
+                    return lin(mix(c,heat,s));
+                }
+                if(uMode==28) {
+                    vec2 px=vec2(max(1.0,floor(min(uSize.x,uSize.y)/540.0)))/uSize;
+                    float gx=luma(srgb(pick(p+vec2(px.x,0.0))))-luma(srgb(pick(p-vec2(px.x,0.0))));
+                    float gy=luma(srgb(pick(p+vec2(0.0,px.y))))-luma(srgb(pick(p-vec2(0.0,px.y))));
+                    float paper=1.0-clamp(sqrt(gx*gx+gy*gy)*3.0,0.0,1.0);
+                    return lin(mix(c,vec3(paper),s));
+                }
+                if(uMode==29) return pick(p+vec2(sin(p.y*22.0+uTime*4.0)*0.02*s,0.0));
+                if(uMode==30) {
+                    float col=floor(p.x*60.0);
+                    float fall=fract(p.y*1.5-uTime*(1.5+rnd(col,1.0))+rnd(col,2.0));
+                    float drop=step(0.85,fall)*step(fract(p.x*60.0),0.25);
+                    return lin(mix(c*(1.0-0.15*s),vec3(0.8,0.85,1.0),0.6*s*drop));
+                }
+                if(uMode==31) {
+                    vec2 q=vec2(p.x*14.0+sin(uTime+p.y*6.0)*0.3,p.y*14.0*uSize.y/uSize.x-uTime*1.5);
+                    vec2 cell=floor(q);
+                    vec2 offset=vec2(rnd(cell.x,cell.y)-0.5,rnd(cell.y,cell.x)-0.5)*0.6;
+                    float d=length(fract(q)-0.5-offset);
+                    float flake=(1.0-smoothstep(0.08,0.16,d))*step(0.4,rnd(cell.x+7.0,cell.y+3.0));
+                    return lin(mix(mix(c,vec3(0.85,0.9,1.0),0.08*s),vec3(1.0),flake*s));
+                }
+                if(uMode==32) {
+                    vec2 at=vec2(0.2+0.6*(0.5+0.5*sin(uTime*0.7)),0.1);
+                    float d=length((p-at)*vec2(1.0,uSize.y/uSize.x));
+                    float glow=max(0.0,1.0-d/0.9);
+                    return lin(1.0-(1.0-c)*(1.0-vec3(1.0,0.55,0.2)*glow*glow*s));
+                }
+                if(uMode==33) return lin(mix(c,mix(vec3(0.16,0.05,0.36),vec3(0.55,1.0,0.9),luma(c)),s));
+                return rgb;
+            }
             void main() {
                 vec4 center=sampleAt(vUv);
                 vec3 rgb=center.rgb;
@@ -264,16 +347,17 @@ internal object GlShaderEffects {
                     float r=uMask.z*side*0.5;
                     float inside=0.0;
                     if(uShape==1) inside=-q.y;
-                    else if(uShape==2) inside=r-abs(q.y);
-                    else if(uShape==3) inside=r-length(q);
-                    else if(uShape==4) inside=r-max(abs(q.x),abs(q.y));
-                    else if(uShape==5) {
+                    if(uShape==2) inside=r-abs(q.y);
+                    if(uShape==3) inside=r-length(q);
+                    if(uShape==4) inside=r-max(abs(q.x),abs(q.y));
+                    if(uShape==5) {
                         vec2 h=vec2(q.x,-q.y)/(r*0.87)+vec2(0.0,0.1);
                         float b=dot(h,h)-1.0;
                         float f=b*b*b-h.x*h.x*h.y*h.y*h.y;
                         vec2 g=vec2(6.0*h.x*b*b-2.0*h.x*h.y*h.y*h.y,6.0*h.y*b*b-3.0*h.x*h.x*h.y*h.y);
                         inside=-f/max(length(g),0.0001)*r*0.87;
-                    } else {
+                    }
+                    if(uShape==6) {
                         float sector=1.2566370614;
                         float a=abs(mod(atan(q.x,-q.y)+0.5*sector,sector)-0.5*sector);
                         vec2 at=length(q)*vec2(cos(a),sin(a));
@@ -285,72 +369,7 @@ internal object GlShaderEffects {
                     rgb*=kept;
                     center.a*=kept;
                 } else if (uMode>=11) {
-                    float s=uStrength;
-                    vec2 p=vec2(vUv.x,1.0-vUv.y);
-                    vec3 c=srgb(rgb);
-                    if(uMode==11) rgb=lin(mix(c,vec3(dot(c,vec3(0.299,0.587,0.114))),s));
-                    else if(uMode==12) rgb=lin(mix(c,1.0-c,s));
-                    else if(uMode==13) {
-                        float block=max(1.0,floor(min(uSize.x,uSize.y)*s/24.0));
-                        rgb=pick((floor(p*uSize/block)+0.5)*block/uSize);
-                    } else if(uMode==14) {
-                        float band=floor(p.y*24.0);
-                        float tick=floor(uTime*12.0);
-                        float move=step(0.7,rnd(band,tick))*(rnd(tick,band)-0.5)*0.15*s;
-                        rgb=vec3(pick(p+vec2(move+0.012*s,0.0)).r,pick(p+vec2(move,0.0)).g,pick(p+vec2(move-0.012*s,0.0)).b);
-                    } else if(uMode==15) rgb=lin(c*(1.0-s*smoothstep(0.35,1.0,length(p-0.5)*1.414)));
-                    else if(uMode==16) {
-                        vec2 grain=floor(p*uSize/max(1.0,floor(min(uSize.x,uSize.y)/540.0)));
-                        rgb=lin(c+(rnd(grain.x+floor(uTime*24.0),grain.y)-0.5)*0.35*s);
-                    } else if(uMode==17) rgb=mix(rgb,pick(vec2(min(p.x,1.0-p.x),p.y)),s);
-                    else if(uMode==18) rgb=mix(rgb,pick(vec2(min(p.x,1.0-p.x),min(p.y,1.0-p.y))),s);
-                    else if(uMode==19) rgb=lin(mix(c,vec3(1.0),max(0.0,1.0-fract(uTime*2.0)*5.0)*s));
-                    else if(uMode==20) {
-                        float beat=1.0-fract(uTime*1.6);
-                        rgb=pick((p-0.5)/(1.0+0.15*s*beat*beat*beat)+0.5);
-                    } else if(uMode==21) {
-                        vec2 jolt=vec2(sin(uTime*47.0),sin(uTime*61.0+1.7))*0.025*s;
-                        rgb=pick((p-0.5)/(1.0+0.06*s)+0.5+jolt);
-                    } else if(uMode==22) {
-                        vec2 away=(p-0.5)*0.03*s;
-                        rgb=vec3(pick(p+away).r,rgb.g,pick(p-away).b);
-                    } else if(uMode==23) {
-                        vec3 brown=vec3(dot(c,vec3(0.393,0.769,0.189)),dot(c,vec3(0.349,0.686,0.168)),dot(c,vec3(0.272,0.534,0.131)));
-                        rgb=lin(mix(c,brown,s));
-                    } else if(uMode==26) {
-                        float levels=floor(mix(24.0,3.0,s)+0.5);
-                        rgb=lin(floor(c*levels+0.5)/levels);
-                    } else if(uMode==27) {
-                        float l=luma(c);
-                        vec3 heat=l<0.33 ? mix(vec3(0.05,0.0,0.3),vec3(0.6,0.0,0.6),l/0.33)
-                            : l<0.66 ? mix(vec3(0.6,0.0,0.6),vec3(1.0,0.35,0.0),(l-0.33)/0.33)
-                            : mix(vec3(1.0,0.35,0.0),vec3(1.0,1.0,0.6),(l-0.66)/0.34);
-                        rgb=lin(mix(c,heat,s));
-                    } else if(uMode==28) {
-                        vec2 px=vec2(max(1.0,floor(min(uSize.x,uSize.y)/540.0)))/uSize;
-                        float gx=luma(srgb(pick(p+vec2(px.x,0.0))))-luma(srgb(pick(p-vec2(px.x,0.0))));
-                        float gy=luma(srgb(pick(p+vec2(0.0,px.y))))-luma(srgb(pick(p-vec2(0.0,px.y))));
-                        float paper=1.0-clamp(sqrt(gx*gx+gy*gy)*3.0,0.0,1.0);
-                        rgb=lin(mix(c,vec3(paper),s));
-                    } else if(uMode==29) rgb=pick(p+vec2(sin(p.y*22.0+uTime*4.0)*0.02*s,0.0));
-                    else if(uMode==30) {
-                        float col=floor(p.x*60.0);
-                        float fall=fract(p.y*1.5-uTime*(1.5+rnd(col,1.0))+rnd(col,2.0));
-                        float drop=step(0.85,fall)*step(fract(p.x*60.0),0.25);
-                        rgb=lin(mix(c*(1.0-0.15*s),vec3(0.8,0.85,1.0),0.6*s*drop));
-                    } else if(uMode==31) {
-                        vec2 q=vec2(p.x*14.0+sin(uTime+p.y*6.0)*0.3,p.y*14.0*uSize.y/uSize.x-uTime*1.5);
-                        vec2 cell=floor(q);
-                        vec2 offset=vec2(rnd(cell.x,cell.y)-0.5,rnd(cell.y,cell.x)-0.5)*0.6;
-                        float d=length(fract(q)-0.5-offset);
-                        float flake=(1.0-smoothstep(0.08,0.16,d))*step(0.4,rnd(cell.x+7.0,cell.y+3.0));
-                        rgb=lin(mix(mix(c,vec3(0.85,0.9,1.0),0.08*s),vec3(1.0),flake*s));
-                    } else if(uMode==32) {
-                        vec2 at=vec2(0.2+0.6*(0.5+0.5*sin(uTime*0.7)),0.1);
-                        float d=length((p-at)*vec2(1.0,uSize.y/uSize.x));
-                        float glow=max(0.0,1.0-d/0.9);
-                        rgb=lin(1.0-(1.0-c)*(1.0-vec3(1.0,0.55,0.2)*glow*glow*s));
-                    } else if(uMode==33) rgb=lin(mix(c,mix(vec3(0.16,0.05,0.36),vec3(0.55,1.0,0.9),luma(c)),s));
+                    rgb=look(rgb,vec2(vUv.x,1.0-vUv.y));
                 } else {
                     // A fixed 5x5 footprint gives bounded shader work per pixel.
                     vec2 stepUv=vec2(max(1.0,min(uSize.x,uSize.y)/360.0))/uSize;

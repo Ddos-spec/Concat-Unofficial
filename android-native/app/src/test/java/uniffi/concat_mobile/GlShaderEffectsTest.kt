@@ -53,6 +53,17 @@ class GlShaderEffectsTest {
     }
 
     @Test
+    fun theSharedShaderStaysShallowEnoughToCompile() {
+        // Each "else if" nests one level deeper in the compiler's parser. A device ran out of
+        // memory on a chain of some forty, which took every effect, mask and hidden track with it.
+        for (es3 in listOf(false, true)) {
+            val source = GlShaderEffects.fragment(es3)
+            assertTrue(Regex("else\\s+if").findAll(source).count() <= 12)
+            for (code in (11..23) + (26..33)) assertTrue("mode $code", "if(uMode==$code)" in source)
+        }
+    }
+
+    @Test
     fun supportsMatteAcceptsValidAndRejectsInvalidValues() {
         assertTrue(GlShaderEffects.supportsMatte(baseClip()))
         assertTrue(GlShaderEffects.supportsMatte(baseClip(mask = "Lingkaran", chroma = "Hijau", opacity = 0.0)))

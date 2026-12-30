@@ -167,6 +167,7 @@ internal fun CapCutAppRoot(
     var showProjectDialog by remember { mutableStateOf(false) }
     // The project library: which one the editor has open, and the list the home screen shows.
     var projectId by rememberSaveable { mutableStateOf(ProjectDraftStore.currentId(context.filesDir)) }
+    var relinkId by rememberSaveable { mutableStateOf<String?>(null) }
     var projects by remember { mutableStateOf(emptyList<ProjectSummary>()) }
     var libraryRevision by remember { mutableStateOf(0) }
     var startFresh by remember { mutableStateOf(false) }
@@ -310,6 +311,27 @@ internal fun CapCutAppRoot(
         val saved = ProjectDraftStore.load(context.filesDir, id) ?: return false
         switchProject(id, saved)
         return true
+    }
+
+    fun openSaved(id: String) {
+        if (openProject(id)) {
+            selectedAspect = aspectLabelFor(engine.video())
+            currentScreen = "Editor"
+        } else {
+            Toast.makeText(context, "Media proyek ini sudah tidak ada.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    relinkId?.let { id ->
+        RelinkDialog(
+            projectId = id,
+            onCopyIn = copyIn,
+            onOpen = {
+                relinkId = null
+                openSaved(id)
+            },
+            onDismiss = { relinkId = null },
+        )
     }
 
     var launchVideoPick: () -> Unit = {}
@@ -783,6 +805,13 @@ internal fun CapCutAppRoot(
                 currentScreen = "Editor"
             }
         } else if (engine.clips().isEmpty()) {
+            if (withContext(Dispatchers.IO) { ProjectDraftStore.missing(context.filesDir, projectId) }.isNotEmpty()) {
+                // Loading would drop what is missing and the autosave would then forget it: ask first.
+                relinkId = projectId
+                useProjectId(ProjectDraftStore.newId())
+                draftReady = true
+                return@LaunchedEffect
+            }
             val saved = withContext(Dispatchers.IO) { ProjectDraftStore.load(context.filesDir, projectId) }
             if (saved != null) {
                 engine.loadProject(saved)
@@ -949,11 +978,11 @@ internal fun CapCutAppRoot(
                     launchImagePick()
                 },
                 onOpenProject = { id ->
-                    if (openProject(id)) {
-                        selectedAspect = aspectLabelFor(engine.video())
-                        currentScreen = "Editor"
+                    val inUse = id == projectId && engine.clips().isNotEmpty()
+                    if (!inUse && ProjectDraftStore.missing(context.filesDir, id).isNotEmpty()) {
+                        relinkId = id
                     } else {
-                        Toast.makeText(context, "Media proyek ini sudah tidak ada.", Toast.LENGTH_LONG).show()
+                        openSaved(id)
                     }
                 },
                 onRenameProject = { id, name ->

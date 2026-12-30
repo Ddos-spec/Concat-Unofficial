@@ -90,6 +90,27 @@ internal object ProjectDraftStore {
     fun load(filesDir: File, id: String = currentId(filesDir)): EditProject? =
         readDoc(fileFor(filesDir, id))?.let(::decode)
 
+    /** The media files a saved project refers to that are no longer there. */
+    @Synchronized
+    fun missing(filesDir: File, id: String): List<String> {
+        val doc = readDoc(fileFor(filesDir, id)) ?: return emptyList()
+        return sourceEntries(doc).map { it.optString("sourcePath") }.filter { it.isNotBlank() && !File(it).isFile }.distinct()
+    }
+
+    /** Points every use of the file [from] in a saved project at [to]. */
+    @Synchronized
+    fun relink(filesDir: File, id: String, from: String, to: String) {
+        val file = fileFor(filesDir, id)
+        val doc = readDoc(file) ?: return
+        sourceEntries(doc).filter { it.optString("sourcePath") == from }.forEach { it.put("sourcePath", to) }
+        write(file, doc.toString())
+    }
+
+    private fun sourceEntries(doc: JSONObject): List<JSONObject> = listOf("clips", "audios").flatMap { key ->
+        val list = doc.optJSONArray(key)
+        (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
+    }
+
     /** Every project that can still be opened, the most recently changed first. */
     @Synchronized
     fun list(filesDir: File): List<ProjectSummary> {

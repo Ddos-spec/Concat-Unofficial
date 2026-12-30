@@ -92,6 +92,8 @@ dependencies {
     implementation("org.jcodec:jcodec:0.2.5")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // On-device person segmentation; the model ships inside the APK.
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     testImplementation("junit:junit:4.13.2")
     // JVM screenshot harness (no device): Robolectric native graphics + Roborazzi
     testImplementation("org.robolectric:robolectric:4.14.1")

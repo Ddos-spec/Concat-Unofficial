@@ -12,6 +12,10 @@ import kotlin.math.roundToLong
 /** Still frames for photos and for video layers that are drawn on a Canvas. */
 internal interface FrameSource {
     fun frame(path: String, sourceSec: Double, maxSide: Int): Bitmap?
+
+    /** [frame] with everything but people see-through; null while it is not ready. */
+    fun cutout(path: String, sourceSec: Double, maxSide: Int): Bitmap? =
+        frame(path, sourceSec, maxSide)?.let(PersonCutout::apply)
 }
 
 /** Small LRU of decoded frames. Calls are synchronised: MediaMetadataRetriever is not thread safe. */

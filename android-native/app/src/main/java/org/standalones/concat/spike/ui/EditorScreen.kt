@@ -6,6 +6,7 @@ import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
+import uniffi.concat_mobile.PersonCutout
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
 import uniffi.concat_mobile.ColorTools
@@ -1409,6 +1410,11 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Kurva &\nHSL", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Warna") }
+                                activeClip?.let { clip ->
+                                    EditorBarIconItem(if (clip.cutout.isEmpty()) "Buang\nlatar" else "Kembalikan\nlatar", { CapCutIcons.RetouchFace(Color.White) }) {
+                                        onEditClip(clip.id, true) { it.copy(cutout = if (it.cutout.isEmpty()) PersonCutout.KEY else "") }
+                                    }
+                                }
                                 if (activeClip != null && activeClip.lane != 0u) {
                                     EditorBarIconItem("Campur", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("Campur") }
                                 }

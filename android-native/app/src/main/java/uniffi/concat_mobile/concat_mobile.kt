@@ -95,6 +95,8 @@ data class ClipView(
     /** Tone curves and colour wheels, and per-hue adjustments; see [ColorTools]. */
     var curves: String = "",
     var hsl: String = "",
+    /** [PersonCutout.KEY] keeps only the people in the picture. */
+    var cutout: String = "",
 )
 
 data class VideoInfo(

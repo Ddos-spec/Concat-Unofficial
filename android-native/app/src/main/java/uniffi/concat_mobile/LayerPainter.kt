@@ -179,8 +179,10 @@ internal class LayerPainter(private val frames: FrameSource) {
         fill: Boolean,
     ) {
         if (pose.alpha <= 0.004f) return
-        val source = frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), max(width, height).coerceAtMost(1920))
-            ?: return
+        val at = EditOps.sampleSourceTime(clip, local)
+        val side = max(width, height).coerceAtMost(1920)
+        val source = (if (clip.cutout == PersonCutout.KEY) frames.cutout(clip.sourcePath, at, side)
+        else frames.frame(clip.sourcePath, at, side)) ?: return
         val bitmap = grade(clip, cut(clip, source))
         val turned = ((clip.rotationDeg % 180) + 180) % 180 != 0
         val orientedW = if (turned) bitmap.height else bitmap.width

@@ -420,11 +420,20 @@ internal object TimelineExporter {
         } else {
             toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip, whole)
         }
+        // The model looks at the picture before it is graded.
+        val person = if (clip.cutout == PersonCutout.KEY) personIn(shown) else null
         // Over a background the mask and key leave holes instead of black, and opacity blends.
-        val kept = if (whole && (clip.mask.isNotEmpty() || clip.chroma.isNotEmpty())) keptPixels(shown, clip) else null
+        var kept = if (whole && (clip.mask.isNotEmpty() || clip.chroma.isNotEmpty())) keptPixels(shown, clip) else null
+        if (whole && person != null) {
+            val others = kept
+            kept = BooleanArray(shown.width * shown.height) { i ->
+                others?.get(i) != false && person.alpha(i % shown.width, i / shown.width, shown.width, shown.height) >= 0.5f
+            }
+        }
         val shaded = if (whole) clip.copy(opacity = 1.0, fadeIn = 0.0, fadeOut = 0.0, motionOpacity = emptyList()) else clip
         ColorGrade.apply(shown, clip)
         shade(shown, shaded, local, effects.filter { EffectStrength.activeAt(it, time) })
+        if (!whole && person != null) blackOut(shown, person)
         SoftwareEffects.apply(shown, effects, time)
         if (background != null) {
             val canvas = composeOnCanvas(
@@ -439,6 +448,28 @@ internal object TimelineExporter {
         var pose = ClipMotion.sample(clip, local, fades = false)
         if (transition != null) pose += ClipMotion.transitionPose(transition, clip.id)
         return ClipAnimation.render(shown, pose)
+    }
+
+    private fun personIn(pic: Picture): PersonMask {
+        val data = pic.getPlaneData(0)
+        val pixels = IntArray(pic.width * pic.height) { i ->
+            android.graphics.Color.rgb(data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128)
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(pixels, pic.width, pic.height, android.graphics.Bitmap.Config.ARGB_8888)
+        return try {
+            PersonCutout.mask(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** Fades everything but the person to black. */
+    private fun blackOut(pic: Picture, person: PersonMask) {
+        val data = pic.getPlaneData(0)
+        for (i in 0 until pic.width * pic.height) {
+            val keep = person.alpha(i % pic.width, i / pic.width, pic.width, pic.height)
+            for (c in 0..2) data[i * 3 + c] = (((data[i * 3 + c] + 128) * keep).roundToInt() - 128).toByte()
+        }
     }
 
     private fun keptPixels(pic: Picture, clip: ClipView): BooleanArray {

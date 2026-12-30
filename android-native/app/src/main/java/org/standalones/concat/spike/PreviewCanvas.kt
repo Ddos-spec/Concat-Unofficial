@@ -47,6 +47,7 @@ import uniffi.concat_mobile.FrameSource
 import uniffi.concat_mobile.LayerBox
 import uniffi.concat_mobile.LayerPainter
 import uniffi.concat_mobile.MediaKind
+import uniffi.concat_mobile.PersonCutout
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.stickerPlacement
@@ -81,6 +82,34 @@ internal class PreviewFrames(private val scope: CoroutineScope) : FrameSource {
             }
         }
         return latest[path]
+    }
+
+    private val cutouts = object : LinkedHashMap<Pair<String, Long>, Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Long>, Bitmap>) = size > 12
+    }
+    private val latestCutout = HashMap<String, Bitmap>()
+
+    override fun cutout(path: String, sourceSec: Double, maxSide: Int): Bitmap? {
+        val step = if (MediaKind.isPhoto(path)) 0L else (sourceSec * 10.0).roundToLong()
+        val key = path to step
+        cutouts[key]?.let { return it }
+        if (busy.add("cutout:$path")) {
+            scope.launch {
+                val bitmap = withContext(Dispatchers.Default) {
+                    cache.frame(path, step / 10.0, min(maxSide, 720))?.let { frame ->
+                        // A phone the model cannot run on still shows the whole picture.
+                        runCatching { PersonCutout.apply(frame) }.getOrDefault(frame)
+                    }
+                }
+                busy.remove("cutout:$path")
+                if (bitmap != null) {
+                    cutouts[key] = bitmap
+                    latestCutout[path] = bitmap
+                    generation++
+                }
+            }
+        }
+        return latestCutout[path]
     }
 
     fun close() = cache.close()
@@ -298,8 +327,8 @@ internal fun PreviewCanvas(
         if (width < 2 || height < 2) return@Canvas
         if (baseFlash > 0f) drawRect(Color.White, alpha = baseFlash.coerceIn(0f, 1f))
         drawIntoCanvas {
-            if (Blend.active(project, time)) {
-                // The video view cannot be mixed with, so the frame under the layers is drawn here.
+            if (Blend.active(project, time) || baseClip?.cutout?.isNotEmpty() == true) {
+                // The video view cannot be mixed with or cut out, so its frame is drawn here.
                 val raster = mixed[0]?.takeIf { old -> old.width == width && old.height == height }
                     ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { made -> mixed[0] = made }
                 val canvas = android.graphics.Canvas(raster)

@@ -251,6 +251,7 @@ internal object ProjectDraftStore {
                                 .put("off", c.off)
                                 .put("curves", c.curves)
                                 .put("hsl", c.hsl)
+                                .put("cutout", c.cutout)
                                 .put(
                                     "speedCurve",
                                     JSONArray().apply {
@@ -418,6 +419,7 @@ internal object ProjectDraftStore {
                         off = o.optBoolean("off", false),
                         curves = o.optString("curves", ""),
                         hsl = o.optString("hsl", ""),
+                        cutout = o.optString("cutout", ""),
                         speedCurve = o.optJSONArray("speedCurve")?.let { sc ->
                             (0 until sc.length()).mapNotNull { idx ->
                                 val pt = sc.optJSONArray(idx) ?: return@mapNotNull null

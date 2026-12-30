@@ -158,6 +158,20 @@ pub fn search_url(shelf: Shelf, query: &str) -> String {
     }
 }
 
+/// Sounds whose title starts with the words: a lighter lookup on Commons that
+/// stays up when its full-text search turns shared addresses away as too busy.
+/// The pages come in the same shape; [`parse`] leaves out what is not audio.
+fn title_url(query: &str) -> String {
+    let plain = words(query);
+    let plain = if plain.is_empty() { "applause" } else { &plain };
+    format!(
+        "{COMMONS}?action=query&format=json&generator=prefixsearch&gpsnamespace=6\
+         &gpslimit=100&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata\
+         &gpssearch={}",
+        encode(plain)
+    )
+}
+
 /// An Archive item's licence address as a licence, or `None` for one that
 /// does not allow the use.
 fn archive_license(address: &str) -> Option<String> {
@@ -225,10 +239,19 @@ fn joined(value: &Value) -> String {
     }
 }
 
-/// The finds in a search's answer, those with a usable licence only.
+/// The finds in a search's answer, those with a usable licence only. An
+/// answer that carries an error is one, never an empty result: Commons sends
+/// its "search is too busy" with HTTP 200.
 pub fn parse(shelf: Shelf, body: &[u8]) -> Result<Vec<Found>, String> {
     let answer: Value = serde_json::from_slice(body)
         .map_err(|error| format!("the search answer could not be read: {error}"))?;
+    if let Some(error) = answer.get("error").filter(|error| !error.is_null()) {
+        let why = error["info"]
+            .as_str()
+            .or_else(|| error.as_str())
+            .unwrap_or("no reason given");
+        return Err(format!("the search was refused: {why}"));
+    }
     Ok(match shelf {
         Shelf::Music => parse_music(&answer),
         Shelf::Sounds => parse_sounds(&answer),
@@ -340,7 +363,29 @@ fn answer(url: &str) -> Result<Vec<u8>, String> {
 
 /// Asks `shelf`'s catalogue for `query`. Blocks on the network.
 pub fn search(shelf: Shelf, query: &str) -> Result<Vec<Found>, String> {
-    parse(shelf, &answer(&search_url(shelf, query))?)
+    search_through(shelf, query, &answer)
+}
+
+/// [`search`], fetching answers with `fetch`. A sound search that fails is
+/// asked again by title; see [`title_url`]. Titles that match nothing leave
+/// the failure standing: the full search might well have found something.
+fn search_through(
+    shelf: Shelf,
+    query: &str,
+    fetch: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+) -> Result<Vec<Found>, String> {
+    let once = |url: &str| -> Result<Vec<Found>, String> { parse(shelf, &fetch(url)?) };
+    let full = once(&search_url(shelf, query));
+    match shelf {
+        Shelf::Music => full,
+        Shelf::Sounds => full.or_else(|error| {
+            log::warn!("sound search failed, matching titles instead: {error}");
+            match once(&title_url(query)) {
+                Ok(found) if found.is_empty() => Err(error),
+                by_title => by_title,
+            }
+        }),
+    }
 }
 
 /// The address of the first MP3 of a fitting size in an Archive item.
@@ -517,6 +562,61 @@ mod tests {
         let sounds = search_url(Shelf::Sounds, "rain");
         assert!(sounds.starts_with("https://commons.wikimedia.org/w/api.php?"));
         assert!(sounds.ends_with("gsrsearch=rain%20filetype%3Aaudio"));
+    }
+
+    const BUSY: &[u8] = br#"{"error":{"code":"cirrussearch-too-busy-error",
+        "info":"Search is currently too busy. Please try again later."}}"#;
+
+    #[test]
+    fn a_refused_search_is_an_error_not_an_empty_shelf() {
+        for shelf in [Shelf::Music, Shelf::Sounds] {
+            let error = parse(shelf, BUSY).expect_err("refused");
+            assert!(error.contains("too busy"), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_busy_sound_search_is_asked_again_by_title() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let fetch = |url: &str| -> Result<Vec<u8>, String> {
+            asked.borrow_mut().push(url.to_owned());
+            if url.contains("generator=prefixsearch") {
+                Ok(br#"{"query":{"pages":{"1":{"index":1,"title":"File:Door bell.ogg",
+                    "imageinfo":[{"size":5,"url":"https://upload.wikimedia.org/d.ogg",
+                    "extmetadata":{"LicenseShortName":{"value":"CC0"}}}]}}}}"#
+                    .to_vec())
+            } else {
+                Ok(BUSY.to_vec())
+            }
+        };
+        let found = search_through(Shelf::Sounds, "door bell!", &fetch).expect("found");
+        assert_eq!(found[0].title, "Door bell");
+        assert_eq!(asked.borrow().len(), 2);
+        assert!(asked.borrow()[1].ends_with("gpssearch=door%20bell"));
+        // Music has no second way in: its failure is the answer.
+        asked.borrow_mut().clear();
+        assert!(search_through(Shelf::Music, "door", &fetch).is_err());
+        assert_eq!(asked.borrow().len(), 1);
+    }
+
+    #[test]
+    fn titles_that_match_nothing_leave_the_search_refused() {
+        let fetch = |url: &str| -> Result<Vec<u8>, String> {
+            if url.contains("generator=prefixsearch") {
+                Ok(br#"{"batchcomplete":""}"#.to_vec())
+            } else {
+                Ok(BUSY.to_vec())
+            }
+        };
+        let error = search_through(Shelf::Sounds, "door", &fetch).expect_err("refused");
+        assert!(error.contains("too busy"), "{error}");
+    }
+
+    #[test]
+    fn a_sound_search_that_fails_both_ways_says_so() {
+        let fetch = |_: &str| -> Result<Vec<u8>, String> { Err("offline".to_owned()) };
+        let found = search_through(Shelf::Sounds, "rain", &fetch);
+        assert_eq!(found, Err("offline".to_owned()));
     }
 
     #[test]

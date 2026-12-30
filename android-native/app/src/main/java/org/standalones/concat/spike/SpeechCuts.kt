@@ -92,5 +92,48 @@ internal object SpeechCuts {
         return found
     }
 
+    /**
+     * Cuts a long recording into pieces of at most [longest] seconds, each boundary at the quietest
+     * moment of its last [search] seconds so that no word is split between two pieces.
+     */
+    fun pieces(samples: FloatArray, rate: Int, longest: Double = 30.0, search: Double = 5.0): List<IntRange> {
+        val most = (longest * rate).toInt()
+        val back = (search * rate).toInt().coerceIn(0, most / 2)
+        val window = (rate / 50).coerceAtLeast(1)
+        require(most > 0) { "Panjang potongan tidak sah." }
+        val pieces = ArrayList<IntRange>()
+        var from = 0
+        while (samples.size - from > most) {
+            var cut = from + most
+            var quietest = Double.MAX_VALUE
+            var at = from + most - window
+            while (at >= from + most - back) {
+                var sum = 0.0
+                for (i in at until at + window) sum += samples[i].toDouble() * samples[i]
+                if (sum < quietest) {
+                    quietest = sum
+                    cut = at + window / 2
+                }
+                at -= window
+            }
+            pieces.add(from until cut)
+            from = cut
+        }
+        if (samples.size > from) pieces.add(from until samples.size)
+        return pieces
+    }
+
+    /**
+     * The stretches to take out for the words at [chosen] in [words]: each word up to the next one
+     * when that follows closely, so that no breath is left behind between two removed words.
+     */
+    fun wordRanges(words: List<LocalWhisper.Cue>, chosen: Set<Int>): List<Pair<Double, Double>> =
+        chosen.filter { it in words.indices }.sorted().map { index ->
+            val word = words[index]
+            val next = words.getOrNull(index + 1)
+            val end = if (next != null && next.startSeconds - word.endSeconds < 0.3) next.startSeconds else word.endSeconds
+            word.startSeconds to end
+        }
+
     private const val QUIET = 0.008
 }

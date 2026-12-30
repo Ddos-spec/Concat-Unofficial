@@ -23,14 +23,11 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import uniffi.concat_mobile.AudioItem
 import uniffi.concat_mobile.Engine
 
-/** How much of a song is heard at a time, and the most of it in one go. */
-private const val PIECE = 30.0
+/** The most of a song that is heard in one go. */
 private const val MOST = 600.0
 
 /** Words of the music on the timeline, heard on the phone and lit one by one as they are sung. */
@@ -81,17 +78,9 @@ internal fun LyricsPanel(audios: List<AudioItem>, engine: Engine, onChanged: () 
                     status = "Menyiapkan model…"
                     val model = LocalWhisper.prepareModel(context)
                     val length = min(selected.duration * selected.playbackRate, MOST)
-                    val words = ArrayList<LocalWhisper.Cue>()
-                    var at = 0.0
-                    while (length - at >= 0.5) {
-                        status = "Mendengarkan %.0f dari %.0f dtk…".format(at, length)
-                        val samples = withContext(Dispatchers.IO) {
-                            CaptionAudio.decode(File(selected.sourcePath), selected.sourceOffset + at, min(PIECE, length - at))
-                        }
-                        words += LocalWhisper.transcribe(model, samples, profile, words = true)
-                            .map { LocalWhisper.Cue(it.startSeconds + at, it.endSeconds + at, it.text) }
-                        at += PIECE
-                    }
+                    val words = CaptionAudio.transcribeLong(
+                        model, File(selected.sourcePath), selected.sourceOffset, length, profile, words = true,
+                    ) { at -> status = "Mendengarkan %.0f dari %.0f dtk…".format(at, length) }
                     val added = engine.addLyrics(selected, SpeechCuts.lines(words), lit)
                     onChanged()
                     status = "$added baris lirik ditambahkan ke timeline."

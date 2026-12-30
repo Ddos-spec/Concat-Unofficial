@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,13 +41,16 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
         var busy by remember { mutableStateOf(false) }
         var completed by remember { mutableStateOf(false) }
         var karaoke by remember { mutableStateOf(false) }
+        // Every word of the clip, once asked for, and the ones marked to be cut out.
+        var transcript by remember { mutableStateOf(emptyList<LocalWhisper.Cue>()) }
+        var marked by remember { mutableStateOf(emptySet<Int>()) }
         // Sound times are picture times only for a clip that plays as it was recorded.
         val asRecorded = clip != null && !clip.reversed && !clip.frozen && clip.speedCurve.size < 2 && clip.playbackRate == 1.0
         val unsupported = when {
             clip == null -> "Pilih klip di timeline."
             !asRecorded ->
                 "Untuk subtitle lokal, pakai klip tanpa reverse, freeze, atau perubahan kecepatan."
-            clip.duration > 60.0 -> "Pilih atau bagi klip menjadi bagian maksimal 1 menit."
+            clip.duration > 600.0 -> "Pilih atau bagi klip menjadi bagian maksimal 10 menit."
             else -> null
         }
         Column(
@@ -72,10 +77,9 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
                         status = "Menyiapkan model subtitle…"
                         val model = LocalWhisper.prepareModel(context)
                         status = "Mengenali suara di perangkat…"
-                        val samples = withContext(Dispatchers.IO) {
-                            CaptionAudio.decode(File(selected.sourcePath), selected.sourceOffset, selected.duration)
-                        }
-                        val cues = LocalWhisper.transcribe(model, samples, currentProfile, words = karaoke)
+                        val cues = CaptionAudio.transcribeLong(
+                            model, File(selected.sourcePath), selected.sourceOffset, selected.duration, currentProfile, words = karaoke,
+                        ) { at -> status = "Mengenali suara di perangkat… %.0f dtk".format(at) }
                         if (karaoke) {
                             engine.addKaraokeCaptions(selected, SpeechCuts.lines(cues))
                         } else {
@@ -137,10 +141,9 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
                             try {
                                 status = "Mencari kata pengisi…"
                                 val model = LocalWhisper.prepareModel(context)
-                                val samples = withContext(Dispatchers.IO) {
-                                    CaptionAudio.decode(File(selected.sourcePath), selected.sourceOffset, selected.duration)
-                                }
-                                val cues = LocalWhisper.transcribe(model, samples, currentProfile, words = true)
+                                val cues = CaptionAudio.transcribeLong(
+                                    model, File(selected.sourcePath), selected.sourceOffset, selected.duration, currentProfile, words = true,
+                                )
                                 val removed = engine.cutClipRanges(selected, SpeechCuts.fillers(cues))
                                 onChanged()
                                 status = if (removed > 0.0) {
@@ -159,6 +162,61 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
                         }
                     }
                 }
+            }
+            StudioActionPill("Potong lewat transkrip", transcript.isNotEmpty()) {
+                val selected = clip?.copy()
+                if (selected != null && unsupported == null && !busy && !completed && transcript.isEmpty()) {
+                    scope.launch {
+                        val currentProfile = LocalWhisper.deviceProfile(context)
+                        if (currentProfile.lowMemoryNow) {
+                            status = "RAM sedang penuh. Tutup aplikasi lain lalu coba lagi."
+                            return@launch
+                        }
+                        busy = true
+                        try {
+                            status = "Menulis transkrip…"
+                            val model = LocalWhisper.prepareModel(context)
+                            transcript = CaptionAudio.transcribeLong(
+                                model, File(selected.sourcePath), selected.sourceOffset, selected.duration, currentProfile, words = true,
+                            ) { at -> status = "Menulis transkrip… %.0f dtk".format(at) }
+                            marked = emptySet()
+                            status = if (transcript.isEmpty()) "Tidak ada kata yang terdengar." else "Ketuk kata yang mau dibuang."
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            status = error.message ?: "Transkrip gagal dibuat."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            }
+            if (transcript.isNotEmpty() && !completed) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 132.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (row in transcript.indices.chunked(4)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (index in row) {
+                                StudioActionPill(transcript[index].text.trim(), index in marked) {
+                                    marked = if (index in marked) marked - index else marked + index
+                                }
+                            }
+                        }
+                    }
+                }
+                Button(enabled = marked.isNotEmpty() && !busy, onClick = {
+                    val selected = clip?.copy() ?: return@Button
+                    try {
+                        val removed = engine.cutClipRanges(selected, SpeechCuts.wordRanges(transcript, marked))
+                        onChanged()
+                        status = if (removed > 0.0) "Kata terpotong: ${"%.1f".format(removed)} dtk." else "Tidak ada yang bisa dipotong."
+                        completed = removed > 0.0
+                    } catch (error: Exception) {
+                        status = error.message ?: "Kata gagal dipotong."
+                    }
+                }) { Text("Potong ${marked.size} kata") }
             }
             Text("Potong jeda dan kata pengisi sebelum membuat subtitle.", color = StudioMuted, fontSize = 11.sp)
         }

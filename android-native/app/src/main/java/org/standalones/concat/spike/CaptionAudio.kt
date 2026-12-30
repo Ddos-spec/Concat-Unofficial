@@ -7,9 +7,35 @@ import android.media.MediaFormat
 import java.io.File
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Decode only the selected source window and average its PCM channels to 16 kHz mono. */
 internal object CaptionAudio {
+    /** Speech of a window up to ten minutes long, heard in pieces cut where it is quiet. */
+    suspend fun transcribeLong(
+        model: File,
+        file: File,
+        start: Double,
+        duration: Double,
+        profile: LocalWhisper.DeviceProfile,
+        words: Boolean,
+        onProgress: (Double) -> Unit = {},
+    ): List<LocalWhisper.Cue> {
+        require(duration <= 600.0) { "Pilih rekaman maksimal 10 menit." }
+        val samples = withContext(Dispatchers.IO) { decodeLong(file, start, duration) }
+        val rate = LocalWhisper.SAMPLE_RATE
+        val found = ArrayList<LocalWhisper.Cue>()
+        for (piece in SpeechCuts.pieces(samples, rate)) {
+            val at = piece.first.toDouble() / rate
+            onProgress(at)
+            if (piece.last - piece.first < rate / 2) continue
+            val heard = LocalWhisper.transcribe(model, samples.copyOfRange(piece.first, piece.last + 1), profile, words)
+            found += heard.map { LocalWhisper.Cue(it.startSeconds + at, it.endSeconds + at, it.text) }
+        }
+        return found
+    }
+
     /** [decode] for a window of any length, a minute at a time. */
     fun decodeLong(file: File, start: Double, duration: Double): FloatArray {
         val parts = ArrayList<FloatArray>()

@@ -327,9 +327,9 @@ internal object GlShaderEffects {
                             : mix(vec3(1.0,0.35,0.0),vec3(1.0,1.0,0.6),(l-0.66)/0.34);
                         rgb=lin(mix(c,heat,s));
                     } else if(uMode==28) {
-                        vec2 near=vec2(max(1.0,floor(min(uSize.x,uSize.y)/540.0)))/uSize;
-                        float gx=luma(srgb(pick(p+vec2(near.x,0.0))))-luma(srgb(pick(p-vec2(near.x,0.0))));
-                        float gy=luma(srgb(pick(p+vec2(0.0,near.y))))-luma(srgb(pick(p-vec2(0.0,near.y))));
+                        vec2 px=vec2(max(1.0,floor(min(uSize.x,uSize.y)/540.0)))/uSize;
+                        float gx=luma(srgb(pick(p+vec2(px.x,0.0))))-luma(srgb(pick(p-vec2(px.x,0.0))));
+                        float gy=luma(srgb(pick(p+vec2(0.0,px.y))))-luma(srgb(pick(p-vec2(0.0,px.y))));
                         float paper=1.0-clamp(sqrt(gx*gx+gy*gy)*3.0,0.0,1.0);
                         rgb=lin(mix(c,vec3(paper),s));
                     } else if(uMode==29) rgb=pick(p+vec2(sin(p.y*22.0+uTime*4.0)*0.02*s,0.0));

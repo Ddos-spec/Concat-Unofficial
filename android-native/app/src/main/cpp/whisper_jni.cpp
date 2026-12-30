@@ -7,7 +7,7 @@
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_org_standalones_concat_spike_LocalWhisper_transcribeNative(
-    JNIEnv * env, jobject, jstring model, jfloatArray pcm, jint threads, jboolean low_end) {
+    JNIEnv * env, jobject, jstring model, jfloatArray pcm, jint threads, jboolean low_end, jboolean words) {
     auto config = whisper_context_default_params();
     config.use_gpu = false;
     const char * path = env->GetStringUTFChars(model, nullptr);
@@ -28,6 +28,12 @@ Java_org_standalones_concat_spike_LocalWhisper_transcribeNative(
     params.print_realtime = false;
     params.print_timestamps = false;
     params.no_context = true;
+    if (words) {
+        // One segment per word, each with its own times: for karaoke captions and filler words.
+        params.token_timestamps = true;
+        params.max_len = 1;
+        params.split_on_word = true;
+    }
     if (low_end) {
         params.greedy.best_of = 1;
         params.temperature_inc = 0.0f;

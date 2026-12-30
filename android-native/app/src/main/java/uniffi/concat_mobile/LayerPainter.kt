@@ -355,7 +355,21 @@ internal class LayerPainter(private val frames: FrameSource) {
             paint.clearShadowLayer()
             paint.color = 0xFFFFD400.toInt()
             paint.alpha = fillAlpha
+            val chars = SoftwareText.karaokeChars(item.text, item.wordStarts, time - item.startSec)
             var remaining = (0 until layout.lineCount).sumOf { layout.getLineWidth(it).toDouble() }.toFloat() * motion.revealFraction
+            if (chars != null) {
+                // Transcribed captions light up with the words themselves.
+                remaining = 0f
+                for (line in 0 until layout.lineCount) {
+                    if (layout.getLineStart(line) >= chars) break
+                    val left = layout.getLineLeft(line)
+                    val right = if (chars >= layout.getLineEnd(line)) left + layout.getLineWidth(line) else layout.getPrimaryHorizontal(chars)
+                    canvas.save()
+                    canvas.clipRect(left, layout.getLineTop(line).toFloat(), right, layout.getLineBottom(line).toFloat())
+                    layout.draw(canvas)
+                    canvas.restore()
+                }
+            }
             for (line in 0 until layout.lineCount) {
                 if (remaining <= 0f) break
                 val lineWidth = layout.getLineWidth(line)

@@ -10,6 +10,24 @@ import kotlin.math.roundToInt
 
 /** Decode only the selected source window and average its PCM channels to 16 kHz mono. */
 internal object CaptionAudio {
+    /** [decode] for a window of any length, a minute at a time. */
+    fun decodeLong(file: File, start: Double, duration: Double): FloatArray {
+        val parts = ArrayList<FloatArray>()
+        var at = 0.0
+        while (duration - at >= 0.1) {
+            val length = minOf(60.0, duration - at)
+            parts.add(decode(file, start + at, length))
+            at += length
+        }
+        val all = FloatArray(parts.sumOf { it.size })
+        var offset = 0
+        for (part in parts) {
+            part.copyInto(all, offset)
+            offset += part.size
+        }
+        return all
+    }
+
     fun decode(file: File, start: Double, duration: Double): FloatArray {
         require(start.isFinite() && start >= 0 && duration in 0.1..60.0) { "Pilih klip berdurasi maksimal satu menit." }
         val end = start + duration

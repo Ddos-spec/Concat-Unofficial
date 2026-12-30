@@ -33,6 +33,17 @@ data class KineticSample(
 
 /** Render shaped Android text into the software compositor's signed RGB frame. */
 internal object SoftwareText {
+    /**
+     * How many characters of [text] a karaoke caption has lit after [elapsed] seconds, or null
+     * when the word times do not fit the words (the text was edited, or it never had any).
+     */
+    fun karaokeChars(text: String, wordStarts: List<Double>, elapsed: Double): Int? {
+        val words = Regex("\\S+").findAll(text).toList()
+        if (wordStarts.isEmpty() || words.size != wordStarts.size) return null
+        val spoken = wordStarts.indexOfLast { it <= elapsed + 1e-6 }
+        return if (spoken < 0) 0 else words[spoken].range.last + 1
+    }
+
     fun sampleKinetic(
         preset: KineticPreset,
         elapsed: Double,

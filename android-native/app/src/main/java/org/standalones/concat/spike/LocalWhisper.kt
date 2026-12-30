@@ -89,12 +89,13 @@ internal object LocalWhisper {
         }
     }
 
-    suspend fun transcribe(model: File, samples: FloatArray, profile: DeviceProfile): List<Cue> =
+    /** With [words] every cue is a single word. */
+    suspend fun transcribe(model: File, samples: FloatArray, profile: DeviceProfile, words: Boolean = false): List<Cue> =
         withContext(Dispatchers.Default) {
             check(available) { "Subtitle lokal belum didukung di versi aplikasi ini." }
             require(samples.size in 1..(60 * SAMPLE_RATE)) { "Panjang segmen audio harus di bawah satu menit." }
             check(!profile.lowMemoryNow) { "RAM sedang penuh. Tutup aplikasi lain sebelum membuat subtitle." }
-            val records = checkNotNull(transcribeNative(model.absolutePath, samples, profile.threadCount, profile.lowEnd)) {
+            val records = checkNotNull(transcribeNative(model.absolutePath, samples, profile.threadCount, profile.lowEnd, words)) {
                 "Mesin subtitle gagal membaca model atau audio."
             }
             records.mapNotNull { record ->
@@ -119,5 +120,11 @@ internal object LocalWhisper {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private external fun transcribeNative(modelPath: String, pcm16kMono: FloatArray, threads: Int, lowEnd: Boolean): Array<ByteArray>?
+    private external fun transcribeNative(
+        modelPath: String,
+        pcm16kMono: FloatArray,
+        threads: Int,
+        lowEnd: Boolean,
+        words: Boolean,
+    ): Array<ByteArray>?
 }

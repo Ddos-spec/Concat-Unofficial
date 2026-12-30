@@ -1,10 +1,13 @@
 package org.standalones.concat.spike
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +38,12 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
         var status by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         var completed by remember { mutableStateOf(false) }
+        var karaoke by remember { mutableStateOf(false) }
+        // Sound times are picture times only for a clip that plays as it was recorded.
+        val asRecorded = clip != null && !clip.reversed && !clip.frozen && clip.speedCurve.size < 2 && clip.playbackRate == 1.0
         val unsupported = when {
             clip == null -> "Pilih klip di timeline."
-            clip.reversed || clip.frozen || clip.speedCurve.size >= 2 || clip.playbackRate != 1.0 ->
+            !asRecorded ->
                 "Untuk subtitle lokal, pakai klip tanpa reverse, freeze, atau perubahan kecepatan."
             clip.duration > 60.0 -> "Pilih atau bagi klip menjadi bagian maksimal 1 menit."
             else -> null
@@ -69,8 +75,12 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
                         val samples = withContext(Dispatchers.IO) {
                             CaptionAudio.decode(File(selected.sourcePath), selected.sourceOffset, selected.duration)
                         }
-                        val cues = LocalWhisper.transcribe(model, samples, currentProfile)
-                        engine.addCaptionBatch(selected, cues.map { Triple(it.startSeconds, it.endSeconds, it.text) })
+                        val cues = LocalWhisper.transcribe(model, samples, currentProfile, words = karaoke)
+                        if (karaoke) {
+                            engine.addKaraokeCaptions(selected, SpeechCuts.lines(cues))
+                        } else {
+                            engine.addCaptionBatch(selected, cues.map { Triple(it.startSeconds, it.endSeconds, it.text) })
+                        }
                         onChanged()
                         status = "Subtitle ditambahkan ke timeline."
                         completed = true
@@ -83,6 +93,74 @@ internal fun LocalCaptionPanel(clip: ClipView?, engine: Engine, onChanged: () ->
                     }
                 }
             }) { Text(if (profile.lowEnd) "Buat subtitle dengan mode hemat" else "Buat subtitle") }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StudioActionPill("Sorot per kata", karaoke) { karaoke = !karaoke }
+                StudioActionPill("Hapus jeda", false) {
+                    val selected = clip?.copy()
+                    if (selected != null && asRecorded && !busy && !completed) {
+                        scope.launch {
+                            busy = true
+                            try {
+                                status = "Mencari jeda…"
+                                val found = withContext(Dispatchers.IO) {
+                                    check(selected.duration <= 600.0) { "Pilih klip maksimal 10 menit." }
+                                    val samples = CaptionAudio.decodeLong(File(selected.sourcePath), selected.sourceOffset, selected.duration)
+                                    SpeechCuts.pauses(samples, LocalWhisper.SAMPLE_RATE)
+                                }
+                                val removed = engine.cutClipRanges(selected, found)
+                                onChanged()
+                                status = if (removed > 0.0) "Jeda dipotong: ${"%.1f".format(removed)} dtk." else "Tidak ada jeda yang perlu dipotong."
+                                completed = removed > 0.0
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                status = error.message ?: "Jeda gagal dipotong."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                }
+                StudioActionPill("Hapus kata pengisi", false) {
+                    val selected = clip?.copy()
+                    if (selected != null && unsupported == null && !busy && !completed) {
+                        scope.launch {
+                            val currentProfile = LocalWhisper.deviceProfile(context)
+                            if (currentProfile.lowMemoryNow) {
+                                status = "RAM sedang penuh. Tutup aplikasi lain lalu coba lagi."
+                                return@launch
+                            }
+                            busy = true
+                            try {
+                                status = "Mencari kata pengisi…"
+                                val model = LocalWhisper.prepareModel(context)
+                                val samples = withContext(Dispatchers.IO) {
+                                    CaptionAudio.decode(File(selected.sourcePath), selected.sourceOffset, selected.duration)
+                                }
+                                val cues = LocalWhisper.transcribe(model, samples, currentProfile, words = true)
+                                val removed = engine.cutClipRanges(selected, SpeechCuts.fillers(cues))
+                                onChanged()
+                                status = if (removed > 0.0) {
+                                    "Kata pengisi dipotong: ${"%.1f".format(removed)} dtk."
+                                } else {
+                                    "Tidak ada kata pengisi yang terdengar."
+                                }
+                                completed = removed > 0.0
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                status = error.message ?: "Kata pengisi gagal dipotong."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Potong jeda dan kata pengisi sebelum membuat subtitle.", color = StudioMuted, fontSize = 11.sp)
         }
     }
 }

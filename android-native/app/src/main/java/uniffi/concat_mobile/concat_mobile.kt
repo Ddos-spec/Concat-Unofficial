@@ -155,6 +155,8 @@ data class TextOverlayItem(
     var shadow: Float = 0f,
     var backgroundColor: Int = 0,
     var animation: String = "",
+    /** When each word of a transcribed caption begins, in seconds from [startSec]. */
+    var wordStarts: List<Double> = emptyList(),
 )
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {
@@ -369,6 +371,39 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         check(edited.texts.size > textList.size) { "Ucapan tidak terdeteksi pada klip ini." }
         pushUndo()
         adopt(edited)
+    }
+
+    /** Captions that light up word by word as they are spoken. */
+    @Synchronized
+    internal fun addKaraokeCaptions(clip: ClipView, lines: List<CaptionLine>) {
+        check(clipList.any { it == clip }) { "Klip berubah selama pemrosesan. Buat subtitle lagi." }
+        var edited = snapshot()
+        for (line in lines) {
+            val from = line.start.coerceIn(0.0, clip.duration)
+            val to = line.end.coerceIn(from, clip.duration)
+            if (line.text.isBlank() || to - from < 0.1) continue
+            edited = EditOps.addText(edited, line.text, clip.start + from, to - from, "Bold")
+            val added = edited.texts.last().copy(animation = "KARAOKE", wordStarts = line.wordStarts)
+            edited = edited.copy(texts = edited.texts.dropLast(1) + added)
+        }
+        check(edited.texts.size > textList.size) { "Ucapan tidak terdeteksi pada klip ini." }
+        pushUndo()
+        adopt(edited)
+    }
+
+    /** Cut stretches out of a clip (seconds from its start) and close the gaps. Returns the seconds removed. */
+    @Synchronized
+    internal fun cutClipRanges(clip: ClipView, ranges: List<Pair<Double, Double>>): Double {
+        check(clipList.any { it == clip }) { "Klip berubah selama pemrosesan. Coba lagi." }
+        val before = snapshot()
+        val edited = TimelineOps.removeRanges(before, clip.id, ranges)
+        val removed = before.clips.sumOf { it.duration } - edited.clips.sumOf { it.duration }
+        if (removed <= 0.0) return 0.0
+        pushUndo()
+        adopt(edited)
+        currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
+        syncPlayerToPosition(currentPos, forceSeek = true)
+        return removed
     }
 
     @Synchronized

@@ -236,7 +236,8 @@ internal object TimelineOps {
             val end = it.startSec + it.durationSec
             if (leftEdge) {
                 val start = (it.startSec + deltaSec).coerceIn(0.0, end - 0.3)
-                it.copy(startSec = start, durationSec = end - start)
+                val moved = start - it.startSec
+                it.copy(startSec = start, durationSec = end - start, wordStarts = it.wordStarts.map { word -> word - moved })
             } else {
                 it.copy(durationSec = (it.durationSec + deltaSec).coerceAtLeast(0.3))
             }
@@ -270,6 +271,49 @@ internal object TimelineOps {
         val pieces = cut.clips.filter { it.id == clipId || it.id !in before }.sortedBy { it.start }
         require(pieces.size == 2) { "Klip tidak bisa dibelah." }
         return EditOps.deleteClip(cut, (if (left) pieces.first() else pieces.last()).id)
+    }
+
+    /**
+     * Remove [ranges] (seconds from the clip's start) from a clip. A clip that would vanish
+     * entirely is left alone.
+     */
+    fun removeRanges(project: EditProject, clipId: String, ranges: List<Pair<Double, Double>>): EditProject {
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: throw IllegalArgumentException("Klip tidak ada.")
+        val merged = ArrayList<Pair<Double, Double>>()
+        for ((from, to) in ranges.sortedBy { it.first }) {
+            val start = from.coerceIn(0.0, clip.duration)
+            val end = to.coerceIn(0.0, clip.duration)
+            if (end - start <= 0.06) continue
+            val last = merged.lastOrNull()
+            if (last != null && start - last.second < 0.1) {
+                merged[merged.lastIndex] = last.first to max(last.second, end)
+            } else {
+                merged.add(start to end)
+            }
+        }
+        if (merged.sumOf { it.second - it.first } >= clip.duration - 0.1) return project
+        var result = project
+        var head = clipId
+        // From the back, so that the times still to be cut do not move.
+        for ((from, to) in merged.asReversed()) {
+            fun halves(of: String, local: Double): List<ClipView> {
+                val before = result.clips.mapTo(HashSet()) { it.id }
+                val at = result.clips.first { it.id == of }.start + local
+                result = EditOps.split(result, of, at)
+                return result.clips.filter { it.id !in before }.sortedBy { it.start }
+            }
+            val length = result.clips.first { it.id == head }.duration
+            var target = head
+            if (to < length - 0.06) target = halves(head, to).first().id
+            if (from > 0.06) {
+                val (kept, dropped) = halves(target, from)
+                result = EditOps.deleteClip(result, dropped.id)
+                head = kept.id
+            } else {
+                result = EditOps.deleteClip(result, target)
+            }
+        }
+        return result
     }
 
     /** Give every clip the filter and colour sliders of [sourceId]. */

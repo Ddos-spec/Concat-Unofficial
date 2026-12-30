@@ -133,15 +133,15 @@ impl Tool {
     }
 
     /// Why the tool cannot work on a file of `kind` with or without sound,
-    /// as a locale key; None when it can.
-    fn refuses(self, kind: MediaKind, has_sound: bool) -> Option<&'static str> {
+    /// in words to show; None when it can.
+    fn refuses(self, kind: MediaKind, has_sound: bool) -> Option<String> {
         match self {
             Self::Captions | Self::Words | Self::Pauses | Self::Sound if !has_sound => {
-                Some("start.toolNeedsSound")
+                Some(t("start.toolNeedsSound"))
             }
-            Self::Cutout if kind == MediaKind::Audio => Some("start.toolNeedsPicture"),
-            Self::Gif if kind != MediaKind::Video => Some("start.toolNeedsVideo"),
-            Self::Photo if kind != MediaKind::Image => Some("start.toolNeedsPhoto"),
+            Self::Cutout if kind == MediaKind::Audio => Some(t("start.toolNeedsPicture")),
+            Self::Gif if kind != MediaKind::Video => Some(t("start.toolNeedsVideo")),
+            Self::Photo if kind != MediaKind::Image => Some(t("start.toolNeedsPhoto")),
             _ => None,
         }
     }
@@ -615,8 +615,8 @@ impl StartPane {
                 );
                 return;
             };
-            if let Some(key) = tool.refuses(first.kind, first.audio.is_some()) {
-                studio.notify(&t(key), true);
+            if let Some(why) = tool.refuses(first.kind, first.audio.is_some()) {
+                studio.notify(&why, true);
                 return;
             }
         }
@@ -844,12 +844,12 @@ mod tests {
         assert_eq!(captions.refuses(MediaKind::Audio, true), None);
         assert_eq!(
             captions.refuses(MediaKind::Video, false),
-            Some("start.toolNeedsSound")
+            Some(t("start.toolNeedsSound"))
         );
         assert_eq!(Tool::Photo.refuses(MediaKind::Image, false), None);
         assert_eq!(
             Tool::Gif.refuses(MediaKind::Image, false),
-            Some("start.toolNeedsVideo")
+            Some(t("start.toolNeedsVideo"))
         );
     }
 

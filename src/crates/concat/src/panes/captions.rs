@@ -92,6 +92,13 @@ pub struct Heard {
     english: Vec<Segment>,
 }
 
+impl Heard {
+    /// How many lines were heard, as they were said.
+    pub fn lines(&self) -> usize {
+        self.said.len()
+    }
+}
+
 /// The clip a transcription is running over, as the finished segments
 /// need it: where it starts on the timeline and how fast it plays.
 #[derive(Clone, Debug)]

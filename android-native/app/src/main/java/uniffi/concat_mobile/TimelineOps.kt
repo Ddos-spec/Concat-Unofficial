@@ -435,9 +435,13 @@ internal object TimelineOps {
         })
 
     /** Give every clip the filter and colour sliders of [sourceId]. */
-    fun applyGradeToAll(project: EditProject, sourceId: String): EditProject {
+    fun applyGradeToAll(project: EditProject, sourceId: String): EditProject =
+        copyGrade(project, sourceId, project.clips.mapTo(HashSet()) { it.id })
+
+    /** Give the clips in [ids] the colour of [sourceId]. */
+    fun copyGrade(project: EditProject, sourceId: String, ids: Set<String>): EditProject {
         val from = project.clips.firstOrNull { it.id == sourceId } ?: throw IllegalArgumentException("Klip tidak ada.")
-        return project.copy(clips = project.clips.map {
+        return updateClips(project, ids) {
             it.copy(
                 filterName = from.filterName, filterIntensity = from.filterIntensity, adjust = from.adjust,
                 brightness = from.brightness, contrast = from.contrast, saturation = from.saturation,
@@ -445,8 +449,21 @@ internal object TimelineOps {
                 highlights = from.highlights, shadows = from.shadows, sharpen = from.sharpen,
                 vignette = from.vignette, fade = from.fade,
             )
-        })
+        }
     }
+
+    fun updateClips(project: EditProject, ids: Set<String>, change: (ClipView) -> ClipView): EditProject =
+        project.copy(clips = EditOps.repack(project.clips.map { if (it.id in ids) change(it.copy()) else it.copy() }))
+
+    /** Delete several clips at once; the main track keeps at least one. */
+    fun removeClips(project: EditProject, ids: Set<String>): EditProject {
+        val rest = project.clips.filter { it.id !in ids }
+        require(rest.any { it.lane == 0u }) { "Trek utama butuh minimal satu klip." }
+        return project.copy(clips = EditOps.repack(rest))
+    }
+
+    fun duplicateClips(project: EditProject, ids: Set<String>): EditProject =
+        project.clips.filter { it.id in ids }.fold(project) { next, clip -> EditOps.duplicateClip(next, clip.id) }
 
     /** The same transition on every cut, shortened where the clips are too short for it. */
     fun setTransitionEverywhere(project: EditProject, style: TransitionStyle, duration: Double): EditProject =

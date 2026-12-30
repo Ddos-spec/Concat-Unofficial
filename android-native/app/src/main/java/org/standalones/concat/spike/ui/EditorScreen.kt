@@ -220,6 +220,11 @@ internal fun CapCutStudioEditorScreen(
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
+    // Ids of the clips picked together; null while one clip is edited at a time.
+    var picked by remember { mutableStateOf<Set<String>?>(null) }
+    fun togglePicked(id: String) {
+        picked = picked?.let { if (id in it) it - id else it + id }
+    }
     val freezeScope = rememberCoroutineScope()
     val freezeContext = LocalContext.current.applicationContext
     // The cut whose button was tapped, so that the transition panel opens on it.
@@ -765,12 +770,16 @@ internal fun CapCutStudioEditorScreen(
                                         TimelineClipStrip(
                                             clip = clip,
                                             dpPerSec = dpPerSec,
-                                            selected = clipSelected && clip.id == activeClip?.id,
-                                            showTrimHandles = clip.id == activeClip?.id,
+                                            selected = picked?.contains(clip.id) ?: (clipSelected && clip.id == activeClip?.id),
+                                            showTrimHandles = picked == null && clip.id == activeClip?.id,
                                             snapTargets = snapTargets,
                                             onSelect = {
-                                                onSelectClip(clip.id)
-                                                onSelectTab("ClipEdit")
+                                                if (picked != null) {
+                                                    togglePicked(clip.id)
+                                                } else {
+                                                    onSelectClip(clip.id)
+                                                    onSelectTab("ClipEdit")
+                                                }
                                             },
                                             onTrimPanel = {
                                                 onSelectClip(clip.id)
@@ -819,12 +828,16 @@ internal fun CapCutStudioEditorScreen(
                                                 color = Color(0xFF6D4AA8),
                                                 label = if (layer.off) "(nonaktif) ${layer.name}" else layer.name,
                                                 description = "overlay ${layer.name}",
-                                                selected = selectedClipId == layer.id,
+                                                selected = picked?.contains(layer.id) ?: (selectedClipId == layer.id),
                                                 snapTargets = barTargets(layer.id),
                                                 onTap = {
-                                                    selectedElementId = null
-                                                    onSelectClip(layer.id)
-                                                    onSelectTab("ClipEdit")
+                                                    if (picked != null) {
+                                                        togglePicked(layer.id)
+                                                    } else {
+                                                        selectedElementId = null
+                                                        onSelectClip(layer.id)
+                                                        onSelectTab("ClipEdit")
+                                                    }
                                                 },
                                                 onMove = { to -> onEditProject(true) { TimelineOps.moveOverlay(it, layer.id, to) } },
                                                 onTrim = { left, delta -> onEditProject(true) { TimelineOps.trimEdge(it, layer.id, left, delta) } },
@@ -1019,7 +1032,16 @@ internal fun CapCutStudioEditorScreen(
         }
 
         // 5. Contextual Sub-Panels & Bottom Action Bars (100% Genuine End-to-End Controls)
-        when (activeTab) {
+        val picking = picked
+        if (picking != null) {
+            MultiSelectBar(
+                project = project,
+                picked = picking,
+                onPick = { picked = it },
+                onEdit = onEditProject,
+                onDone = { picked = null },
+            )
+        } else when (activeTab) {
             "Volume" -> ClipVolumePanel(
                 clip = activeClip?.let { ClipMotion.posed(it, position - it.start) },
                 onChangeVolume = onChangeClipVolume,
@@ -1411,6 +1433,9 @@ internal fun CapCutStudioEditorScreen(
                                     EditorBarIconItem(if (clip.off) "Aktifkan" else "Nonaktifkan", { CapCutIcons.EditorActionIcon("opacity") }) {
                                         onEditClip(clip.id, true) { it.copy(off = !it.off) }
                                     }
+                                }
+                                EditorBarIconItem("Pilih\nbanyak", { CapCutIcons.EditorActionIcon("duplicate") }) {
+                                    picked = setOfNotNull(activeClip?.id)
                                 }
                                 EditorBarIconItem("Hapus", { CapCutIcons.TrashBinIcon() }) { onDeleteClip() }
                             }

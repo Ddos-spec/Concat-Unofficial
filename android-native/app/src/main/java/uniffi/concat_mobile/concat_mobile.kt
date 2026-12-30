@@ -487,9 +487,11 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         placement: StickerPlacement,
         requestedStart: Double,
         requestedDuration: Double,
+        animation: String = "",
     ): List<TextOverlayItem> {
         val end = duration()
         require(end > 0.0) { "Tambahkan video untuk memakai stiker." }
+        require(animation in StickerMotion.options) { "Animasi stiker tidak dikenal." }
         val before = snapshot()
         val existing = stickerId?.let { id ->
             before.texts.firstOrNull { it.id == id && it.stickerPlacement != null } ?: error("Stiker tidak ditemukan.")
@@ -503,10 +505,12 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val preset = placement.encode()
         require(StickerPlacement.decode(preset) != null) { "Posisi atau ukuran stiker tidak valid." }
         val after = if (existing == null) {
-            EditOps.addText(before, placement.title, start, length, preset)
+            val added = EditOps.addText(before, placement.title, start, length, preset)
+            added.copy(texts = added.texts.dropLast(1) + added.texts.last().copy(animation = animation))
         } else {
             before.copy(texts = before.texts.map {
-                if (it.id == existing.id) it.copy(text = placement.title, stylePreset = preset, durationSec = length) else it
+                if (it.id != existing.id) it
+                else it.copy(text = placement.title, stylePreset = preset, durationSec = length, animation = animation)
             })
         }
         if (before.texts == after.texts) return texts()

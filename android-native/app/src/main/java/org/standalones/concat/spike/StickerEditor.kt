@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +53,7 @@ import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.StickerAsset
 import uniffi.concat_mobile.StickerAssets
+import uniffi.concat_mobile.StickerMotion
 import uniffi.concat_mobile.StickerPlacement
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.stickerPlacement
@@ -141,13 +144,16 @@ internal fun StickerEditorDialog(
     canvasAspect: Float,
     maxDuration: Double,
     onDismiss: () -> Unit,
-    onSave: (StickerPlacement, Double) -> Unit,
+    onSave: (StickerPlacement, Double, String) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     val initialPlacement = remember(initial?.id) { initial?.stickerPlacement ?: StickerPlacement(StickerAsset.STAR) }
     val limit = maxDuration.toFloat().coerceIn(0.1f, 3600f)
     val minimum = minOf(0.2f, limit)
     var placement by remember(initial?.id) { mutableStateOf(initialPlacement) }
+    var animation by remember(initial?.id) {
+        mutableStateOf(initial?.animation?.takeIf { it in StickerMotion.options }.orEmpty())
+    }
     var duration by remember(initial?.id, limit) {
         mutableFloatStateOf((initial?.durationSec ?: 2.0).toFloat().coerceIn(minimum, limit))
     }
@@ -214,13 +220,19 @@ internal fun StickerEditorDialog(
                 Slider(value = placement.y, onValueChange = { placement = placement.copy(y = it) })
                 Text("Ukuran", fontSize = 12.sp)
                 Slider(value = placement.scale, onValueChange = { placement = placement.copy(scale = it) }, valueRange = 0.1f..0.65f)
+                Text("Animasi", fontSize = 12.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((key, label) in StickerMotion.options) {
+                        FilterChip(selected = animation == key, onClick = { animation = key }, label = { Text(label) })
+                    }
+                }
                 Text("Durasi ${"%.1f".format(duration)} dtk", fontSize = 12.sp)
                 if (limit > minimum) Slider(value = duration, onValueChange = { duration = it }, valueRange = minimum..limit)
                 if (onDelete != null) TextButton(onClick = onDelete) { Text("Hapus stiker") }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(placement, duration.toDouble()) }) {
+            TextButton(onClick = { onSave(placement, duration.toDouble(), animation) }) {
                 Text(if (initial == null) "Tambahkan" else "Simpan")
             }
         },

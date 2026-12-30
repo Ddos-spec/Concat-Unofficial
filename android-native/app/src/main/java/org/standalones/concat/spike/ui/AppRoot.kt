@@ -1447,8 +1447,8 @@ internal fun CapCutAppRoot(
                         engine.deleteTextOverlay(id)
                         syncFromEngine()
                     },
-                    onSetSticker = { id, placement, start, length ->
-                        runCatching { engine.setSticker(id, placement, start, length) }
+                    onSetSticker = { id, placement, start, length, animation ->
+                        runCatching { engine.setSticker(id, placement, start, length, animation) }
                             .onSuccess { syncFromEngine() }
                             .onFailure { Toast.makeText(context, it.message ?: "Stiker tidak bisa disimpan.", Toast.LENGTH_LONG).show() }
                             .isSuccess

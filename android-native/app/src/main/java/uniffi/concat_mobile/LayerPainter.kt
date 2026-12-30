@@ -278,8 +278,10 @@ internal class LayerPainter(private val frames: FrameSource) {
             cy += motion.offsetYEm * edge * 0.5f
         }
         val cx = width * placement.x
+        val since = max(0.0, time - item.startSec)
+        edge *= StickerMotion.scale(item.animation, since)
         val save = canvas.save()
-        canvas.rotate(item.rotation.toFloat(), cx, cy)
+        canvas.rotate(item.rotation.toFloat() + StickerMotion.turn(item.animation, since), cx, cy)
         StickerAssets.draw(canvas, placement, cx, cy, edge, opacity)
         canvas.restoreToCount(save)
     }

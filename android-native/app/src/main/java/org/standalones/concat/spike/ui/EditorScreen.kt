@@ -192,7 +192,7 @@ internal fun CapCutStudioEditorScreen(
     onEditProject: (Boolean, (EditProject) -> EditProject) -> Unit,
     onAddOverlay: () -> Unit,
     onDeleteTextOverlay: (String) -> Unit,
-    onSetSticker: (String?, StickerPlacement, Double, Double) -> Boolean,
+    onSetSticker: (String?, StickerPlacement, Double, Double, String) -> Boolean,
     onInstallDenoisedAudio: (uniffi.concat_mobile.DenoiseClipSpec, File) -> Unit,
     onTuneAudio: (String, Double, Double, Double, Boolean) -> Unit,
     onDeleteAudio: (String) -> Unit,
@@ -304,8 +304,8 @@ internal fun CapCutStudioEditorScreen(
             canvasAspect = canvasAspect,
             maxDuration = duration - stickerStart,
             onDismiss = { showStickerDialog = false },
-            onSave = { placement, length ->
-                if (onSetSticker(editingSticker?.id, placement, stickerStart, length)) showStickerDialog = false
+            onSave = { placement, length, animation ->
+                if (onSetSticker(editingSticker?.id, placement, stickerStart, length, animation)) showStickerDialog = false
             },
             onDelete = editingSticker?.let { item ->
                 {

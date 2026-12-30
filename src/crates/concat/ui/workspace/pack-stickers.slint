@@ -26,9 +26,14 @@ export global PackStickers {
 component PackStickerCard inherits Rectangle {
     in property <PackStickerData> sticker;
 
+    callback tapped();
+
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { PackStickers.placed(root.sticker.id); }
+        clicked => {
+            PackStickers.placed(root.sticker.id);
+            root.tapped();
+        }
     }
 
     tile := Rectangle {
@@ -64,6 +69,9 @@ component PackStickerCard inherits Rectangle {
 
 // The same auto-fill arithmetic as ShapeGrid.
 export component PackStickerGrid inherits Rectangle {
+    /// A sticker was placed; the phone's sheet closes on it.
+    callback picked();
+
     property <length> gap: 8px;
     property <length> min-card: 88px;
     property <int> cols: Math.max(1,
@@ -80,5 +88,6 @@ export component PackStickerGrid inherits Rectangle {
         width: root.card-w;
         height: root.card-h;
         sticker: entry;
+        tapped => { root.picked(); }
     }
 }

@@ -5,7 +5,8 @@
 
 Home, a new project on a clip ffmpeg makes here, every tool of the editor's
 bottom toolbar, then an export; the exported MP4 is pulled and checked with
-ffprobe. OUTDIR gets the screenshots, a screen recording, logcat and the MP4.
+ffprobe. After that the editing tools one by one, checked against the draft the
+app autosaves and the pixels of the preview. OUTDIR gets the screenshots, a screen recording, logcat and the MP4.
 The labels are the app's own Indonesian ones. Needs adb, aapt2, ffmpeg,
 ffprobe and Pillow, and one booted device.
 """
@@ -265,11 +266,12 @@ def back_to_root():
     raise RuntimeError("could not get back to the editor's root toolbar")
 
 
-def toolbar_item(label):
-    """Finds a root toolbar item, sliding the toolbar both ways for it."""
+def toolbar_item(label, anchor="Teks"):
+    """Finds a bottom toolbar item, sliding the toolbar both ways for it. `anchor` is an item
+    that toolbar shows before it is slid."""
     width, _ = screen_size()
     nodes = dump()
-    bar_y = find(nodes, "Teks", lowest=0.7)
+    bar_y = find(nodes, anchor, lowest=0.7)
     bar_y = bar_y.y if bar_y else None
     for direction in (None,) + (-1,) * 4 + (1,) * 8:
         if direction is not None and bar_y:
@@ -436,6 +438,272 @@ def export(package):
     report.check("the exported picture carries the pack look", share > 0.03 and red < 243, f"red {red:.0f}")
 
 
+def draft():
+    """The project the editor has open, as the app's autosave wrote it."""
+    current = shell(f"run-as {PACKAGE} cat files/drafts/current", check=False).strip()
+    named = re.fullmatch(r"[A-Za-z0-9_-]+", current) and current != "last"
+    path = f"files/drafts/{current}.json" if named else "files/last_draft.json"
+    text = shell(f"run-as {PACKAGE} cat {path}", check=False)
+    return json.loads(text) if text.lstrip().startswith("{") else {}
+
+
+def wait_draft(wanted, seconds=20):
+    """Polls the autosave until `wanted` holds; returns the draft, or None."""
+    deadline = time.time() + seconds
+    while True:
+        try:
+            doc = draft()
+            if wanted(doc):
+                return doc
+        except (ValueError, KeyError, IndexError):  # read while being replaced, or not there yet
+            pass
+        if time.time() > deadline:
+            return None
+        time.sleep(1.5)
+
+
+def main_clip(doc):
+    return next(c for c in doc["clips"] if c["lane"] == 0)
+
+
+def saved(name, wanted, seconds=20):
+    report.check(name, wait_draft(wanted, seconds) is not None, "")
+
+
+def clip_tool(label):
+    back_to_root()
+    tap(toolbar_item("Edit"), 2)
+    tap(toolbar_item(label, anchor="Bagi"), 2)
+
+
+def root_tool(label):
+    back_to_root()
+    tap(toolbar_item(label), 2.5)
+
+
+def preview_red():
+    """The share of the preview that still reads as the test card's red bar."""
+    width, height = screen_size()
+    return red_bar(screenshot("preview"), (0, int(height * 0.12), width, int(height * 0.54)))[1]
+
+
+def scrub(share):
+    """Slides the timeline: a positive share of the width moves the playhead later."""
+    width, height = screen_size()
+    handle = find(dump(), "Pangkas awal klip")
+    y = handle.y if handle else int(height * 0.68)
+    start = 0.85 if share > 0 else 0.15
+    shell(f"input swipe {int(width * start)} {y} {int(width * (start - share))} {y} 600")
+    time.sleep(2)
+
+
+def made_files():
+    listing = shell(f"find /sdcard/Pictures/CipCit /sdcard/Music/CipCit /sdcard/Android/data/{PACKAGE}/files "
+                    f"-type f \\( -name '*.png' -o -name '*.gif' -o -name '*.m4a' \\) 2>/dev/null", check=False)
+    # A file still being written to the gallery is hidden under a ".pending" name.
+    return {line.strip() for line in listing.splitlines()
+            if line.strip() and not os.path.basename(line.strip()).startswith(".")}
+
+
+def export_other(label, suffix, kind):
+    """One of the export sheet's other outputs, pulled and read back with ffprobe."""
+    back_to_root()
+    before = made_files()
+    tap(wait_for("Ekspor", highest=0.2), 2)
+    tap(wait_for(label, seconds=20), 2)
+    deadline = time.time() + 600
+    while True:
+        new = [p for p in made_files() - before if p.endswith(suffix)]
+        if new and not find(dump(), "Mengekspor", contains=True):
+            break
+        if time.time() > deadline:
+            screenshot("export-other-failed")
+            raise RuntimeError(f"no {suffix} file after {label!r}")
+        time.sleep(3)
+    local = os.path.join(out, "other" + suffix)
+    adb("pull", new[0], local, timeout=300)
+    facts = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height",
+                            "-of", "json", local], capture_output=True, text=True).stdout)
+    stream = next((s for s in facts.get("streams", []) if s.get("codec_type") == kind), None)
+    report.check(f"ffprobe: {label} holds a {kind} stream", stream is not None, json.dumps(stream))
+
+
+def features(package, component):
+    """Editing tools beyond the first round, each proven by what the autosave holds or by the pixels.
+    Every step starts from the root toolbar and undoes what would disturb the next."""
+    with report.step("the project is autosaved"):
+        saved("the draft holds the clip", lambda d: len(d["clips"]) >= 1)
+
+    with report.step("a clip can be deactivated and brought back"):
+        clip_tool("Nonaktifkan")
+        saved("the deactivated clip is saved as off", lambda d: main_clip(d)["off"])
+        screenshot("20-deactivated")
+        tap(toolbar_item("Aktifkan", anchor="Bagi"), 2)
+        saved("the clip is active again", lambda d: not main_clip(d)["off"])
+
+    with report.step("colour curves"):
+        clip_tool("Kurva & HSL")
+        graph = wait_for("Grafik kurva", seconds=15)
+        shell(f"input swipe {graph.x} {graph.y} {graph.x} {graph.y - graph.height // 3} 500")
+        saved("dragging the curve grades the clip", lambda d: main_clip(d)["curves"] != "")
+        screenshot("21-curves")
+        tap(wait_for("Reset warna"), 2)
+        saved("reset clears the curve", lambda d: main_clip(d)["curves"] == "")
+
+    with report.step("a keyframe"):
+        clip_tool("Keyframe")
+        tap(wait_for("Tambah keyframe", seconds=15), 2)
+        keys = ("motionX", "motionY", "motionScale", "motionRotation", "motionOpacity", "motionVolume")
+        saved("the keyframe is saved", lambda d: any(main_clip(d)[k] for k in keys))
+        screenshot("22-keyframe")
+        tap(wait_for("Hapus semua", seconds=15), 2)
+        saved("keyframes are removed", lambda d: not any(main_clip(d)[k] for k in keys))
+
+    with report.step("cropping the picture"):
+        clip_tool("Potong bingkai")
+        tap(wait_for("1:1", seconds=15), 2)
+        saved("the crop is saved", lambda d: main_clip(d)["crop"] != "")
+        screenshot("23-crop")
+        tap(wait_for("Asli", seconds=15), 2)
+        saved("the crop is undone", lambda d: main_clip(d)["crop"] == "")
+
+    with report.step("the canvas background"):
+        root_tool("Latar")
+        tap(wait_for("Buram sedang", seconds=15), 2)
+        saved("the blurred background is saved", lambda d: main_clip(d)["background"] == "blur:2")
+        screenshot("24-background")
+        tap(wait_for("Isi penuh", seconds=15), 2)
+
+    with report.step("a video effect"):
+        root_tool("Efek")
+        tap(wait_for("Efek Halo Blur", seconds=15), 3)
+        saved("the effect is on the project", lambda d: len(d["effects"]) == 1)
+        screenshot("25-effect")
+        tap(wait_for("Efek Halo Blur", seconds=15), 3)
+        saved("the effect comes off", lambda d: not d["effects"])
+
+    with report.step("an adjustment layer greys the picture under it"):
+        # The clip's own filter would win over the layer's, so it goes first.
+        root_tool("Filter")
+        tap(wait_for("Dasar", seconds=20, lowest=0.5), 2)
+        tap(wait_for("Asli", seconds=20, lowest=0.5), 3)
+        back_to_root()
+        time.sleep(3)
+        before = preview_red()
+        tap(toolbar_item("Lapisan warna"), 2.5)
+        tap(wait_for("Mono B&W", seconds=15), 2)
+        saved("the layer is on the timeline", lambda d: any(t["stylePreset"].startswith("adjust:") for t in d["texts"]))
+        back_to_root()
+        time.sleep(4)
+        after = preview_red()
+        report.check("the preview under the layer has lost its red", before > 0.02 and after < before * 0.3,
+                     f"share {before:.3f} to {after:.3f}")
+        tap(wait_for("lapisan penyesuaian", seconds=15), 2)
+        tap(wait_for("Hapus lapisan", seconds=15), 2)
+        saved("the layer is removed", lambda d: not any(t["stylePreset"].startswith("adjust:") for t in d["texts"]))
+
+    with report.step("background removal"):
+        back_to_root()
+        time.sleep(3)
+        before = preview_red()
+        clip_tool("Buang latar")
+        saved("the cutout is saved", lambda d: main_clip(d)["cutout"] == "person")
+        back_to_root()
+        time.sleep(12)
+        after = preview_red()
+        # A test card has no people in it, so the model takes its bars away.
+        report.check("the segmentation model changes the preview", before > 0.02 and after < before * 0.5,
+                     f"share {before:.3f} to {after:.3f}")
+        clip_tool("Kembalikan latar")
+        saved("the background is back", lambda d: main_clip(d)["cutout"] == "")
+
+    with report.step("auto reframe"):
+        root_tool("Rasio aspek")
+        tap(wait_for("9:16", seconds=15, lowest=0.5), 3)
+        clip_tool("Bingkai otomatis")
+        saved("the window has a path", lambda d: main_clip(d)["focusX"], seconds=120)
+        screenshot("26-reframe")
+        tap(toolbar_item("Lepas bingkai", anchor="Bagi"), 2)
+        saved("the window is released", lambda d: not main_clip(d)["focusX"])
+
+    with report.step("picking several clips"):
+        clip_tool("Pilih banyak")
+        wait_for("klip dipilih", seconds=15, contains=True)
+        screenshot("27-multiselect")
+        tap(wait_for("Tutup pilihan", seconds=15), 2)
+
+    with report.step("the media bin"):
+        root_tool("Bin media")
+        wait_for("Impor media", seconds=15)
+        report.check("the bin marks the media the timeline uses", find(dump(), "Dipakai") is not None)
+        screenshot("28-media-bin")
+        tap(wait_for("✕", seconds=10, highest=0.3), 2)
+
+    with report.step("a title, translated on the phone"):
+        root_tool("Teks")
+        tap(toolbar_item("Tambahkan teks", anchor="Tambahkan teks"), 2)
+        tap(wait_for("Isi teks", seconds=15), 1)
+        shell("input text Selamat%spagi")
+        time.sleep(1)
+        tap(wait_for("Simpan", seconds=15), 2)
+        saved("the title is saved", lambda d: any(t["text"] == "Selamat pagi" for t in d["texts"]))
+        back_to_root()
+        tap(toolbar_item("Teks"), 2)
+        tap(toolbar_item("Terjemah subtitle", anchor="Tambahkan teks"), 2)
+        tap(wait_for("Terjemahkan", seconds=15, contains=True), 2)
+        # The language model is fetched once, from the network.
+        saved("the translation goes under the words",
+              lambda d: any(t["text"].startswith("Selamat pagi\n") for t in d["texts"]), seconds=240)
+        screenshot("29-translated")
+
+    with report.step("a marker, then slow motion on it"):
+        back_to_root()
+        scrub(0.35)
+        tap(toolbar_item("Penanda"), 2)
+        saved("the marker is saved", lambda d: any(0.2 < m < CLIP_SECONDS - 0.2 for m in d["markers"]))
+        clip_tool("Kecepatan")
+        tap(toolbar_item("Gerak halus", anchor="Normal"), 2)
+        saved("smooth slow motion is saved", lambda d: main_clip(d)["smooth"])
+        tap(toolbar_item("Halus aktif", anchor="Normal"), 2)
+        tap(toolbar_item("Velocity ketukan", anchor="Normal"), 3)
+        saved("the speed ramps onto the marker", lambda d: len(main_clip(d)["speedCurve"]) >= 3)
+        screenshot("30-velocity")
+
+    with report.step("splitting, and a transition on the cut"):
+        clip_tool("Bagi")
+        saved("the clip splits in two", lambda d: len([c for c in d["clips"] if c["lane"] == 0]) == 2)
+        root_tool("Transisi")
+        tap(wait_for("Larut silang", seconds=15), 3)
+        saved("the transition is saved", lambda d: len(d["transitions"]) == 1)
+        screenshot("31-transition")
+
+    with report.step("a still of the frame"):
+        export_other("Bingkai PNG", ".png", "video")
+    with report.step("a GIF"):
+        export_other("GIF", ".gif", "video")
+    with report.step("the sound alone"):
+        export_other("Audio saja", ".m4a", "audio")
+
+    with report.step("a project with a missing file asks before it opens"):
+        back_to_root()
+        doc = draft()
+        source, name = main_clip(doc)["sourcePath"], doc["name"]
+        shell(f"am force-stop {package}")
+        shell(f"run-as {package} mv '{source}' '{source}.away'")
+        try:
+            shell(f"am start -W -n {component}", timeout=180)
+            wait_for("Media hilang", seconds=60, contains=True)
+            screenshot("32-missing-media")
+            report.ok("the missing file is named before anything is dropped")
+            tap(wait_for("Batal", seconds=10), 2)
+        finally:
+            shell(f"run-as {package} mv '{source}.away' '{source}'", check=False)
+        tap(wait_for(name, seconds=30, contains=True), 3)
+        if not wait_for_editor(90):
+            raise RuntimeError("the project did not reopen from the home screen")
+        report.check("the project reopens with its clips", len(draft()["clips"]) == len(doc["clips"]))
+
+
 def check_logcat(path, package):
     with open(path, encoding="utf-8", errors="replace") as handle:
         lines = handle.read().splitlines()
@@ -484,6 +752,7 @@ def main():
                 with report.step("export"):
                     export(package)
                 open_library(package)
+                features(package, component)
             report.check("the app's process is alive at the end", bool(shell(f"pidof {package}", check=False).strip()))
         except Exception as error:  # noqa: BLE001 - reported, then the evidence is kept
             report.fail("the run", f"{type(error).__name__}: {error}")

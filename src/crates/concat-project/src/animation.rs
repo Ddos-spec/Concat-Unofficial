@@ -328,7 +328,7 @@ const OUT: &[Shape] = &[
 /// The Combo shapes that repeat: one turn of each takes twice the slot's
 /// seconds, and as many whole turns as fit run over the clip. The other
 /// Combos run once from the clip's head to its tail.
-pub const LOOPS: [&str; 4] = ["Float", "Throb", "Sway", "Turn"];
+pub const LOOPS: [&str; 4] = ["Float", "Throb", "Swing", "Turn"];
 
 /// The Combo shapes: over the whole clip.
 const COMBO: &[Shape] = &[
@@ -479,7 +479,7 @@ const COMBO: &[Shape] = &[
         ],
     },
     Shape {
-        name: "Sway",
+        name: "Swing",
         keys: &[
             (Rotation, 0.0, 0.0, Ease::LINEAR),
             (Rotation, 0.25, 10.0, Ease::IN_OUT),

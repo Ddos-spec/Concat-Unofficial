@@ -114,7 +114,7 @@ export component PackStickerGrid inherits Rectangle {
         // The names after "no motion" are the Combo presets', as the
         // inspector's Animation tab says them; see `animation::LOOPS`.
         Select {
-            options: [I18n.t("stickers.motionNone"), "Float", "Throb", "Sway", "Turn"];
+            options: [I18n.t("stickers.motionNone"), "Float", "Throb", "Swing", "Turn"];
             current: PackStickers.motion;
             changed(index) => { PackStickers.motion = index; }
         }

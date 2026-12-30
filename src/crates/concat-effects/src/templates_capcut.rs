@@ -146,7 +146,7 @@ pub fn builtin_templates() -> Vec<ViralTemplate> {
             "Aesthetic",
             AspectPreset::Vertical9x16,
             SpeedRampPreset::Montage,
-            &["concat.face-retouch", "concat.bright"],
+            &["concat.face-retouch", "concat.soft-light"],
             false,
             true,
         ),

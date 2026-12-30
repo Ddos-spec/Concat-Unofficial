@@ -33,7 +33,7 @@ internal fun SubtitleFilePanel(engine: Engine, onChanged: () -> Unit, onDone: ()
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             status = try {
@@ -58,7 +58,7 @@ internal fun SubtitleFilePanel(engine: Engine, onChanged: () -> Unit, onDone: ()
             }
         }
     }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             status = try {
@@ -80,8 +80,8 @@ internal fun SubtitleFilePanel(engine: Engine, onChanged: () -> Unit, onDone: ()
     ) {
         EditorPanelHeader("Berkas subtitle", onDone = onDone)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StudioActionPill("Impor SRT", false) { open.launch(arrayOf("*/*")) }
-            StudioActionPill("Ekspor SRT", false) { save.launch("subtitle.srt") }
+            StudioActionPill("Impor SRT", false) { importer.launch(arrayOf("*/*")) }
+            StudioActionPill("Ekspor SRT", false) { exporter.launch("subtitle.srt") }
         }
         if (status.isNotBlank()) Text(status, color = StudioMuted, fontSize = 12.sp)
     }

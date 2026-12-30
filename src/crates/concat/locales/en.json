@@ -750,6 +750,8 @@
   "start.welcomeNote": "A free video editor that runs entirely on this machine.",
   "start.whatsNew": "What's new in {0}",
   "start.whereShouldProjectFolder": "Where should the project folder go?",
+  "stickers.motionNone": "No motion",
+  "stickers.search": "Search stickers",
   "studio.addAtPlayhead": "Add at playhead",
   "studio.addSelectedToTimeline": "Add selected to timeline",
   "studio.applyGrade": "Apply saved grade",

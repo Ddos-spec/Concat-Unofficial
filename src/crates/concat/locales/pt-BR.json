@@ -750,6 +750,8 @@
   "start.welcomeNote": "Um editor de vídeo gratuito que roda inteiramente nesta máquina.",
   "start.whatsNew": "Novidades da {0}",
   "start.whereShouldProjectFolder": "Onde a pasta do projeto deve ficar?",
+  "stickers.motionNone": "No motion",
+  "stickers.search": "Search stickers",
   "studio.addAtPlayhead": "Adicionar no cursor",
   "studio.addSelectedToTimeline": "Adicionar seleção à linha do tempo",
   "studio.applyGrade": "Aplicar correção salva",

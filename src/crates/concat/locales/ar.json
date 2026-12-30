@@ -750,6 +750,8 @@
   "start.welcomeNote": "محرر فيديو مجاني يعمل بالكامل على هذا الجهاز.",
   "start.whatsNew": "ما الجديد في {0}",
   "start.whereShouldProjectFolder": "أين يجب أن يكون مجلد المشروع؟",
+  "stickers.motionNone": "No motion",
+  "stickers.search": "Search stickers",
   "studio.addAtPlayhead": "إضافة عند مؤشر التشغيل",
   "studio.addSelectedToTimeline": "إضافة المحدّد إلى المخطط الزمني",
   "studio.applyGrade": "تطبيق التدرج المحفوظ",

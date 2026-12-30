@@ -750,6 +750,8 @@
   "start.welcomeNote": "Een gratis video-editor die volledig op deze computer draait.",
   "start.whatsNew": "Nieuw in {0}",
   "start.whereShouldProjectFolder": "Waar moet de projectmap komen?",
+  "stickers.motionNone": "No motion",
+  "stickers.search": "Search stickers",
   "studio.addAtPlayhead": "Toevoegen bij afspeelkop",
   "studio.addSelectedToTimeline": "Selectie aan tijdlijn toevoegen",
   "studio.applyGrade": "Opgeslagen kleurcorrectie toepassen",

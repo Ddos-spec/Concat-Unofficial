@@ -325,6 +325,11 @@ const OUT: &[Shape] = &[
     },
 ];
 
+/// The Combo shapes that repeat: one turn of each takes twice the slot's
+/// seconds, and as many whole turns as fit run over the clip. The other
+/// Combos run once from the clip's head to its tail.
+pub const LOOPS: [&str; 4] = ["Float", "Throb", "Sway", "Turn"];
+
 /// The Combo shapes: over the whole clip.
 const COMBO: &[Shape] = &[
     Shape {
@@ -457,6 +462,38 @@ const COMBO: &[Shape] = &[
             (Scale, 1.0, 1.0, Ease::LINEAR),
         ],
     },
+    Shape {
+        name: "Float",
+        keys: &[
+            (Y, 0.0, 0.0, Ease::LINEAR),
+            (Y, 0.5, -0.03, Ease::IN_OUT),
+            (Y, 1.0, 0.0, Ease::IN_OUT),
+        ],
+    },
+    Shape {
+        name: "Throb",
+        keys: &[
+            (Scale, 0.0, 1.0, Ease::LINEAR),
+            (Scale, 0.5, 1.12, Ease::IN_OUT),
+            (Scale, 1.0, 1.0, Ease::IN_OUT),
+        ],
+    },
+    Shape {
+        name: "Sway",
+        keys: &[
+            (Rotation, 0.0, 0.0, Ease::LINEAR),
+            (Rotation, 0.25, 10.0, Ease::IN_OUT),
+            (Rotation, 0.75, -10.0, Ease::IN_OUT),
+            (Rotation, 1.0, 0.0, Ease::IN_OUT),
+        ],
+    },
+    Shape {
+        name: "Turn",
+        keys: &[
+            (Rotation, 0.0, 0.0, Ease::LINEAR),
+            (Rotation, 1.0, 360.0, Ease::LINEAR),
+        ],
+    },
 ];
 
 fn shapes(slot: AnimationSlot) -> &'static [Shape] {
@@ -513,21 +550,30 @@ pub fn animation_of(clip: &Clip) -> Option<Animation> {
                 AnimationSlot::Out => (1.0 - span, 1.0),
                 AnimationSlot::Combo => (0.0, 1.0),
             };
-            for &(prop, at, value, ease) in shape.keys {
-                let key = Key {
-                    at: from + (to - from) * at,
-                    value,
-                    ease,
-                };
-                tracks[match prop {
-                    Scale => 0,
-                    X => 1,
-                    Y => 2,
-                    Rotation => 3,
-                    Opacity => 4,
-                }]
-                .push(key);
-                any = true;
+            let turns = if slot == AnimationSlot::Combo && LOOPS.contains(&shape.name) {
+                let turn = 2.0 * set.duration.max(0.1);
+                (duration / turn).round().clamp(1.0, 600.0) as u32
+            } else {
+                1
+            };
+            for turn in 0..turns {
+                for &(prop, at, value, ease) in shape.keys {
+                    let at = (f64::from(turn) + at) / f64::from(turns);
+                    let key = Key {
+                        at: from + (to - from) * at,
+                        value,
+                        ease,
+                    };
+                    tracks[match prop {
+                        Scale => 0,
+                        X => 1,
+                        Y => 2,
+                        Rotation => 3,
+                        Opacity => 4,
+                    }]
+                    .push(key);
+                    any = true;
+                }
             }
         };
     lay(AnimationSlot::In, &clip.animation_in, &clip.animation_out);
@@ -633,6 +679,22 @@ mod tests {
         assert!(off.applied);
         let clip = editor.project().active().clip(&id).expect("clip");
         assert!(animation_of(clip).is_none());
+    }
+
+    #[test]
+    fn a_looping_combo_turns_over_the_whole_clip() {
+        let (mut editor, id) = title(4.0);
+        assert!(set(&mut editor, &id, AnimationSlot::Combo, "Throb", 0.5));
+        let clip = editor.project().active().clip(&id).expect("clip");
+        let animation = animation_of(clip).expect("set");
+        // A turn a second: at rest on each, largest half way through it.
+        assert_eq!(animation.scale.keys().len(), 12);
+        for turn in 0..4 {
+            let start = f64::from(turn) / 4.0;
+            assert!((animation.scale.value_at(start, 1.0) - 1.0).abs() < 1e-9);
+            assert!((animation.scale.value_at(start + 0.125, 1.0) - 1.12).abs() < 1e-9);
+        }
+        assert!(LOOPS.iter().all(|name| names(AnimationSlot::Combo).contains(name)));
     }
 
     #[test]

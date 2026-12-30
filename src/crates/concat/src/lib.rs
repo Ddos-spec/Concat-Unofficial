@@ -1531,8 +1531,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             state.stickers.pick(index.max(0) as usize);
         }));
     app.global::<ui::PackStickers>()
-        .on_placed(on_window!(|state, id: SharedString| {
-            state.place_sticker(id.as_str());
+        .on_placed(on_window!(|state, id: SharedString, motion: i32| {
+            state.place_sticker(id.as_str(), motion.max(0) as usize);
+        }));
+    app.global::<ui::PackStickers>()
+        .on_searched(on_window!(|state, query: SharedString| {
+            state.stickers.search(query.as_str());
         }));
 
     // ── editing by words ──

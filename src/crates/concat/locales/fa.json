@@ -750,6 +750,8 @@
   "start.welcomeNote": "یک ویرایشگر ویدئوی رایگان که کاملاً روی همین دستگاه اجرا می‌شود.",
   "start.whatsNew": "تازه‌های {0}",
   "start.whereShouldProjectFolder": "پوشه پروژه کجا ذخیره شود؟",
+  "stickers.motionNone": "No motion",
+  "stickers.search": "Search stickers",
   "studio.addAtPlayhead": "افزودن در نشانگر پخش",
   "studio.addSelectedToTimeline": "افزودن موارد انتخاب‌شده به تایم‌لاین",
   "studio.applyGrade": "اعمال تنظیم رنگ ذخیره‌شده",

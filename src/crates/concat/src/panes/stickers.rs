@@ -14,7 +14,8 @@ use std::path::PathBuf;
 
 use concat_host::pack::{self, Sticker};
 use concat_project::Command;
-use concat_project::model::Timeline;
+use concat_project::animation::LOOPS;
+use concat_project::model::{AnimationSlot, ClipAnimation, Timeline};
 
 use crate::i18n::{t, tf};
 use crate::studio::Studio;
@@ -51,8 +52,22 @@ pub struct StickerShelf {
     pub groups: Vec<String>,
     /// The category picked, an index into `groups`.
     pub group: usize,
-    /// The picked category's cards, once it has been asked for.
+    /// The picked category's cards, or what the search found.
     pub rows: Vec<PackStickerData>,
+    /// What the search field holds; empty shows the picked category.
+    query: String,
+}
+
+/// The most cards a search shows: each one is a picture loaded.
+const FOUND: usize = 96;
+
+/// Whether every word of `query` is in the sticker's name, id or category,
+/// ignoring case.
+fn matches(sticker: &Sticker, query: &str) -> bool {
+    let text = format!("{} {} {}", sticker.name, sticker.id, sticker.category).to_lowercase();
+    query
+        .split_whitespace()
+        .all(|word| text.contains(&word.to_lowercase()))
 }
 
 impl StickerShelf {
@@ -82,13 +97,37 @@ impl StickerShelf {
     /// Shows a category, loading its pictures.
     pub fn pick(&mut self, group: usize) {
         self.group = group.min(self.groups.len().saturating_sub(1));
-        let Some(wanted) = self.groups.get(self.group) else {
-            return;
-        };
-        self.rows = self
-            .stickers
+        self.fill();
+    }
+
+    /// Shows the stickers of every category that `query` names, or with an
+    /// empty one the picked category again.
+    pub fn search(&mut self, query: &str) {
+        self.query = query.trim().to_owned();
+        self.fill();
+    }
+
+    /// The stickers the page is showing: a search's or a category's.
+    fn shown(&self) -> Vec<&Sticker> {
+        if !self.query.is_empty() {
+            return self
+                .stickers
+                .iter()
+                .filter(|sticker| matches(sticker, &self.query))
+                .take(FOUND)
+                .collect();
+        }
+        let wanted = self.groups.get(self.group);
+        self.stickers
             .iter()
-            .filter(|sticker| &sticker.category == wanted)
+            .filter(|sticker| Some(&sticker.category) == wanted)
+            .collect()
+    }
+
+    fn fill(&mut self) {
+        self.rows = self
+            .shown()
+            .into_iter()
             .filter_map(|sticker| {
                 Some(PackStickerData {
                     id: sticker.id.as_str().into(),
@@ -105,8 +144,10 @@ impl StickerShelf {
 }
 
 impl Studio {
-    /// Lays the sticker `id` at the playhead, over the picture.
-    pub fn place_sticker(&mut self, id: &str) {
+    /// Lays the sticker `id` at the playhead, over the picture, moving with
+    /// the looping animation `motion` picks: 0 is none, and the rest count
+    /// through [`LOOPS`].
+    pub fn place_sticker(&mut self, id: &str, motion: usize) {
         let Some(sticker) = self.stickers.get(id).cloned() else {
             return;
         };
@@ -149,6 +190,19 @@ impl Studio {
                     stretch_y: None,
                 },
             );
+            if let Some(preset) = motion.checked_sub(1).and_then(|at| LOOPS.get(at)) {
+                self.apply_within(
+                    "sticker",
+                    Command::SetClipAnimation {
+                        clip_id: clip_id.clone(),
+                        slot: AnimationSlot::Combo,
+                        animation: Some(ClipAnimation {
+                            preset: (*preset).to_owned(),
+                            duration: 0.6,
+                        }),
+                    },
+                );
+            }
             self.selection = vec![clip_id];
         }
         if let Some(session) = self.session.as_mut() {
@@ -219,5 +273,22 @@ mod tests {
         assert_eq!(shelf.groups, ["Words", "Stars"]);
         assert!(shelf.rows.is_empty(), "nothing is loaded until asked for");
         assert!(StickerShelf::default().groups.is_empty());
+    }
+
+    #[test]
+    fn a_search_looks_through_every_category() {
+        let mut shelf = StickerShelf::of(vec![
+            sticker("red-heart", "Love"),
+            sticker("gold-star", "Stars"),
+            sticker("blue-heart", "Stars"),
+        ]);
+        let shown = |shelf: &StickerShelf| -> Vec<String> {
+            shelf.shown().iter().map(|s| s.id.clone()).collect()
+        };
+        assert_eq!(shown(&shelf), ["red-heart"], "the first category");
+        shelf.query = "HEART".into();
+        assert_eq!(shown(&shelf), ["red-heart", "blue-heart"]);
+        shelf.query = "star heart".into();
+        assert_eq!(shown(&shelf), ["blue-heart"]);
     }
 }

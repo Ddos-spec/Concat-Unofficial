@@ -750,6 +750,8 @@
   "start.welcomeNote": "このマシンだけで動く無料のビデオエディター。",
   "start.whatsNew": "{0} の新機能",
   "start.whereShouldProjectFolder": "プロジェクトフォルダーをどこに作成しますか?",
+  "stickers.motionNone": "No motion",
+  "stickers.search": "Search stickers",
   "studio.addAtPlayhead": "再生ヘッドに追加",
   "studio.addSelectedToTimeline": "選択項目をタイムラインに追加",
   "studio.applyGrade": "保存した調整を適用",

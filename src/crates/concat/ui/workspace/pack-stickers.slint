@@ -5,6 +5,9 @@
 // time. See `panes/stickers.rs`.
 
 import { Theme } from "../primitives/primitives.slint";
+import { Select } from "../primitives/select.slint";
+import { SearchField } from "../inspector/controls.slint";
+import { I18n } from "../i18n.slint";
 
 export struct PackStickerData {
     id: string,
@@ -19,8 +22,15 @@ export global PackStickers {
     in property <int> group;
     in property <[PackStickerData]> items;
 
+    /// What the search field holds, and the motion picked: kept here so the
+    /// page has them again when it is opened.
+    in-out property <string> query;
+    in-out property <int> motion;
+
     callback group-picked(index: int);
-    callback placed(id: string);
+    callback searched(query: string);
+    /// `motion` is 0 for a still sticker, else which loop it moves with.
+    callback placed(id: string, motion: int);
 }
 
 component PackStickerCard inherits Rectangle {
@@ -31,7 +41,7 @@ component PackStickerCard inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            PackStickers.placed(root.sticker.id);
+            PackStickers.placed(root.sticker.id, PackStickers.motion);
             root.tapped();
         }
     }
@@ -79,12 +89,40 @@ export component PackStickerGrid inherits Rectangle {
     property <length> card-w: (root.width - (root.cols - 1) * root.gap) / root.cols;
     property <length> card-h: root.card-w + 4px + 14px;
     property <int> rows: Math.ceil(PackStickers.items.length / root.cols);
+    // The search and the motion picker over the cards.
+    property <length> head-h: head.preferred-height + root.gap;
 
-    height: root.rows > 0 ? root.rows * (root.card-h + root.gap) - root.gap : 0px;
+    height: root.head-h
+        + (root.rows > 0 ? root.rows * (root.card-h + root.gap) - root.gap : 0px);
+
+    head := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: self.preferred-height;
+        spacing: root.gap;
+
+        SearchField {
+            placeholder: I18n.t("stickers.search");
+            text: PackStickers.query;
+            edited(text) => {
+                PackStickers.query = text;
+                PackStickers.searched(text);
+            }
+        }
+
+        // The names after "no motion" are the Combo presets', as the
+        // inspector's Animation tab says them; see `animation::LOOPS`.
+        Select {
+            options: [I18n.t("stickers.motionNone"), "Float", "Throb", "Sway", "Turn"];
+            current: PackStickers.motion;
+            changed(index) => { PackStickers.motion = index; }
+        }
+    }
 
     for entry[index] in PackStickers.items: PackStickerCard {
         x: Math.mod(index, root.cols) * (root.card-w + root.gap);
-        y: Math.floor(index / root.cols) * (root.card-h + root.gap);
+        y: root.head-h + Math.floor(index / root.cols) * (root.card-h + root.gap);
         width: root.card-w;
         height: root.card-h;
         sticker: entry;

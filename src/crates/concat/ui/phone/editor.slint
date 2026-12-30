@@ -184,6 +184,34 @@ component ShelfChip inherits Rectangle {
     TouchArea { clicked => { root.picked(); } }
 }
 
+/// One switch on a lane's row in the Tracks sheet: a thumb-sized square with
+/// its mark, lit when it is holding the lane back.
+component LaneSwitch inherits Rectangle {
+    in property <Glyph> glyph;
+    in property <bool> on;
+    in property <string> label;
+    callback flipped();
+
+    width: 44px;
+    height: 40px;
+    border-radius: Theme.r;
+    background: root.on ? Theme.field-active : Theme.field;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.flipped(); }
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        glyph: root.glyph;
+        size: 18px;
+        tint: root.on ? Theme.accent : Theme.fg-muted;
+    }
+    TouchArea { clicked => { root.flipped(); } }
+}
+
 /// A line of quiet words in a sheet: what a page is for, or why it is
 /// empty.
 component SheetNote inherits Text {
@@ -457,6 +485,7 @@ export component PhoneEditor inherits Rectangle {
             : name == "text" || name == "clip-text" ? I18n.t("common.text")
             : name == "stickers" ? I18n.t("mediaPane.stickers")
             : name == "templates" ? I18n.t("mediaPane.templates")
+            : name == "tracks" ? I18n.t("configPane.tracks")
             : name == "effects" || name == "clip-effects" ? I18n.t("common.effects")
             : name == "filters" ? I18n.t("mediaPane.filters")
             : name == "adjustments" ? I18n.t("mediaPane.adjustments")
@@ -1050,6 +1079,14 @@ export component PhoneEditor inherits Rectangle {
                 current: root.sheet == "canvas";
                 clicked => { root.show("canvas", false); }
             }
+            // The lanes' own switches, which the desk has at each lane's
+            // head: hide, mute and lock.
+            ToolItem {
+                glyph: Glyph.rows;
+                label: I18n.t("configPane.tracks");
+                current: root.sheet == "tracks";
+                clicked => { root.show("tracks", false); }
+            }
             ToolItem {
                 glyph: Glyph.info;
                 label: I18n.t("phone.project");
@@ -1404,6 +1441,55 @@ export component PhoneEditor inherits Rectangle {
                 applied(id) => {
                     Editor.library-add-text(id);
                     root.hide();
+                }
+            }
+        }
+
+        // ── the lanes, top lane first ──
+        if root.sheet == "tracks": VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+
+            for track[index] in Editor.tracks: HorizontalLayout {
+                height: 40px;
+                spacing: 8px;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: "\{I18n.t("configPane.tracks")} \{index + 1}";
+                    color: Theme.fg;
+                    font-size: Theme.fs;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                LaneSwitch {
+                    glyph: track.visible ? Glyph.eye : Glyph.eye-off;
+                    on: !track.visible;
+                    label: I18n.t("phone.hideTrack");
+                    flipped => {
+                        Editor.track-flag-changed(index, !track.visible, track.muted, track.locked);
+                    }
+                }
+                LaneSwitch {
+                    glyph: track.muted ? Glyph.volume-off : Glyph.volume;
+                    on: track.muted;
+                    label: I18n.t("phone.muteTrack");
+                    flipped => {
+                        Editor.track-flag-changed(index, track.visible, !track.muted, track.locked);
+                    }
+                }
+                LaneSwitch {
+                    glyph: track.locked ? Glyph.lock : Glyph.unlock;
+                    on: track.locked;
+                    label: I18n.t("phone.lockTrack");
+                    flipped => {
+                        Editor.track-flag-changed(index, track.visible, track.muted, !track.locked);
+                    }
+                }
+                LaneSwitch {
+                    glyph: Glyph.trash;
+                    label: I18n.t("common.delete");
+                    flipped => { Editor.track-removed(index); }
                 }
             }
         }

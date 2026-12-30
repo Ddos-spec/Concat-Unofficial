@@ -50,6 +50,7 @@ use consolidate::MergeJob;
 mod masking;
 mod grade;
 mod tighten;
+mod transfer;
 use masking::{MaskFrame, MaskGrip};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
@@ -14428,6 +14429,13 @@ impl Studio {
                     "template",
                     t("studio.saveAsTemplate"),
                     Glyph::Slot,
+                    "",
+                    true,
+                ),
+                row(
+                    "project-file",
+                    t("studio.exportProjectFile"),
+                    Glyph::Export,
                     "",
                     true,
                 ),

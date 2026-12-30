@@ -49,6 +49,9 @@ log = { version = "0.4", features = ["std"] }
 concat-render.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+# A project as one file; see package.rs. The same tar concat-speech unpacks
+# its voices with.
+tar = "0.4"
 
 # Engine-owned audio playback: cpal talks to the output device, memmap2 keeps
 # decoded PCM disk-backed instead of resident.

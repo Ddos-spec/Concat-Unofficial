@@ -281,6 +281,7 @@ export component App inherits Window {
     callback start-create();
     /// Open a project that already exists, picked from disk.
     callback start-open();
+    callback start-import-project();
     callback start-phone-pair();
     callback start-open-recent(path: string);
     callback start-forget-recent(path: string);
@@ -769,6 +770,7 @@ export component App inherits Window {
 
                 compose => { root.start-compose(); }
                 open => { root.start-open(); }
+                import-project => { root.start-import-project(); }
                 phone-pair => { root.start-phone-pair(); }
                 open-settings => { root.open-settings(); }
                 open-recent(path) => { root.start-open-recent(path); }

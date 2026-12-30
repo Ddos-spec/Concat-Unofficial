@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use concat_host::projects;
+use concat_host::{package, projects};
 
 use crate::i18n::{t, tf};
 use crate::platform;
@@ -46,6 +46,10 @@ pub enum StartMsg {
     Open,
     /// The folder the Open picker answered with.
     OpenChosen(PathBuf),
+    /// Pick a project file to unpack and open; see `concat_host::package`.
+    ImportPackage,
+    /// The project file the picker answered with.
+    PackageChosen(PathBuf),
     OpenRecent(String),
     ForgetRecent(String),
     /// Show a project's folder in the file manager.
@@ -301,6 +305,31 @@ impl StartPane {
             StartMsg::FolderChosen(folder) => self.location = folder,
             StartMsg::Create => self.create(studio),
             StartMsg::Open => self.open(),
+            StartMsg::ImportPackage => crate::host::pick_files_then(
+                t("start.importProject"),
+                Some((t("start.projectFile"), &[package::EXTENSION])),
+                |studio, _, _, paths| {
+                    if let Some(path) = paths.into_iter().next() {
+                        studio.handle(crate::panes::Msg::Start(StartMsg::PackageChosen(path)));
+                    }
+                },
+            ),
+            StartMsg::PackageChosen(file) => {
+                let location = studio
+                    .prefs
+                    .project_location()
+                    .map(str::to_owned)
+                    .unwrap_or_else(default_location);
+                studio.notify(&t("start.importingProject"), false);
+                crate::host::spawn(
+                    move || package::import(&file, &location),
+                    |studio, _, _, result| {
+                        if let Err(error) = result.and_then(|info| studio.open_project(info)) {
+                            studio.notify(&error, true);
+                        }
+                    },
+                );
+            }
             StartMsg::OpenChosen(folder) => Self::open_chosen(&folder, studio),
             // Both of the grid's verbs report through the toast, as Open
             // does: the sheet is down while a card is pressed, and a notice

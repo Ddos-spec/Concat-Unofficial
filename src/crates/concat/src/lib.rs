@@ -768,6 +768,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.on_start_open(on_window!(|state| {
         state.handle(Msg::Start(StartMsg::Open));
     }));
+    app.on_start_import_project(on_window!(|state| {
+        state.handle(Msg::Start(StartMsg::ImportPackage));
+    }));
     app.on_start_phone_pair(on_window!(|state| {
         state.handle(Msg::Settings(SettingsMsg::OpenPhonePairing));
     }));
@@ -995,6 +998,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     }));
     editor.on_library_apply_transition(on_window!(|state, id: SharedString| {
         state.apply_transition(id.as_str());
+    }));
+    editor.on_library_export_project(on_window!(|state| {
+        state.export_project_file();
     }));
     editor.on_library_save_template(on_window!(|state| {
         state.save_template();
@@ -2383,6 +2389,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                         ),
                         "export" => state.handle(Msg::Export(ExportMsg::Open)),
                         "template" => state.save_template(),
+                        "project-file" => state.export_project_file(),
                         "speech" => state.handle(Msg::Speech(SpeechMsg::Open)),
                         "clear-cache" => state.clear_project_cache(),
                         "phone-pair" => state.handle(Msg::Settings(SettingsMsg::OpenPhonePairing)),

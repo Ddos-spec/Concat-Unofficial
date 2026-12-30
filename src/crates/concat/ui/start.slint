@@ -1611,6 +1611,7 @@ component WideHome inherits Rectangle {
 
     callback compose();
     callback open();
+    callback import-project();
     callback phone-pair();
     callback open-recent(path: string);
     callback forget-recent(path: string);
@@ -1720,6 +1721,19 @@ component WideHome inherits Rectangle {
 
                     if root.drop-tile: DropTile {
                         width: root.tile-unit;
+                    }
+                }
+
+                VerticalLayout {
+                    padding-top: 12px;
+                    alignment: start;
+                    HorizontalLayout {
+                        alignment: start;
+                        LinkButton {
+                            label: I18n.t("start.importProject");
+                            enabled: !root.busy;
+                            clicked => { root.import-project(); }
+                        }
                     }
                 }
 
@@ -1891,6 +1905,7 @@ component NarrowHome inherits Rectangle {
 
     callback compose();
     callback open();
+    callback import-project();
     callback open-settings();
     callback open-recent(path: string);
     callback forget-recent(path: string);
@@ -1976,6 +1991,18 @@ component NarrowHome inherits Rectangle {
                 note: I18n.t("start.newProjectNote");
                 enabled: !root.busy;
                 clicked => { root.compose(); }
+            }
+
+            Rectangle { height: 12px; }
+
+            // A project made on another device, as one file.
+            CreateTile {
+                height: 72px;
+                glyph: Glyph.import;
+                title: I18n.t("start.importProject");
+                note: I18n.t("start.importProjectNote");
+                enabled: !root.busy;
+                clicked => { root.import-project(); }
             }
 
             Rectangle { height: 32px; }
@@ -2085,6 +2112,7 @@ export component StartScreen inherits Rectangle {
     callback compose();
     /// Open a project that already exists, picked from disk.
     callback open();
+    callback import-project();
     callback phone-pair();
     callback open-recent(path: string);
     callback forget-recent(path: string);
@@ -2112,6 +2140,7 @@ export component StartScreen inherits Rectangle {
         can-drop: root.can-drop;
         compose => { root.compose(); }
         open => { root.open(); }
+        import-project => { root.import-project(); }
         phone-pair => { root.phone-pair(); }
         open-recent(path) => { root.open-recent(path); }
         forget-recent(path) => { root.forget-recent(path); }
@@ -2132,6 +2161,7 @@ export component StartScreen inherits Rectangle {
         phone: root.phone;
         compose => { root.compose(); }
         open => { root.open(); }
+        import-project => { root.import-project(); }
         open-settings => { root.open-settings(); }
         open-recent(path) => { root.open-recent(path); }
         forget-recent(path) => { root.forget-recent(path); }

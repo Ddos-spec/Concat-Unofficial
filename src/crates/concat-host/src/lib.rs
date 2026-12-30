@@ -40,6 +40,7 @@ pub mod memory;
 pub mod models;
 pub mod net;
 pub mod openlib;
+pub mod package;
 pub mod pack;
 pub mod playback;
 pub mod preview;

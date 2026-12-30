@@ -1789,6 +1789,15 @@ export component PhoneEditor inherits Rectangle {
                     Editor.modify-project();
                 }
             }
+            Rectangle { height: 8px; }
+            SheetButton {
+                glyph: Glyph.export;
+                label: I18n.t("studio.exportProjectFile");
+                clicked => {
+                    root.hide();
+                    Editor.library-export-project();
+                }
+            }
         }
     }
 

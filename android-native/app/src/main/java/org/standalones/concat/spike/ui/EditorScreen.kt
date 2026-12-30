@@ -4,6 +4,7 @@ import uniffi.concat_mobile.TimelineMath
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.SoundSync
+import uniffi.concat_mobile.MaskShape
 import androidx.core.content.FileProvider
 import uniffi.concat_mobile.OtherExport
 import uniffi.concat_mobile.TimelineExporter
@@ -1896,10 +1897,14 @@ private fun mattedStill(clip: ClipView, picture: android.graphics.Bitmap): andro
     val h = picture.height
     val pixels = IntArray(w * h)
     picture.getPixels(pixels, 0, w, 0, 0, w, h)
+    val shape = MaskShape.parse(clip.mask)
     for (i in pixels.indices) {
         val color = pixels[i]
         if (!EditOps.keepPixel(clip, i % w, i / w, w, h, color shr 16 and 255, color shr 8 and 255, color and 255)) {
             pixels[i] = 0
+        } else if (shape != null) {
+            val covered = shape.coverage(i % w + 0.5f, i / w + 0.5f, w, h)
+            pixels[i] = (color and 0x00FFFFFF) or (((color ushr 24) * covered).roundToInt() shl 24)
         }
     }
     return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888)

@@ -515,7 +515,18 @@ internal object TimelineExporter {
                 others?.get(i) != false && person.alpha(i % shown.width, i / shown.width, shown.width, shown.height) >= 0.5f
             }
         }
-        val shaded = if (whole) clip.copy(opacity = 1.0, fadeIn = 0.0, fadeOut = 0.0, motionOpacity = emptyList()) else clip
+        // Over a background a shaped mask lets the background through its soft edge instead.
+        val shape = if (whole) MaskShape.parse(clip.mask) else null
+        val soft = shape?.let {
+            FloatArray(shown.width * shown.height) { i ->
+                it.coverage(i % shown.width + 0.5f, i / shown.width + 0.5f, shown.width, shown.height)
+            }
+        }
+        val shaded = if (whole) {
+            clip.copy(opacity = 1.0, fadeIn = 0.0, fadeOut = 0.0, motionOpacity = emptyList(), mask = if (shape == null) clip.mask else "")
+        } else {
+            clip
+        }
         ColorGrade.apply(shown, clip)
         shade(shown, shaded, local, effects.filter { EffectStrength.activeAt(it, time) })
         if (!whole && person != null) blackOut(shown, person)
@@ -526,6 +537,7 @@ internal object TimelineExporter {
                 ClipMotion.sample(clip, local, fades = false),
                 EditOps.pictureWeight(clip, local).toFloat(),
                 kept,
+                soft,
             )
             val moved = transition?.let { ClipMotion.transitionPose(it, clip.id) } ?: Pose.IDENTITY
             return ClipAnimation.render(canvas, moved)
@@ -576,6 +588,7 @@ internal object TimelineExporter {
         pose: Pose,
         opacity: Float,
         kept: BooleanArray? = null,
+        soft: FloatArray? = null,
     ): Picture {
         val out = Picture.create(width, height, ColorSpace.RGB)
         val data = out.getPlaneData(0)
@@ -605,12 +618,13 @@ internal object TimelineExporter {
                 if (sx < 0 || sy < 0 || sx >= picture.width || sy >= picture.height) continue
                 val source = sy * picture.width + sx
                 if (kept != null && !kept[source]) continue
+                val covered = if (soft == null) alpha else alpha * soft[source]
                 val target = (y * width + x) * 3
                 for (channel in 0..2) {
                     var value = from[source * 3 + channel].toFloat()
                     value += (127f - value) * white
                     val behind = data[target + channel].toFloat()
-                    data[target + channel] = (behind + (value - behind) * alpha).roundToInt().coerceIn(-128, 127).toByte()
+                    data[target + channel] = (behind + (value - behind) * covered).roundToInt().coerceIn(-128, 127).toByte()
                 }
             }
         }
@@ -711,6 +725,7 @@ internal object TimelineExporter {
             .takeUnless { ColorGrade.hasFilter(it) || it.startsWith(PackArt.LOOK_PREFIX) }.orEmpty()
         val look = PackArt.table(clip.filterName)
         val tool = ColorTools.table(clip.curves, clip.hsl)
+        val shape = MaskShape.parse(clip.mask)
         val graded = FloatArray(3)
         val joined = "$named ${clip.adjust} ${effects.joinToString(" ")}"
         val hasGrade = clip.brightness != 0f || clip.contrast != 0f || clip.saturation != 0f || joined.isNotBlank()
@@ -780,10 +795,11 @@ internal object TimelineExporter {
                         blue = (((blue - 128) * contrastMul + 128 + brightOff).roundToInt()).coerceIn(0, 255)
                     }
                 }
-                if (weight < 0.999) {
-                    data[i] = ((red * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
-                    data[i + 1] = ((green * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
-                    data[i + 2] = ((blue * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
+                val shown = if (shape == null) weight else weight * shape.coverage(x + 0.5f, y + 0.5f, width, height)
+                if (shown < 0.999) {
+                    data[i] = ((red * shown).roundToInt().coerceIn(0, 255) - 128).toByte()
+                    data[i + 1] = ((green * shown).roundToInt().coerceIn(0, 255) - 128).toByte()
+                    data[i + 2] = ((blue * shown).roundToInt().coerceIn(0, 255) - 128).toByte()
                 } else if (hasGrade || look != null) {
                     data[i] = (red - 128).toByte()
                     data[i + 1] = (green - 128).toByte()

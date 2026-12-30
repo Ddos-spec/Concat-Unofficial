@@ -286,6 +286,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         val pixels = IntArray(w * h)
         source.getPixels(pixels, 0, w, 0, 0, w, h)
         val rgb = FloatArray(3)
+        val shape = MaskShape.parse(clip.mask)
         val sat = 1f + clip.saturation / 100f
         for (y in 0 until h) {
             for (x in 0 until w) {
@@ -312,8 +313,9 @@ internal class LayerPainter(private val frames: FrameSource) {
                 if (look != null) PackArt.apply(look, clip.filterIntensity, rgb)
                 if (tool != null) PackArt.apply(tool, 1f, rgb)
                 if (!params.isIdentity) ColorGrade.pixel(rgb, params, (x + 0.5f) / w, (y + 0.5f) / h)
+                val covered = shape?.coverage(x + 0.5f, y + 0.5f, w, h) ?: 1f
                 pixels[i] = Color.argb(
-                    Color.alpha(color),
+                    (Color.alpha(color) * covered).roundToInt(),
                     (rgb[0] * 255f).roundToInt(),
                     (rgb[1] * 255f).roundToInt(),
                     (rgb[2] * 255f).roundToInt(),

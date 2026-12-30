@@ -51,7 +51,7 @@ internal object GlShaderEffects {
     private enum class Mode(val code: Int) {
         SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
-        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24)
+        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -87,7 +87,7 @@ internal object GlShaderEffects {
 
     /** Only the masks and key colors defined by EditOps are accepted. */
     fun supportsMatte(clip: ClipView): Boolean =
-        clip.mask in listOf("", "Lingkaran", "Kiri") &&
+        (clip.mask in listOf("", "Lingkaran", "Kiri") || MaskShape.parse(clip.mask) != null) &&
             (clip.chroma in listOf("", "Hijau", "Biru") || ChromaKey.parse(clip.chroma) != null) &&
             clip.opacity.isFinite() && clip.opacity in 0.0..1.0
 
@@ -96,6 +96,7 @@ internal object GlShaderEffects {
         when (clip.mask) {
             "Lingkaran" -> add(ShaderEffect(Mode.CIRCLE, 1f))
             "Kiri" -> add(ShaderEffect(Mode.LEFT, 1f))
+            else -> MaskShape.parse(clip.mask)?.let { add(ShaderEffect(Mode.SHAPE, 1f, shape = it)) }
         }
         when (clip.chroma) {
             "Hijau" -> add(ShaderEffect(Mode.GREEN, 1f))
@@ -112,9 +113,10 @@ internal object GlShaderEffects {
         val window: ClosedFloatingPointRange<Double>? = null,
         val clock: (() -> Double)? = null,
         val key: Int = 0,
+        val shape: MaskShape? = null,
     ) : GlEffect {
         override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = try {
-            Program(mode, strength, window, clock, key, useHdr)
+            Program(mode, strength, window, clock, key, shape, useHdr)
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e)
         }
@@ -128,6 +130,7 @@ internal object GlShaderEffects {
         private val window: ClosedFloatingPointRange<Double>?,
         private val clock: (() -> Double)?,
         private val key: Int,
+        private val shape: MaskShape?,
         useHdr: Boolean,
     ) : BaseGlShaderProgram(useHdr, 1) {
         // Media3 1.5.1 uses ES2 for some SDR contexts and ES3 for HDR. Both
@@ -161,6 +164,12 @@ internal object GlShaderEffects {
                     "uKey",
                     floatArrayOf((key shr 16 and 255) / 255f, (key shr 8 and 255) / 255f, (key and 255) / 255f),
                 )
+                program.setIntUniform("uShape", shape?.code ?: 0)
+                program.setFloatsUniform(
+                    "uMask",
+                    floatArrayOf(shape?.x ?: 0f, shape?.y ?: 0f, shape?.size ?: 0f, Math.toRadians((shape?.turn ?: 0f).toDouble()).toFloat()),
+                )
+                program.setFloatsUniform("uSoft", floatArrayOf(shape?.feather ?: 0f, if (shape?.invert == true) 1f else 0f))
                 program.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 GlUtil.checkGlError()
@@ -199,6 +208,9 @@ internal object GlShaderEffects {
             uniform float uTime;
             uniform vec2 uSize;
             uniform vec3 uKey;
+            uniform int uShape;
+            uniform vec4 uMask;
+            uniform vec2 uSoft;
             vec4 sampleAt(vec2 uv) { return texture2D(uTexture,clamp(uv,vec2(0.0),vec2(1.0))); }
             vec3 srgb(vec3 v) {
                 v=max(v,vec3(0.0));
@@ -236,6 +248,36 @@ internal object GlShaderEffects {
                     vec3 away=(srgb(rgb)-uKey)*255.0;
                     vec2 d=vec2(dot(away,vec3(-0.169,-0.331,0.5)),dot(away,vec3(0.5,-0.419,-0.081)));
                     float kept=smoothstep(uStrength-4.0,uStrength+4.0,length(d));
+                    rgb*=kept;
+                    center.a*=kept;
+                } else if (uMode==25) {
+                    // The same sums as MaskShape.coverage, from the top left corner.
+                    vec2 d=vec2(vUv.x,1.0-vUv.y)*uSize-uMask.xy*uSize;
+                    float co=cos(uMask.w);
+                    float si=sin(uMask.w);
+                    vec2 q=vec2(d.x*co+d.y*si,-d.x*si+d.y*co);
+                    float side=min(uSize.x,uSize.y);
+                    float r=uMask.z*side*0.5;
+                    float inside=0.0;
+                    if(uShape==1) inside=-q.y;
+                    else if(uShape==2) inside=r-abs(q.y);
+                    else if(uShape==3) inside=r-length(q);
+                    else if(uShape==4) inside=r-max(abs(q.x),abs(q.y));
+                    else if(uShape==5) {
+                        vec2 h=vec2(q.x,-q.y)/(r*0.87)+vec2(0.0,0.1);
+                        float b=dot(h,h)-1.0;
+                        float f=b*b*b-h.x*h.x*h.y*h.y*h.y;
+                        vec2 g=vec2(6.0*h.x*b*b-2.0*h.x*h.y*h.y*h.y,6.0*h.y*b*b-3.0*h.x*h.x*h.y*h.y);
+                        inside=-f/max(length(g),0.0001)*r*0.87;
+                    } else {
+                        float sector=1.2566370614;
+                        float a=abs(mod(atan(q.x,-q.y)+0.5*sector,sector)-0.5*sector);
+                        vec2 at=length(q)*vec2(cos(a),sin(a));
+                        vec2 e=vec2(0.809017*0.45-1.0,0.587785*0.45)*r;
+                        inside=(e.x*at.y-e.y*(at.x-r))/max(length(e),0.0001);
+                    }
+                    float kept=clamp(inside/max(1.5,uSoft.x*side)+0.5,0.0,1.0);
+                    if(uSoft.y>0.5) kept=1.0-kept;
                     rgb*=kept;
                     center.a*=kept;
                 } else if (uMode>=11) {

@@ -487,6 +487,16 @@ def preview_red():
     return red_bar(screenshot("preview"), (0, int(height * 0.12), width, int(height * 0.54)))[1]
 
 
+def preview_dark():
+    """The share of the preview that is as good as black."""
+    from PIL import Image
+
+    width, height = screen_size()
+    picture = Image.open(screenshot("preview")).convert("RGB")
+    picture = picture.crop((0, int(height * 0.12), width, int(height * 0.54))).resize((270, 270), Image.NEAREST)
+    return sum(1 for r, g, b in picture.getdata() if r < 24 and g < 24 and b < 24) / (270 * 270)
+
+
 def scrub(share):
     """Slides the timeline: a positive share of the width moves the playhead later."""
     width, height = screen_size()
@@ -640,6 +650,21 @@ def features(package, component):
         screenshot("26c-scopes")
         tap(toolbar_item("Tutup skop"), 2)
         report.check("the scopes close", find(dump(), "Histogram warna") is None)
+
+    with report.step("a shaped mask"):
+        back_to_root()
+        time.sleep(2)
+        before = preview_dark()
+        clip_tool("Topeng")
+        tap(wait_for("Bintang", seconds=20), 6)
+        saved("the star mask is kept on the clip", lambda d: main_clip(d)["mask"].startswith("bentuk:star"))
+        back_to_root()
+        time.sleep(3)
+        after = preview_dark()
+        screenshot("26c-mask")
+        report.check("the preview is cut to the shape", after > before + 0.03, f"black {before:.2f} -> {after:.2f}")
+        clip_tool("Topeng")
+        tap(wait_for("Tidak Ada", seconds=20), 3)
 
     with report.step("drawing over the picture"):
         root_tool("Gambar")

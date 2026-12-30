@@ -1,5 +1,6 @@
 package org.standalones.concat.spike
 
+import uniffi.concat_mobile.MaskShape
 import android.graphics.Bitmap
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -606,12 +607,47 @@ internal fun ClipMaskPanel(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StudioActionPill("Tidak Ada", cur.isBlank(), modifier = Modifier.weight(1f)) { onSelectMask("") }
-            StudioActionPill("Lingkaran", cur == "Lingkaran", modifier = Modifier.weight(1f)) { onSelectMask("Lingkaran") }
-            StudioActionPill("Split Kiri", cur == "Kiri", modifier = Modifier.weight(1f)) { onSelectMask("Kiri") }
+        val shape = MaskShape.parse(cur)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StudioActionPill("Tidak Ada", cur.isBlank()) { onSelectMask("") }
+            StudioActionPill("Lingkaran", cur == "Lingkaran") { onSelectMask("Lingkaran") }
+            StudioActionPill("Split Kiri", cur == "Kiri") { onSelectMask("Kiri") }
+            for ((kind, label) in MaskShape.KINDS) {
+                // Another shape keeps the place, size and softness already chosen.
+                StudioActionPill(label, shape?.kind == kind) { onSelectMask((shape?.copy(kind = kind) ?: MaskShape(kind)).encode()) }
+            }
+        }
+        if (shape != null) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 210.dp).verticalScroll(rememberScrollState())) {
+                StudioActionPill("Balik topeng", shape.invert) { onSelectMask(shape.copy(invert = !shape.invert).encode()) }
+                MaskSlider("Posisi X", shape.x, 0f..1f) { onSelectMask(shape.copy(x = it).encode()) }
+                MaskSlider("Posisi Y", shape.y, 0f..1f) { onSelectMask(shape.copy(y = it).encode()) }
+                if (shape.kind != "linear") MaskSlider("Ukuran", shape.size, 0.05f..2f) { onSelectMask(shape.copy(size = it).encode()) }
+                MaskSlider("Putar", shape.turn, -180f..180f) { onSelectMask(shape.copy(turn = it).encode()) }
+                MaskSlider("Lembut tepi", shape.feather, 0f..0.5f) { onSelectMask(shape.copy(feather = it).encode()) }
+            }
         }
         EditorPanelHeader("Topeng Klip", onDone)
+    }
+}
+
+/** Takes its value when the finger lifts, so that one drag is one step to undo. */
+@Composable
+private fun MaskSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onPick: (Float) -> Unit) {
+    var held by remember(value) { mutableStateOf(value) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, color = StudioMuted, fontSize = 12.sp, modifier = Modifier.width(78.dp))
+        Slider(
+            value = held,
+            valueRange = range,
+            onValueChange = { held = it },
+            onValueChangeFinished = { onPick(held) },
+            colors = SliderDefaults.colors(thumbColor = CapCutActionTeal, activeTrackColor = CapCutActionTeal, inactiveTrackColor = StudioElevated),
+            modifier = Modifier.weight(1f).height(30.dp),
+        )
     }
 }
 

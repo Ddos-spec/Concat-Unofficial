@@ -1967,6 +1967,13 @@ export component PhoneEditor inherits Rectangle {
                 enabled: Editor.count-clips > 0;
                 clicked => { Editor.save-frame(); }
             }
+            Rectangle { height: 8px; }
+            SheetButton {
+                label: I18n.t("previewPane.setCover");
+                glyph: Glyph.frame;
+                enabled: Editor.count-clips > 0;
+                clicked => { Editor.set-cover(); }
+            }
 
 
             // The project's timelines, which the desk has as tabs over the

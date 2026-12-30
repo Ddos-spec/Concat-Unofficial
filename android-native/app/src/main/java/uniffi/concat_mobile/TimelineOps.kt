@@ -485,6 +485,7 @@ internal object TimelineOps {
                 font = from.font, colorArgb = from.colorArgb, strokeColor = from.strokeColor,
                 strokeWidth = from.strokeWidth, shadow = from.shadow, backgroundColor = from.backgroundColor,
                 animation = from.animation, x = from.x, y = from.y, scale = from.scale, rotation = from.rotation,
+                curve = from.curve, glow = from.glow, glowColor = from.glowColor,
             )
         })
     }

@@ -14,6 +14,7 @@ internal data class TextTemplate(
     val shadow: Float = 0f,
     val background: Long = 0,
     val animation: String = "",
+    val glow: Float = 0f,
 ) {
     fun styled(item: TextOverlayItem): TextOverlayItem = item.copy(
         font = font,
@@ -23,6 +24,8 @@ internal data class TextTemplate(
         shadow = shadow,
         backgroundColor = background.toInt(),
         animation = animation,
+        glow = glow,
+        glowColor = if (glow > 0f) color.toInt() else item.glowColor,
     )
 }
 
@@ -35,8 +38,8 @@ internal object TextTemplates {
         TextTemplate("Kotak hitam", "font:poppins", 0xFFFFFFFF, background = 0xCC000000),
         TextTemplate("Kotak putih", "font:poppins", 0xFF111111, background = 0xF2FFFFFF),
         TextTemplate("Judul film", "font:cinzel-decorative", 0xFFF3E3B0, shadow = 0.7f, animation = "FADE"),
-        TextTemplate("Neon pink", "font:monoton", 0xFFFF4FD8, shadow = 0.9f, animation = "NEON"),
-        TextTemplate("Neon biru", "font:audiowide", 0xFF53E6FF, shadow = 0.9f, animation = "NEON"),
+        TextTemplate("Neon pink", "font:monoton", 0xFFFF4FD8, shadow = 0.9f, animation = "NEON", glow = 0.7f),
+        TextTemplate("Neon biru", "font:audiowide", 0xFF53E6FF, shadow = 0.9f, animation = "NEON", glow = 0.7f),
         TextTemplate("Komik", "font:titan-one", 0xFFFFFFFF, stroke = 0xFF1A1A6E, strokeWidth = 0.8f, animation = "SPRING"),
         TextTemplate("Horor", "font:creepster", 0xFFB6FF3B, strokeWidth = 0.4f, shadow = 0.8f),
         TextTemplate("Glitch", "font:rubik-glitch", 0xFFFFFFFF, stroke = 0xFFFF2A6D, strokeWidth = 0.3f, animation = "GLITCH"),

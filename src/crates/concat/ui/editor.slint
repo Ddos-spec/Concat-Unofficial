@@ -462,6 +462,8 @@ export global Editor {
     /// Save Video Frame As, from the picture's right-click menu: the
     /// frame at the playhead, at the output's size, as a PNG.
     callback save-frame();
+    /// Set as cover: the frame at the playhead becomes the project's cover.
+    callback set-cover();
     /// The split tool pressed a clip: cut it at `seconds`.
     callback clip-split(id: string, seconds: float);
     /// The button on the open cut at a clip's head: a transition goes on

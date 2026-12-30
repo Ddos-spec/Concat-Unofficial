@@ -164,6 +164,11 @@ data class TextOverlayItem(
     var animation: String = "",
     /** When each word of a transcribed caption begins, in seconds from [startSec]. */
     var wordStarts: List<Double> = emptyList(),
+    /** How far the lines bend: 1 arches them over half a circle, -1 smiles them. */
+    var curve: Float = 0f,
+    var glow: Float = 0f,
+    /** Zero glows in the text's own colour. */
+    var glowColor: Int = 0,
 )
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {
@@ -172,7 +177,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             ConcatCatalog.usePackSounds(it)
             PackArt.use(it)
         }
-        context?.filesDir?.let { PackArt.useImported(java.io.File(it, "luts")) }
+        context?.filesDir?.let {
+            PackArt.useImported(java.io.File(it, "luts"))
+            PackArt.useImportedFonts(java.io.File(it, "user-fonts"))
+        }
     }
 
     private val clipList = mutableListOf<ClipView>()

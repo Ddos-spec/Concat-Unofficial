@@ -287,6 +287,9 @@ internal object ProjectDraftStore {
                                 .put("shadow", t.shadow.toDouble())
                                 .put("backgroundColor", t.backgroundColor)
                                 .put("animation", t.animation)
+                                .put("curve", t.curve.toDouble())
+                                .put("glow", t.glow.toDouble())
+                                .put("glowColor", t.glowColor)
                                 .put("wordStarts", JSONArray().apply { t.wordStarts.forEach { put(it) } })
                         )
                     }
@@ -450,6 +453,9 @@ internal object ProjectDraftStore {
                     shadow = o.optDouble("shadow", 0.0).toFloat(),
                     backgroundColor = o.optInt("backgroundColor", 0),
                     animation = o.optString("animation", ""),
+                    curve = o.optDouble("curve", 0.0).toFloat(),
+                    glow = o.optDouble("glow", 0.0).toFloat(),
+                    glowColor = o.optInt("glowColor", 0),
                     wordStarts = o.optJSONArray("wordStarts")
                         ?.let { times -> (0 until times.length()).map { times.optDouble(it, 0.0) } }
                         .orEmpty(),

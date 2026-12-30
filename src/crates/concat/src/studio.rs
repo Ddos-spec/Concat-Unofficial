@@ -8528,6 +8528,53 @@ impl Studio {
         );
     }
 
+    /// Set as cover: the frame under the playhead becomes the picture the
+    /// launch screen, and a template saved from this project, show it by.
+    pub fn set_cover(&mut self) {
+        if self.playing {
+            self.pause();
+        }
+        let Some((clips, settings)) = self.preview_clips() else {
+            return;
+        };
+        let Some(project) = self.session.as_ref().map(|session| session.path().to_owned()) else {
+            return;
+        };
+        let (width, height) = self.output_size();
+        // A cover is a card's picture: 720 on its longer side is plenty.
+        let long = width.max(height).max(1);
+        let scaled = |side: u32| (u64::from(side) * u64::from(long.min(720)) / u64::from(long)) as u32;
+        let (width, height) = (scaled(width).max(2), scaled(height).max(2));
+        let spec = concat_host::preview::FrameSpec {
+            time: f64::from(self.playhead),
+            width,
+            height,
+            moving: false,
+            proxy: false,
+            color_space: self.project().active().video.color_space,
+            canvas: self.project().active().video.canvas,
+        };
+        let monitor = self.host.monitor.clone();
+        spawn_in_project(
+            move || -> Result<(), String> {
+                let pixels = monitor.frame(clips, &settings, spec)?;
+                let image = image::RgbaImage::from_raw(width, height, pixels)
+                    .ok_or_else(|| "the frame came back the wrong size".to_owned())?;
+                image::DynamicImage::ImageRgba8(image)
+                    .to_rgb8()
+                    .save(concat_host::media::cover_path(&project))
+                    .map_err(|error| error.to_string())
+            },
+            |studio, _, _, result| match result {
+                Ok(()) => studio.notify(&t("studio.coverSet"), false),
+                Err(error) => {
+                    log::warn!("set cover: {error}");
+                    studio.notify(&tf("studio.couldNotSaveFrame", &[&error]), true);
+                }
+            },
+        );
+    }
+
     /// The volume line on clip `id` dragged to `gain`: written the way the
     /// inspector's knob writes it - the constant, or a key at the playhead
     /// once the volume rides - and committed as the knob's moves are, one

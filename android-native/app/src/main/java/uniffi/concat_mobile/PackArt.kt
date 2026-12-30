@@ -58,8 +58,14 @@ object PackArt {
         private set
 
     @Volatile
-    var faces: List<Face> = emptyList()
-        private set
+    private var packFaces: List<Face> = emptyList()
+
+    @Volatile
+    private var importedFaces: List<Face> = emptyList()
+
+    /** Fonts of the asset pack, then the ones the user brought in. */
+    val faces: List<Face>
+        get() = packFaces + importedFaces
 
     private val typefaces = ConcurrentHashMap<String, Typeface>()
     private val tables = ConcurrentHashMap<String, ByteArray>()
@@ -71,7 +77,39 @@ object PackArt {
         read(from, "$STICKERS/manifest.json")?.let {
             stickers = runCatching { parseStickers(it) }.getOrDefault(emptyList())
         }
-        read(from, "$FONTS/manifest.json")?.let { faces = runCatching { parseFaces(it) }.getOrDefault(emptyList()) }
+        read(from, "$FONTS/manifest.json")?.let { packFaces = runCatching { parseFaces(it) }.getOrDefault(emptyList()) }
+    }
+
+    @Volatile
+    private var fontFolder: File? = null
+
+    /** Offer the fonts saved in [folder] by [importFont]. */
+    fun useImportedFonts(folder: File) {
+        fontFolder = folder
+        importedFaces = folder.listFiles().orEmpty()
+            .filter { it.isFile && it.extension.lowercase() in setOf("ttf", "otf", "ttc") }
+            .sortedBy { it.name }
+            .map { Face(FONT_PREFIX + "user-" + it.nameWithoutExtension, it.nameWithoutExtension, it.absolutePath) }
+    }
+
+    /** Keep the TrueType or OpenType file [bytes] under [name]; the returned face is ready to use. */
+    fun importFont(name: String, bytes: ByteArray): Face {
+        val folder = checkNotNull(fontFolder) { "Penyimpanan font belum siap." }
+        require(bytes.size in 12..20_000_000) { "Ukuran berkas font tidak wajar." }
+        val magic = bytes.copyOfRange(0, 4)
+        val extension = when {
+            magic.contentEquals(byteArrayOf(0, 1, 0, 0)) || magic.contentEquals("true".toByteArray()) -> "ttf"
+            magic.contentEquals("OTTO".toByteArray()) -> "otf"
+            magic.contentEquals("ttcf".toByteArray()) -> "ttc"
+            else -> throw IllegalArgumentException("Berkas ini bukan font TTF atau OTF.")
+        }
+        val plain = name.substringBeforeLast('.').filter { it.isLetterOrDigit() || it in " -_" }
+            .trim().take(40).ifEmpty { "Font" }
+        check(folder.isDirectory || folder.mkdirs()) { "Font tidak bisa disimpan." }
+        File(folder, "$plain.$extension").writeBytes(bytes)
+        typefaces.remove(FONT_PREFIX + "user-" + plain)
+        useImportedFonts(folder)
+        return importedFaces.first { it.key == FONT_PREFIX + "user-" + plain }
     }
 
     /** Offer the tables saved in [folder] by [importLut]. */
@@ -126,8 +164,11 @@ object PackArt {
     fun typeface(key: String): Typeface? {
         typefaces[key]?.let { return it }
         val face = faces.firstOrNull { it.key == key } ?: return null
-        val from = assets ?: return null
-        val made = runCatching { Typeface.createFromAsset(from, "$FONTS/${face.file}") }.getOrNull() ?: return null
+        val made = runCatching {
+            // An imported face keeps its full path; a pack face is named inside the APK.
+            if (File(face.file).isAbsolute) Typeface.createFromFile(face.file)
+            else assets?.let { Typeface.createFromAsset(it, "$FONTS/${face.file}") }
+        }.getOrNull() ?: return null
         typefaces[key] = made
         return made
     }

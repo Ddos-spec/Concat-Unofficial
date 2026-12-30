@@ -837,6 +837,8 @@ export component PreviewPane inherits Rectangle {
     /// The picture's right-click menu chose Save Video Frame As.
     /// https://github.com/jub0t/Concat/issues/238
     callback save-frame();
+    /// The same menu's Set as Cover.
+    callback set-cover();
     /// Bumped on every right-click on the picture; opens `frame-menu`.
     property <int> frame-token;
     callback stage-grip-pressed(id: string, grip: int, x: float, y: float);
@@ -1446,12 +1448,26 @@ export component PreviewPane inherits Rectangle {
                 checkable: false,
                 checked: false,
             },
+            {
+                id: "set-cover",
+                label: I18n.t("previewPane.setCover"),
+                kind: MenuRow.action,
+                glyph: Glyph.frame,
+                shortcut: "",
+                enabled: true,
+                danger: false,
+                checkable: false,
+                checked: false,
+            },
         ];
-        menu-height: MenuMetrics.action + MenuMetrics.padding;
+        menu-height: 2 * MenuMetrics.action + MenuMetrics.padding;
         token: root.frame-token;
         selected(id) => {
             if (id == "save-frame") {
                 root.save-frame();
+            }
+            if (id == "set-cover") {
+                root.set-cover();
             }
         }
     }

@@ -1,5 +1,7 @@
 package org.standalones.concat.spike
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -40,6 +43,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +52,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.FrameSource
 import uniffi.concat_mobile.KineticPreset
@@ -140,6 +147,30 @@ internal fun TextEditorDialog(
     onSaveAll: ((TextOverlayItem) -> Unit)? = null,
 ) {
     var draft by remember(initial.id) { mutableStateOf(initial.copy()) }
+    var faces by remember { mutableStateOf(PackArt.faces) }
+    var fontError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = context.contentResolver
+                        .query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Font"
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("Berkas tidak bisa dibaca.")
+                    PackArt.importFont(name, bytes)
+                }
+            }
+            result.onSuccess {
+                faces = PackArt.faces
+                draft = draft.copy(font = it.key)
+                fontError = null
+            }.onFailure { fontError = it.message ?: "Font tidak bisa dipakai." }
+        }
+    }
     var clock by remember { mutableDoubleStateOf(0.0) }
     LaunchedEffect(draft.animation) {
         if (draft.animation.isEmpty()) return@LaunchedEffect
@@ -193,7 +224,9 @@ internal fun TextEditorDialog(
                         if (it != null) draft = it.styled(draft)
                     }
                     Text("Font", color = Color(0xFFD0D2D8), fontSize = 12.sp)
-                    Choices(LayerPainter.fonts.map { it.key to it.label } + PackArt.faces.map { it.key to it.label }, draft.font, "Font") { draft = draft.copy(font = it) }
+                    TextButton(onClick = { fontPicker.launch(arrayOf("*/*")) }) { Text("Impor font (.ttf/.otf)") }
+                    fontError?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
+                    Choices(LayerPainter.fonts.map { it.key to it.label } + faces.map { it.key to it.label }, draft.font, "Font") { draft = draft.copy(font = it) }
                     Text("Warna", color = Color(0xFFD0D2D8), fontSize = 12.sp)
                     Swatches("Warna", draft.colorArgb) { draft = draft.copy(colorArgb = it) }
                     Text("Garis tepi", color = Color(0xFFD0D2D8), fontSize = 12.sp)
@@ -204,6 +237,14 @@ internal fun TextEditorDialog(
                         draft = draft.copy(strokeWidth = it)
                     }
                     Setting("Bayangan", draft.shadow, 0f..1f, percent(draft.shadow.toDouble())) { draft = draft.copy(shadow = it) }
+                    Setting("Cahaya", draft.glow, 0f..1f, percent(draft.glow.toDouble())) { draft = draft.copy(glow = it) }
+                    Swatches("Cahaya", draft.glowColor) {
+                        draft = draft.copy(glowColor = it, glow = draft.glow.takeIf { g -> g > 0f } ?: 0.6f)
+                    }
+                    Setting("Lengkung", draft.curve, -1f..1f, percent(draft.curve.toDouble())) {
+                        // Near the middle of the slider the line stays straight.
+                        draft = draft.copy(curve = if (it > -0.05f && it < 0.05f) 0f else it)
+                    }
                     Text("Latar", color = Color(0xFFD0D2D8), fontSize = 12.sp)
                     Choices(listOf(false to "Tanpa latar"), draft.backgroundColor != 0, "Latar") { draft = draft.copy(backgroundColor = 0) }
                     Swatches("Latar", draft.backgroundColor) {

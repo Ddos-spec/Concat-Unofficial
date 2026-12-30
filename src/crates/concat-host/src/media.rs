@@ -698,6 +698,17 @@ mod window_tests {
     }
 
     #[test]
+    fn a_set_cover_is_the_poster() {
+        let project = std::env::temp_dir().join(format!("concat-cover-{}", std::process::id()));
+        std::fs::create_dir_all(&project).unwrap();
+        let path = project.to_string_lossy().into_owned();
+        std::fs::write(cover_path(&path), b"picked").unwrap();
+        // Read before anything else: no manifest is needed to show it.
+        assert_eq!(poster_frame(&path).unwrap(), b"picked");
+        std::fs::remove_dir_all(&project).unwrap();
+    }
+
+    #[test]
     fn the_grid_stops_at_a_second_and_at_the_finest_level() {
         // 10s of footage: a cell no shorter than a second is level 3
         assert_eq!(strip_window(0.0, 1e-6, 10.0), Some((3, 0)));
@@ -716,6 +727,12 @@ pub fn poster_cache(project: &str) -> PathBuf {
     Path::new(project).join("cache").join("poster.jpg")
 }
 
+/// The cover a person picked for a project, beside its manifest rather than
+/// in the cache: it is theirs, and clearing the cache must not lose it.
+pub fn cover_path(project: &str) -> PathBuf {
+    Path::new(project).join("cover.jpg")
+}
+
 /// A small poster frame for one project, as a JPEG, for the launch screen's
 /// recents.
 ///
@@ -730,6 +747,10 @@ pub fn poster_cache(project: &str) -> PathBuf {
 /// poster on its next appearance and an untouched one costs a stat.
 pub fn poster_frame(project: &str) -> Result<Vec<u8>, String> {
     let root = Path::new(project);
+    // A cover the person set is the poster, however the edit moves on.
+    if let Ok(bytes) = std::fs::read(cover_path(project)) {
+        return Ok(bytes);
+    }
     let manifest = projects::manifest_path(root);
     let cached = poster_cache(project);
 

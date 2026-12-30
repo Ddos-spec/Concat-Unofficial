@@ -16,6 +16,7 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.ForegroundColorSpan
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -334,6 +335,17 @@ internal class LayerPainter(private val frames: FrameSource) {
         val layout = layout(text, paint, width)
         val textWidth = (0 until layout.lineCount).maxOf { layout.getLineWidth(it) }
         val textHeight = layout.height.toFloat()
+        val curve = item.curve.coerceIn(-1f, 1f)
+        val sag = arcSag(textWidth, curve)
+        // Typed-out text stops here; a bent line is drawn from the plain string, without spans.
+        val visible = if (preset == KineticPreset.TYPEWRITER && motion != null) {
+            ceil(item.text.length * motion.revealFraction).toInt().coerceIn(0, item.text.length)
+        } else {
+            item.text.length
+        }
+        fun words() {
+            if (curve == 0f) layout.draw(canvas) else drawArc(canvas, layout, item.text, visible, paint, curve)
+        }
         val save = canvas.save()
         canvas.translate(
             (width * item.x).toFloat(),
@@ -342,7 +354,10 @@ internal class LayerPainter(private val frames: FrameSource) {
         canvas.rotate(item.rotation.toFloat())
         val zoom = motion?.scale ?: 1f
         canvas.scale(zoom, zoom)
-        val plate = RectF(-textWidth / 2f - size * 0.35f, -textHeight / 2f - size * 0.12f, textWidth / 2f + size * 0.35f, textHeight / 2f + size * 0.12f)
+        val plate = RectF(
+            -textWidth / 2f - size * 0.35f, -textHeight / 2f - sag / 2f - size * 0.12f,
+            textWidth / 2f + size * 0.35f, textHeight / 2f + sag / 2f + size * 0.12f,
+        )
         if (Color.alpha(item.backgroundColor) > 0) {
             val back = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = item.backgroundColor
@@ -357,16 +372,26 @@ internal class LayerPainter(private val frames: FrameSource) {
             }
             canvas.drawRect(plate, mark)
         }
-        canvas.translate(-layout.width / 2f, -textHeight / 2f)
+        // An arch drops its ends, so the whole is lifted by half of that drop to stay centred.
+        canvas.translate(-layout.width / 2f, -textHeight / 2f - if (curve > 0f) sag / 2f else -sag / 2f)
         val fill = item.colorArgb
         val fillAlpha = (Color.alpha(fill) * opacity).roundToInt().coerceIn(0, 255)
+        if (item.glow > 0f) {
+            val strength = item.glow.coerceIn(0f, 1f)
+            val tint = (if (item.glowColor != 0) item.glowColor else fill) or 0xFF000000.toInt()
+            paint.color = tint
+            paint.alpha = (255 * opacity).roundToInt().coerceIn(0, 255)
+            paint.setShadowLayer(size * (0.12f + 0.4f * strength), 0f, 0f, tint)
+            repeat(if (strength > 0.5f) 3 else 2) { words() }
+            paint.clearShadowLayer()
+        }
         if (item.strokeWidth > 0f) {
             paint.style = Paint.Style.STROKE
             paint.strokeJoin = Paint.Join.ROUND
             paint.strokeWidth = size * 0.28f * item.strokeWidth.coerceIn(0f, 1f)
             paint.color = item.strokeColor
             paint.alpha = (Color.alpha(item.strokeColor) * opacity).roundToInt().coerceIn(0, 255)
-            layout.draw(canvas)
+            words()
             paint.style = Paint.Style.FILL
         }
         paint.color = fill
@@ -377,8 +402,8 @@ internal class LayerPainter(private val frames: FrameSource) {
             val s = item.shadow.coerceIn(0f, 1f)
             paint.setShadowLayer(size * (0.04f + 0.10f * s), size * 0.08f * s, size * 0.08f * s, Color.argb((220 * opacity).roundToInt(), 0, 0, 0))
         }
-        layout.draw(canvas)
-        if (preset == KineticPreset.KARAOKE && motion != null) {
+        words()
+        if (preset == KineticPreset.KARAOKE && motion != null && curve == 0f) {
             paint.clearShadowLayer()
             paint.color = 0xFFFFD400.toInt()
             paint.alpha = fillAlpha
@@ -425,6 +450,34 @@ internal class LayerPainter(private val frames: FrameSource) {
             TextFont("caps", "Kapital kecil", "sans-serif-smallcaps", Typeface.BOLD),
         )
 
+        /** How much lower the ends of a bent line of [width] sit than its middle. */
+        fun arcSag(width: Float, curve: Float): Float {
+            val sweep = abs(curve) * PI.toFloat()
+            return if (sweep < 0.001f) 0f else width / sweep * (1f - cos(sweep / 2f))
+        }
+
+        /** Each line of [layout] on its own arc, showing only the first [visible] characters. */
+        private fun drawArc(canvas: Canvas, layout: StaticLayout, text: String, visible: Int, paint: Paint, curve: Float) {
+            val sweep = abs(curve) * PI.toFloat()
+            val degrees = abs(curve) * 180f
+            for (line in 0 until layout.lineCount) {
+                val start = layout.getLineStart(line)
+                val whole = text.substring(start, layout.getLineEnd(line)).trimEnd()
+                val shown = whole.take((visible - start).coerceAtLeast(0))
+                if (shown.isEmpty()) continue
+                // The arc is as long as the whole line, so typed-out words stay where they will be.
+                val radius = paint.measureText(whole) / sweep
+                val x = layout.width / 2f
+                val baseline = layout.getLineBaseline(line).toFloat()
+                val y = if (curve > 0f) baseline + radius else baseline - radius
+                val path = Path()
+                val circle = RectF(x - radius, y - radius, x + radius, y + radius)
+                if (curve > 0f) path.addArc(circle, -90f - degrees / 2f, degrees)
+                else path.addArc(circle, 90f + degrees / 2f, -degrees)
+                canvas.drawTextOnPath(shown, path, 0f, 0f, paint)
+            }
+        }
+
         fun typeface(key: String): Typeface {
             PackArt.typeface(key)?.let { return it }
             val font = fonts.firstOrNull { it.key == key } ?: fonts.first()
@@ -463,7 +516,7 @@ internal class LayerPainter(private val frames: FrameSource) {
             val textWidth = (0 until layout.lineCount).maxOf { layout.getLineWidth(it) }
             return LayerBox(
                 (width * item.x).toFloat(), (height * item.y).toFloat(),
-                textWidth / 2f, layout.height / 2f, item.rotation.toFloat(),
+                textWidth / 2f, (layout.height + arcSag(textWidth, item.curve.coerceIn(-1f, 1f))) / 2f, item.rotation.toFloat(),
             )
         }
 

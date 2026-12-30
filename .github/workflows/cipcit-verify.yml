@@ -468,7 +468,11 @@ jobs:
       - name: Unit tests
         if: ${{ !cancelled() }}
         working-directory: android-native
-        run: ./gradlew testDebugUnitTest -Pconcat.abis=x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g
+        # Robolectric downloads its Android runtime while the tests run, and
+        # that download sometimes fails; a real failure fails both times.
+        run: |
+          run() { ./gradlew testDebugUnitTest -Pconcat.abis=x86_64 --no-daemon -Dorg.gradle.jvmargs=-Xmx2g; }
+          run || { echo "::warning::unit tests failed once, running them again"; run; }
       - name: Summary
         if: always()
         run: echo "Job result, Android emulator - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

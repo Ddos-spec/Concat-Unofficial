@@ -1069,6 +1069,11 @@ internal fun CapCutStudioEditorScreen(
                 onEdit = onEditClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
+            "Campur" -> BlendPanel(
+                clip = activeClip,
+                onEdit = onEditClip,
+                onDone = { onSelectTab("ClipEdit") },
+            )
             "Transform" -> ClipTransformPanel(
                 clip = activeClip,
                 onTransform = onTransformClip,
@@ -1388,6 +1393,9 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Kurva &\nHSL", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Warna") }
+                                if (activeClip != null && activeClip.lane != 0u) {
+                                    EditorBarIconItem("Campur", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("Campur") }
+                                }
                                 EditorBarIconItem("Putar/Cermin", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Transform") }
                                 EditorBarIconItem("Potong\nbingkai", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Crop") }
                                 EditorBarIconItem("Animasi", { ClipAnimationIcon() }) { onSelectTab("Animasi") }

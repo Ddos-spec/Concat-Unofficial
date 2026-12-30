@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uniffi.concat_mobile.Blend
 import uniffi.concat_mobile.ClipMotion
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.EditOps
@@ -189,6 +190,8 @@ internal fun PreviewCanvas(
     val frames = remember { PreviewFrames(scope) }
     val painter = remember(frames) { LayerPainter(frames) }
     DisposableEffect(frames) { onDispose { frames.close() } }
+    // Where a frame with mixing layers is put together before it is shown.
+    val mixed = remember { arrayOfNulls<Bitmap>(1) }
 
     fun visibleElements() = project.texts.filter { time >= it.startSec && time <= it.startSec + it.durationSec }
 
@@ -294,7 +297,20 @@ internal fun PreviewCanvas(
         val height = size.height.roundToInt()
         if (width < 2 || height < 2) return@Canvas
         if (baseFlash > 0f) drawRect(Color.White, alpha = baseFlash.coerceIn(0f, 1f))
-        drawIntoCanvas { painter.draw(it.nativeCanvas, width, height, project, time) }
+        drawIntoCanvas {
+            if (Blend.active(project, time)) {
+                // The video view cannot be mixed with, so the frame under the layers is drawn here.
+                val raster = mixed[0]?.takeIf { old -> old.width == width && old.height == height }
+                    ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { made -> mixed[0] = made }
+                val canvas = android.graphics.Canvas(raster)
+                canvas.drawColor(android.graphics.Color.BLACK)
+                baseClip?.let { base -> painter.drawBase(canvas, width, height, base, time) }
+                painter.draw(canvas, width, height, project, time)
+                it.nativeCanvas.drawBitmap(raster, 0f, 0f, null)
+            } else {
+                painter.draw(it.nativeCanvas, width, height, project, time)
+            }
+        }
 
         val box = visibleElements().firstOrNull { it.id == selectedElementId }
             ?.let { LayerPainter.textBox(it, width, height) }

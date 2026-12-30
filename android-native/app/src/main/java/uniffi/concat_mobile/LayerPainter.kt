@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -62,6 +64,19 @@ internal class LayerPainter(private val frames: FrameSource) {
             if (item.stickerPlacement != null) drawSticker(canvas, width, height, item, time)
             else drawText(canvas, width, height, item, time)
         }
+    }
+
+    /** The main-track frame under the layers, for a preview that has to mix with it. */
+    fun drawBase(canvas: Canvas, width: Int, height: Int, clip: ClipView, time: Double) {
+        val local = (time - clip.start).coerceIn(0.0, clip.duration)
+        var pose = ClipMotion.sample(clip, local)
+        pose = pose.copy(alpha = pose.alpha * ClipMotion.opacity(clip, local))
+        val backdrop = CanvasBackground.parse(clip.background) != null
+        if (backdrop) {
+            val side = max(width, height).coerceAtMost(1920)
+            drawBackdrop(canvas, width, height, clip, frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), side))
+        }
+        drawPicture(canvas, width, height, clip, local, pose, fill = !backdrop)
     }
 
     fun drawTransitionPartner(canvas: Canvas, width: Int, height: Int, project: EditProject, time: Double) {
@@ -186,7 +201,19 @@ internal class LayerPainter(private val frames: FrameSource) {
         canvas.scale(if (flipX) -1f else 1f, if (flipY) -1f else 1f)
         val drawW = bitmap.width * base
         val drawH = bitmap.height * base
-        canvas.drawBitmap(bitmap, null, RectF(-drawW / 2f, -drawH / 2f, drawW / 2f, drawH / 2f), paint)
+        val box = RectF(-drawW / 2f, -drawH / 2f, drawW / 2f, drawH / 2f)
+        val mode = Blend.of(clip)
+        if (mode == PorterDuff.Mode.MULTIPLY) {
+            // Android's MULTIPLY also multiplies the alphas. Laying the picture over white first
+            // makes see-through parts leave what is below as it was.
+            canvas.saveLayer(box, Paint().apply { xfermode = PorterDuffXfermode(mode) })
+            canvas.drawRect(box, Paint().apply { color = Color.WHITE })
+            canvas.drawBitmap(bitmap, null, box, paint)
+            canvas.restore()
+        } else {
+            if (mode != null) paint.xfermode = PorterDuffXfermode(mode)
+            canvas.drawBitmap(bitmap, null, box, paint)
+        }
         canvas.restore()
         if (pose.white > 0f) {
             val flash = Paint().apply {
@@ -458,6 +485,29 @@ internal class LayerPainter(private val frames: FrameSource) {
 }
 
 /** Composites [LayerPainter] output onto the software exporter's signed RGB frames. */
+/** How an overlay mixes with what is under it; the empty key lays it over normally. */
+internal object Blend {
+    val modes = listOf(
+        "" to "Normal", "multiply" to "Kali", "screen" to "Layar", "overlay" to "Overlay",
+        "darken" to "Gelapkan", "lighten" to "Terangkan", "add" to "Tambah",
+    )
+
+    /** Only overlays mix; the main track is the bottom of the stack. */
+    fun of(clip: ClipView): PorterDuff.Mode? = if (clip.lane == 0u) null else when (clip.blend.lowercase()) {
+        "multiply" -> PorterDuff.Mode.MULTIPLY
+        "screen" -> PorterDuff.Mode.SCREEN
+        "overlay" -> PorterDuff.Mode.OVERLAY
+        "darken" -> PorterDuff.Mode.DARKEN
+        "lighten" -> PorterDuff.Mode.LIGHTEN
+        "add" -> PorterDuff.Mode.ADD
+        else -> null
+    }
+
+    /** True when a layer showing at [time] needs the picture under it to be drawn. */
+    fun active(project: EditProject, time: Double): Boolean =
+        LayerPainter.activeOverlays(project, time).any { of(it) != null }
+}
+
 internal class LayerCompositor(private val painter: LayerPainter) {
     private var bitmap: Bitmap? = null
 
@@ -470,11 +520,19 @@ internal class LayerCompositor(private val painter: LayerPainter) {
         if (width < 2 || height < 2) return
         val raster = bitmap?.takeIf { it.width == width && it.height == height }
             ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap = it }
-        raster.eraseColor(Color.TRANSPARENT)
-        painter.draw(Canvas(raster), width, height, project, time, includeTransition = false)
         val overlay = IntArray(width * height)
-        raster.getPixels(overlay, 0, width, 0, 0, width, height)
         val rgb = picture.getPlaneData(0)
+        // A mixing layer has to see the frame it mixes with, so that frame goes into the raster first.
+        if (Blend.active(project, time)) {
+            for (i in overlay.indices) {
+                overlay[i] = Color.rgb(rgb[i * 3].toInt() + 128, rgb[i * 3 + 1].toInt() + 128, rgb[i * 3 + 2].toInt() + 128)
+            }
+            raster.setPixels(overlay, 0, width, 0, 0, width, height)
+        } else {
+            raster.eraseColor(Color.TRANSPARENT)
+        }
+        painter.draw(Canvas(raster), width, height, project, time, includeTransition = false)
+        raster.getPixels(overlay, 0, width, 0, 0, width, height)
         for (i in overlay.indices) {
             val pixel = overlay[i]
             val alpha = Color.alpha(pixel)

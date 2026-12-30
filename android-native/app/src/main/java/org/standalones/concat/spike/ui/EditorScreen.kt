@@ -698,13 +698,13 @@ internal fun CapCutStudioEditorScreen(
                 )
             }
 
-            val hasExportOnlyPreview = (previewClip?.mask?.isNotBlank() == true && previewClip.mask != "Tidak Ada") ||
-                previewClip?.chroma?.isNotBlank() == true ||
+            // Masks are not listed: the preview runs the same matte shader as the export.
+            val hasExportOnlyPreview = previewClip?.chroma?.isNotBlank() == true ||
                 activeEffects.any { it.contains("Halo Blur", true) || it.contains("Bloom Pulse", true) ||
                     it.contains("Neon Glow", true) || it.contains("Retro DV", true) || it.contains("Skin Smooth", true) || it.startsWith("SkinSmooth:", true) }
             val previewWarning = when {
                 previewError.isNotBlank() -> previewError
-                hasExportOnlyPreview -> "Topeng dan efek komposisi perlu diperiksa pada hasil ekspor."
+                hasExportOnlyPreview -> "Kroma dan efek komposisi perlu diperiksa pada hasil ekspor."
                 previewClip != null && photo == null && !previewReady -> "Menyiapkan pratinjau Media3"
                 else -> ""
             }

@@ -34,8 +34,8 @@ internal data class AdjustLayer(
         shadows = (clip.shadows + shadows).coerceIn(-1f, 1f),
         vignette = (clip.vignette + vignette).coerceIn(0f, 1f),
         fade = (clip.fade + fade).coerceIn(0f, 1f),
-        filterName = if (ColorGrade.hasFilter(clip.filterName) || filter.isEmpty()) clip.filterName else filter,
-        filterIntensity = if (ColorGrade.hasFilter(clip.filterName) || filter.isEmpty()) clip.filterIntensity else 1f,
+        filterName = if (clip.filterName.isNotBlank() || filter.isEmpty()) clip.filterName else filter,
+        filterIntensity = if (clip.filterName.isNotBlank() || filter.isEmpty()) clip.filterIntensity else 1f,
     )
 
     companion object {

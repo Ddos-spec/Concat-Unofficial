@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Une copie détourée est maintenant devant. Elle est analysée sur cet appareil.",
   "studio.textToSpeech": "Synthèse vocale…",
   "studio.timelineNowHdr": "{0} est maintenant en HDR (HLG), pour son premier clip HDR. Modifier permet de revenir en arrière.",
+  "studio.toggleMarker": "Ajouter ou retirer un repère",
   "studio.track": "Track {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

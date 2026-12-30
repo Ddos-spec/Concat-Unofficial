@@ -460,6 +460,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         animations.set_out_names(names(concat_project::model::AnimationSlot::Out));
         animations.set_combo_names(names(concat_project::model::AnimationSlot::Combo));
         editor.set_key_marks(ModelRc::from(models.key_marks.clone()));
+        editor.set_markers(ModelRc::from(models.markers.clone()));
         app.global::<Library>()
             .set_views(ModelRc::from(models.library_views.clone()));
         editor.set_menu_items(ModelRc::from(models.menu.clone()));
@@ -2396,6 +2397,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                         "export" => state.handle(Msg::Export(ExportMsg::Open)),
                         "template" => state.save_template(),
                         "project-file" => state.export_project_file(),
+                        "marker" => state.shortcut("marker"),
                         "speech" => state.handle(Msg::Speech(SpeechMsg::Open)),
                         "clear-cache" => state.clear_project_cache(),
                         "phone-pair" => state.handle(Msg::Settings(SettingsMsg::OpenPhonePairing)),

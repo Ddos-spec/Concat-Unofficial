@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Izrezana kopija sada je ispred. Analizira se na ovom uređaju.",
   "studio.textToSpeech": "Tekst u govor…",
   "studio.timelineNowHdr": "{0} je sada HDR (HLG), zbog prvog HDR isječka. U Izmijeni ga možete vratiti.",
+  "studio.toggleMarker": "Dodaj ili ukloni oznaku",
   "studio.track": "Traka {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

@@ -864,6 +864,7 @@
   "studio.textBehindDone": "কাটা একটি অনুলিপি এখন সামনে আছে। এই ডিভাইসেই বিশ্লেষণ হচ্ছে।",
   "studio.textToSpeech": "টেক্সট টু স্পিচ…",
   "studio.timelineNowHdr": "{0} এখন HDR (HLG), এর প্রথম HDR ক্লিপের জন্য। মডিফাই দিয়ে ফিরিয়ে নেওয়া যাবে।",
+  "studio.toggleMarker": "মার্কার যোগ বা সরান",
   "studio.track": "ট্র্যাক {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

@@ -864,6 +864,7 @@
   "studio.textBehindDone": "A cut-out copy now sits in front. It is analysed on this device.",
   "studio.textToSpeech": "Text to speech…",
   "studio.timelineNowHdr": "{0} is now HDR (HLG), for its first HDR clip. Modify can set it back.",
+  "studio.toggleMarker": "Add or remove marker",
   "studio.track": "Track {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

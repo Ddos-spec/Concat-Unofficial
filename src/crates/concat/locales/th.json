@@ -864,6 +864,7 @@
   "studio.textBehindDone": "มีสำเนาที่ตัดพื้นหลังอยู่ด้านหน้าแล้ว วิเคราะห์บนอุปกรณ์นี้",
   "studio.textToSpeech": "แปลงข้อความเป็นเสียงพูด…",
   "studio.timelineNowHdr": "{0} เป็น HDR (HLG) แล้ว ตามคลิป HDR คลิปแรก ใช้ แก้ไข เพื่อเปลี่ยนกลับได้",
+  "studio.toggleMarker": "เพิ่มหรือลบเครื่องหมาย",
   "studio.track": "แทร็ก {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

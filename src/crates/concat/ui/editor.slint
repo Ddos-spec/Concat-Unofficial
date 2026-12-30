@@ -380,6 +380,8 @@ export global Editor {
     /// The selected clip's keys, as instants on the timeline: the ruler's
     /// diamonds. Empty unless exactly one clip is selected.
     in-out property <[float]> key-marks;
+    /// The active timeline's markers, seconds.
+    in-out property <[float]> markers;
     in-out property <float> frame-rate;
     in-out property <float> scroll-left;
     in-out property <float> seconds-per-pixel;

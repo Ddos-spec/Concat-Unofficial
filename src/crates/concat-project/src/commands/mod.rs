@@ -925,6 +925,12 @@ pub enum Command {
         /// On: the other lanes follow the main one.
         on: bool,
     },
+    /// Puts a marker on the active timeline's ruler at `time` seconds, or
+    /// takes off the one already there.
+    ToggleMarker {
+        /// Where, in timeline seconds.
+        time: f64,
+    },
     /// Renames a timeline tab. Whitespace-only names are ignored so a tab
     /// can never end up blank; unknown ids are tolerated.
     RenameTimeline {
@@ -1173,6 +1179,7 @@ impl Command {
         }
         match self {
             Command::Batch { commands } => commands.iter().any(Command::has_non_finite),
+            Command::ToggleMarker { time } => bad([*time]),
             Command::AddMedia { item }
             | Command::FillSlot { item, .. }
             | Command::ReplaceClip { item, .. }
@@ -1428,6 +1435,7 @@ pub fn apply(
         | Command::SetTimelineVideo { .. }
         | Command::SetTimelineBackground { .. }
         | Command::SetTimelineLinkage { .. }
+        | Command::ToggleMarker { .. }
         | Command::RemoveTimeline { .. }
         | Command::RenameTimeline { .. }
         | Command::SelectTimeline { .. }

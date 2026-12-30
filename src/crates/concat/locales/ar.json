@@ -864,6 +864,7 @@
   "studio.textBehindDone": "توجد الآن نسخة مقصوصة في المقدمة. يجري تحليلها على هذا الجهاز.",
   "studio.textToSpeech": "تحويل النص إلى كلام…",
   "studio.timelineNowHdr": "أصبح {0} الآن HDR (HLG)، من أجل أول مقطع HDR فيه. يمكن لـ«تعديل» إعادته.",
+  "studio.toggleMarker": "إضافة علامة أو إزالتها",
   "studio.track": "المسار {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

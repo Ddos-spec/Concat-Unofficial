@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Wycięta kopia jest teraz z przodu. Analiza odbywa się na tym urządzeniu.",
   "studio.textToSpeech": "Zamiana tekstu na mowę…",
   "studio.timelineNowHdr": "{0} to teraz HDR (HLG), ze względu na pierwszy klip HDR. Można to cofnąć w Zmień.",
+  "studio.toggleMarker": "Dodaj lub usuń znacznik",
   "studio.track": "Ścieżka {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

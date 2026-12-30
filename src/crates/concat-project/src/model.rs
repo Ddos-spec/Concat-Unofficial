@@ -3180,6 +3180,22 @@ impl Default for Project {
 }
 
 impl Timeline {
+    /// The marks the editor has left on the ruler, seconds from the start,
+    /// ascending. Editing aids: nothing is drawn into the picture. Kept among
+    /// the fields older builds carry through unread.
+    pub fn markers(&self) -> Vec<f64> {
+        let mut markers: Vec<f64> = self
+            .extra
+            .get("markers")
+            .and_then(|value| serde_json::from_value::<Vec<f64>>(value.clone()).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|at| at.is_finite() && *at >= 0.0)
+            .collect();
+        markers.sort_by(f64::total_cmp);
+        markers
+    }
+
     /// The clip with this id, or None if it is not on this timeline - which
     /// most commands treat as a tolerated no-op, not an error.
     pub fn clip(&self, clip_id: &str) -> Option<&Clip> {

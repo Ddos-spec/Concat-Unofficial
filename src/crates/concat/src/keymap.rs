@@ -116,6 +116,11 @@ pub const ACTIONS: &[Action] = &[
         id: "freeze",
         defaults: &["f"],
     },
+    // A marker at the playhead, or off it. M alone is mute.
+    Action {
+        id: "marker",
+        defaults: &["shift+m"],
+    },
     // CapCut's Delete Left and Delete Right, on its keys: the clip under
     // the playhead loses everything before it (Q) or after it (W).
     // https://github.com/jub0t/Concat/issues/400
@@ -245,6 +250,7 @@ pub fn name(id: &str) -> String {
         "delete" => i18n::t("common.delete"),
         "ripple-delete" => i18n::t("shortcuts.rippleDelete"),
         "freeze" => i18n::t("timelinePane.freeze"),
+        "marker" => i18n::t("studio.toggleMarker"),
         "delete-left" => i18n::t("shortcuts.deleteLeft"),
         "delete-right" => i18n::t("shortcuts.deleteRight"),
         "split-tool" => i18n::t("shortcuts.splitTool"),

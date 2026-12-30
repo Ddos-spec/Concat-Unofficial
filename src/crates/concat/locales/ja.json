@@ -864,6 +864,7 @@
   "studio.textBehindDone": "切り抜いたコピーを手前に置きました。この端末で解析します。",
   "studio.textToSpeech": "テキスト読み上げ…",
   "studio.timelineNowHdr": "最初の HDR クリップが入ったため、{0} は HDR (HLG) になりました。「変更」で元に戻せます。",
+  "studio.toggleMarker": "マーカーを追加・削除",
   "studio.track": "トラック {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

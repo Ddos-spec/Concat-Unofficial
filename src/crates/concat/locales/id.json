@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Salinan yang dipotong kini ada di depan. Dianalisis di perangkat ini.",
   "studio.textToSpeech": "Teks ke ucapan…",
   "studio.timelineNowHdr": "{0} kini HDR (HLG), mengikuti klip HDR pertamanya. Ubah dapat mengembalikannya.",
+  "studio.toggleMarker": "Tambah atau hapus penanda",
   "studio.track": "Trek {0}",
   "studio.trackDone": "Posisi di-key mengikuti titik.",
   "studio.trackFollow": "Ikuti satu titik di gambar",

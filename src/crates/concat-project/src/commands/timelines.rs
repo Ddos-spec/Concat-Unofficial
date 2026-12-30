@@ -91,6 +91,35 @@ pub(super) fn apply(
             })
         }
 
+        Command::ToggleMarker { time } => {
+            // Within this of a marker is that marker: a playhead brought
+            // back to it rarely lands on the very same instant.
+            const REACH: f64 = 0.05;
+            if time < 0.0 {
+                return Ok(Outcome::default());
+            }
+            let timeline = project.active_mut();
+            let mut markers = timeline.markers();
+            match markers.iter().position(|at| (at - time).abs() < REACH) {
+                Some(index) => {
+                    markers.remove(index);
+                }
+                None => {
+                    markers.push(time);
+                    markers.sort_by(f64::total_cmp);
+                }
+            }
+            if markers.is_empty() {
+                timeline.extra.remove("markers");
+            } else {
+                timeline.extra.insert("markers".to_owned(), markers.into());
+            }
+            Ok(Outcome {
+                created_id: None,
+                applied: true,
+            })
+        }
+
         Command::SetTimelineLinkage { timeline_id, on } => {
             let applied = project
                 .timelines

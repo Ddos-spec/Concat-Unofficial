@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Er staat nu een uitgesneden kopie voor. Die wordt op dit apparaat geanalyseerd.",
   "studio.textToSpeech": "Tekst naar spraak…",
   "studio.timelineNowHdr": "{0} is nu HDR (HLG), vanwege de eerste HDR-clip. Via Wijzigen kun je het terugzetten.",
+  "studio.toggleMarker": "Markering toevoegen of verwijderen",
   "studio.track": "Spoor {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

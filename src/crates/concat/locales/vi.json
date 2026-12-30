@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Một bản sao đã tách nền giờ nằm phía trước. Phân tích ngay trên thiết bị này.",
   "studio.textToSpeech": "Chuyển văn bản thành giọng nói…",
   "studio.timelineNowHdr": "{0} hiện dùng HDR (HLG) do clip HDR đầu tiên. Có thể đổi lại trong mục Chỉnh sửa.",
+  "studio.toggleMarker": "Thêm hoặc bỏ mốc",
   "studio.track": "Đường {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

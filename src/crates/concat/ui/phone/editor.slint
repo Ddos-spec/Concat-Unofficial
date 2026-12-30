@@ -902,6 +902,7 @@ export component PhoneEditor inherits Rectangle {
                 tracks: Editor.tracks;
                 clips: Editor.clips;
                 key-marks: Editor.key-marks;
+                markers: Editor.markers;
                 tool: Editor.tool;
                 playhead: Editor.playhead;
                 frame-rate: Editor.frame-rate;
@@ -1128,6 +1129,11 @@ export component PhoneEditor inherits Rectangle {
                 label: I18n.t("phone.canvas");
                 current: root.sheet == "canvas";
                 clicked => { root.show("canvas", false); }
+            }
+            ToolItem {
+                glyph: Glyph.flag;
+                label: I18n.t("studio.toggleMarker");
+                clicked => { Editor.shortcut("marker"); }
             }
             // The lanes' own switches, which the desk has at each lane's
             // head: hide, mute and lock.

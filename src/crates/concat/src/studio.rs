@@ -695,6 +695,8 @@ pub struct Models {
     pub key_rows: Rc<VecModel<ClipKeyData>>,
     /// The Keyframes panel's rows; see `Studio::key_editor_rows`.
     pub key_editor_rows: Rc<VecModel<KeyRowData>>,
+    /// The active timeline's markers, seconds.
+    pub markers: Rc<VecModel<f32>>,
     /// The ruler's diamonds; see `Studio::key_marks`.
     pub key_marks: Rc<VecModel<f32>>,
     pub library_views: Rc<VecModel<LibraryViewData>>,
@@ -785,6 +787,7 @@ impl Models {
             speed_presets: Rc::new(VecModel::default()),
             key_rows: Rc::new(VecModel::default()),
             key_editor_rows: Rc::new(VecModel::default()),
+            markers: Rc::new(VecModel::default()),
             key_marks: Rc::new(VecModel::default()),
             library_views: Rc::new(VecModel::default()),
             menu: Rc::new(VecModel::default()),
@@ -2877,6 +2880,7 @@ impl Studio {
             return 0.0;
         }
         let mut targets = vec![0.0, self.playhead];
+        targets.extend(self.timeline().markers().iter().map(|&at| at as f32));
         for clip in &self.timeline().clips {
             if moving.contains(&clip.id.as_str()) {
                 continue;
@@ -2924,6 +2928,9 @@ impl Studio {
         };
         consider(0.0);
         consider(self.playhead);
+        for at in self.timeline().markers() {
+            consider(at as f32);
+        }
         for clip in &self.timeline().clips {
             if clip.id == exclude {
                 continue;
@@ -11682,6 +11689,8 @@ impl Studio {
         editor.set_timeline_current_tab(active as i32);
         editor.set_playhead(self.playhead);
         sync(&models.key_marks, self.key_marks());
+        let markers = self.timeline().markers();
+        sync(&models.markers, markers.iter().map(|&at| at as f32).collect());
         editor.set_scroll_left(self.lanes.scroll_left);
         editor.set_seconds_per_pixel(self.lanes.seconds_per_pixel);
         editor.set_duration_seconds(self.duration());
@@ -14516,6 +14525,13 @@ impl Studio {
                     true,
                 ),
                 row(
+                    "marker",
+                    t("studio.toggleMarker"),
+                    Glyph::Flag,
+                    &keymap::label(&self.prefs, "marker"),
+                    true,
+                ),
+                row(
                     "project-file",
                     t("studio.exportProjectFile"),
                     Glyph::Export,
@@ -14879,6 +14895,10 @@ impl Studio {
             "split" => {
                 let at = self.playhead;
                 self.split_at(at, true);
+            }
+            "marker" => {
+                let time = f64::from(self.playhead.max(0.0));
+                self.apply(Command::ToggleMarker { time });
             }
             "split-selected" => {
                 let at = self.playhead;

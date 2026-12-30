@@ -864,6 +864,7 @@
   "studio.textBehindDone": "कटी हुई एक प्रति अब आगे है। इसका विश्लेषण इसी डिवाइस पर होता है।",
   "studio.textToSpeech": "टेक्स्ट से आवाज़…",
   "studio.timelineNowHdr": "{0} अब HDR (HLG) है, अपनी पहली HDR क्लिप के कारण। बदलें से इसे वापस किया जा सकता है।",
+  "studio.toggleMarker": "मार्कर जोड़ें या हटाएँ",
   "studio.track": "ट्रैक {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

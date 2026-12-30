@@ -864,6 +864,7 @@
   "studio.textBehindDone": "یک کپی بریده‌شده اکنون جلو است. روی همین دستگاه تحلیل می‌شود.",
   "studio.textToSpeech": "تبدیل متن به گفتار…",
   "studio.timelineNowHdr": "{0} اکنون HDR (HLG) است، به خاطر نخستین کلیپ HDR آن. در «ویرایش» می‌توانید آن را برگردانید.",
+  "studio.toggleMarker": "افزودن یا حذف نشانگر",
   "studio.track": "ترک {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

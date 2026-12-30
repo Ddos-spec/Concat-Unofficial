@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Вырезанная копия теперь впереди. Анализ идёт на этом устройстве.",
   "studio.textToSpeech": "Озвучивание текста…",
   "studio.timelineNowHdr": "{0} теперь HDR (HLG) — из-за первого HDR-клипа. Вернуть можно в «Изменить».",
+  "studio.toggleMarker": "Добавить или убрать маркер",
   "studio.track": "Дорожка {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

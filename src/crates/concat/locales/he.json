@@ -864,6 +864,7 @@
   "studio.textBehindDone": "עותק גזור נמצא כעת מלפנים. הוא מנותח במכשיר הזה.",
   "studio.textToSpeech": "המרת טקסט לדיבור…",
   "studio.timelineNowHdr": "{0} הוא עכשיו HDR (HLG), בשביל קליפ ה-HDR הראשון שלו. ״שינוי״ יכול להחזיר אותו.",
+  "studio.toggleMarker": "הוספה או הסרה של סמן",
   "studio.track": "ערוץ {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

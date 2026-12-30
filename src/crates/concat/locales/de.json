@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Eine freigestellte Kopie liegt jetzt davor. Sie wird auf diesem Gerät analysiert.",
   "studio.textToSpeech": "Text zu Sprache…",
   "studio.timelineNowHdr": "{0} ist jetzt HDR (HLG), wegen seines ersten HDR-Clips. Unter „Ändern“ lässt es sich zurückstellen.",
+  "studio.toggleMarker": "Marke setzen oder entfernen",
   "studio.track": "Track {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

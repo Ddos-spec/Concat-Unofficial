@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Ora davanti c’è una copia scontornata. Viene analizzata su questo dispositivo.",
   "studio.textToSpeech": "Sintesi vocale…",
   "studio.timelineNowHdr": "{0} ora è HDR (HLG), per la sua prima clip HDR. Da Modifica puoi tornare indietro.",
+  "studio.toggleMarker": "Aggiungi o rimuovi marcatore",
   "studio.track": "Track {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

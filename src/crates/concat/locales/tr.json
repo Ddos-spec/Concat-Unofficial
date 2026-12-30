@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Kesilmiş bir kopya artık önde. Bu cihazda analiz ediliyor.",
   "studio.textToSpeech": "Metinden konuşma…",
   "studio.timelineNowHdr": "{0} ilk HDR klibi nedeniyle artık HDR (HLG). Değiştir'den geri alabilirsiniz.",
+  "studio.toggleMarker": "İşaretçi ekle veya kaldır",
   "studio.track": "Track {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

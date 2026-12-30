@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Вирізана копія тепер попереду. Аналіз виконується на цьому пристрої.",
   "studio.textToSpeech": "Синтез мовлення…",
   "studio.timelineNowHdr": "{0} тепер HDR (HLG) — через перший HDR-кліп. Повернути можна в «Змінити».",
+  "studio.toggleMarker": "Додати або прибрати маркер",
   "studio.track": "Доріжка {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

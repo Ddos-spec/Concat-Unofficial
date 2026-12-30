@@ -307,6 +307,12 @@ pub fn catalogue() -> Vec<Tool> {
         )
         .destroying(),
         command(
+            "timeline_marker",
+            "Mark a moment",
+            "Puts a marker on the active timeline's ruler at `time` seconds, or takes off the marker already there. Markers are editing aids that clip drags snap to; they are not rendered.",
+            "toggleMarker",
+        ),
+        command(
             "clips_move",
             "Move clips",
             "Moves clips in one undoable step: each to a new `start` (seconds, at least 0) and `trackId`. Unknown ids are skipped.",
@@ -1078,6 +1084,7 @@ mod tests {
                 "clip_cut_ranges",
                 json!({ "path": "/tmp/Cut", "clipId": "c1", "cuts": [{ "start": 1.0, "end": 1.5 }] }),
             ),
+            ("timeline_marker", json!({ "path": "/tmp/Cut", "time": 2.0 })),
             (
                 "clip_mask",
                 json!({ "path": "/tmp/Cut", "clipId": "c1", "mask": { "shape": "heart", "width": 0.5, "feather": 0.1, "invert": true } }),

@@ -1171,6 +1171,8 @@ export component Lanes inherits Rectangle {
     in property <float> playhead;
     /// The selected clip's keys as instants; see `Editor.key-marks`.
     in property <[float]> key-marks;
+    /// Flags on the ruler; see `Editor.markers`.
+    in property <[float]> markers;
     in property <float> frame-rate: 30;
     /// Seconds at the left edge of the lanes.
     in property <float> scroll-left;
@@ -1858,6 +1860,16 @@ export component Lanes inherits Rectangle {
                 width: parent.width;
                 height: 1px;
                 background: Theme.line;
+            }
+
+            // The markers: a flag at its instant, over the ticks. Drawn
+            // only, so a press on one scrubs the ruler as anywhere else.
+            for marker in root.markers: Icon {
+                x: root.at(marker) - 3px;
+                y: parent.height - self.height;
+                glyph: Glyph.flag;
+                size: 14px;
+                tint: Theme.accent;
             }
 
             // The ruler is the scrub strip: pressed and dragged, the playhead

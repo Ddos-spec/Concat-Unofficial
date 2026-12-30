@@ -864,6 +864,7 @@
   "studio.textBehindDone": "抠像副本已置于前方，并在本设备上分析。",
   "studio.textToSpeech": "文字转语音…",
   "studio.timelineNowHdr": "{0} 因加入第一个 HDR 片段，现在是 HDR (HLG)。可在“修改”中改回。",
+  "studio.toggleMarker": "添加或移除标记",
   "studio.track": "轨道 {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

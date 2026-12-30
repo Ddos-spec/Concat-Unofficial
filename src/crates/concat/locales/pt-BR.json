@@ -864,6 +864,7 @@
   "studio.textBehindDone": "Uma cópia recortada agora está na frente. A análise é feita neste dispositivo.",
   "studio.textToSpeech": "Texto para fala…",
   "studio.timelineNowHdr": "{0} agora é HDR (HLG), por causa do primeiro clipe HDR. Em Modificar dá para voltar.",
+  "studio.toggleMarker": "Adicionar ou remover marcador",
   "studio.track": "Faixa {0}",
   "studio.trackDone": "Position keyed to the followed point.",
   "studio.trackFollow": "Follow a point on the picture",

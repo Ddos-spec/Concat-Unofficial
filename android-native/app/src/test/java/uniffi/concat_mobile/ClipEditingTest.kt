@@ -47,7 +47,7 @@ class ClipEditingTest {
         val styled = a.copy(mirror = "Horizontal", brightness = 0.2f, zoom = 1.5, fadeIn = 5.0)
         val result = TimelineOps.pasteAttributes(project, styled, "b").clips.first { it.id == "b" }
         assertEquals("Horizontal", result.mirror)
-        assertEquals(0.2f, result.brightness)
+        assertEquals(0.2f, result.brightness, 0.001f)
         assertEquals(1.5, result.zoom, 0.0)
         assertEquals(2.0, result.fadeIn, 0.0)
         assertEquals("b.mp4", result.sourcePath)

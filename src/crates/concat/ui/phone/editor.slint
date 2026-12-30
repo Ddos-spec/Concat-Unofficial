@@ -1958,6 +1958,16 @@ export component PhoneEditor inherits Rectangle {
             Fact { label: I18n.t("configPane.tracks"); value: "\{Editor.count-tracks}"; }
             Fact { label: I18n.t("configPane.clips"); value: "\{Editor.count-clips}"; }
 
+            // The frame under the playhead, as a picture at the project's
+            // full size; the desk has it on the preview's menu.
+            Rectangle { height: 8px; }
+            SheetButton {
+                label: I18n.t("previewPane.saveFrameAs");
+                glyph: Glyph.image;
+                enabled: Editor.count-clips > 0;
+                clicked => { Editor.save-frame(); }
+            }
+
 
             // The project's timelines, which the desk has as tabs over the
             // lanes: tap one to edit it.

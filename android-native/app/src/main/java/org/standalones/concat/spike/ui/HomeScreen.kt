@@ -207,7 +207,7 @@ internal fun CapCutCleanHomeScreen(
 
 /** One of the user's own templates, to fill with other media. */
 @Composable
-private fun TemplateRow(template: SavedTemplate, onUse: () -> Unit, onDelete: () -> Unit) {
+private fun TemplateRow(template: SavedTemplate, onUse: () -> Unit, onDelete: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -220,8 +220,10 @@ private fun TemplateRow(template: SavedTemplate, onUse: () -> Unit, onDelete: ()
         TextButton(onClick = onUse, modifier = Modifier.semantics { contentDescription = "Pakai ${template.name}" }) {
             Text("Pakai")
         }
-        TextButton(onClick = onDelete, modifier = Modifier.semantics { contentDescription = "Buang templat ${template.name}" }) {
-            Text("Buang", color = Color(0xFFFF6B6B))
+        if (onDelete != null) {
+            TextButton(onClick = onDelete, modifier = Modifier.semantics { contentDescription = "Buang templat ${template.name}" }) {
+                Text("Buang", color = Color(0xFFFF6B6B))
+            }
         }
     }
 }
@@ -371,6 +373,13 @@ private fun HomeContent(
                     key(template.id) {
                         TemplateRow(template, onUse = { onUseTemplate(template.id) }, onDelete = { onDeleteTemplate(template.id) })
                     }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Templat siap pakai", color = InkBlack, fontSize = 17.5.sp, fontWeight = FontWeight.Bold)
+            for (template in OwnTemplates.all) {
+                key(template.id) {
+                    TemplateRow(template, onUse = { onUseTemplate(template.id) })
                 }
             }
             Spacer(Modifier.height(24.dp))

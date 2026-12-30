@@ -69,7 +69,11 @@ internal object TemplateStore {
      */
     fun fill(filesDir: File, id: String, media: List<SlotMedia>): EditProject {
         require(media.isNotEmpty()) { "Pilih media untuk templat." }
-        val doc = read(fileFor(filesDir, id)) ?: error("Templat tidak bisa dibaca.")
+        val doc = if (OwnTemplates.isOwn(id)) {
+            ProjectDraftStore.toJson(OwnTemplates.project(id))
+        } else {
+            read(fileFor(filesDir, id)) ?: error("Templat tidak bisa dibaca.")
+        }
         // Pointed at the new files before decoding, which leaves out clips whose file is gone.
         val chosen = mainSlots(doc).mapIndexed { index, slot ->
             val item = media[index % media.size]

@@ -3,7 +3,13 @@ package uniffi.concat_mobile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/** Robolectric because the manifests are read with Android's JSONObject. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class PackArtTest {
     @Test fun aFontNamingAFolderIsLeftOut() {
         val faces = PackArt.parseFaces(

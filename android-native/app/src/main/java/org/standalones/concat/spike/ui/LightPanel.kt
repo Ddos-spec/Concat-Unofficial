@@ -65,27 +65,7 @@ internal fun LightPanel(
                     StudioActionPill(label, lamp?.x == x && lamp?.y == y) { place((lamp ?: Lamp()).copy(x = x, y = y)) }
                 }
             }
-            val on = lamp
-            if (on != null) {
-                @Composable
-                fun knob(label: String, value: Float, range: ClosedFloatingPointRange<Float>, change: (Float) -> Lamp) {
-                    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.width(84.dp))
-                        Slider(
-                            value = value,
-                            onValueChange = { lamp = change(it) },
-                            onValueChangeFinished = { place(lamp) },
-                            valueRange = range,
-                            colors = SliderDefaults.colors(thumbColor = CapCutActionTeal, activeTrackColor = CapCutActionTeal),
-                        )
-                    }
-                }
-                knob("Posisi lampu X", on.x, 0f..1f) { on.copy(x = it) }
-                knob("Posisi lampu Y", on.y, 0f..1f) { on.copy(y = it) }
-                knob("Jangkauan", on.radius, 0.1f..2f) { on.copy(radius = it) }
-                knob("Terang lampu", on.strength, 0f..1f) { on.copy(strength = it) }
-                knob("Warna lampu", on.warmth, -1f..1f) { on.copy(warmth = it) }
-            }
+            // Above the sliders: below them it sits outside the panel and nothing says to scroll.
             if (!MediaKind.isPhoto(clip.sourcePath)) {
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
@@ -109,6 +89,27 @@ internal fun LightPanel(
                         }
                     }
                 }
+            }
+            val on = lamp
+            if (on != null) {
+                @Composable
+                fun knob(label: String, value: Float, range: ClosedFloatingPointRange<Float>, change: (Float) -> Lamp) {
+                    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.width(84.dp))
+                        Slider(
+                            value = value,
+                            onValueChange = { lamp = change(it) },
+                            onValueChangeFinished = { place(lamp) },
+                            valueRange = range,
+                            colors = SliderDefaults.colors(thumbColor = CapCutActionTeal, activeTrackColor = CapCutActionTeal),
+                        )
+                    }
+                }
+                knob("Posisi lampu X", on.x, 0f..1f) { on.copy(x = it) }
+                knob("Posisi lampu Y", on.y, 0f..1f) { on.copy(y = it) }
+                knob("Jangkauan", on.radius, 0.1f..2f) { on.copy(radius = it) }
+                knob("Terang lampu", on.strength, 0f..1f) { on.copy(strength = it) }
+                knob("Warna lampu", on.warmth, -1f..1f) { on.copy(warmth = it) }
             }
         }
     }

@@ -217,6 +217,7 @@ internal fun CapCutStudioEditorScreen(
     onSelectClip: (String) -> Unit = {},
     onPickAudio: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
+    onCopyIn: (android.net.Uri) -> File = { error("Impor belum tersedia.") },
     onTrimClip: (String, Double, Double) -> Unit,
 ) {
     val aspect = canvasAspect.coerceIn(0.1f, 10f)
@@ -239,6 +240,7 @@ internal fun CapCutStudioEditorScreen(
     var textDraft by remember { mutableStateOf<TextOverlayItem?>(null) }
     var selectedElementId by remember { mutableStateOf<String?>(null) }
     var showStickerDialog by remember { mutableStateOf(false) }
+    var showBin by remember { mutableStateOf(false) }
     var editingSticker by remember { mutableStateOf<TextOverlayItem?>(null) }
     var stickerStart by remember { mutableStateOf(0.0) }
     var inspectingAudioId by remember { mutableStateOf<String?>(null) }
@@ -377,6 +379,15 @@ internal fun CapCutStudioEditorScreen(
                     }
                 }
             },
+        )
+    }
+    if (showBin) {
+        MediaBinDialog(
+            project = project,
+            position = position,
+            onCopyIn = onCopyIn,
+            onEdit = onEditProject,
+            onDismiss = { showBin = false },
         )
     }
     if (showStickerDialog) {
@@ -1680,6 +1691,10 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Rasio aspek", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Rasio") }
                                 EditorBarIconItem("Latar", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Latar") }
+                                EditorBarIconItem("Bin\nmedia", { CapCutIcons.EditorActionIcon("duplicate") }) {
+                                    engine.pause()
+                                    showBin = true
+                                }
                                 EditorBarIconItem("Lapisan\nwarna", { CapCutIcons.EditorActionIcon("adjust") }) {
                                     val start = position.coerceIn(0.0, (duration - 0.3).coerceAtLeast(0.0))
                                     onEditProject(true) {

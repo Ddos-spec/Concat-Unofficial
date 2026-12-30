@@ -1319,6 +1319,7 @@ internal fun CapCutAppRoot(
                         engine.pause()
                         launchVideoPick()
                     },
+                    onCopyIn = copyIn,
                     onTogglePlay = {
                         val wantPlay = !playing
                         lastUserTransportMs = android.os.SystemClock.elapsedRealtime()

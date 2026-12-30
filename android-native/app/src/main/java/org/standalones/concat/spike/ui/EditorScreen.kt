@@ -1792,19 +1792,6 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Audio", { CapCutIcons.AudioNote() }) { onSelectTab("Audio") }
                                 EditorBarIconItem("Teks", { CapCutIcons.TextT() }) { onSelectTab("Teks") }
                                 EditorBarIconItem("Stiker", { CapCutIcons.PeeledStickerIcon() }) { openSticker() }
-                                EditorBarIconItem("Rekam\nvideo", { CapCutIcons.EditorActionIcon("record") }) {
-                                    engine.pause()
-                                    val folder = File(freezeContext.filesDir, "recordings").apply { mkdirs() }
-                                    val file = File(folder, "${System.currentTimeMillis()}_Rekaman.mp4")
-                                    recordingPath = file.absolutePath
-                                    runCatching {
-                                        camera.launch(FileProvider.getUriForFile(freezeContext, "${freezeContext.packageName}.files", file))
-                                    }.onFailure { Toast.makeText(freezeContext, "Tidak ada aplikasi kamera.", Toast.LENGTH_LONG).show() }
-                                }
-                                EditorBarIconItem("Gambar", { CapCutIcons.EditorActionIcon("mask") }) {
-                                    engine.pause()
-                                    drawing = true
-                                }
                                 EditorBarIconItem("Efek", { CapCutIcons.MagicStar() }) { onSelectTab("EfekGrid") }
                                 EditorBarIconItem("Transisi", { ClipTransitionIcon() }) {
                                     tappedCut = null
@@ -1818,6 +1805,19 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Rasio aspek", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Rasio") }
                                 EditorBarIconItem("Latar", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Latar") }
+                                EditorBarIconItem("Rekam\nvideo", { CapCutIcons.EditorActionIcon("record") }) {
+                                    engine.pause()
+                                    val folder = File(freezeContext.filesDir, "recordings").apply { mkdirs() }
+                                    val file = File(folder, "${System.currentTimeMillis()}_Rekaman.mp4")
+                                    recordingPath = file.absolutePath
+                                    runCatching {
+                                        camera.launch(FileProvider.getUriForFile(freezeContext, "${freezeContext.packageName}.files", file))
+                                    }.onFailure { Toast.makeText(freezeContext, "Tidak ada aplikasi kamera.", Toast.LENGTH_LONG).show() }
+                                }
+                                EditorBarIconItem("Gambar", { CapCutIcons.EditorActionIcon("mask") }) {
+                                    engine.pause()
+                                    drawing = true
+                                }
                                 EditorBarIconItem("Bin\nmedia", { CapCutIcons.EditorActionIcon("duplicate") }) {
                                     engine.pause()
                                     showBin = true

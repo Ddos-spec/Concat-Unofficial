@@ -184,7 +184,7 @@ def make_clip():
 
 
 def editor_is_up(nodes):
-    return all(find(nodes, label, lowest=0.7) for label in ("Teks", "Stiker", "Transisi"))
+    return bool(find(nodes, "Ekspor")) and all(find(nodes, label, lowest=0.7) for label in ("Teks", "Stiker"))
 
 
 def wait_for_editor(seconds):

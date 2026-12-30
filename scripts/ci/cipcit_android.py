@@ -937,7 +937,8 @@ def new_effect():
         width, height = screen_size()
         for _ in range(12):
             node = find(dump(), "Efek Dua Warna")
-            if node:
+            # A sliver at the bottom edge is listed too, and a tap on it does not reach the tile.
+            if node and node.height > height * 0.08:
                 return node
             shell(f"input swipe {width // 2} {int(height * 0.9)} {width // 2} {int(height * 0.72)} 500")
             time.sleep(1)

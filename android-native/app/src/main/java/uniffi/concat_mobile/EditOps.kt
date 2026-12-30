@@ -337,6 +337,12 @@ object EditOps {
     fun setClipMask(project: EditProject, clipId: String, mask: String): EditProject =
         project.copy(clips = project.clips.map { if (it.id == clipId) it.copy(mask = mask) else it.copy() })
 
+    /** "" turns the key off; "Hijau", "Biru" or a [ChromaKey] value turn it on. */
+    fun setClipChroma(project: EditProject, clipId: String, chroma: String): EditProject {
+        require(chroma in listOf("", "Hijau", "Biru") || ChromaKey.parse(chroma) != null) { "Warna kroma tidak valid." }
+        return project.copy(clips = project.clips.map { if (it.id == clipId) it.copy(chroma = chroma) else it.copy() })
+    }
+
     fun setClipPitchPreserve(project: EditProject, clipId: String, preserve: Boolean): EditProject =
         project.copy(clips = project.clips.map { if (it.id == clipId) it.copy(pitchPreserve = preserve) else it.copy() })
 
@@ -803,6 +809,7 @@ object EditOps {
         }
         if (clip.chroma == "Hijau" && green > red + 30 && green > blue + 30) return false
         if (clip.chroma == "Biru" && blue > red + 30 && blue > green + 30) return false
+        if (ChromaKey.parse(clip.chroma)?.removes(red, green, blue) == true) return false
         return true
     }
 

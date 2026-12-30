@@ -51,7 +51,7 @@ internal object GlShaderEffects {
     private enum class Mode(val code: Int) {
         SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
-        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23)
+        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -87,7 +87,8 @@ internal object GlShaderEffects {
 
     /** Only the masks and key colors defined by EditOps are accepted. */
     fun supportsMatte(clip: ClipView): Boolean =
-        clip.mask in listOf("", "Lingkaran", "Kiri") && clip.chroma in listOf("", "Hijau", "Biru") &&
+        clip.mask in listOf("", "Lingkaran", "Kiri") &&
+            (clip.chroma in listOf("", "Hijau", "Biru") || ChromaKey.parse(clip.chroma) != null) &&
             clip.opacity.isFinite() && clip.opacity in 0.0..1.0
 
     /** Matte a single opaque video over black; this is not a multi-layer blend. */
@@ -99,6 +100,8 @@ internal object GlShaderEffects {
         when (clip.chroma) {
             "Hijau" -> add(ShaderEffect(Mode.GREEN, 1f))
             "Biru" -> add(ShaderEffect(Mode.BLUE, 1f))
+            // A picked colour: the strength is the key's radius.
+            else -> ChromaKey.parse(clip.chroma)?.let { add(ShaderEffect(Mode.KEY, it.radius.toFloat(), key = it.rgb)) }
         }
         if (clip.opacity < 0.999) add(ShaderEffect(Mode.OPACITY, clip.opacity.toFloat().coerceIn(0f, 1f)))
     }
@@ -108,9 +111,10 @@ internal object GlShaderEffects {
         val strength: Float,
         val window: ClosedFloatingPointRange<Double>? = null,
         val clock: (() -> Double)? = null,
+        val key: Int = 0,
     ) : GlEffect {
         override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = try {
-            Program(mode, strength, window, clock, useHdr)
+            Program(mode, strength, window, clock, key, useHdr)
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e)
         }
@@ -123,6 +127,7 @@ internal object GlShaderEffects {
         private val strength: Float,
         private val window: ClosedFloatingPointRange<Double>?,
         private val clock: (() -> Double)?,
+        private val key: Int,
         useHdr: Boolean,
     ) : BaseGlShaderProgram(useHdr, 1) {
         // Media3 1.5.1 uses ES2 for some SDR contexts and ES3 for HDR. Both
@@ -152,6 +157,10 @@ internal object GlShaderEffects {
                 program.setFloatUniform("uStrength", if (on) strength else 0f)
                 program.setFloatUniform("uTime", (seconds % 60.0).toFloat())
                 program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
+                program.setFloatsUniform(
+                    "uKey",
+                    floatArrayOf((key shr 16 and 255) / 255f, (key shr 8 and 255) / 255f, (key and 255) / 255f),
+                )
                 program.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 GlUtil.checkGlError()
@@ -189,6 +198,7 @@ internal object GlShaderEffects {
             uniform float uStrength;
             uniform float uTime;
             uniform vec2 uSize;
+            uniform vec3 uKey;
             vec4 sampleAt(vec2 uv) { return texture2D(uTexture,clamp(uv,vec2(0.0),vec2(1.0))); }
             vec3 srgb(vec3 v) {
                 v=max(v,vec3(0.0));
@@ -221,6 +231,13 @@ internal object GlShaderEffects {
                 } else if (uMode==5) {
                     float row=floor(vUv.y*uSize.y);
                     rgb*=mix(1.0-0.12*uStrength,1.0,step(1.0,mod(row,3.0)));
+                } else if (uMode==24) {
+                    // uStrength is the key's radius in 0..255 chroma units.
+                    vec3 away=(srgb(rgb)-uKey)*255.0;
+                    vec2 d=vec2(dot(away,vec3(-0.169,-0.331,0.5)),dot(away,vec3(0.5,-0.419,-0.081)));
+                    float kept=smoothstep(uStrength-4.0,uStrength+4.0,length(d));
+                    rgb*=kept;
+                    center.a*=kept;
                 } else if (uMode>=11) {
                     float s=uStrength;
                     vec2 p=vec2(vUv.x,1.0-vUv.y);

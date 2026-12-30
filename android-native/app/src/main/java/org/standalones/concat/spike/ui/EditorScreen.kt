@@ -390,10 +390,10 @@ internal fun CapCutStudioEditorScreen(
             // So are the video effects: animated ones are redrawn every tenth of a second.
             val stillEffects = if (photo == null) emptyList() else activeEffects.filter { EffectStrength.activeAt(it, position) }
             val stillTime = if (stillEffects.any(::isAnimatedEffect)) (position * 10).toInt() / 10.0 else null
-            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
+            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg, it.mask, it.chroma) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
                 val still = photo
                 value = if (still == null) null else withContext(Dispatchers.Default) {
-                    gradedStill(still)?.let { framedStill(still, it) }
+                    gradedStill(still)?.let { mattedStill(still, framedStill(still, it)) }
                         ?.let { effectedBitmap(it, stillEffects, stillTime ?: position) }?.asImageBitmap()
                 }
             }
@@ -999,6 +999,14 @@ internal fun CapCutStudioEditorScreen(
                 onEdit = onEditProject,
                 onDone = { onSelectTab("ClipEdit") },
             )
+            "Kroma" -> ChromaPanel(
+                clip = activeClip,
+                position = position,
+                onChange = { record, chroma ->
+                    activeClip?.let { clip -> onEditProject(record) { EditOps.setClipChroma(it, clip.id, chroma) } }
+                },
+                onDone = { onSelectTab("ClipEdit") },
+            )
             "Topeng" -> ClipMaskPanel(
                 clip = activeClip,
                 onSelectMask = onSelectClipMask,
@@ -1242,6 +1250,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Balik", { CapCutIcons.EditorActionIcon("reverse") }) { onToggleBalik() }
                                 EditorBarIconItem("Bekukan", { CapCutIcons.EditorActionIcon("freeze") }) { onToggleFreeze() }
                                 EditorBarIconItem("Topeng", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Topeng") }
+                                EditorBarIconItem("Kroma", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Kroma") }
                                 EditorBarIconItem("Retouch", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("RetouchWajah") }
                                 EditorBarIconItem("Duplikat", { CapCutIcons.EditorActionIcon("duplicate") }) { onDuplicateClip() }
                                 EditorBarIconItem("Ganti", { CapCutIcons.EditorActionIcon("extract") }) {
@@ -1353,6 +1362,22 @@ private fun EditorBarIconItem(
 
 /** A photo clip's preview with the same colour sliders and filters the export applies (sharpen excluded). */
 /** A still cut, mirrored and turned as the exporters do it. */
+/** Mask and chroma key, after cropping as in the export: removed pixels are see-through. */
+private fun mattedStill(clip: ClipView, picture: android.graphics.Bitmap): android.graphics.Bitmap {
+    if (clip.mask.isEmpty() && clip.chroma.isEmpty()) return picture
+    val w = picture.width
+    val h = picture.height
+    val pixels = IntArray(w * h)
+    picture.getPixels(pixels, 0, w, 0, 0, w, h)
+    for (i in pixels.indices) {
+        val color = pixels[i]
+        if (!EditOps.keepPixel(clip, i % w, i / w, w, h, color shr 16 and 255, color shr 8 and 255, color and 255)) {
+            pixels[i] = 0
+        }
+    }
+    return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
 private fun framedStill(clip: ClipView, picture: android.graphics.Bitmap): android.graphics.Bitmap {
     val rect = Framing.sourceCrop(clip) ?: CropRect.FULL
     val w = (picture.width * rect.width).roundToInt().coerceIn(1, picture.width)

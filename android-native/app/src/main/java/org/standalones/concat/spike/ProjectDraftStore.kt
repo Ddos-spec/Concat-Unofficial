@@ -252,6 +252,10 @@ internal object ProjectDraftStore {
                                 .put("curves", c.curves)
                                 .put("hsl", c.hsl)
                                 .put("cutout", c.cutout)
+                                .put("focusX", keyArray(c.focusX))
+                                .put("focusY", keyArray(c.focusY))
+                                .put("reframeW", c.reframeW)
+                                .put("reframeH", c.reframeH)
                                 .put(
                                     "speedCurve",
                                     JSONArray().apply {
@@ -423,6 +427,10 @@ internal object ProjectDraftStore {
                         curves = o.optString("curves", ""),
                         hsl = o.optString("hsl", ""),
                         cutout = o.optString("cutout", ""),
+                        focusX = keyList(o.optJSONArray("focusX")),
+                        focusY = keyList(o.optJSONArray("focusY")),
+                        reframeW = o.optDouble("reframeW", 1.0),
+                        reframeH = o.optDouble("reframeH", 1.0),
                         speedCurve = o.optJSONArray("speedCurve")?.let { sc ->
                             (0 until sc.length()).mapNotNull { idx ->
                                 val pt = sc.optJSONArray(idx) ?: return@mapNotNull null

@@ -410,6 +410,8 @@ internal object TimelineExporter {
         transition: ActiveTransition?,
     ): Picture {
         val local = (time - clip.start).coerceAtLeast(0.0)
+        @Suppress("NAME_SHADOWING")
+        val clip = EditOps.reframedAt(clip, local)
         val background = CanvasBackground.parse(clip.background)
         val whole = background != null
         val shown = if (source == null) {

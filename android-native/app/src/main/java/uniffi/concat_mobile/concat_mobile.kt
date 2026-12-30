@@ -97,6 +97,12 @@ data class ClipView(
     var hsl: String = "",
     /** [PersonCutout.KEY] keeps only the people in the picture. */
     var cutout: String = "",
+    /** Auto reframe: where the window is centred, as (clip seconds, share of the cropped picture). */
+    var focusX: List<Pair<Double, Double>> = emptyList(),
+    var focusY: List<Pair<Double, Double>> = emptyList(),
+    /** The window's size as a share of the cropped picture. */
+    var reframeW: Double = 1.0,
+    var reframeH: Double = 1.0,
 )
 
 data class VideoInfo(

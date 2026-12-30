@@ -357,7 +357,7 @@ internal object TimelineOps {
         require(!clip.frozen) { "Klip ini sudah beku." }
         val local = (atSec - clip.start).coerceIn(0.0, clip.duration)
         // The still keeps the picture as it looked at that moment.
-        val still = ClipMotion.posed(clip, local).copy(
+        val still = ClipMotion.posed(EditOps.reframedAt(clip, local), local).copy(
             id = freshId(project, "${clip.id}_beku"),
             name = "${clip.name} (beku)",
             duration = seconds,

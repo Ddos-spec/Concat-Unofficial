@@ -199,6 +199,8 @@ internal class LayerPainter(private val frames: FrameSource) {
         fill: Boolean,
     ) {
         if (pose.alpha <= 0.004f) return
+        @Suppress("NAME_SHADOWING")
+        val clip = EditOps.reframedAt(clip, local)
         val at = EditOps.sampleSourceTime(clip, local)
         val side = max(width, height).coerceAtMost(1920)
         val source = (if (clip.cutout == PersonCutout.KEY) frames.cutout(clip.sourcePath, at, side)

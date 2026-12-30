@@ -1462,6 +1462,28 @@ internal fun CapCutStudioEditorScreen(
                                         }
                                     }
                                 }
+                                activeClip?.takeIf { !it.frozen }?.let { clip ->
+                                    val framed = clip.focusX.isNotEmpty()
+                                    EditorBarIconItem(if (framed) "Lepas\nbingkai" else "Bingkai\notomatis", { CapCutIcons.AspectRatioBoxIcon() }) {
+                                        if (framed) {
+                                            onEditClip(clip.id, true) { it.copy(focusX = emptyList(), focusY = emptyList(), reframeW = 1.0, reframeH = 1.0) }
+                                        } else {
+                                            Toast.makeText(freezeContext, "Mencari subjek…", Toast.LENGTH_SHORT).show()
+                                            freezeScope.launch {
+                                                val found = withContext(Dispatchers.Default) { runCatching { reframed(clip, canvasAspect) } }
+                                                val result = found.getOrNull()
+                                                if (result != null) {
+                                                    onEditClip(clip.id, true) {
+                                                        it.copy(focusX = result.focusX, focusY = result.focusY, reframeW = result.reframeW, reframeH = result.reframeH)
+                                                    }
+                                                } else {
+                                                    val message = if (found.isSuccess) "Ubah Rasio aspek dulu: bentuk klip sudah sama dengan kanvas." else "Klip tidak bisa dibaca."
+                                                    Toast.makeText(freezeContext, message, Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 activeClip?.let { clip ->
                                     EditorBarIconItem(if (clip.cutout.isEmpty()) "Buang\nlatar" else "Kembalikan\nlatar", { CapCutIcons.RetouchFace(Color.White) }) {
                                         onEditClip(clip.id, true) { it.copy(cutout = if (it.cutout.isEmpty()) PersonCutout.KEY else "") }

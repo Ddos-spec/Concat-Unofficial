@@ -612,7 +612,7 @@ object EditOps {
 
     /** The keyframes of [clip] cut to the part from [from] to [to] seconds, counted from the new start. */
     fun sliceMotion(clip: ClipView, from: Double, to: Double): ClipView =
-        motionChannels.fold(clip) { next, channel ->
+        motionChannels.fold(sliceFocus(clip, from, to)) { next, channel ->
             val keys = motionKeys(clip, channel).sortedBy { it.first }
             if (keys.isEmpty()) return@fold next
             val inner = keys.filter { it.first > from + 1e-6 && it.first < to - 1e-6 }.map { (it.first - from) to it.second }
@@ -622,9 +622,23 @@ object EditOps {
             withKeys(next, channel, (head + inner + tail).ifEmpty { listOf(0.0 to keyed(keys, from, 0.0, ease)) })
         }
 
+    private fun sliceFocus(clip: ClipView, from: Double, to: Double): ClipView {
+        fun slice(keys: List<Pair<Double, Double>>): List<Pair<Double, Double>> {
+            if (keys.isEmpty()) return keys
+            val inner = keys.filter { it.first > from && it.first < to }.map { (it.first - from) to it.second }
+            return listOf(0.0 to keyed(keys, from, 0.5)) + inner + listOf((to - from) to keyed(keys, to, 0.5))
+        }
+        return clip.copy(focusX = slice(clip.focusX), focusY = slice(clip.focusY))
+    }
+
     /** Keyframes move with the picture when a clip is slowed down or sped up. */
     private fun stretchMotion(clip: ClipView, factor: Double): ClipView =
-        motionChannels.fold(clip) { next, channel ->
+        motionChannels.fold(
+            clip.copy(
+                focusX = clip.focusX.map { (time, value) -> time * factor to value },
+                focusY = clip.focusY.map { (time, value) -> time * factor to value },
+            ),
+        ) { next, channel ->
             withKeys(next, channel, motionKeys(clip, channel).map { (time, value) -> time * factor to value })
         }
 
@@ -1185,6 +1199,18 @@ object EditOps {
             "flash out", "flash-out" -> 0.8
             else -> 1.0
         }
+    }
+
+    /** [clip] cropped to where its auto reframe window stands at [local] clip seconds. */
+    fun reframedAt(clip: ClipView, local: Double): ClipView {
+        if (clip.focusX.isEmpty() && clip.focusY.isEmpty()) return clip
+        val base = Framing.crop(clip) ?: CropRect.FULL
+        val w = clip.reframeW.toFloat().coerceIn(CropRect.MIN_SIDE, 1f)
+        val h = clip.reframeH.toFloat().coerceIn(CropRect.MIN_SIDE, 1f)
+        val left = (keyed(clip.focusX, local, 0.5).toFloat() - w / 2f).coerceIn(0f, 1f - w)
+        val top = (keyed(clip.focusY, local, 0.5).toFloat() - h / 2f).coerceIn(0f, 1f - h)
+        val window = CropRect(base.left + left * base.width, base.top + top * base.height, w * base.width, h * base.height)
+        return clip.copy(crop = window.encode(), focusX = emptyList(), focusY = emptyList())
     }
 
     /** [item] where its tracked path puts it at [time]; itself when it follows nothing. */

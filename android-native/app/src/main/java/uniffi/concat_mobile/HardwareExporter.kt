@@ -73,7 +73,8 @@ internal object HardwareExporter {
             val plain = c.speedCurve.size < 2 && !c.reversed && !c.frozen && GlShaderEffects.supportsMatte(c) &&
                 c.playbackRate in 0.25..4.0 && c.duration > 0.0 && File(c.sourcePath).isFile
             // Removing the background reads every frame's pixels, which the software path does.
-            if (!plain || c.cutout.isNotEmpty()) return false
+            // So does a crop window that moves (auto reframe).
+            if (!plain || c.cutout.isNotEmpty() || c.focusX.isNotEmpty()) return false
         }
         // Overlay frames are decoded one by one into the layer bitmap, so any timing works there.
         if (!TimelineOps.overlayClips(p.clips).all { File(it.sourcePath).isFile }) return false

@@ -337,8 +337,9 @@ internal fun PreviewCanvas(
         if (baseFlash > 0f) drawRect(Color.White, alpha = baseFlash.coerceIn(0f, 1f))
         drawIntoCanvas {
             val behindPeople = project.texts.any { text -> text.behind && EditOps.textOpacity(text, time) > 0.0 }
-            if (Blend.active(project, time) || behindPeople || baseClip?.cutout?.isNotEmpty() == true) {
-                // The video view cannot be mixed with or cut out, so its frame is drawn here.
+            val redrawn = baseClip?.cutout?.isNotEmpty() == true || baseClip?.focusX?.isNotEmpty() == true
+            if (Blend.active(project, time) || behindPeople || redrawn) {
+                // The video view cannot be mixed with, cut out or panned, so its frame is drawn here.
                 val raster = mixed[0]?.takeIf { old -> old.width == width && old.height == height }
                     ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { made -> mixed[0] = made }
                 val canvas = android.graphics.Canvas(raster)

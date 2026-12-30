@@ -831,7 +831,7 @@ internal fun CapCutStudioEditorScreen(
         }
 
         // 4. Multi-track timeline
-        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Latar", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi", "Cahaya")
+        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Latar", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi", "Cahaya", "Pendek")
         if (!isLargeHalfSheet) {
             val dpPerSec = zoomDp.dp
             val density = LocalDensity.current
@@ -1243,6 +1243,13 @@ internal fun CapCutStudioEditorScreen(
             )
         } else when (activeTab) {
             "Cahaya" -> LightPanel(clip = activeClip, onEditClip = onEditClip, onDone = { onSelectTab("ClipEdit") })
+            "Pendek" -> ShortsPanel(
+                clip = activeClip,
+                project = project,
+                onEdit = onEditProject,
+                onMade = { onSelectTab("Linimasa") },
+                onDone = { onSelectTab("ClipEdit") },
+            )
             "Trek" -> TrackPanel(
                 project = project,
                 heightIndex = trackHeight,
@@ -1704,6 +1711,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Kroma", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Kroma") }
                                 EditorBarIconItem("Ubah\nsuara", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("PengubahSuara") }
                                 EditorBarIconItem("Retouch", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("RetouchWajah") }
+                                EditorBarIconItem("Klip\npendek", { CapCutIcons.ScissorsNav(color = Color.White) }) { onSelectTab("Pendek") }
                                 EditorBarIconItem("Duplikat", { CapCutIcons.EditorActionIcon("duplicate") }) { onDuplicateClip() }
                                 EditorBarIconItem("Ganti", { CapCutIcons.EditorActionIcon("extract") }) {
                                     activeClip?.let { onReplaceClip(it.id) }

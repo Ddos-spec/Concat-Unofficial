@@ -24,6 +24,17 @@ internal object CaptionAudio {
     ): List<LocalWhisper.Cue> {
         require(duration <= 600.0) { "Pilih rekaman maksimal 10 menit." }
         val samples = withContext(Dispatchers.IO) { decodeLong(file, start, duration) }
+        return heardIn(model, samples, profile, words, onProgress)
+    }
+
+    /** The speech in [samples], already decoded; [transcribeLong] for a window in memory. */
+    suspend fun heardIn(
+        model: File,
+        samples: FloatArray,
+        profile: LocalWhisper.DeviceProfile,
+        words: Boolean,
+        onProgress: (Double) -> Unit = {},
+    ): List<LocalWhisper.Cue> {
         val rate = LocalWhisper.SAMPLE_RATE
         val found = ArrayList<LocalWhisper.Cue>()
         for (piece in SpeechCuts.pieces(samples, rate)) {

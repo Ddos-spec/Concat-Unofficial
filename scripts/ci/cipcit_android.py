@@ -871,6 +871,7 @@ def features(package, component):
     compound_and_timelines()
     track_heads()
     relight()
+    short_clips()
 
 
 def relight():
@@ -889,6 +890,21 @@ def relight():
             saved("the correction comes off", lambda d: not main_clip(d)["deflicker"])
             tap(wait_for("Tanpa lampu", seconds=15), 3)
             saved("the lamp comes off", lambda d: not main_clip(d)["light"])
+        finally:
+            back_to_root()
+
+
+def short_clips():
+    """The test clip is too short to cut up, and the panel says so instead of making anything."""
+    with report.step("short clips from a clip that is too short"):
+        kept = len(draft().get("timelines", []))
+        clip_tool("Klip pendek")
+        try:
+            tap(wait_for("15 dtk", seconds=15), 1)
+            tap(wait_for("Buat klip pendek", seconds=15), 2)
+            wait_for("terlalu pendek", seconds=30, contains=True)
+            screenshot("39-short-clips")
+            report.check("no timeline is made from a clip too short", len(draft().get("timelines", [])) == kept, "")
         finally:
             back_to_root()
 

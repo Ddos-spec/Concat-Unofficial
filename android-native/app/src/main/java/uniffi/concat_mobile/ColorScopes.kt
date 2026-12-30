@@ -13,7 +13,7 @@ object ColorScopes {
     const val HISTOGRAM_WIDTH = 256
     const val HEIGHT = 96
     const val WAVE_WIDTH = 128
-    const val VECTOR_SIZE = 96
+    const val VECTOR_SIZE = 97
 
     class Reading(val histogram: IntArray, val waveform: IntArray, val vector: IntArray)
 

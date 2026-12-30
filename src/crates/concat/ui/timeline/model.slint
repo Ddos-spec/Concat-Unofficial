@@ -115,6 +115,9 @@ export struct ClipData {
     /// marker at the clip's head is sized to this, in step with what the
     /// cut actually rides.
     transition-duration: float,
+    /// A picture meets this clip's head with no transition on the cut yet:
+    /// draws the button that puts one there.
+    cut-open: bool,
     /// seconds of audio ramp at each end; zero for none
     fade-in: float,
     fade-out: float,

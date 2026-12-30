@@ -457,6 +457,7 @@ export component Seat inherits Rectangle {
                 Editor.clip-pressed(id, additive, edge);
             }
             clip-split(id, seconds) => { Editor.clip-split(id, seconds); }
+            clip-cut(id) => { Editor.clip-cut(id); }
             clip-volume(id, gain) => { Editor.clip-volume(id, gain); }
             clip-dragged(seconds, pixels) => { Editor.clip-dragged(seconds, pixels); }
             clip-released => { Editor.clip-released(); }

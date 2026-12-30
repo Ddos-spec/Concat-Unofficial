@@ -1179,6 +1179,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     editor.on_clip_split(on_lanes!(|state, id: SharedString, seconds: f32| {
         state.split_clip_at(&id, seconds);
     }));
+    editor.on_clip_cut(on_window!(|state, id: SharedString| {
+        state.add_cut_transition(&id);
+    }));
+    editor.on_clip_cut_picked(on_window!(|state, id: SharedString| {
+        state.select_clip(&id);
+    }));
     editor.on_clip_volume(on_lanes!(|state, id: SharedString, gain: f32| {
         state.clip_volume(&id, gain);
     }));

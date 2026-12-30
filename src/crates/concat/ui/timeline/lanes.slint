@@ -163,6 +163,8 @@ component Clip inherits Rectangle {
     /// an edge: a click, at this x in the clip. The playhead goes there.
     callback clicked(x: length);
     callback context-requested();
+    /// The button on an open cut at this clip's head was pressed.
+    callback cut-requested();
     /// The pointer over this clip, at this x in it, and then not. For the
     /// preview axis: a hover belongs to the surface under the pointer, and
     /// the lanes' floor cannot hear through a clip.
@@ -1054,6 +1056,35 @@ component Clip inherits Rectangle {
         }
     }
 
+    // ── the open cut ─────────────────────────────────────────────────────
+    // Two pictures meet here with nothing between them: one press puts a
+    // transition on the cut. Not on a selected clip, whose head is for
+    // trimming.
+    if root.item.cut-open && !root.item.selected && !root.locked
+        && root.tool == TimelineTool.select && root.width > 36px: Rectangle {
+        x: -8px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+        background: cut-touch.has-hover ? Theme.field-hover : #1e1e24;
+        border-width: 1px;
+        border-color: cut-touch.has-hover ? Theme.accent : Theme.line-strong;
+
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            glyph: Glyph.plus;
+            size: 10px;
+            tint: cut-touch.has-hover ? Theme.accent : Theme.fg;
+        }
+
+        cut-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.cut-requested(); }
+        }
+    }
+
     // ── Sleek transition seam button [ ⧗ ] ────────────────────────────────
     if root.has-transition: Rectangle {
         x: -11px;
@@ -1213,6 +1244,8 @@ export component Lanes inherits Rectangle {
     callback clip-pressed(id: string, additive: bool, edge: int);
     /// The split tool pressed a clip: cut it at `seconds` on the timeline.
     callback clip-split(id: string, seconds: float);
+    /// The button on the open cut at this clip's head.
+    callback clip-cut(id: string);
     /// A clip's volume line dragged to `gain`.
     callback clip-volume(id: string, gain: float);
     callback clip-dragged(seconds: float, pixels: length);
@@ -1629,6 +1662,7 @@ export component Lanes inherits Rectangle {
             split-at(x) => {
                 root.clip-split(entry.id, entry.start + x / root.px-per-second);
             }
+            cut-requested => { root.clip-cut(entry.id); }
             finger-pressed(x, y, id) => { root.finger-down(x, y, id); }
             finger-swiped(x, y) => { root.finger-moved(x, y, true); }
             finger-let-go(id) => { return root.finger-up(id); }

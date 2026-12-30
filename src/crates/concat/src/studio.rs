@@ -4617,6 +4617,50 @@ impl Studio {
         });
     }
 
+    /// Selects clip `id` alone.
+    pub fn select_clip(&mut self, id: &str) {
+        self.flush_commit();
+        self.transition_selected = None;
+        self.selection = vec![id.to_owned()];
+    }
+
+    /// Whether clip `id`'s head is a cut a transition could go on: two
+    /// pictures meeting, nothing on it yet, and room for one.
+    fn cut_open(&self, clip: &Clip) -> bool {
+        !self.locked(&clip.track_id)
+            && self
+                .outgoing_of(clip)
+                .is_some_and(|outgoing| open_cut(outgoing, clip, self.frame_seconds()))
+    }
+
+    /// Puts a dissolve on the open cut at clip `id`'s head and selects it,
+    /// so the inspector offers the others and the length.
+    pub fn add_cut_transition(&mut self, id: &str) {
+        self.flush_commit();
+        let Some(clip) = self.clip(id) else {
+            return;
+        };
+        if !self.cut_open(clip) {
+            return;
+        }
+        let Some(duration) = self.transition_duration(clip, 0.5) else {
+            return;
+        };
+        self.apply(Command::UpdateClip {
+            clip_id: id.to_owned(),
+            patch: ClipPatch {
+                transition_in: Some(Some(Transition {
+                    id: "concat.dissolve".to_owned(),
+                    duration,
+                    params: Default::default(),
+                })),
+                ..ClipPatch::default()
+            },
+        });
+        self.selection.clear();
+        self.transition_selected = Some(id.to_owned());
+    }
+
     /// The clip whose incoming transition is selected: the one picked on
     /// its own while no clip is, if it still has a transition.
     pub fn selected_transition(&self) -> Option<&Clip> {
@@ -11448,6 +11492,7 @@ impl Studio {
                         wave_from: wave.1,
                         wave_span: wave.2,
                         disabled: clip.disabled,
+                        cut_open: self.cut_open(clip),
                         has_audio: self.clip_has_sound(clip),
                         beat_markers: ModelRc::new(VecModel::from(
                             clip.beat_markers()
@@ -15149,6 +15194,15 @@ fn cut_durations<'a>(
         .collect()
 }
 
+/// Whether `outgoing` and `incoming`, meeting on one lane, are two pictures
+/// with room for a transition and none on the cut yet.
+fn open_cut(outgoing: &Clip, incoming: &Clip, frame: f64) -> bool {
+    incoming.transition_in.is_none()
+        && incoming.kind.is_visual()
+        && outgoing.kind.is_visual()
+        && outgoing.duration.min(incoming.duration) >= frame
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -15156,6 +15210,22 @@ mod tests {
         custom_rate, fps_of, grading_rows, home_folder, key_commands, packed, place_in, shown,
         wheel_partners, write_keyable,
     };
+
+    #[test]
+    fn a_cut_is_open_only_between_two_pictures_with_nothing_on_it() {
+        use concat_project::model::{Clip, ClipKind, Transition};
+        let video = |id: &str, start: f64| Clip::blank(id, "t", ClipKind::Video, id, start, 2.0);
+        let (first, mut second) = (video("a", 0.0), video("b", 2.0));
+        assert!(super::open_cut(&first, &second, 1.0 / 30.0));
+        let title = Clip::blank("c", "t", ClipKind::Text, "c", 0.0, 2.0);
+        assert!(!super::open_cut(&title, &second, 1.0 / 30.0));
+        second.transition_in = Some(Transition {
+            id: "concat.dissolve".to_owned(),
+            duration: 0.5,
+            params: Default::default(),
+        });
+        assert!(!super::open_cut(&first, &second, 1.0 / 30.0));
+    }
 
     #[test]
     fn a_transition_goes_on_every_cut_that_can_carry_it() {

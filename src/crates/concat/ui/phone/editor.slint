@@ -853,6 +853,10 @@ export component PhoneEditor inherits Rectangle {
                 clip-dragged(seconds, pixels) => { Editor.clip-dragged(seconds, pixels); }
                 clip-released => { Editor.clip-released(); }
                 clip-context(id) => { Editor.clip-context(id); }
+                clip-cut(id) => {
+                    Editor.clip-cut-picked(id);
+                    root.show("transitions", true);
+                }
                 menu-selected(id) => { Editor.menu-selected(id); }
                 band-selected(a, b, c, d, additive) => {
                     Editor.band-selected(a, b, c, d, additive);

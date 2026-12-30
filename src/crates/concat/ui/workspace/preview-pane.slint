@@ -44,6 +44,53 @@ import { ContextMenu, MenuMetrics, MenuRow } from "../primitives/context-menu.sl
 /// the project, so it is never written and never exported.
 export global SafeZones {
     in-out property <bool> shown;
+    /// Rulers along the picture's top and left, in the output's pixels.
+    in-out property <bool> rulers;
+}
+
+// Ticks every twentieth of the frame, a longer one with its pixel number at
+// each quarter. Drawn inside the picture, since the stage clips at its edge.
+component FrameRulers inherits Rectangle {
+    in property <int> pixels-wide;
+    in property <int> pixels-high;
+
+    Rectangle {
+        width: root.width;
+        height: 14px;
+        background: #00000066;
+    }
+    Rectangle {
+        y: 14px;
+        width: 14px;
+        height: root.height - 14px;
+        background: #00000066;
+    }
+    for tick in 21: Rectangle {
+        x: root.width * tick / 20 - (tick == 20 ? 1px : 0px);
+        width: 1px;
+        height: Math.mod(tick, 5) == 0 ? 14px : 6px;
+        background: #ffffffb3;
+    }
+    for tick in 21: Rectangle {
+        y: root.height * tick / 20 - (tick == 20 ? 1px : 0px);
+        width: Math.mod(tick, 5) == 0 ? 14px : 6px;
+        height: 1px;
+        background: #ffffffb3;
+    }
+    for quarter in [1, 2, 3]: Text {
+        x: root.width * quarter / 4 + 3px;
+        y: 1px;
+        text: "\{Math.round(root.pixels-wide * quarter / 4)}";
+        color: #ffffff;
+        font-size: 9px;
+    }
+    for quarter in [1, 2, 3]: Text {
+        x: 2px;
+        y: root.height * quarter / 4 + 2px;
+        text: "\{Math.round(root.pixels-high * quarter / 4)}";
+        color: #ffffff;
+        font-size: 9px;
+    }
 }
 
 // The guides over the picture: thirds, and where words are safe. A tall
@@ -916,6 +963,16 @@ export component PreviewPane inherits Rectangle {
 
             VerticalLayout {
                 alignment: center;
+                IconButton {
+                    glyph: Glyph.ruler;
+                    label: I18n.t("previewPane.rulers");
+                    checked: SafeZones.rulers;
+                    clicked => { SafeZones.rulers = !SafeZones.rulers; }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
                 PaneSwitcher {
                     kind: PaneKind.preview;
                     seat: root.pane-seat;
@@ -1139,6 +1196,12 @@ export component PreviewPane inherits Rectangle {
                 if SafeZones.shown: SafeZoneGuides {
                     width: parent.width;
                     height: parent.height;
+                }
+                if SafeZones.rulers: FrameRulers {
+                    width: parent.width;
+                    height: parent.height;
+                    pixels-wide: root.output-width;
+                    pixels-high: root.output-height;
                 }
             }
 

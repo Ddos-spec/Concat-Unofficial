@@ -1796,6 +1796,11 @@ export component PhoneEditor inherits Rectangle {
             checked: SafeZones.shown;
             toggled(on) => { SafeZones.shown = on; }
         }
+        if root.sheet == "canvas": SwitchRow {
+            label: I18n.t("previewPane.rulers");
+            checked: SafeZones.rulers;
+            toggled(on) => { SafeZones.rulers = on; }
+        }
         if root.sheet == "clip-canvas": PhoneCanvas { own: true; }
 
         if root.sheet == "clip-mask": PhoneMaskPanel {

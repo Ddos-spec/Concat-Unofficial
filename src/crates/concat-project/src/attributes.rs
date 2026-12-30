@@ -101,7 +101,7 @@ pub fn with_attributes(target: &Clip, source: &Clip) -> Clip {
         out.shape = Some(shape);
     }
 
-    let mut keys: Vec<ClipKey> = target
+    let keys: Vec<ClipKey> = target
         .keys
         .iter()
         .filter(|key| !taken.contains(&key.property))

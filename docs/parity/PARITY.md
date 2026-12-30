@@ -99,6 +99,11 @@ Path prefixes: `AK` = `android-native/app/src/main/java/org/standalones/concat/s
 | 39 | Velocity effects: speed ramps generated from beats | All | M | `src/crates/concat-host/src/analyse.rs`, `C/src/speed_ramp.rs`, `AE/EditOps.kt` |
 | 40 | Manual markers, deactivate clip, safe-zone guides | Desktop, iOS | S–M | `src/crates/concat-project/src/commands/clips.rs`, `C/ui/timeline/lanes.slint`, `C/ui/workspace/preview-pane.slint` |
 
-## Blocked (needs paid cloud or licensed content)
+## Server features run on the device (decided 2026-12-30)
 
-Commercial music; CapCut's creator templates and premium assets; AI avatars; text/image-to-video and AI restyle; AI image generation; lip sync and dubbing; cloud spaces and collaboration; music copyright check. A bring-your-own-key version of the generation features could be built. Android already stores such keys (`AK/ai/`) but has no generation UI.
+What CapCut does on its servers, CipCit does on the user's own device, or not at all. AI image generation, AI video, avatars, dubbing and moving projects between devices are counted as missing work, not as blocked. Weak machines will not run the generation models. With these counted, "score" is: desktop 67.7%, Android 35.8%, iOS 47.5%.
+
+## Blocked (licensed content or a rights database)
+
+Commercial chart music; CapCut's creator templates and premium assets; music copyright check. CipCit carries its own and openly licensed assets instead, and takes the user's own files.
+

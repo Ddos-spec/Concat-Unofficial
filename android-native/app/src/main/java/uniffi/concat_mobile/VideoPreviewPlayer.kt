@@ -138,6 +138,8 @@ internal class VideoPreviewPlayer(context: Context) {
             rebuild=Runnable{
                 rebuild=null
                 if(!synchronized(lock){closed}){
+                    // Asked for by an edit, so it starts with a fresh count of attempts.
+                    failures=0
                     release()
                     try{apply(request)}catch(e:Exception){failed()}
                 }

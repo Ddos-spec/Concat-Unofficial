@@ -302,6 +302,7 @@ internal object ProjectDraftStore {
                                 .put("curves", c.curves)
                                 .put("hsl", c.hsl)
                                 .put("cutout", c.cutout)
+                                .put("bodyFx", c.bodyFx)
                                 .put("focusX", keyArray(c.focusX))
                                 .put("focusY", keyArray(c.focusY))
                                 .put("reframeW", c.reframeW)
@@ -505,6 +506,7 @@ internal object ProjectDraftStore {
                         curves = o.optString("curves", ""),
                         hsl = o.optString("hsl", ""),
                         cutout = o.optString("cutout", ""),
+                        bodyFx = o.optString("bodyFx", ""),
                         focusX = keyList(o.optJSONArray("focusX")),
                         focusY = keyList(o.optJSONArray("focusY")),
                         reframeW = o.optDouble("reframeW", 1.0),

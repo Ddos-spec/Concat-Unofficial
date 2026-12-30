@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.concat_mobile.Blend
+import uniffi.concat_mobile.BodyFx
 import uniffi.concat_mobile.ClipMotion
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.EditOps
@@ -113,6 +114,15 @@ internal class PreviewFrames(private val scope: CoroutineScope) : FrameSource {
             cache.frame(path, step / 10.0, min(maxSide, 720))?.let { frame ->
                 // A phone the model cannot run on still shows the whole picture.
                 runCatching { PersonCutout.apply(frame) }.getOrDefault(frame)
+            }
+        }
+    }
+
+    override fun body(path: String, sourceSec: Double, maxSide: Int, style: String): Bitmap? {
+        val step = if (MediaKind.isPhoto(path)) 0L else (sourceSec * 10.0).roundToLong()
+        return derive("body:$path:$style", "body:$path:$style:$step") {
+            cache.frame(path, step / 10.0, min(maxSide, 540))?.let { frame ->
+                runCatching { BodyFx.apply(frame, style, step / 10.0) }.getOrDefault(frame)
             }
         }
     }
@@ -348,7 +358,7 @@ internal fun PreviewCanvas(
         drawIntoCanvas {
             val behindPeople = project.texts.any { text -> text.behind && EditOps.textOpacity(text, time) > 0.0 }
             val redrawn = baseClip != null &&
-                (baseClip.cutout.isNotEmpty() || baseClip.focusX.isNotEmpty() || (baseClip.smooth && EditOps.isSlowed(baseClip)))
+                (baseClip.cutout.isNotEmpty() || baseClip.bodyFx.isNotEmpty() || baseClip.focusX.isNotEmpty() || (baseClip.smooth && EditOps.isSlowed(baseClip)))
             if (Blend.active(project, time) || behindPeople || redrawn) {
                 // The video view cannot be mixed with, cut out, panned or interpolated, so its frame is drawn here.
                 val raster = mixed[0]?.takeIf { old -> old.width == width && old.height == height }

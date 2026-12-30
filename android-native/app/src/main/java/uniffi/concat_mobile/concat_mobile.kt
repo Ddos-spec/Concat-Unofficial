@@ -97,6 +97,8 @@ data class ClipView(
     var hsl: String = "",
     /** [PersonCutout.KEY] keeps only the people in the picture. */
     var cutout: String = "",
+    /** An effect following the people in the picture; see [BodyFx]. */
+    var bodyFx: String = "",
     /** Auto reframe: where the window is centred, as (clip seconds, share of the cropped picture). */
     var focusX: List<Pair<Double, Double>> = emptyList(),
     var focusY: List<Pair<Double, Double>> = emptyList(),

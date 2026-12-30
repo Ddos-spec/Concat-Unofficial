@@ -558,6 +558,7 @@ internal object TimelineExporter {
         }
         // The model looks at the picture before it is graded.
         val person = if (clip.cutout == PersonCutout.KEY) personIn(shown) else null
+        if (clip.bodyFx.isNotEmpty()) bodyEffect(shown, clip.bodyFx, EditOps.sampleSourceTime(clip, local))
         // Over a background the mask and key leave holes instead of black, and opacity blends.
         var kept = if (whole && (clip.mask.isNotEmpty() || clip.chroma.isNotEmpty())) keptPixels(shown, clip) else null
         if (whole && person != null) {
@@ -609,6 +610,20 @@ internal object TimelineExporter {
             PersonCutout.mask(bitmap)
         } finally {
             bitmap.recycle()
+        }
+    }
+
+    /** Draws a body effect on the finished frame, as the preview does on the decoded one. */
+    private fun bodyEffect(pic: Picture, style: String, sourceSec: Double) {
+        val data = pic.getPlaneData(0)
+        val pixels = IntArray(pic.width * pic.height) { i ->
+            android.graphics.Color.rgb(data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128)
+        }
+        val drawn = BodyFx.apply(pixels, pic.width, pic.height, personIn(pic), style, sourceSec)
+        for (i in drawn.indices) {
+            data[i * 3] = ((drawn[i] shr 16 and 255) - 128).toByte()
+            data[i * 3 + 1] = ((drawn[i] shr 8 and 255) - 128).toByte()
+            data[i * 3 + 2] = ((drawn[i] and 255) - 128).toByte()
         }
     }
 

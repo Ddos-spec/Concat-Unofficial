@@ -872,6 +872,7 @@ def features(package, component):
     track_heads()
     relight()
     short_clips()
+    body_effect()
     screen_recording()
 
 
@@ -906,6 +907,25 @@ def short_clips():
             wait_for("terlalu pendek", seconds=30, contains=True)
             screenshot("39-short-clips")
             report.check("no timeline is made from a clip too short", len(draft().get("timelines", [])) == kept, "")
+        finally:
+            back_to_root()
+
+
+def body_effect():
+    """With nobody in the test card, the spotlight darkens all of it; taken off, it comes back."""
+    with report.step("an effect that follows people"):
+        clip_tool("Efek tubuh")
+        try:
+            time.sleep(3)
+            before = preview_red()
+            tap(wait_for("Sorot", seconds=15), 8)
+            saved("the body effect is saved", lambda d: any(c["bodyFx"] == "sorot" for c in d["clips"]))
+            after = preview_red()
+            screenshot("41-body-effect")
+            report.check("the preview darkens around people", before > 0.02 and after < before * 0.3,
+                         f"red {before:.3f} to {after:.3f}")
+            tap(wait_for("Tanpa efek", seconds=15), 4)
+            saved("the body effect comes off", lambda d: not any(c["bodyFx"] for c in d["clips"]))
         finally:
             back_to_root()
 

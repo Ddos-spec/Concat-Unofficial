@@ -74,7 +74,7 @@ internal object HardwareExporter {
                 c.playbackRate in 0.25..4.0 && c.duration > 0.0 && File(c.sourcePath).isFile
             // Removing the background reads every frame's pixels, which the software path does.
             // So does a crop window that moves (auto reframe).
-            if (!plain || c.cutout.isNotEmpty() || c.focusX.isNotEmpty()) return false
+            if (!plain || c.cutout.isNotEmpty() || c.bodyFx.isNotEmpty() || c.focusX.isNotEmpty()) return false
             // In-between frames are made from pixels too.
             if (c.smooth && EditOps.isSlowed(c)) return false
         }

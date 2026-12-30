@@ -207,6 +207,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         val side = max(width, height).coerceAtMost(1920)
         val source = when {
             clip.cutout == PersonCutout.KEY -> frames.cutout(clip.sourcePath, at, side)
+            clip.bodyFx.isNotEmpty() -> frames.body(clip.sourcePath, at, side, clip.bodyFx)
             clip.smooth && EditOps.isSlowed(clip) && !MediaKind.isPhoto(clip.sourcePath) ->
                 frames.between(clip.sourcePath, at, side)
             else -> frames.frame(clip.sourcePath, at, side)

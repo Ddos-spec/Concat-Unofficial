@@ -441,7 +441,7 @@ internal object TimelineOps {
                 vignette = from.vignette, fade = from.fade, curves = from.curves, hsl = from.hsl,
                 mirror = from.mirror, rotationDeg = from.rotationDeg, crop = from.crop,
                 background = from.background, mask = from.mask, chroma = from.chroma, blend = from.blend,
-                cutout = from.cutout,
+                cutout = from.cutout, bodyFx = from.bodyFx,
                 posX = from.posX, posY = from.posY, zoom = from.zoom, angle = from.angle, opacity = from.opacity,
                 fadeIn = min(from.fadeIn, it.duration), fadeOut = min(from.fadeOut, it.duration),
                 animation = from.animation, animIn = from.animIn, animInSec = from.animInSec,

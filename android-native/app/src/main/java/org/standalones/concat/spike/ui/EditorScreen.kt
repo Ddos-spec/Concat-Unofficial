@@ -1250,6 +1250,7 @@ internal fun CapCutStudioEditorScreen(
             )
         } else when (activeTab) {
             "Cahaya" -> LightPanel(clip = activeClip, onEditClip = onEditClip, onDone = { onSelectTab("ClipEdit") })
+            "Tubuh" -> BodyPanel(clip = activeClip, onEditClip = onEditClip, onDone = { onSelectTab("ClipEdit") })
             "Pendek" -> ShortsPanel(
                 clip = activeClip,
                 project = project,
@@ -1700,7 +1701,7 @@ internal fun CapCutStudioEditorScreen(
                                 }
                                 activeClip?.let { clip ->
                                     EditorBarIconItem(if (clip.cutout.isEmpty()) "Buang\nlatar" else "Kembalikan\nlatar", { CapCutIcons.RetouchFace(color = Color.White) }) {
-                                        onEditClip(clip.id, true) { it.copy(cutout = if (it.cutout.isEmpty()) PersonCutout.KEY else "") }
+                                        onEditClip(clip.id, true) { it.copy(cutout = if (it.cutout.isEmpty()) PersonCutout.KEY else "", bodyFx = "") }
                                     }
                                 }
                                 if (activeClip != null && activeClip.lane != 0u) {
@@ -1714,6 +1715,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Balik", { CapCutIcons.EditorActionIcon("reverse") }) { onToggleBalik() }
                                 EditorBarIconItem("Bekukan", { CapCutIcons.EditorActionIcon("freeze") }) { onToggleFreeze() }
                                 EditorBarIconItem("Topeng", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Topeng") }
+                                EditorBarIconItem("Efek\ntubuh", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("Tubuh") }
                                 EditorBarIconItem("Cahaya", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("Cahaya") }
                                 EditorBarIconItem("Kroma", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Kroma") }
                                 EditorBarIconItem("Ubah\nsuara", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("PengubahSuara") }

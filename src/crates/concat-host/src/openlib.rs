@@ -451,7 +451,7 @@ pub fn clip_credits(clips: &[concat_export::ExportClip]) -> Vec<String> {
             .iter()
             // A title has no file, and an empty path would look for a
             // `.credit` in whatever folder the app was started from.
-            .filter(|clip| !clip.path.is_empty() && !(clip.hidden && clip.muted))
+            .filter(|clip| !(clip.path.is_empty() || clip.hidden && clip.muted))
             .map(|clip| Path::new(&clip.path)),
     )
 }

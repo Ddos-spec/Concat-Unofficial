@@ -304,6 +304,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         )
 
         fun typeface(key: String): Typeface {
+            PackArt.typeface(key)?.let { return it }
             val font = fonts.firstOrNull { it.key == key } ?: fonts.first()
             return Typeface.create(font.family, font.style)
         }

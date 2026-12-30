@@ -263,6 +263,22 @@ def android_stickers(assets: Path, cache: Path) -> int:
     return len(made)
 
 
+def android_fonts(assets: Path, cache: Path) -> int:
+    """The pack's fonts under `<assets>/pack-fonts`, each with its licence."""
+    folder = assets / "pack-fonts"
+    (folder / "licenses").mkdir(parents=True, exist_ok=True)
+    made = []
+    for entry in read_fetch()["files"]:
+        name = PurePosixPath(entry["path"]).name
+        if entry["kind"] == "font":
+            shutil.copyfile(fetch(entry, cache), folder / name)
+            made.append({"id": slug(entry["family"]), "name": entry["family"], "file": name})
+        elif entry["kind"] == "license" and entry["path"].startswith("fonts/licenses/"):
+            shutil.copyfile(fetch(entry, cache), folder / "licenses" / name)
+    write_json(folder / "manifest.json", {"version": 1, "fonts": made})
+    return len(made)
+
+
 def zip_pack(out: Path, archive: Path) -> None:
     """The pack as one file with fixed times and order, so a rebuild of the
     same sources is the same bytes."""
@@ -281,7 +297,7 @@ def main() -> int:
     parser.add_argument("--only", default=",".join(PARTS), help=f"some of {','.join(PARTS)}")
     parser.add_argument("--zip", type=Path, help="also pack --out into this archive")
     parser.add_argument("--android", type=Path,
-                        help="write the APK's sounds, filters and stickers into this assets folder")
+                        help="write the APK's sounds, filters, stickers and fonts into this assets folder")
     parser.add_argument("--android-per-category", type=int, default=8)
     parser.add_argument("--cache", type=Path, help="downloads kept between builds (default <out>.cache)")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
@@ -307,6 +323,7 @@ def main() -> int:
         if not args.offline:
             cache = args.cache or args.android.with_name(args.android.name + ".cache")
             print(f"android stickers: {android_stickers(args.android, cache)}")
+            print(f"android fonts: {android_fonts(args.android, cache)}")
     return 0
 
 

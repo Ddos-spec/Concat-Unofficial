@@ -52,6 +52,7 @@ import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.FrameSource
 import uniffi.concat_mobile.KineticPreset
 import uniffi.concat_mobile.LayerPainter
+import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.VideoInfo
 
@@ -187,7 +188,7 @@ internal fun TextEditorDialog(
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Isi teks" },
                     )
                     Text("Font", color = Color(0xFFD0D2D8), fontSize = 12.sp)
-                    Choices(LayerPainter.fonts.map { it.key to it.label }, draft.font, "Font") { draft = draft.copy(font = it) }
+                    Choices(LayerPainter.fonts.map { it.key to it.label } + PackArt.faces.map { it.key to it.label }, draft.font, "Font") { draft = draft.copy(font = it) }
                     Text("Warna", color = Color(0xFFD0D2D8), fontSize = 12.sp)
                     Swatches("Warna", draft.colorArgb) { draft = draft.copy(colorArgb = it) }
                     Text("Garis tepi", color = Color(0xFFD0D2D8), fontSize = 12.sp)

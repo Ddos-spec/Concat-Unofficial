@@ -5,6 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PackArtTest {
+    @Test fun aFontNamingAFolderIsLeftOut() {
+        val faces = PackArt.parseFaces(
+            """{"fonts":[{"id":"lobster","name":"Lobster","file":"Lobster.ttf"},{"id":"x","name":"X","file":"../x.ttf"}]}""",
+        )
+        assertEquals(listOf("font:lobster"), faces.map { it.key })
+    }
+
     private val size = 17
 
     /** A table in the pack's byte order, red changing fastest. */

@@ -3,6 +3,7 @@ package uniffi.concat_mobile
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import org.json.JSONObject
@@ -16,6 +17,8 @@ object PackArt {
 
     data class Sticker(val key: String, val label: String, val file: String)
 
+    data class Face(val key: String, val label: String, val file: String)
+
     /** A clip's `filterName` starting with this names a pack look. */
     const val LOOK_PREFIX = "lut:"
 
@@ -24,7 +27,11 @@ object PackArt {
 
     private const val FILTERS = "pack-filters"
     private const val STICKERS = "pack-stickers"
+    private const val FONTS = "pack-fonts"
     private const val SIZE = 17
+
+    /** A title's font key starting with this names a pack font. */
+    const val FONT_PREFIX = "font:"
 
     @Volatile
     private var assets: AssetManager? = null
@@ -37,6 +44,11 @@ object PackArt {
     var stickers: List<Sticker> = emptyList()
         private set
 
+    @Volatile
+    var faces: List<Face> = emptyList()
+        private set
+
+    private val typefaces = ConcurrentHashMap<String, Typeface>()
     private val tables = ConcurrentHashMap<String, ByteArray>()
     private val pictures = ConcurrentHashMap<String, Bitmap>()
 
@@ -46,6 +58,7 @@ object PackArt {
         read(from, "$STICKERS/manifest.json")?.let {
             stickers = runCatching { parseStickers(it) }.getOrDefault(emptyList())
         }
+        read(from, "$FONTS/manifest.json")?.let { faces = runCatching { parseFaces(it) }.getOrDefault(emptyList()) }
     }
 
     private fun read(from: AssetManager, path: String): String? =
@@ -65,6 +78,23 @@ object PackArt {
         return (0 until list.length()).map { list.getJSONObject(it) }.filter { plainName(it.getString("file")) }.map {
             Sticker(STICKER_PREFIX + it.getString("id"), it.getString("name"), it.getString("file"))
         }
+    }
+
+    internal fun parseFaces(manifest: String): List<Face> {
+        val list = JSONObject(manifest).getJSONArray("fonts")
+        return (0 until list.length()).map { list.getJSONObject(it) }.filter { plainName(it.getString("file")) }.map {
+            Face(FONT_PREFIX + it.getString("id"), it.getString("name"), it.getString("file"))
+        }
+    }
+
+    /** The pack font behind [key], or null when this build does not carry it. */
+    fun typeface(key: String): Typeface? {
+        typefaces[key]?.let { return it }
+        val face = faces.firstOrNull { it.key == key } ?: return null
+        val from = assets ?: return null
+        val made = runCatching { Typeface.createFromAsset(from, "$FONTS/${face.file}") }.getOrNull() ?: return null
+        typefaces[key] = made
+        return made
     }
 
     fun look(key: String): Look? = if (key.startsWith(LOOK_PREFIX)) looks.firstOrNull { it.key == key } else null

@@ -219,6 +219,25 @@ class Android(unittest.TestCase):
             for entry in listed:
                 self.assertEqual((folder / entry["file"]).stat().st_size, gen_luts.SIZE ** 3 * 3)
 
+    def test_the_apk_gets_every_font_with_its_licence(self):
+        from unittest import mock
+
+        loader = (REPO / "android-native" / "app" / "src" / "main" / "java" / "uniffi" / "concat_mobile"
+                  / "PackArt.kt").read_text(encoding="utf-8")
+        self.assertIn('FONTS = "pack-fonts"', loader)
+        fonts = [e for e in build_pack.read_fetch()["files"] if e["kind"] == "font"]
+        with tempfile.TemporaryDirectory() as temporary:
+            stand_in = Path(temporary) / "stand-in"
+            stand_in.write_bytes(b"font")
+            with mock.patch.object(build_pack, "fetch", return_value=stand_in):
+                count = build_pack.android_fonts(Path(temporary), Path(temporary))
+            folder = Path(temporary) / "pack-fonts"
+            listed = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["fonts"]
+            self.assertEqual(count, len(fonts))
+            self.assertEqual(len({entry["id"] for entry in listed}), count)
+            self.assertTrue(all((folder / entry["file"]).is_file() for entry in listed))
+            self.assertGreaterEqual(len(list((folder / "licenses").iterdir())), count)
+
 
 if __name__ == "__main__":
     unittest.main()

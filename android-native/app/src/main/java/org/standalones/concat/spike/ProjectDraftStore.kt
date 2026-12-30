@@ -414,7 +414,7 @@ internal object ProjectDraftStore {
                         motionRotation = keyList(o.optJSONArray("motionRotation")),
                         motionOpacity = keyList(o.optJSONArray("motionOpacity")),
                         motionVolume = keyList(o.optJSONArray("motionVolume")),
-                        motionEase = o.optString("motionEase", "").takeIf { it in EditOps.easings }.orEmpty(),
+                        motionEase = o.optString("motionEase", "").takeIf { EditOps.isEase(it) }.orEmpty(),
                         mask = o.optString("mask", ""),
                         blend = o.optString("blend", ""),
                         fadeIn = o.optDouble("fadeIn", 0.0).coerceAtLeast(0.0),

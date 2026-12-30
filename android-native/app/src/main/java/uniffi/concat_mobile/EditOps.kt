@@ -569,7 +569,40 @@ object EditOps {
         "both" -> u * u * (3.0 - 2.0 * u)
         "in" -> u * u
         "out" -> 1.0 - (1.0 - u) * (1.0 - u)
-        else -> u
+        else -> easeHandles(ease)?.let { bezier(u, it) } ?: u
+    }
+
+    private const val CURVE = "bez:"
+
+    /** A curve drawn by hand: the two handles of a cubic Bézier that runs from (0,0) to (1,1). */
+    fun curveEase(x1: Float, y1: Float, x2: Float, y2: Float): String = String.format(
+        java.util.Locale.US, "%s%.2f,%.2f,%.2f,%.2f", CURVE,
+        x1.coerceIn(0f, 1f), y1.coerceIn(-0.5f, 1.5f), x2.coerceIn(0f, 1f), y2.coerceIn(-0.5f, 1.5f),
+    )
+
+    /** x1, y1, x2, y2 of a hand-drawn curve, or null for the named ones. */
+    fun easeHandles(ease: String): FloatArray? {
+        if (!ease.startsWith(CURVE)) return null
+        val n = ease.removePrefix(CURVE).split(',').map { it.toFloatOrNull()?.takeIf(Float::isFinite) ?: return null }
+        if (n.size != 4 || n[0] !in 0f..1f || n[2] !in 0f..1f) return null
+        return n.toFloatArray()
+    }
+
+    fun isEase(ease: String): Boolean = ease in easings || easeHandles(ease) != null
+
+    /** How far along the value is when [u] of the time has passed. Time only runs forward along the curve. */
+    private fun bezier(u: Double, handles: FloatArray): Double {
+        fun at(t: Double, a: Float, b: Float): Double {
+            val rest = 1.0 - t
+            return 3.0 * rest * rest * t * a + 3.0 * rest * t * t * b + t * t * t
+        }
+        var low = 0.0
+        var high = 1.0
+        repeat(24) {
+            val middle = (low + high) / 2.0
+            if (at(middle, handles[0], handles[2]) < u) low = middle else high = middle
+        }
+        return at((low + high) / 2.0, handles[1], handles[3])
     }
 
     fun keyed(keys: List<Pair<Double, Double>>, time: Double, fallback: Double, ease: String = ""): Double = when (keys.size) {
@@ -581,7 +614,7 @@ object EditOps {
     private fun easeOf(clip: ClipView, channel: String) = if (channel == "volume") "" else clip.motionEase
 
     fun setMotionEase(project: EditProject, clipId: String, ease: String): EditProject {
-        require(ease in easings) { "Gerak keyframe tidak dikenal." }
+        require(isEase(ease)) { "Gerak keyframe tidak dikenal." }
         return changeClip(project, clipId) { it.copy(motionEase = ease) }
     }
 

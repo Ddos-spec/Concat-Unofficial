@@ -1,6 +1,17 @@
 package org.standalones.concat.spike
 
 import androidx.compose.foundation.background
+import kotlin.math.hypot
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,6 +78,7 @@ internal fun KeyframePanel(
         } else {
             val times = EditOps.keyframeTimes(clip)
             val here = EditOps.keyframeNear(clip, local)
+            val handles = EditOps.easeHandles(clip.motionEase)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioActionPill(if (here == null) "Tambah keyframe" else "Hapus keyframe", here != null) {
                     onEdit(true) { EditOps.toggleKeyframe(it, clip.id, local) }
@@ -89,6 +101,16 @@ internal fun KeyframePanel(
                         StudioActionPill(label, clip.motionEase == key) {
                             onEdit(true) { EditOps.setMotionEase(it, clip.id, key) }
                         }
+                    }
+                    StudioActionPill("Grafik", handles != null) {
+                        if (handles == null) {
+                            onEdit(true) { EditOps.setMotionEase(it, clip.id, EditOps.curveEase(0.42f, 0f, 0.58f, 1f)) }
+                        }
+                    }
+                }
+                if (handles != null) {
+                    EaseGraph(handles) { x1, y1, x2, y2 ->
+                        onEdit(true) { EditOps.setMotionEase(it, clip.id, EditOps.curveEase(x1, y1, x2, y2)) }
                     }
                 }
             }
@@ -117,5 +139,55 @@ internal fun KeyframePanel(
             }
         }
         EditorPanelHeader("Keyframe", onDone)
+    }
+}
+
+/** The curve between two keyframes, shaped by dragging its two handles; taken when the finger lifts. */
+@Composable
+private fun EaseGraph(handles: FloatArray, onPick: (Float, Float, Float, Float) -> Unit) {
+    val current = handles.joinToString()
+    var held by remember(current) { mutableStateOf(handles.copyOf()) }
+    Canvas(
+        Modifier.fillMaxWidth().height(150.dp)
+            .background(Color(0xFF1C1C22))
+            .semantics { contentDescription = "Grafik gerak" }
+            .pointerInput(current) {
+                // Values run from -0.5 at the bottom to 1.5 at the top, so that a curve can overshoot.
+                fun value(at: Offset) = Offset(at.x / size.width, 1.5f - 2f * at.y / size.height)
+                var which = 0
+                detectDragGestures(
+                    onDragStart = { at ->
+                        val v = value(at)
+                        val first = hypot(v.x - held[0], (v.y - held[1]) / 2f)
+                        val second = hypot(v.x - held[2], (v.y - held[3]) / 2f)
+                        which = if (first <= second) 0 else 2
+                    },
+                    onDragEnd = { onPick(held[0], held[1], held[2], held[3]) },
+                ) { change, _ ->
+                    change.consume()
+                    val v = value(change.position)
+                    held = held.copyOf().also {
+                        it[which] = v.x.coerceIn(0f, 1f)
+                        it[which + 1] = v.y.coerceIn(-0.5f, 1.5f)
+                    }
+                }
+            },
+    ) {
+        fun point(x: Float, y: Float) = Offset(x * size.width, (1.5f - y) / 2f * size.height)
+        val from = point(0f, 0f)
+        val to = point(1f, 1f)
+        val one = point(held[0], held[1])
+        val two = point(held[2], held[3])
+        drawLine(Color(0xFF3A3A44), from, point(1f, 0f), 2f)
+        drawLine(Color(0xFF3A3A44), point(0f, 1f), to, 2f)
+        val path = Path().apply {
+            moveTo(from.x, from.y)
+            cubicTo(one.x, one.y, two.x, two.y, to.x, to.y)
+        }
+        drawPath(path, Color.White, style = Stroke(5f))
+        drawLine(Color(0xFF00E5D0), from, one, 3f)
+        drawLine(Color(0xFF00E5D0), to, two, 3f)
+        drawCircle(Color(0xFF00E5D0), 16f, one)
+        drawCircle(Color(0xFF00E5D0), 16f, two)
     }
 }

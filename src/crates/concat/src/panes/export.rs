@@ -36,6 +36,8 @@ pub enum ExportMsg {
     RateChanged(i32),
     CodecChanged(i32),
     TenBitChanged(bool),
+    /// The timeline's sound alone, as an M4A.
+    SoundOnlyChanged(bool),
     /// For an HDR timeline: written HDR (true), or tone-mapped to SDR.
     HdrChanged(bool),
     /// The target bitrate field, in Mbps: the bitrate becomes a custom one.
@@ -79,6 +81,8 @@ pub struct ExportPane {
     /// Index into `VideoCodec::ALL`.
     pub codec: usize,
     pub ten_bit: bool,
+    /// The sound alone, written as an M4A; no picture.
+    pub sound_only: bool,
     /// An HDR timeline written tone-mapped to SDR rather than as it is.
     pub sdr: bool,
     /// The typed bitrate in kbps, the one written when `custom`.
@@ -132,6 +136,7 @@ impl Default for ExportPane {
             custom: false,
             codec: 0,
             ten_bit: false,
+            sound_only: false,
             sdr: false,
             bitrate: 8000,
             phase: ExportPhase::Idle,
@@ -176,6 +181,7 @@ impl ExportPane {
                 }
             }
             ExportMsg::TenBitChanged(on) => self.ten_bit = on,
+            ExportMsg::SoundOnlyChanged(on) => self.sound_only = on,
             ExportMsg::HdrChanged(on) => self.sdr = !on,
             ExportMsg::BitrateChanged(mbps) => {
                 if mbps.is_finite() {
@@ -234,11 +240,14 @@ impl ExportPane {
                 self.written = written.clone();
                 // A phone moves the file to where its gallery shows it, and
                 // the sheet says "finished" once it is there.
-                let handed = platform::publish_export(written.into(), |result| {
-                    on_ui(move |studio, _, _| {
-                        studio.handle(Msg::Export(ExportMsg::Published(result)));
+                // A gallery takes pictures and video; a sound file stays in
+                // the folder it was written to.
+                let handed = !written.ends_with(".m4a")
+                    && platform::publish_export(written.into(), |result| {
+                        on_ui(move |studio, _, _| {
+                            studio.handle(Msg::Export(ExportMsg::Published(result)));
+                        });
                     });
-                });
                 if !handed {
                     studio.notify(&t("export.exportFinished"), false);
                 }
@@ -385,7 +394,11 @@ impl ExportPane {
     /// The file's size, in bytes: the bitrate is an average the encoder
     /// keeps to, so this is what is written, give or take.
     pub fn size_bytes(&self, studio: &Studio) -> f32 {
-        let video = self.target_kbps(studio) as f32 * 1000.0;
+        let video = if self.sound_only {
+            0.0
+        } else {
+            self.target_kbps(studio) as f32 * 1000.0
+        };
         (video + AUDIO_BPS) * studio.duration().max(1.0) / 8.0
     }
 
@@ -453,6 +466,15 @@ impl ExportPane {
         self.hdr(studio) || (self.ten_bit && self.codec(studio).ten_bit_available())
     }
 
+    /// The file's extension: the codec's container, or M4A for sound alone.
+    fn extension(&self, studio: &Studio) -> &'static str {
+        if self.sound_only {
+            "m4a"
+        } else {
+            self.codec(studio).container()
+        }
+    }
+
     /// Starts the render on a worker, once the name is a file's and no
     /// file is already there; its reports come back as messages.
     fn start(&mut self, studio: &mut Studio) {
@@ -479,7 +501,7 @@ impl ExportPane {
             return;
         };
         let output = std::path::PathBuf::from(&self.folder)
-            .join(format!("{name}.{}", self.codec(studio).container()))
+            .join(format!("{name}.{}", self.extension(studio)))
             .to_string_lossy()
             .into_owned();
         // A file already there is replaced once the person has said so:
@@ -507,13 +529,19 @@ impl ExportPane {
             // back on were it ever not given one.
             crf: EXPORT_CRF,
             preset: "veryfast".into(),
-            codec: self.codec(studio),
-            ten_bit: self.deep(studio),
+            // Sound alone takes no picture codec; H.264 is the one that
+            // asks nothing of the file's name.
+            codec: if self.sound_only {
+                concat_media::VideoCodec::H264
+            } else {
+                self.codec(studio)
+            },
+            ten_bit: !self.sound_only && self.deep(studio),
             rate_mode: concat_media::RateMode::Average,
             bitrate_kbps: self.target_kbps(studio),
             // Video range, what every player and every platform expects.
             color_range: ColorRange::Limited,
-            hdr: self.hdr(studio),
+            hdr: !self.sound_only && self.hdr(studio),
         };
         let (frame_w, frame_h) = studio.output_size();
         let titles = studio
@@ -599,7 +627,7 @@ impl ExportPane {
             .iter()
             .filter(|clip| clip.kind == concat_project::model::ClipKind::Text)
             .count();
-        let container = self.codec(studio).container();
+        let container = self.extension(studio);
         ExportData {
             credits: self.credits.as_str().into(),
             open: self.open,
@@ -607,7 +635,7 @@ impl ExportPane {
             // Where the file ends up: on a phone, the folder its gallery
             // shows, not the app's own that the export writes into.
             // The name as it will be written: trimmed, as `begin` trims it.
-            path: match platform::published_folder() {
+            path: match platform::published_folder().filter(|_| !self.sound_only) {
                 Some(folder) => std::path::PathBuf::from(folder)
                     .join(format!("{}.{container}", self.name.trim()))
                     .to_string_lossy()
@@ -667,6 +695,7 @@ impl ExportPane {
             keeps_alpha: self.codec(studio).keeps_alpha(),
             rate_controlled: self.codec(studio).rate_controlled(),
             ten_bit: self.ten_bit,
+            sound_only: self.sound_only,
             hdr_timeline: studio.timeline().video.color_space.is_hdr(),
             hdr: self.hdr(studio),
             deep_available: concat_media::VideoCodec::ALL
@@ -699,7 +728,11 @@ impl ExportPane {
                 if codec.hardware_encoded(true, self.deep(studio)) {
                     words.push(format!("· {}", t("export.hardware")));
                 }
-                words.join(" ")
+                if self.sound_only {
+                    "AAC · M4A".to_owned()
+                } else {
+                    words.join(" ")
+                }
             }
             .into(),
             size_chosen: bytes(self.size_bytes(studio)).into(),

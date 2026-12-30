@@ -68,6 +68,8 @@ export struct ExportData {
     /// sets its rate.
     rate-controlled: bool,
     ten-bit: bool,
+    /// Only the sound is written, as an M4A.
+    sound-only: bool,
     /// The timeline is HDR, so the file can be written HDR or SDR.
     hdr-timeline: bool,
     /// It is being written HDR: ten bits, HEVC or AV1.
@@ -303,9 +305,24 @@ component OutputSection inherits DialogSection {
     callback bitrate-changed(mbps: float);
     callback codec-changed(index: int);
     callback ten-bit-changed(on: bool);
+    callback sound-only-changed(on: bool);
     callback hdr-changed(on: bool);
 
     title: I18n.t("export.output");
+
+    DialogRow {
+        label: I18n.t("export.soundOnly");
+        HorizontalLayout {
+            alignment: end;
+            VerticalLayout {
+                alignment: center;
+                Switch {
+                    checked: root.data.sound-only;
+                    toggled(on) => { root.sound-only-changed(on); }
+                }
+            }
+        }
+    }
 
     DialogRow {
         label: I18n.t("export.resolution");
@@ -336,7 +353,7 @@ component OutputSection inherits DialogSection {
 
     // An HDR timeline is written as it is by default, or rolled off
     // to SDR for wherever HDR does not play.
-    if root.data.hdr-timeline && root.data.deep-available: DialogRow {
+    if !root.data.sound-only && root.data.hdr-timeline && root.data.deep-available: DialogRow {
         label: I18n.t("common.color");
         Select {
             current: root.data.hdr ? 0 : 1;
@@ -350,7 +367,7 @@ component OutputSection inherits DialogSection {
     // platform's business, and the Format line says when the hardware
     // one will. H.264 is left out of an HDR file, which it does not
     // carry.
-    if !root.data.hdr: DialogRow {
+    if !root.data.sound-only && !root.data.hdr: DialogRow {
         label: I18n.t("export.codec");
         Select {
             current: root.data.codec;
@@ -368,14 +385,14 @@ component OutputSection inherits DialogSection {
 
     // A transparent timeline in a format that keeps no alpha: said before
     // Export rather than found in the file.
-    if root.data.see-through && !root.data.keeps-alpha: Text {
+    if !root.data.sound-only && root.data.see-through && !root.data.keeps-alpha: Text {
         text: I18n.t("export.noTransparency");
         color: Theme.fg-dim;
         font-size: Theme.fs-sm;
         wrap: word-wrap;
     }
 
-    if root.data.hdr: DialogRow {
+    if !root.data.sound-only && root.data.hdr: DialogRow {
         label: I18n.t("export.codec");
         Select {
             current: root.data.codec - 1;
@@ -392,7 +409,7 @@ component OutputSection inherits DialogSection {
     // recommendation, which every platform takes) until it is dragged,
     // stepped or typed to another. The encoder keeps to it as an average,
     // so the size on the Export button is the size written.
-    if root.data.rate-controlled: DialogRow {
+    if !root.data.sound-only && root.data.rate-controlled: DialogRow {
         label: I18n.t("export.bitrate");
         HorizontalLayout {
             alignment: end;
@@ -413,7 +430,7 @@ component OutputSection inherits DialogSection {
     // HDR is ten bits always, so the switch is for SDR alone.
     // The alpha codecs have their depth set: ProRes 4444 is ten bits,
     // VP9 with alpha eight.
-    if !root.data.hdr && root.data.deep-available && !root.data.keeps-alpha: DialogRow {
+    if !root.data.sound-only && !root.data.hdr && root.data.deep-available && !root.data.keeps-alpha: DialogRow {
         label: I18n.t("export.tenBitColour");
         HorizontalLayout {
             alignment: end;
@@ -648,6 +665,7 @@ export component ExportDialog inherits Rectangle {
     callback rate-changed(index: int);
     callback codec-changed(index: int);
     callback ten-bit-changed(on: bool);
+    callback sound-only-changed(on: bool);
     callback hdr-changed(on: bool);
     callback bitrate-changed(mbps: float);
     callback begin();
@@ -798,6 +816,7 @@ export component ExportDialog inherits Rectangle {
                             rate-changed(index) => { root.rate-changed(index); }
                             codec-changed(index) => { root.codec-changed(index); }
                             ten-bit-changed(on) => { root.ten-bit-changed(on); }
+                            sound-only-changed(on) => { root.sound-only-changed(on); }
                             hdr-changed(on) => { root.hdr-changed(on); }
                         }
                     }
@@ -838,6 +857,7 @@ export component ExportDialog inherits Rectangle {
                                 rate-changed(index) => { root.rate-changed(index); }
                                 codec-changed(index) => { root.codec-changed(index); }
                                 ten-bit-changed(on) => { root.ten-bit-changed(on); }
+                                sound-only-changed(on) => { root.sound-only-changed(on); }
                                 hdr-changed(on) => { root.hdr-changed(on); }
                             }
                         }
@@ -873,6 +893,7 @@ export component ExportDialog inherits Rectangle {
                                 rate-changed(index) => { root.rate-changed(index); }
                                 codec-changed(index) => { root.codec-changed(index); }
                                 ten-bit-changed(on) => { root.ten-bit-changed(on); }
+                                sound-only-changed(on) => { root.sound-only-changed(on); }
                                 hdr-changed(on) => { root.hdr-changed(on); }
                             }
                         }

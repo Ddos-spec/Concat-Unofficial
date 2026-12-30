@@ -275,6 +275,7 @@
   "export.resolution": "Resolution",
   "export.showInFolder": "Show in folder",
   "export.smallest": "Smallest",
+  "export.soundOnly": "Sound only (M4A)",
   "export.summary": "Summary",
   "export.tenBitColour": "10-bit colour",
   "export.timelineSize": "Timeline",

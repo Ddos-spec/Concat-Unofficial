@@ -1297,6 +1297,15 @@ pub fn render_on(
         return Err("the timeline is empty".to_owned());
     }
 
+    // A file named for sound alone - .m4a or .wav - gets the mix and no
+    // picture at all.
+    let sound_only = output.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("m4a") || extension.eq_ignore_ascii_case("wav")
+    });
+    if sound_only && sound.is_empty() {
+        return Err("there is no sound on the timeline to export".to_owned());
+    }
+
     // Render into siblings of the output so the move at the end stays on one
     // filesystem, then clean up whatever we made.
     let stem = output
@@ -1318,7 +1327,11 @@ pub fn render_on(
     // WebM's sound is Opus, the one a WebM takes besides Vorbis. A .mov
     // takes the AAC an MP4 does.
     let container = request.codec.container();
-    let sound_container = if container == "webm" { "webm" } else { "m4a" };
+    let sound_container = match output.extension() {
+        Some(extension) if sound_only => extension.to_string_lossy().to_ascii_lowercase(),
+        _ if container == "webm" => "webm".to_owned(),
+        _ => "m4a".to_owned(),
+    };
     let silent = directory.join(format!(".{stem}.concat-video.{container}"));
     let mixed = directory.join(format!(".{stem}.concat-audio.{sound_container}"));
     let muxed = directory.join(format!(".{stem}.concat-muxed.{container}"));
@@ -1328,6 +1341,17 @@ pub fn render_on(
     // that failed - the disk full, a read error - left a truncated file
     // where the previous export had been (audit 2026-10-09, finding 4).
     let result = (|| -> Result<(), String> {
+        if sound_only {
+            reporter.cancelled()?;
+            reporter.emit(0, total_frames, "mixing audio");
+            let mix: Vec<AudioClip> = sound.iter().flat_map(|clip| audio_pieces(clip)).collect();
+            let buses = audio_buses(&resolved);
+            audio::mix_to_file_with(&mix, &buses, timeline_end.as_f64(), &mixed)
+                .map_err(|error| error.to_string())?;
+            reporter.cancelled()?;
+            return std::fs::rename(&mixed, &output)
+                .map_err(|error| format!("could not write {}: {error}", output.display()));
+        }
         // Interpolated pictures are temporary, deduplicated within this export.
         // Audio, original clip times, and source-relative masks keep their clocks.
         let mut temporal = None;
@@ -3060,6 +3084,77 @@ mod tests {
             source_start,
             ..ExportClip::blank(kind_of, start, duration, track)
         }
+    }
+
+    /// An output named .wav or .m4a is the timeline's sound and nothing
+    /// else, and a silent timeline is refused.
+    #[test]
+    fn a_sound_file_name_exports_the_mix_alone() {
+        let dir = std::env::temp_dir().join(format!("concat-sound-only-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a folder");
+        // Half a second of a square wave, as a plain PCM WAV.
+        let samples: Vec<i16> = (0..24_000)
+            .map(|i| if (i / 50) % 2 == 0 { 8_000 } else { -8_000 })
+            .collect();
+        let data = u32::try_from(samples.len() * 2).expect("small");
+        let mut bytes = b"RIFF".to_vec();
+        bytes.extend((36 + data).to_le_bytes());
+        bytes.extend(b"WAVEfmt ");
+        bytes.extend(16u32.to_le_bytes());
+        bytes.extend(1u16.to_le_bytes());
+        bytes.extend(1u16.to_le_bytes());
+        bytes.extend(48_000u32.to_le_bytes());
+        bytes.extend(96_000u32.to_le_bytes());
+        bytes.extend(2u16.to_le_bytes());
+        bytes.extend(16u16.to_le_bytes());
+        bytes.extend(b"data");
+        bytes.extend(data.to_le_bytes());
+        bytes.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+        let tone = dir.join("tone.wav");
+        std::fs::write(&tone, bytes).expect("written");
+
+        let mut sound = clip("audio", 0, 0.0, 0.5, 0.0);
+        sound.path = tone.to_string_lossy().into_owned();
+        sound.has_audio = Some(true);
+        let export = |clips: Vec<ExportClip>, output: &Path| {
+            let request = ExportRequest {
+                canvas: [0, 0, 0, 255],
+                output: output.to_string_lossy().into_owned(),
+                width: 64,
+                height: 64,
+                rate_num: 30,
+                rate_den: 1,
+                crf: 30,
+                preset: "ultrafast".into(),
+                codec: VideoCodec::H264,
+                ten_bit: false,
+                rate_mode: RateMode::Vbr,
+                bitrate_kbps: 0,
+                color_range: concat_media::ColorRange::Limited,
+                color_space: ColorSpace::Sdr,
+                hdr: false,
+                effect_time_offset: 0.0,
+                clips,
+            };
+            let cancel = AtomicBool::new(false);
+            let mut progress = |_: i64, _: i64, _: &'static str| {};
+            let reporter = Reporter {
+                progress: &mut progress,
+                cancel: &cancel,
+            };
+            render_on(&request, None, reporter)
+        };
+
+        let output = dir.join("mix.wav");
+        export(vec![sound.clone()], &output).expect("the mix is written");
+        let written = concat_media::probe(&output.to_string_lossy()).expect("a readable file");
+        assert!(written.audio.is_some() && written.video.is_none());
+
+        sound.muted = true;
+        let silent = dir.join("silent.wav");
+        assert!(export(vec![sound], &silent).is_err());
+        assert!(!silent.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn spec(kind: &str, duration: f64) -> Option<TransitionSpec> {

@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.concat_mobile.AudioItem
 import uniffi.concat_mobile.ClipView
+import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.MediaKind
@@ -210,6 +211,7 @@ internal object ProjectDraftStore {
                                 .put("motionRotation", keyArray(c.motionRotation))
                                 .put("motionOpacity", keyArray(c.motionOpacity))
                                 .put("motionVolume", keyArray(c.motionVolume))
+                                .put("motionEase", c.motionEase)
                                 .put("mask", c.mask)
                                 .put("blend", c.blend)
                                 .put("fadeIn", c.fadeIn)
@@ -369,6 +371,7 @@ internal object ProjectDraftStore {
                         motionRotation = keyList(o.optJSONArray("motionRotation")),
                         motionOpacity = keyList(o.optJSONArray("motionOpacity")),
                         motionVolume = keyList(o.optJSONArray("motionVolume")),
+                        motionEase = o.optString("motionEase", "").takeIf { it in EditOps.easings }.orEmpty(),
                         mask = o.optString("mask", ""),
                         blend = o.optString("blend", ""),
                         fadeIn = o.optDouble("fadeIn", 0.0).coerceAtLeast(0.0),

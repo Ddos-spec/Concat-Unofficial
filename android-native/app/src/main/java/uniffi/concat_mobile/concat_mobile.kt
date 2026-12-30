@@ -60,6 +60,8 @@ data class ClipView(
     var motionRotation: List<Pair<Double, Double>> = emptyList(),
     var motionOpacity: List<Pair<Double, Double>> = emptyList(),
     var motionVolume: List<Pair<Double, Double>> = emptyList(),
+    /** How picture keyframes are approached: a key of [EditOps.easings]. Volume stays linear. */
+    var motionEase: String = "",
     var sourceDuration: Double = 0.0,
     var brightness: Float = 0f,
     var contrast: Float = 0f,

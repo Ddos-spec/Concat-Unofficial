@@ -83,6 +83,15 @@ internal fun KeyframePanel(
                     }
                 }
             }
+            if (times.size >= 2) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((key, label) in EditOps.easings) {
+                        StudioActionPill(label, clip.motionEase == key) {
+                            onEdit(true) { EditOps.setMotionEase(it, clip.id, key) }
+                        }
+                    }
+                }
+            }
             Text(
                 if (times.isEmpty()) "Tambah keyframe, geser playhead, lalu ubah nilainya." else "${times.size} keyframe",
                 color = StudioMuted,

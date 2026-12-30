@@ -519,10 +519,27 @@ object EditOps {
         else -> error("Kanal tidak dikenal.")
     }
 
-    fun keyed(keys: List<Pair<Double, Double>>, time: Double, fallback: Double): Double = when (keys.size) {
+    /** The ways of moving between two keyframes, in menu order. */
+    val easings: Map<String, String> = linkedMapOf("" to "Rata", "both" to "Halus", "in" to "Pelan di awal", "out" to "Pelan di akhir")
+
+    private fun eased(u: Double, ease: String): Double = when (ease) {
+        "both" -> u * u * (3.0 - 2.0 * u)
+        "in" -> u * u
+        "out" -> 1.0 - (1.0 - u) * (1.0 - u)
+        else -> u
+    }
+
+    fun keyed(keys: List<Pair<Double, Double>>, time: Double, fallback: Double, ease: String = ""): Double = when (keys.size) {
         0 -> fallback
         1 -> keys[0].second
-        else -> interpolate(keys, time)
+        else -> interpolate(keys, time, ease)
+    }
+
+    private fun easeOf(clip: ClipView, channel: String) = if (channel == "volume") "" else clip.motionEase
+
+    fun setMotionEase(project: EditProject, clipId: String, ease: String): EditProject {
+        require(ease in easings) { "Gerak keyframe tidak dikenal." }
+        return changeClip(project, clipId) { it.copy(motionEase = ease) }
     }
 
     private fun putKey(keys: List<Pair<Double, Double>>, time: Double, value: Double): List<Pair<Double, Double>> =
@@ -537,7 +554,7 @@ object EditOps {
         changeClip(project, clipId) { withKeys(it, channel, putKey(motionKeys(it, channel), time, value)) }
 
     fun motionAt(clip: ClipView, channel: String, time: Double): Double =
-        keyed(motionKeys(clip, channel), time, staticValue(clip, channel))
+        keyed(motionKeys(clip, channel), time, staticValue(clip, channel), easeOf(clip, channel))
 
     /** Every moment of the clip that holds a keyframe on any channel. */
     fun keyframeTimes(clip: ClipView): List<Double> {
@@ -599,9 +616,10 @@ object EditOps {
             val keys = motionKeys(clip, channel).sortedBy { it.first }
             if (keys.isEmpty()) return@fold next
             val inner = keys.filter { it.first > from + 1e-6 && it.first < to - 1e-6 }.map { (it.first - from) to it.second }
-            val head = if (keys.first().first <= from + 1e-6) listOf(0.0 to keyed(keys, from, 0.0)) else emptyList()
-            val tail = if (keys.last().first >= to - 1e-6) listOf((to - from) to keyed(keys, to, 0.0)) else emptyList()
-            withKeys(next, channel, (head + inner + tail).ifEmpty { listOf(0.0 to keyed(keys, from, 0.0)) })
+            val ease = easeOf(clip, channel)
+            val head = if (keys.first().first <= from + 1e-6) listOf(0.0 to keyed(keys, from, 0.0, ease)) else emptyList()
+            val tail = if (keys.last().first >= to - 1e-6) listOf((to - from) to keyed(keys, to, 0.0, ease)) else emptyList()
+            withKeys(next, channel, (head + inner + tail).ifEmpty { listOf(0.0 to keyed(keys, from, 0.0, ease)) })
         }
 
     /** Keyframes move with the picture when a clip is slowed down or sped up. */
@@ -633,7 +651,7 @@ object EditOps {
         return clip.sourceOffset + fromHead
     }
 
-    fun interpolate(keys: List<Pair<Double, Double>>, time: Double): Double {
+    fun interpolate(keys: List<Pair<Double, Double>>, time: Double, ease: String = ""): Double {
         val sorted = keys.sortedBy { it.first }
         require(sorted.size >= 2) { "Butuh dua keyframe." }
         if (time <= sorted.first().first) return sorted.first().second
@@ -644,7 +662,7 @@ object EditOps {
             if (time >= a.first && time <= b.first) {
                 val span = b.first - a.first
                 val u = if (span <= 0.0) 0.0 else (time - a.first) / span
-                return a.second + (b.second - a.second) * u
+                return a.second + (b.second - a.second) * eased(u, ease)
             }
         }
         return sorted.last().second
@@ -824,7 +842,7 @@ object EditOps {
     }
 
     fun pictureWeight(clip: ClipView, localSec: Double): Double {
-        val base = keyed(clip.motionOpacity, localSec, clip.opacity)
+        val base = keyed(clip.motionOpacity, localSec, clip.opacity, clip.motionEase)
         val local = localSec.coerceAtLeast(0.0)
         val intro = if (clip.fadeIn <= 0.0) 1.0 else (local / clip.fadeIn).coerceIn(0.0, 1.0)
         val untilEnd = clip.duration - local

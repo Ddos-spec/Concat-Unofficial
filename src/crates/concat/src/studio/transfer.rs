@@ -67,10 +67,9 @@ impl Studio {
                 spawn(
                     move || package::export(&document, &settings, &file).map(|()| file),
                     |studio, _, _, result| match result {
-                        Ok(file) => studio.notify(
-                            &tf("studio.projectFileSaved", &[&file.display()]),
-                            false,
-                        ),
+                        Ok(file) => {
+                            studio.notify(&tf("studio.projectFileSaved", &[&file.display()]), false)
+                        }
                         Err(error) => studio.notify(&error, true),
                     },
                 );

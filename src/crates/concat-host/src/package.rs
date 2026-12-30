@@ -31,24 +31,23 @@ fn write(mut project: Project, settings: &DocumentSettings, part: &Path) -> Resu
     let mut archive = tar::Builder::new(BufWriter::new(file));
     // A file two items share goes in once.
     let mut packed: HashMap<String, String> = HashMap::new();
-    let mut pack = |archive: &mut tar::Builder<BufWriter<File>>,
-                    source: &str|
-     -> Result<String, String> {
-        if let Some(name) = packed.get(source) {
-            return Ok(name.clone());
-        }
-        let base = Path::new(source)
-            .file_name()
-            .and_then(|name| name.to_str())
-            .map(projects::folder_name)
-            .unwrap_or_else(|| "file".to_owned());
-        let name = format!("{FILES}/{}-{base}", packed.len());
-        archive
-            .append_path_with_name(source, &name)
-            .map_err(|error| format!("could not pack {source}: {error}"))?;
-        packed.insert(source.to_owned(), name.clone());
-        Ok(name)
-    };
+    let mut pack =
+        |archive: &mut tar::Builder<BufWriter<File>>, source: &str| -> Result<String, String> {
+            if let Some(name) = packed.get(source) {
+                return Ok(name.clone());
+            }
+            let base = Path::new(source)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(projects::folder_name)
+                .unwrap_or_else(|| "file".to_owned());
+            let name = format!("{FILES}/{}-{base}", packed.len());
+            archive
+                .append_path_with_name(source, &name)
+                .map_err(|error| format!("could not pack {source}: {error}"))?;
+            packed.insert(source.to_owned(), name.clone());
+            Ok(name)
+        };
     for item in &mut project.media {
         // A template's empty slot has no file to carry.
         if !item.path.is_empty() {

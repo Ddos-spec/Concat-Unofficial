@@ -984,6 +984,7 @@ internal fun CapCutStudioEditorScreen(
                             inspectingAudioId = null
                             onSelectTab("Audio")
                         },
+                        onSplit = { onEditProject(true) { TimelineOps.splitAudio(it, targetAudio.id, position) } },
                         onDone = { onSelectTab("Audio") },
                     )
                 } else {
@@ -1094,6 +1095,13 @@ internal fun CapCutStudioEditorScreen(
                         when (activeTab) {
                             "ClipEdit" -> {
                                 EditorBarIconItem("Bagi", { CapCutIcons.SplitClipIcon() }) { onSplitClip() }
+                                listOf("Hapus\nkiri" to true, "Hapus\nkanan" to false).forEach { (label, left) ->
+                                    EditorBarIconItem(label, { CapCutIcons.ScissorsNav(color = Color.White) }) {
+                                        activeClip?.let { clip ->
+                                            onEditProject(true) { TimelineOps.deleteSide(it, clip.id, position, left) }
+                                        }
+                                    }
+                                }
                                 EditorBarIconItem("Pangkas", { CapCutIcons.ScissorsNav(color = Color.White) }) { onSelectTab("Trim") }
                                 EditorBarIconItem("Kecepatan", { CapCutIcons.SpeedometerIcon() }) { onSelectTab("KecepatanMenu") }
                                 EditorBarIconItem("Volume", { CapCutIcons.EditorActionIcon("volume") }) { onSelectTab("Volume") }
@@ -1116,6 +1124,9 @@ internal fun CapCutStudioEditorScreen(
                                         onSelectClip(clip.id)
                                         onEditProject(true) { TimelineOps.setOverlay(it, clip.id, !layered, clip.start) }
                                     }
+                                }
+                                EditorBarIconItem("Warna ke\nsemua", { CapCutIcons.EditorActionIcon("filter") }) {
+                                    activeClip?.let { clip -> onEditProject(true) { TimelineOps.applyGradeToAll(it, clip.id) } }
                                 }
                                 EditorBarIconItem("Hapus", { CapCutIcons.TrashBinIcon() }) { onDeleteClip() }
                             }

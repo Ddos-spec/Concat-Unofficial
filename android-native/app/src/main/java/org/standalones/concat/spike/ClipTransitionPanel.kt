@@ -257,6 +257,13 @@ internal fun ClipTransitionPanel(
                     )
                 }
             }
+            if (boundaries.size > 1) {
+                FilterChip(
+                    selected = false,
+                    onClick = { onEdit(true) { TimelineOps.setTransitionEverywhere(it, style, duration) } },
+                    label = { Text("Terapkan ke semua") },
+                )
+            }
         }
     }
 }

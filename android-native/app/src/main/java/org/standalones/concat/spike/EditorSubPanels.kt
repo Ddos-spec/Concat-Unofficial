@@ -810,6 +810,7 @@ internal fun AudioTrackInspectorPanel(
     audio: AudioItem,
     onTune: (Double, Double, Double, Boolean) -> Unit,
     onDelete: () -> Unit,
+    onSplit: () -> Unit,
     onDone: () -> Unit,
 ) {
     var undoRecorded by remember(audio.id) { mutableStateOf(false) }
@@ -864,6 +865,13 @@ internal fun AudioTrackInspectorPanel(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable { onDelete() }.padding(4.dp),
+            )
+            Text(
+                "Bagi di playhead",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { onSplit() }.padding(4.dp),
             )
             Text("✓", color = Color.White, fontSize = 20.sp, modifier = Modifier.clickable { onDone() }.padding(4.dp))
         }

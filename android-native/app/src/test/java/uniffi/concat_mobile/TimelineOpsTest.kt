@@ -44,6 +44,43 @@ class TimelineOpsTest {
         assertEquals(3.0, after.duration, 1e-9)
     }
 
+    @Test fun audioSplitsInTwoAndKeepsItsFadesOutside() {
+        val song = AudioItem("s", "s.m4a", 1.0, 6.0, 0.5, 1.0, 0.4, 0.6, playbackRate = 2.0)
+        val before = project(clip("a", 0.0, 8.0)).copy(audios = listOf(song))
+        val (head, tail) = TimelineOps.splitAudio(before, "s", 3.0).audios
+        assertEquals(2.0, head.duration, 1e-9)
+        assertEquals(0.0, head.fadeOut, 1e-9)
+        assertEquals(3.0, tail.start, 1e-9)
+        assertEquals(4.0, tail.duration, 1e-9)
+        assertEquals(4.5, tail.sourceOffset, 1e-9)
+        assertEquals(0.0, tail.fadeIn, 1e-9)
+        assertTrue(head.id != tail.id)
+    }
+
+    @Test fun deletingOneSideOfThePlayheadKeepsTheOther() {
+        val before = project(clip("a", 0.0, 4.0), clip("b", 4.0, 2.0))
+        val keptRight = TimelineOps.mainClips(TimelineOps.deleteSide(before, "a", 1.0, left = true).clips)
+        assertEquals(listOf(3.0, 2.0), keptRight.map { it.duration })
+        assertEquals(1.0, keptRight[0].sourceOffset, 1e-9)
+        val keptLeft = TimelineOps.mainClips(TimelineOps.deleteSide(before, "a", 1.0, left = false).clips)
+        assertEquals(listOf(1.0, 2.0), keptLeft.map { it.duration })
+        assertEquals(0.0, keptLeft[0].sourceOffset, 1e-9)
+    }
+
+    @Test fun oneClipsColourReachesEveryClip() {
+        val graded = clip("a", 0.0, 2.0).copy(filterName = "Mono", exposure = 0.3f, filterIntensity = 0.5f)
+        val after = TimelineOps.applyGradeToAll(project(graded, clip("b", 2.0, 2.0)), "a")
+        assertEquals("Mono", after.clips[1].filterName)
+        assertEquals(0.3f, after.clips[1].exposure, 1e-6f)
+        assertEquals(0.5f, after.clips[1].filterIntensity, 1e-6f)
+    }
+
+    @Test fun oneTransitionReachesEveryCut() {
+        val before = project(clip("a", 0.0, 2.0), clip("b", 2.0, 2.0), clip("c", 4.0, 2.0))
+        val after = TimelineOps.setTransitionEverywhere(before, TransitionStyle.WIPE, 0.5)
+        assertEquals(listOf("wipe", "wipe"), after.transitions.map { it.type })
+    }
+
     @Test fun photosStretchPastAnySource() {
         val before = project(ClipView("p", "p", 0u, 0.0, 3.0, "p.jpg"))
         assertEquals(20.0, TimelineOps.trimEdge(before, "p", false, 17.0).clips[0].duration, 1e-9)

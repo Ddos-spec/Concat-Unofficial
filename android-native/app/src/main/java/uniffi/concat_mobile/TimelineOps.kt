@@ -211,6 +211,56 @@ internal object TimelineOps {
             }
         }
 
+    /** Cut an audio bar in two at [atSec]; the fades stay at the outer ends. */
+    fun splitAudio(project: EditProject, audioId: String, atSec: Double): EditProject {
+        val item = project.audios.firstOrNull { it.id == audioId } ?: throw IllegalArgumentException("Audio tidak ada.")
+        val local = atSec - item.start
+        require(local >= MIN_CLIP_SEC && local <= item.duration - MIN_CLIP_SEC) { "Letakkan playhead di dalam audio." }
+        val taken = project.audios.mapTo(HashSet()) { it.id }
+        var next = 2
+        var id = "${item.id}_$next"
+        while (id in taken) id = "${item.id}_${++next}"
+        val head = item.copy(duration = local, fadeIn = min(item.fadeIn, local), fadeOut = 0.0)
+        val tail = item.copy(
+            id = id,
+            start = atSec,
+            duration = item.duration - local,
+            sourceOffset = item.sourceOffset + local * item.playbackRate,
+            fadeIn = 0.0,
+            fadeOut = min(item.fadeOut, item.duration - local),
+        )
+        return project.copy(audios = project.audios.flatMap { if (it.id == audioId) listOf(head, tail) else listOf(it) })
+    }
+
+    /** Cut the clip at [atSec] and drop what is left (or right) of the cut. */
+    fun deleteSide(project: EditProject, clipId: String, atSec: Double, left: Boolean): EditProject {
+        val before = project.clips.mapTo(HashSet()) { it.id }
+        val cut = EditOps.split(project, clipId, atSec)
+        val pieces = cut.clips.filter { it.id == clipId || it.id !in before }.sortedBy { it.start }
+        require(pieces.size == 2) { "Klip tidak bisa dibelah." }
+        return EditOps.deleteClip(cut, (if (left) pieces.first() else pieces.last()).id)
+    }
+
+    /** Give every clip the filter and colour sliders of [sourceId]. */
+    fun applyGradeToAll(project: EditProject, sourceId: String): EditProject {
+        val from = project.clips.firstOrNull { it.id == sourceId } ?: throw IllegalArgumentException("Klip tidak ada.")
+        return project.copy(clips = project.clips.map {
+            it.copy(
+                filterName = from.filterName, filterIntensity = from.filterIntensity, adjust = from.adjust,
+                brightness = from.brightness, contrast = from.contrast, saturation = from.saturation,
+                exposure = from.exposure, temperature = from.temperature, tint = from.tint,
+                highlights = from.highlights, shadows = from.shadows, sharpen = from.sharpen,
+                vignette = from.vignette, fade = from.fade,
+            )
+        })
+    }
+
+    /** The same transition on every cut, shortened where the clips are too short for it. */
+    fun setTransitionEverywhere(project: EditProject, style: TransitionStyle, duration: Double): EditProject =
+        EditOps.transitionBoundaries(project.clips).fold(project) { done, cut ->
+            setTransition(done, cut.outgoing.id, cut.incoming.id, style, duration.coerceIn(0.1, cut.maxDuration))
+        }
+
     fun moveText(project: EditProject, textId: String, startSec: Double): EditProject =
         updateText(project, textId) { it.copy(startSec = startSec.coerceAtLeast(0.0)) }
 

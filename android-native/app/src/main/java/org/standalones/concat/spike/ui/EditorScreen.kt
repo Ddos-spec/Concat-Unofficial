@@ -700,6 +700,17 @@ internal fun CapCutStudioEditorScreen(
                                         modifier = Modifier.offset(x = dpPerSec * s.toFloat()).align(Alignment.CenterStart),
                                     )
                                 }
+                                for (marker in project.markers) {
+                                    Box(
+                                        Modifier
+                                            .offset(x = dpPerSec * marker.toFloat() - 3.dp)
+                                            .align(Alignment.BottomStart)
+                                            .size(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color(0xFFFFC83D))
+                                            .semantics { contentDescription = "Penanda di ${formatTimecode(marker)}" },
+                                    )
+                                }
                             }
                             // Main video track
                             Box(Modifier.fillMaxWidth().height(54.dp)) {
@@ -1165,6 +1176,27 @@ internal fun CapCutStudioEditorScreen(
                         },
                         onSplit = { onEditProject(true) { TimelineOps.splitAudio(it, targetAudio.id, position) } },
                         onDone = { onSelectTab("Audio") },
+                        markerCount = project.markers.size,
+                        onFindBeats = {
+                            freezeScope.launch {
+                                val beats = withContext(Dispatchers.Default) {
+                                    runCatching {
+                                        val samples = CaptionAudio.decodeLong(
+                                            File(targetAudio.sourcePath),
+                                            targetAudio.sourceOffset,
+                                            (targetAudio.duration * targetAudio.playbackRate).coerceAtMost(600.0),
+                                        )
+                                        BeatDetector.detect(samples, LocalWhisper.SAMPLE_RATE)
+                                    }.getOrNull()
+                                }
+                                if (beats.isNullOrEmpty()) {
+                                    Toast.makeText(freezeContext, "Ketukan tidak ditemukan pada audio ini.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    onEditProject(true) { TimelineOps.markBeats(it, targetAudio.id, beats) }
+                                }
+                            }
+                        },
+                        onClearMarkers = { onEditProject(true) { it.copy(markers = emptyList()) } },
                     )
                 } else {
                     LaunchedEffect(inspectingAudioId, audios.size) { onSelectTab("Audio") }
@@ -1377,6 +1409,9 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Transisi", { ClipTransitionIcon() }) {
                                     tappedCut = null
                                     onSelectTab("Transisi")
+                                }
+                                EditorBarIconItem("Penanda", { CapCutIcons.MagicStar() }) {
+                                    onEditProject(true) { TimelineOps.toggleMarker(it, position) }
                                 }
                                 EditorBarIconItem("Overlay", { CapCutIcons.EditorActionIcon("duplicate") }) { onSelectTab("Overlay") }
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }

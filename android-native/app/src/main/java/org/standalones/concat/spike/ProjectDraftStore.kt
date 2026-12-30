@@ -180,6 +180,7 @@ internal object ProjectDraftStore {
             .put("effects", JSONArray(project.effects))
             .put("speedPreset", project.speedPreset)
             .put("coverImagePath", project.coverImagePath)
+            .put("markers", JSONArray().apply { project.markers.forEach { put(it) } })
             .put(
                 "clips",
                 JSONArray().apply {
@@ -488,6 +489,9 @@ internal object ProjectDraftStore {
                 transitions = transitions,
                 speedPreset = doc.optString("speedPreset", "Normal"),
                 coverImagePath = doc.optString("coverImagePath", "").takeIf { it.isNotBlank() && File(it).isFile }.orEmpty(),
+                markers = doc.optJSONArray("markers")?.let { list ->
+                    (0 until list.length()).map { list.optDouble(it, -1.0) }.filter { it >= 0.0 }
+                }.orEmpty(),
             )
         }.getOrNull()
     }

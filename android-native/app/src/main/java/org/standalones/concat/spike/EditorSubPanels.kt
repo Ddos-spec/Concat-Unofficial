@@ -849,6 +849,9 @@ internal fun AudioTrackInspectorPanel(
     onDelete: () -> Unit,
     onSplit: () -> Unit,
     onDone: () -> Unit,
+    markerCount: Int = 0,
+    onFindBeats: () -> Unit = {},
+    onClearMarkers: () -> Unit = {},
 ) {
     var undoRecorded by remember(audio.id) { mutableStateOf(false) }
     val maxAudioFade = (audio.duration * 0.5).toFloat().coerceIn(0.1f, 3.0f)
@@ -862,6 +865,10 @@ internal fun AudioTrackInspectorPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Audio: $title (${"%.1f".format(audio.duration)}s)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudioActionPill("Cari ketukan", false) { onFindBeats() }
+            if (markerCount > 0) StudioActionPill("Hapus penanda ($markerCount)", false) { onClearMarkers() }
+        }
         EditorSliderRow(
             label = "Volume",
             valueText = "${(curVol * 100f).roundToInt()}%",

@@ -171,6 +171,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     private val textList = mutableListOf<TextOverlayItem>()
     private val audioList = mutableListOf<AudioItem>()
     private val transitionList = mutableListOf<TransitionCut>()
+    private var markerList: List<Double> = emptyList()
     private val activeEffects = mutableSetOf<String>()
     private var videoInfo = VideoInfo(1080u, 1920u, 60.0)
     private var currentPos = 0.0
@@ -219,6 +220,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         textList.clear()
         audioList.clear()
         transitionList.clear()
+        markerList = emptyList()
         activeEffects.clear()
         currentSpeedPreset = "Normal"
         faceSmoothness = 0.0
@@ -284,6 +286,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         transitions = transitionList.map { it.copy() },
         speedPreset = currentSpeedPreset,
         coverImagePath = coverImagePath,
+        markers = markerList,
     )
 
     private fun adopt(project: EditProject) {
@@ -300,6 +303,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         videoInfo = project.video.copy()
         currentSpeedPreset = project.speedPreset.ifBlank { "Normal" }
         coverImagePath = project.coverImagePath
+        markerList = project.markers
         val smoothTag = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
         faceSmoothness = smoothTag?.substringBefore('@')?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
     }

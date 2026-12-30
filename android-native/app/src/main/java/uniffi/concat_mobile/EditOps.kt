@@ -51,6 +51,8 @@ data class EditProject(
     val transitions: List<TransitionCut> = emptyList(),
     val speedPreset: String = "Normal",
     val coverImagePath: String = "",
+    /** Timeline moments, in seconds, to cut and line things up against. */
+    val markers: List<Double> = emptyList(),
 )
 
 data class PcmAudio(val samples: ShortArray, val sampleRate: Int)

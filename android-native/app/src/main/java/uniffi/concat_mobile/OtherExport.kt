@@ -75,7 +75,7 @@ internal object OtherExport {
         }
     }
 
-    private fun pixels(picture: Picture): IntArray {
+    fun pixels(picture: Picture): IntArray {
         val data = picture.getPlaneData(0)
         return IntArray(picture.width * picture.height) { i ->
             android.graphics.Color.rgb(data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128)

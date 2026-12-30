@@ -634,6 +634,13 @@ def features(package, component):
         tap(toolbar_item("Panduan penggaris"), 2)
         report.check("the guides are off again", find(dump(), "Panduan area aman", contains=True) is None)
 
+    with report.step("colour scopes of the frame"):
+        root_tool("Skop warna")
+        wait_for("Histogram warna", seconds=30)
+        screenshot("26c-scopes")
+        tap(toolbar_item("Tutup skop"), 2)
+        report.check("the scopes close", find(dump(), "Histogram warna") is None)
+
     with report.step("picking several clips"):
         clip_tool("Pilih banyak")
         wait_for("klip dipilih", seconds=15, contains=True)

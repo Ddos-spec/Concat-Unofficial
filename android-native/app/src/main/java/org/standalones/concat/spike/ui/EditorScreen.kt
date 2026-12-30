@@ -228,6 +228,7 @@ internal fun CapCutStudioEditorScreen(
     val editorPrefs = LocalContext.current.getSharedPreferences("editor", Context.MODE_PRIVATE)
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var guides by remember { mutableStateOf(Guides.entries.getOrElse(editorPrefs.getInt("guides", 0)) { Guides.OFF }) }
+    var showScopes by remember { mutableStateOf(false) }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
     // Ids of the clips picked together; null while one clip is edited at a time.
@@ -624,6 +625,7 @@ internal fun CapCutStudioEditorScreen(
                     modifier = Modifier.matchParentSize(),
                 )
                 PreviewGuides(guides, videoWidth, videoHeight, Modifier.matchParentSize())
+                if (showScopes) ScopesOverlay(previewProject, position, Modifier.align(Alignment.BottomCenter))
             }
 
             if (!isFullscreenPreview && activeTab != "Root") {
@@ -1740,6 +1742,9 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem(guides.label, { CapCutIcons.AspectRatioBoxIcon() }) {
                                     guides = guides.next()
                                     editorPrefs.edit().putInt("guides", guides.ordinal).apply()
+                                }
+                                EditorBarIconItem(if (showScopes) "Tutup\nskop" else "Skop\nwarna", { CapCutIcons.EditorActionIcon("adjust") }) {
+                                    showScopes = !showScopes
                                 }
                                 EditorBarIconItem("Lapisan\nwarna", { CapCutIcons.EditorActionIcon("adjust") }) {
                                     val start = position.coerceIn(0.0, (duration - 0.3).coerceAtLeast(0.0))

@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Buat subtitel",
   "captions.importSrt": "Impor SRT…",
   "captions.loadingTheModel": "Memuat model",
+  "captions.lyrics": "Lirik: baris pendek, menyala per kata",
   "captions.noCaptionsToExport": "Tidak ada subtitel di timeline untuk diekspor",
   "captions.noCaptionsToStyle": "Belum ada takarir untuk diberi gaya",
   "captions.noSubtitlesInFile": "File ini tidak berisi subtitel",

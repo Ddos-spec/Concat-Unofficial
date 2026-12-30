@@ -25,6 +25,7 @@
   "captions.generateCaptions": "کیپشن بنائیں",
   "captions.importSrt": "SRT امپورٹ کریں…",
   "captions.loadingTheModel": "ماڈل لوڈ ہو رہا ہے",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "ٹائم لائن پر ایکسپورٹ کرنے کے لیے کوئی کیپشن نہیں",
   "captions.noCaptionsToStyle": "انداز دینے کے لیے کوئی کیپشن نہیں",
   "captions.noSubtitlesInFile": "اس فائل میں کوئی سب ٹائٹل نہیں",

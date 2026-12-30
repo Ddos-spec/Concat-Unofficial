@@ -462,6 +462,7 @@ export component App inherits Window {
     callback captions-placement-changed(index: int);
     callback captions-size-changed(index: int);
     callback captions-translate-toggled(on: bool);
+    callback captions-lyrics-toggled(on: bool);
     callback captions-begin();
     callback captions-cancel();
     callback captions-import-srt();
@@ -892,6 +893,7 @@ export component App inherits Window {
             placement-changed(index) => { root.captions-placement-changed(index); }
             size-changed(index) => { root.captions-size-changed(index); }
             translate-toggled(on) => { root.captions-translate-toggled(on); }
+            lyrics-toggled(on) => { root.captions-lyrics-toggled(on); }
             begin => { root.captions-begin(); }
             cancel => { root.captions-cancel(); }
             import-srt => { root.captions-import-srt(); }

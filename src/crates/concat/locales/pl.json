@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Generuj napisy",
   "captions.importSrt": "Importuj SRT…",
   "captions.loadingTheModel": "Ładowanie modelu",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Na osi czasu nie ma napisów do eksportu",
   "captions.noCaptionsToStyle": "Nie ma napisów do ostylowania",
   "captions.noSubtitlesInFile": "Plik nie zawiera napisów",

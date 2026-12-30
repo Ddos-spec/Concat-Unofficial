@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Gerar legendas",
   "captions.importSrt": "Importar SRT…",
   "captions.loadingTheModel": "Carregando o modelo",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Nenhuma legenda na linha do tempo para exportar",
   "captions.noCaptionsToStyle": "Não há legendas para estilizar",
   "captions.noSubtitlesInFile": "O arquivo não tem legendas",

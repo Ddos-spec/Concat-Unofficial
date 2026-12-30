@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Ondertitels genereren",
   "captions.importSrt": "SRT importeren…",
   "captions.loadingTheModel": "Model laden",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Geen ondertitels op de tijdlijn om te exporteren",
   "captions.noCaptionsToStyle": "Er zijn geen ondertitels om op te maken",
   "captions.noSubtitlesInFile": "Het bestand bevat geen ondertitels",

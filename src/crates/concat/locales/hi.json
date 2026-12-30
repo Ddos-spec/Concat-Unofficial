@@ -25,6 +25,7 @@
   "captions.generateCaptions": "कैप्शन बनाएं",
   "captions.importSrt": "SRT इम्पोर्ट करें…",
   "captions.loadingTheModel": "मॉडल लोड हो रहा है",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "टाइमलाइन पर एक्सपोर्ट करने के लिए कोई कैप्शन नहीं है",
   "captions.noCaptionsToStyle": "शैली देने के लिए कोई कैप्शन नहीं है",
   "captions.noSubtitlesInFile": "इस फ़ाइल में कोई सबटाइटल नहीं है",

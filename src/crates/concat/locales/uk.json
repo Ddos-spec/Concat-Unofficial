@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Створити субтитри",
   "captions.importSrt": "Імпорт SRT…",
   "captions.loadingTheModel": "Завантаження моделі",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "На таймлайні немає субтитрів для експорту",
   "captions.noCaptionsToStyle": "Немає субтитрів для оформлення",
   "captions.noSubtitlesInFile": "У файлі немає субтитрів",

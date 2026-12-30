@@ -25,6 +25,7 @@
   "captions.generateCaptions": "生成字幕",
   "captions.importSrt": "导入 SRT…",
   "captions.loadingTheModel": "正在加载模型",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "时间线上没有可导出的字幕",
   "captions.noCaptionsToStyle": "没有可设置样式的字幕",
   "captions.noSubtitlesInFile": "该文件中没有字幕",

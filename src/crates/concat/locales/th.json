@@ -25,6 +25,7 @@
   "captions.generateCaptions": "สร้างคำบรรยาย",
   "captions.importSrt": "นำเข้า SRT…",
   "captions.loadingTheModel": "กำลังโหลดโมเดล",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "ไม่มีคำบรรยายบนไทม์ไลน์ให้ส่งออก",
   "captions.noCaptionsToStyle": "ไม่มีคำบรรยายให้จัดสไตล์",
   "captions.noSubtitlesInFile": "ไฟล์นี้ไม่มีคำบรรยาย",

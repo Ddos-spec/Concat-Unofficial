@@ -70,6 +70,7 @@ export struct CaptionsSheetData {
     /// model can write one.
     translate: bool,
     can-translate: bool,
+    lyrics: bool,
 }
 
 export component CaptionsDialog inherits Modal {
@@ -90,6 +91,7 @@ export component CaptionsDialog inherits Modal {
     callback template-changed(index: int);
     callback apply-template();
     callback translate-toggled(on: bool);
+    callback lyrics-toggled(on: bool);
 
     property <bool> from-voice: root.data.from-voice;
 
@@ -217,6 +219,27 @@ export component CaptionsDialog inherits Modal {
                     placeholder: I18n.t("common.noneInstalled");
                     enabled: root.models.length > 0;
                     changed(index) => { root.model-changed(index); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: I18n.t("captions.lyrics");
+                    color: Theme.fg;
+                    font-size: Theme.fs;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        checked: root.data.lyrics;
+                        toggled(on) => { root.lyrics-toggled(on); }
+                    }
                 }
             }
 

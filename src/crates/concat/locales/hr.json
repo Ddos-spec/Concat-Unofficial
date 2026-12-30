@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Generiraj titlove",
   "captions.importSrt": "Uvezi SRT…",
   "captions.loadingTheModel": "Učitavanje modela",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Na vremenskoj crti nema titlova za izvoz",
   "captions.noCaptionsToStyle": "Nema titlova za oblikovanje",
   "captions.noSubtitlesInFile": "Datoteka nema titlova",

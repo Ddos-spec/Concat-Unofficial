@@ -25,6 +25,7 @@
   "captions.generateCaptions": "إنشاء تسميات توضيحية",
   "captions.importSrt": "استيراد SRT…",
   "captions.loadingTheModel": "جارٍ تحميل النموذج",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "لا توجد تسميات توضيحية على المخطط الزمني لتصديرها",
   "captions.noCaptionsToStyle": "لا توجد ترجمات لتنسيقها",
   "captions.noSubtitlesInFile": "لا يحتوي الملف على ترجمات",

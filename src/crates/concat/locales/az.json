@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Subtitr yarat",
   "captions.importSrt": "SRT idxal et…",
   "captions.loadingTheModel": "Model yüklənir",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Zaman xəttində ixrac ediləcək subtitr yoxdur",
   "captions.noCaptionsToStyle": "Üslub veriləcək altyazı yoxdur",
   "captions.noSubtitlesInFile": "Faylda subtitr yoxdur",

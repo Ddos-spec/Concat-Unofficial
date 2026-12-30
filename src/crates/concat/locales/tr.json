@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Altyazı oluştur",
   "captions.importSrt": "SRT içe aktar…",
   "captions.loadingTheModel": "Model yükleniyor",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Zaman çizelgesinde dışa aktarılacak altyazı yok",
   "captions.noCaptionsToStyle": "Stil verilecek altyazı yok",
   "captions.noSubtitlesInFile": "Dosyada altyazı yok",

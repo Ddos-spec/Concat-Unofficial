@@ -25,6 +25,7 @@
   "captions.generateCaptions": "ক্যাপশন তৈরি করুন",
   "captions.importSrt": "SRT ইমপোর্ট…",
   "captions.loadingTheModel": "মডেল লোড হচ্ছে",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "টাইমলাইনে এক্সপোর্ট করার মতো কোনো ক্যাপশন নেই",
   "captions.noCaptionsToStyle": "শৈলী দেওয়ার মতো কোনো ক্যাপশন নেই",
   "captions.noSubtitlesInFile": "ফাইলটিতে কোনো সাবটাইটেল নেই",

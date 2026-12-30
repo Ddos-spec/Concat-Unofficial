@@ -70,6 +70,8 @@ pub enum CaptionsMsg {
     Finished(Result<Heard, String>),
     /// The "English translation" switch.
     TranslateToggled(bool),
+    /// The "Lyrics" switch.
+    LyricsToggled(bool),
     /// Asks for a SubRip file to read in.
     ImportSrt,
     /// The SubRip file chosen: its cues as captions.
@@ -111,6 +113,8 @@ struct Subject {
     /// the sound in: what the run's timing is kept by.
     model: String,
     windows: f32,
+    /// Cut as song lines, lit word by word.
+    lyrics: bool,
 }
 
 /// Seconds whisper takes over one thirty-second window, per megabyte of
@@ -146,6 +150,8 @@ pub struct CaptionsPane {
     pub template: usize,
     /// A second line in English under each caption.
     pub translate: bool,
+    /// The sound is a song: short lines, each word lit as it is sung.
+    pub lyrics: bool,
     pub running: bool,
     /// A per-run token guards preflight and suppresses stale UI callbacks.
     active_cancel: Option<Arc<AtomicBool>>,
@@ -182,6 +188,7 @@ impl CaptionsPane {
             CaptionsMsg::OpenOnClip(id) => self.open_on(studio, Some(id), true),
             CaptionsMsg::Close => self.open = false,
             CaptionsMsg::TranslateToggled(on) => self.translate = on,
+            CaptionsMsg::LyricsToggled(on) => self.lyrics = on,
             CaptionsMsg::VoiceToggled(on) => {
                 self.from_voice = on;
                 self.message.clear();
@@ -238,11 +245,15 @@ impl CaptionsPane {
                         .keep(&subject.model, self.pace.learned(subject.windows));
                 }
                 match result {
-                    Ok(heard) => {
+                    Ok(mut heard) => {
                         let Some(subject) = subject else {
                             return;
                         };
-                        let base = studio.prefs.title_style.clone();
+                        let mut base = studio.prefs.title_style.clone();
+                        if subject.lyrics {
+                            heard.said = lyric_lines(&heard.said);
+                            base = Some(lyric_look(base));
+                        }
                         let count = heard
                             .said
                             .iter()
@@ -607,6 +618,7 @@ impl CaptionsPane {
             look: self.look(),
             model,
             windows: windows * passes,
+            lyrics: self.lyrics,
         });
         self.running = true;
         self.message.clear();
@@ -757,6 +769,7 @@ impl CaptionsPane {
             .into(),
             ready: !installed(&studio.settings.transcribers).is_empty(),
             translate: self.translate,
+            lyrics: self.lyrics,
             can_translate: installed(&studio.settings.transcribers)
                 .get(self.model)
                 .is_some_and(|model| can_translate(&model.id)),
@@ -951,6 +964,101 @@ fn report(epoch: u64, token: &Arc<AtomicBool>, stage: JobStage) {
 /// what it hears into English. The English-only ones say so in their names.
 fn can_translate(model: &str) -> bool {
     !model.contains(".en")
+}
+
+/// The most a lyric line holds, in characters and in words, and the breath
+/// after which the next word starts a new line.
+const LYRIC_CHARS: usize = 32;
+const LYRIC_WORDS: usize = 6;
+const LYRIC_PAUSE: f64 = 0.6;
+
+/// What was heard in a song, cut as lyrics are: short lines that break at a
+/// breath or a full stop, without the transcriber's notes about the music.
+/// A segment the model gave no word times for stays a line of its own.
+fn lyric_lines(segments: &[Segment]) -> Vec<Segment> {
+    let mut lines: Vec<Segment> = Vec::new();
+    let mut held: Vec<concat_speech::transcribe::Word> = Vec::new();
+    fn flush(held: &mut Vec<concat_speech::transcribe::Word>, lines: &mut Vec<Segment>) {
+        let (Some(first), Some(last)) = (held.first(), held.last()) else {
+            return;
+        };
+        let text: Vec<&str> = held.iter().map(|word| word.text.as_str()).collect();
+        lines.push(Segment {
+            start: first.start,
+            end: last.end,
+            text: text.join(" "),
+            words: std::mem::take(held),
+        });
+    }
+    // Inside "[Music]" or "(applause)", which may run over several words.
+    let mut aside: Option<char> = None;
+    let mut sung = |text: &str| -> Option<String> {
+        let text = text.trim_matches(|c: char| c == '♪' || c == '♫' || c.is_whitespace());
+        if aside.is_none() {
+            aside = match text.chars().next() {
+                Some('[') => Some(']'),
+                Some('(') => Some(')'),
+                _ => None,
+            };
+        }
+        if let Some(closing) = aside {
+            if text.ends_with(closing) {
+                aside = None;
+            }
+            return None;
+        }
+        text.chars()
+            .any(char::is_alphanumeric)
+            .then(|| text.to_owned())
+    };
+    for segment in segments {
+        if segment.words.is_empty() {
+            flush(&mut held, &mut lines);
+            let text: Vec<String> = segment.text.split_whitespace().filter_map(&mut sung).collect();
+            if !text.is_empty() {
+                lines.push(Segment {
+                    text: text.join(" "),
+                    ..segment.clone()
+                });
+            }
+            continue;
+        }
+        for word in &segment.words {
+            let Some(text) = sung(&word.text) else {
+                continue;
+            };
+            let full = held.last().is_some_and(|last| {
+                let length: usize = held.iter().map(|w| w.text.chars().count() + 1).sum();
+                word.start - last.end > LYRIC_PAUSE
+                    || held.len() >= LYRIC_WORDS
+                    || length + text.chars().count() > LYRIC_CHARS
+                    || last.text.ends_with(['.', '?', '!'])
+            });
+            if full {
+                flush(&mut held, &mut lines);
+            }
+            held.push(concat_speech::transcribe::Word {
+                text,
+                ..word.clone()
+            });
+        }
+    }
+    flush(&mut held, &mut lines);
+    lines
+}
+
+/// The look lyrics go on in: the kept title look, or the bundled face, each
+/// word lit as it is sung.
+fn lyric_look(base: Option<TextStyle>) -> TextStyle {
+    let base = base.unwrap_or_else(|| TextStyle {
+        font_family: "Hanken Grotesk".to_owned(),
+        font_weight: 700.0,
+        ..TextStyle::default()
+    });
+    TextStyle {
+        word_animation: Some("karaoke".to_owned()),
+        ..base
+    }
 }
 
 /// For each caption of `said`, its English: every translated segment goes
@@ -1203,6 +1311,42 @@ mod tests {
     use super::{TextStyle, restyled, script_captions, source_label};
 
     #[test]
+    fn a_song_is_cut_into_short_lines_without_the_music_notes() {
+        let word = |start: f64, text: &str| concat_speech::transcribe::Word {
+            start,
+            end: start + 0.3,
+            text: text.to_owned(),
+        };
+        let segment = |words: Vec<concat_speech::transcribe::Word>| Segment {
+            start: words.first().map_or(0.0, |w| w.start),
+            end: words.last().map_or(0.0, |w| w.end),
+            text: String::new(),
+            words,
+        };
+        let heard = [
+            segment(vec![word(0.0, "[Music]")]),
+            segment(vec![
+                word(1.0, "♪"),
+                word(1.1, "we"),
+                word(1.5, "are"),
+                word(1.9, "here"),
+                // A breath: a new line.
+                word(4.0, "(soft"),
+                word(4.2, "drums)"),
+                word(4.4, "again"),
+            ]),
+        ];
+        let lines = lyric_lines(&heard);
+        let text: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+        assert_eq!(text, ["we are here", "again"]);
+        assert!((lines[0].start - 1.1).abs() < 1e-9 && lines[0].words.len() == 3);
+        assert_eq!(
+            lyric_look(None).word_animation.as_deref(),
+            Some("karaoke")
+        );
+    }
+
+    #[test]
     fn a_template_changes_the_look_and_keeps_the_caption() {
         let template = TextStyle {
             content: "Template".into(),
@@ -1236,6 +1380,7 @@ mod tests {
             look: (0.35, 0.05),
             model: "tiny.en".into(),
             windows: 1.0,
+            lyrics: false,
         };
         let segment = Segment {
             start: 2.0,
@@ -1310,6 +1455,7 @@ mod tests {
             look: (0.35, 0.05),
             model: "base".into(),
             windows: 2.0,
+            lyrics: false,
         };
         let commands = heard_captions(Heard { said, english }, &subject, None);
         assert_eq!(commands.len(), 5);

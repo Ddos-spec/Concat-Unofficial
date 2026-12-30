@@ -25,6 +25,7 @@
   "captions.generateCaptions": "ساخت زیرنویس‌ها",
   "captions.importSrt": "وارد کردن SRT…",
   "captions.loadingTheModel": "در حال بارگذاری مدل",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "هیچ زیرنویسی روی تایم‌لاین برای خروجی گرفتن نیست",
   "captions.noCaptionsToStyle": "زیرنویسی برای سبک‌دهی وجود ندارد",
   "captions.noSubtitlesInFile": "این فایل هیچ زیرنویسی ندارد",

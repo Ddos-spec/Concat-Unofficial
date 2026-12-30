@@ -25,6 +25,7 @@
   "captions.generateCaptions": "字幕を生成",
   "captions.importSrt": "SRT を読み込む…",
   "captions.loadingTheModel": "モデルを読み込み中",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "書き出せる字幕がタイムラインにありません",
   "captions.noCaptionsToStyle": "スタイルを適用する字幕がありません",
   "captions.noSubtitlesInFile": "このファイルには字幕がありません",

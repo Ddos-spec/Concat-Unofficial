@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Générer les sous-titres",
   "captions.importSrt": "Importer un SRT…",
   "captions.loadingTheModel": "Chargement du modèle",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Aucun sous-titre à exporter sur la timeline",
   "captions.noCaptionsToStyle": "Il n'y a aucun sous-titre à styliser",
   "captions.noSubtitlesInFile": "Le fichier ne contient aucun sous-titre",

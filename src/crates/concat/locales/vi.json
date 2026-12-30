@@ -25,6 +25,7 @@
   "captions.generateCaptions": "Tạo phụ đề",
   "captions.importSrt": "Nhập SRT…",
   "captions.loadingTheModel": "Đang tải mô hình",
+  "captions.lyrics": "Lyrics: short lines, lit word by word",
   "captions.noCaptionsToExport": "Không có phụ đề nào trên timeline để xuất",
   "captions.noCaptionsToStyle": "Không có phụ đề nào để tạo kiểu",
   "captions.noSubtitlesInFile": "Tệp không có phụ đề",

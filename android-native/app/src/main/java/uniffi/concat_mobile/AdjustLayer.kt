@@ -52,8 +52,10 @@ internal data class AdjustLayer(
         }
 
         /** [clip] under every layer that covers [time]. */
-        fun applied(project: EditProject, clip: ClipView, time: Double): ClipView =
-            project.texts.fold(clip) { graded, item ->
+        fun applied(project: EditProject, clip: ClipView, time: Double): ClipView = applied(project.texts, clip, time)
+
+        fun applied(texts: List<TextOverlayItem>, clip: ClipView, time: Double): ClipView =
+            texts.fold(clip) { graded, item ->
                 val layer = if (time >= item.startSec && time < item.startSec + item.durationSec) decode(item.stylePreset) else null
                 layer?.over(graded) ?: graded
             }

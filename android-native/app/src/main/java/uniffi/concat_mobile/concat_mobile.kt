@@ -1629,6 +1629,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     private fun syncPlayerToPosition(timelineSec: Double, forceSeek: Boolean) {
         syncAudioPlayersToPosition(timelineSec, forceSeek)
         val clip = clipAt(timelineSec)?.let { EditOps.shown(Lanes.clip(laneFlags, it)) }
+            // Adjustment layers grade the playing video too, as they do the export.
+            ?.let { AdjustLayer.applied(textList, it, timelineSec) }
         if (clip == null || !File(clip.sourcePath).isFile) {
             activePlayerPath = ""
             videoPreview?.update(null, emptyList(), 0L, 1f, 1f, false, true)

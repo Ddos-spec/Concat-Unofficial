@@ -370,6 +370,7 @@
   "mediaPane.templates": "Templates",
   "mediaPane.transition": "transition",
   "mediaPane.transitions": "Transitions",
+  "mediaPane.useTemplate": "Use",
   "mediaPane.videoEffects": "Video Effects",
   "meters.clipLight": "Clip light: turns red when the mix reaches full scale.",
   "meters.clipped": "The mix clipped: a sample reached full scale. Click to clear.",

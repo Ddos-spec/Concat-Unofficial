@@ -13545,6 +13545,8 @@ impl Studio {
                         });
                         cards
                     }
+                    // A phone has no desktop CapCut to read drafts from.
+                    None if cfg!(any(target_os = "ios", target_os = "android")) => Vec::new(),
                     None => vec![TemplateCardData {
                         path: "capcut-install".into(),
                         name: "CapCut Desktop Bridge".into(),

@@ -370,6 +370,7 @@
   "mediaPane.templates": "القوالب",
   "mediaPane.transition": "انتقال",
   "mediaPane.transitions": "الانتقالات",
+  "mediaPane.useTemplate": "استخدام",
   "mediaPane.videoEffects": "تأثيرات الفيديو",
   "meters.clipLight": "ضوء القصّ: يتحوّل إلى الأحمر عندما يبلغ المزيج الحد الأقصى.",
   "meters.clipped": "حدث قصّ في المزيج: بلغت عيّنة الحد الأقصى. انقر للمسح.",

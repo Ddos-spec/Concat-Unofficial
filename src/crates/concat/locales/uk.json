@@ -370,6 +370,7 @@
   "mediaPane.templates": "Шаблони",
   "mediaPane.transition": "перехід",
   "mediaPane.transitions": "Переходи",
+  "mediaPane.useTemplate": "Використати",
   "mediaPane.videoEffects": "Відеоефекти",
   "meters.clipLight": "Індикатор перевантаження: стає червоним, коли мікс досягає повної шкали.",
   "meters.clipped": "Мікс перевантажено: семпл досяг повної шкали. Клацніть, щоб скинути.",

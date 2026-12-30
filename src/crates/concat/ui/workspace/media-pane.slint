@@ -1733,6 +1733,107 @@ component Empty inherits VerticalLayout {
     }
 }
 
+// The saved templates, the built-in ones and the save button above them.
+// The desktop's Templates page and the phone's Templates sheet.
+export component TemplateList inherits VerticalLayout {
+    in property <[TemplateCardData]> templates;
+
+    callback save-template();
+    callback use-template(path: string);
+    callback delete-template(path: string);
+
+    padding: 8px;
+    spacing: 8px;
+
+    ImportButton {
+        label: I18n.t("mediaPane.saveProjectTemplate");
+        glyph: Glyph.slot;
+        clicked => { root.save-template(); }
+    }
+
+    for tpl in root.templates: Rectangle {
+        height: 60px;
+        border-radius: Theme.r;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.raised;
+
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 10px;
+
+            Rectangle {
+                width: 64px;
+                height: 42px;
+                border-radius: Theme.r-sm;
+                background: Theme.panel;
+                clip: true;
+
+                if tpl.poster.width > 0: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: tpl.poster;
+                    image-fit: cover;
+                }
+
+                if tpl.poster.width == 0: Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Glyph.slot;
+                    size: 16px;
+                    tint: Theme.fg-muted;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+
+                Text {
+                    text: tpl.name;
+                    color: Theme.fg;
+                    font-size: Theme.fs;
+                    font-weight: Theme.weight-title;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: tpl.detail;
+                    color: Theme.fg-muted;
+                    font-size: Theme.fs-xs;
+                    overflow: elide;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    label: I18n.t("mediaPane.useTemplate");
+                    glyph: Glyph.plus;
+                    clicked => { root.use-template(tpl.path); }
+                }
+            }
+
+            if tpl.slots >= 0: VerticalLayout {
+                alignment: center;
+                Button {
+                    square: true;
+                    danger: true;
+                    label: I18n.t("common.delete");
+                    glyph: Glyph.trash;
+                    clicked => { root.delete-template(tpl.path); }
+                }
+            }
+        }
+    }
+
+    if root.templates.length == 0: Empty {
+        glyph: Glyph.slot;
+        text: I18n.t("mediaPane.noTemplatesYetMark");
+    }
+}
+
 export component MediaPane inherits Rectangle {
     /// The Captions page of the strip: the card it opens lives in the window,
     /// so the pane only says it was pressed and whether the card is up.
@@ -2904,97 +3005,11 @@ export component MediaPane inherits Rectangle {
 
                 // Templates: the save affordance, then the gallery of saved
                 // templates, which shows its empty state until one is saved.
-                if root.tab == 6: VerticalLayout {
-                    padding: 8px;
-                    spacing: 8px;
-
-                    ImportButton {
-                        label: I18n.t("mediaPane.saveProjectTemplate");
-                        glyph: Glyph.slot;
-                        clicked => { root.save-template(); }
-                    }
-
-                    for tpl in root.templates: Rectangle {
-                        height: 60px;
-                        border-radius: Theme.r;
-                        border-width: 1px;
-                        border-color: Theme.line;
-                        background: Theme.raised;
-
-                        HorizontalLayout {
-                            padding: 8px;
-                            spacing: 10px;
-
-                            Rectangle {
-                                width: 64px;
-                                height: 42px;
-                                border-radius: Theme.r-sm;
-                                background: Theme.panel;
-                                clip: true;
-
-                                if tpl.poster.width > 0: Image {
-                                    width: parent.width;
-                                    height: parent.height;
-                                    source: tpl.poster;
-                                    image-fit: cover;
-                                }
-
-                                if tpl.poster.width == 0: Icon {
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                    glyph: Glyph.slot;
-                                    size: 16px;
-                                    tint: Theme.fg-muted;
-                                }
-                            }
-
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                alignment: center;
-                                spacing: 2px;
-
-                                Text {
-                                    text: tpl.name;
-                                    color: Theme.fg;
-                                    font-size: Theme.fs;
-                                    font-weight: Theme.weight-title;
-                                    overflow: elide;
-                                }
-
-                                Text {
-                                    text: tpl.detail;
-                                    color: Theme.fg-muted;
-                                    font-size: Theme.fs-xs;
-                                    overflow: elide;
-                                }
-                            }
-
-                            VerticalLayout {
-                                alignment: center;
-                                Button {
-                                    label: "Use";
-                                    glyph: Glyph.plus;
-                                    clicked => { root.use-template(tpl.path); }
-                                }
-                            }
-
-                            if tpl.slots >= 0: VerticalLayout {
-                                alignment: center;
-                                Button {
-                                    square: true;
-                                    danger: true;
-                                    label: I18n.t("common.delete");
-                                    glyph: Glyph.trash;
-                                    clicked => { root.delete-template(tpl.path); }
-                                }
-                            }
-                        }
-                    }
-
-                    if root.templates.length == 0: Empty {
-                        glyph: Glyph.slot;
-                        text: I18n.t("mediaPane.noTemplatesYetMark");
-                    }
+                if root.tab == 6: TemplateList {
+                    templates: root.templates;
+                    save-template => { root.save-template(); }
+                    use-template(path) => { root.use-template(path); }
+                    delete-template(path) => { root.delete-template(path); }
                 }
             }
         }

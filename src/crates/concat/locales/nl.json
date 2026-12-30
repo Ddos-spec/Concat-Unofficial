@@ -370,6 +370,7 @@
   "mediaPane.templates": "Sjablonen",
   "mediaPane.transition": "overgang",
   "mediaPane.transitions": "Overgangen",
+  "mediaPane.useTemplate": "Gebruiken",
   "mediaPane.videoEffects": "Video-effecten",
   "meters.clipLight": "Cliplampje: wordt rood als de mix volle schaal bereikt.",
   "meters.clipped": "De mix clipte: een sample bereikte volle schaal. Klik om te wissen.",

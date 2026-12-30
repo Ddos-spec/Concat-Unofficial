@@ -370,6 +370,7 @@
   "mediaPane.templates": "Predlošci",
   "mediaPane.transition": "prijelaz",
   "mediaPane.transitions": "Prijelazi",
+  "mediaPane.useTemplate": "Koristi",
   "mediaPane.videoEffects": "Video efekti",
   "meters.clipLight": "Svjetlo odrezivanja: postaje crveno kad miks dosegne punu razinu.",
   "meters.clipped": "Miks je odrezan: uzorak je dosegao punu razinu. Kliknite za brisanje.",

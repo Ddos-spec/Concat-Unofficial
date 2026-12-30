@@ -370,6 +370,7 @@
   "mediaPane.templates": "Plantillas",
   "mediaPane.transition": "transición",
   "mediaPane.transitions": "Transiciones",
+  "mediaPane.useTemplate": "Usar",
   "mediaPane.videoEffects": "Efectos de vídeo",
   "meters.clipLight": "Indicador de saturación: se pone rojo cuando la mezcla llega a escala completa.",
   "meters.clipped": "La mezcla saturó: una muestra llegó a escala completa. Haz clic para borrar.",

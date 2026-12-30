@@ -370,6 +370,7 @@
   "mediaPane.templates": "Szablony",
   "mediaPane.transition": "przejście",
   "mediaPane.transitions": "Przejścia",
+  "mediaPane.useTemplate": "Użyj",
   "mediaPane.videoEffects": "Efekty wideo",
   "meters.clipLight": "Wskaźnik przesterowania: zmienia kolor na czerwony, gdy miks osiąga pełną skalę.",
   "meters.clipped": "Miks się przesterował: próbka osiągnęła pełną skalę. Kliknij, aby wyczyścić.",

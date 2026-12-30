@@ -370,6 +370,7 @@
   "mediaPane.templates": "範本",
   "mediaPane.transition": "轉場",
   "mediaPane.transitions": "轉場",
+  "mediaPane.useTemplate": "使用",
   "mediaPane.videoEffects": "影片效果",
   "meters.clipLight": "削波指示燈：混音達到滿刻度時變紅。",
   "meters.clipped": "混音削波：有取樣達到滿刻度。點擊清除。",

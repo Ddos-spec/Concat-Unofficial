@@ -13,7 +13,7 @@ import { PreviewPane } from "../workspace/preview-pane.slint";
 import { ContextMenu } from "../primitives/context-menu.slint";
 import {
     CategoryPillBar, GroupPillBar, MediaCard, MediaItemData, PresetGrid, ShapeGrid, ShelfGrid,
-    ShelfSearch,
+    ShelfSearch, TemplateList,
 } from "../workspace/media-pane.slint";
 import { PackStickers, PackStickerGrid } from "../workspace/pack-stickers.slint";
 import {
@@ -456,6 +456,7 @@ export component PhoneEditor inherits Rectangle {
             : name == "audio" ? I18n.t("common.audio")
             : name == "text" || name == "clip-text" ? I18n.t("common.text")
             : name == "stickers" ? I18n.t("mediaPane.stickers")
+            : name == "templates" ? I18n.t("mediaPane.templates")
             : name == "effects" || name == "clip-effects" ? I18n.t("common.effects")
             : name == "filters" ? I18n.t("mediaPane.filters")
             : name == "adjustments" ? I18n.t("mediaPane.adjustments")
@@ -985,6 +986,12 @@ export component PhoneEditor inherits Rectangle {
                 clicked => { root.show("stickers", false); }
             }
             ToolItem {
+                glyph: Glyph.slot;
+                label: I18n.t("mediaPane.templates");
+                current: root.sheet == "templates";
+                clicked => { root.show("templates", false); }
+            }
+            ToolItem {
                 glyph: Glyph.sparkle;
                 label: I18n.t("common.effects");
                 current: root.sheet == "effects";
@@ -1395,6 +1402,17 @@ export component PhoneEditor inherits Rectangle {
                     root.hide();
                 }
             }
+        }
+
+        // ── templates ──
+        if root.sheet == "templates": TemplateList {
+            templates: Editor.templates;
+            save-template => { Editor.library-save-template(); }
+            use-template(path) => {
+                root.hide();
+                Editor.library-use-template(path);
+            }
+            delete-template(path) => { Editor.library-delete-template(path); }
         }
 
         // ── stickers: the shapes, and the pack's pictures ──

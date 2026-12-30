@@ -370,6 +370,7 @@
   "mediaPane.templates": "Шаблоны",
   "mediaPane.transition": "переход",
   "mediaPane.transitions": "Переходы",
+  "mediaPane.useTemplate": "Применить",
   "mediaPane.videoEffects": "Видеоэффекты",
   "meters.clipLight": "Индикатор перегрузки: загорается красным, когда микс достигает полной шкалы.",
   "meters.clipped": "Микс перегружен: сэмпл достиг полной шкалы. Нажмите, чтобы сбросить.",

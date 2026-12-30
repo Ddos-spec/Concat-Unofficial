@@ -370,6 +370,7 @@
   "mediaPane.templates": "Template",
   "mediaPane.transition": "transisi",
   "mediaPane.transitions": "Transisi",
+  "mediaPane.useTemplate": "Gunakan",
   "mediaPane.videoEffects": "Efek Video",
   "meters.clipLight": "Lampu clipping: menyala merah saat mix mencapai skala penuh.",
   "meters.clipped": "Mix mengalami clipping: satu sampel mencapai skala penuh. Klik untuk menghapus.",

@@ -370,6 +370,7 @@
   "mediaPane.templates": "টেমপ্লেট",
   "mediaPane.transition": "ট্রানজিশন",
   "mediaPane.transitions": "ট্রানজিশন",
+  "mediaPane.useTemplate": "ব্যবহার করুন",
   "mediaPane.videoEffects": "ভিডিও ইফেক্ট",
   "meters.clipLight": "ক্লিপ লাইট: মিক্স পূর্ণ স্কেলে পৌঁছালে লাল হয়।",
   "meters.clipped": "মিক্স ক্লিপ হয়েছে: একটি স্যাম্পল পূর্ণ স্কেলে পৌঁছেছে। মুছতে ক্লিক করুন।",

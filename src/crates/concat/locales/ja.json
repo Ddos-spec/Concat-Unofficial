@@ -370,6 +370,7 @@
   "mediaPane.templates": "テンプレート",
   "mediaPane.transition": "トランジション",
   "mediaPane.transitions": "トランジション",
+  "mediaPane.useTemplate": "使う",
   "mediaPane.videoEffects": "ビデオエフェクト",
   "meters.clipLight": "クリップランプ : ミックスがフルスケールに達すると赤くなります。",
   "meters.clipped": "ミックスがクリップしました : サンプルがフルスケールに達しました。クリックで解除。",

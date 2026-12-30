@@ -26,6 +26,9 @@ class AdjustLayerTest {
     }
 
     @Test fun exportingGoesThePixelRoad() {
-        assertFalse(HardwareExporter.supports(project))
+        val file = java.io.File.createTempFile("adjust", ".mp4").apply { deleteOnExit() }
+        val whole = project.copy(clips = listOf(clip.copy(sourcePath = file.absolutePath)))
+        assertTrue(HardwareExporter.supports(whole.copy(texts = emptyList())))
+        assertFalse(HardwareExporter.supports(whole))
     }
 }

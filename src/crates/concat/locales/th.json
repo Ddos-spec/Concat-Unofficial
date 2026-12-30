@@ -882,6 +882,7 @@
   "studio.stabilize": "กันสั่น: {0}",
   "studio.stabilizeSkipped": "CipCit ปิดไปขณะวัดการสั่นของคลิป จึงข้ามการกันสั่นของคลิปนั้นและเปิดโปรเจกต์ ปิดแล้วเปิดกันสั่นอีกครั้งเพื่อลองใหม่",
   "studio.stereo": "สเตอริโอ",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "วางไว้หลังตัวแบบ",
   "studio.textBehindDone": "มีสำเนาที่ตัดพื้นหลังอยู่ด้านหน้าแล้ว วิเคราะห์บนอุปกรณ์นี้",
   "studio.textToSpeech": "แปลงข้อความเป็นเสียงพูด…",

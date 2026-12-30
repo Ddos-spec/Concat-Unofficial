@@ -882,6 +882,7 @@
   "studio.stabilize": "Estabilizar: {0}",
   "studio.stabilizeSkipped": "O CipCit fechou enquanto media o tremor de um clipe, então a estabilização dele é ignorada e o projeto abre. Desative e ative Estabilizar de novo para tentar outra vez.",
   "studio.stereo": "estéreo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Colocar atrás do assunto",
   "studio.textBehindDone": "Uma cópia recortada agora está na frente. A análise é feita neste dispositivo.",
   "studio.textToSpeech": "Texto para fala…",

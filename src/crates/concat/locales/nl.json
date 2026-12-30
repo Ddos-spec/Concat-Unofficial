@@ -882,6 +882,7 @@
   "studio.stabilize": "Stabiliseren: {0}",
   "studio.stabilizeSkipped": "CipCit sloot tijdens het meten van het schudden van een clip, dus de stabilisatie ervan wordt overgeslagen en het project opent. Zet Stabiliseren uit en weer aan om het opnieuw te proberen.",
   "studio.stereo": "stereo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Achter het onderwerp plaatsen",
   "studio.textBehindDone": "Er staat nu een uitgesneden kopie voor. Die wordt op dit apparaat geanalyseerd.",
   "studio.textToSpeech": "Tekst naar spraak…",

@@ -254,10 +254,10 @@ impl ExportPane {
                 // the sheet says "finished" once it is there.
                 // A gallery takes pictures and video; a sound file stays in
                 // the folder it was written to.
-                // A GIF stays there too: the phone's video gallery does not
-                // take one.
+                // A GIF goes to an iPhone's Photos as a picture; the other
+                // phone's gallery of videos does not take one.
                 let handed = !written.ends_with(".m4a")
-                    && !written.ends_with(".gif")
+                    && (cfg!(target_os = "ios") || !written.ends_with(".gif"))
                     && platform::publish_export(written.into(), |result| {
                         on_ui(move |studio, _, _| {
                             studio.handle(Msg::Export(ExportMsg::Published(result)));
@@ -683,7 +683,9 @@ impl ExportPane {
             // Where the file ends up: on a phone, the folder its gallery
             // shows, not the app's own that the export writes into.
             // The name as it will be written: trimmed, as `begin` trims it.
-            path: match platform::published_folder().filter(|_| !self.sound_only && !self.gif) {
+            path: match platform::published_folder()
+                .filter(|_| !self.sound_only && (cfg!(target_os = "ios") || !self.gif))
+            {
                 Some(folder) => std::path::PathBuf::from(folder)
                     .join(format!("{}.{container}", self.name.trim()))
                     .to_string_lossy()

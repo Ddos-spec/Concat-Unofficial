@@ -882,6 +882,7 @@
   "studio.stabilize": "防手震：{0}",
   "studio.stabilizeSkipped": "CipCit 在測量片段晃動時關閉了，因此略過該片段的防手震並開啟專案。關閉再開啟防手震即可重試。",
   "studio.stereo": "立體聲",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "置於主體後方",
   "studio.textBehindDone": "去背副本已置於前方，並在本裝置上分析。",
   "studio.textToSpeech": "文字轉語音…",

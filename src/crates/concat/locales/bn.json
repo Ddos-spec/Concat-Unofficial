@@ -882,6 +882,7 @@
   "studio.stabilize": "স্থির করুন: {0}",
   "studio.stabilizeSkipped": "একটি ক্লিপের কাঁপুনি মাপার সময় CipCit বন্ধ হয়ে গিয়েছিল, তাই সেটির স্থিরকরণ বাদ দিয়ে প্রজেক্ট খোলা হচ্ছে। আবার চেষ্টা করতে স্থির করুন বন্ধ করে আবার চালু করুন।",
   "studio.stereo": "স্টেরিও",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "বিষয়ের পেছনে রাখুন",
   "studio.textBehindDone": "কাটা একটি অনুলিপি এখন সামনে আছে। এই ডিভাইসেই বিশ্লেষণ হচ্ছে।",
   "studio.textToSpeech": "টেক্সট টু স্পিচ…",

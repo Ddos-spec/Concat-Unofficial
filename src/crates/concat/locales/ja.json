@@ -882,6 +882,7 @@
   "studio.stabilize": "手ぶれ補正: {0}",
   "studio.stabilizeSkipped": "クリップの揺れの測定中に CipCit が終了したため、その手ぶれ補正をスキップしてプロジェクトを開きます。やり直すには、手ぶれ補正をオフにしてからもう一度オンにしてください。",
   "studio.stereo": "ステレオ",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "被写体の後ろに配置",
   "studio.textBehindDone": "切り抜いたコピーを手前に置きました。この端末で解析します。",
   "studio.textToSpeech": "テキスト読み上げ…",

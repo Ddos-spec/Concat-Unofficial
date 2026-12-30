@@ -8517,6 +8517,16 @@ impl Studio {
                             }
                             studio.media_jump += 1;
                             studio.notify(&tf("studio.frameSaved", &[&written]), false);
+                            // An iPhone keeps pictures in Photos; the
+                            // project's copy stays in the bin.
+                            if cfg!(target_os = "ios") {
+                                crate::platform::publish_export(written.into(), |result| {
+                                    crate::host::on_ui(move |studio, _, _| match result {
+                                        Ok(_) => studio.notify(&t("studio.stillInPhotos"), false),
+                                        Err(error) => studio.notify(&error, true),
+                                    });
+                                });
+                            }
                         }
                         Err(error) => {
                             log::warn!("save frame: {error}");

@@ -882,6 +882,7 @@
   "studio.stabilize": "Stabiliser : {0}",
   "studio.stabilizeSkipped": "CipCit s'est fermé pendant la mesure des tremblements d'un clip : sa stabilisation est ignorée et le projet s'ouvre. Désactivez puis réactivez Stabiliser pour réessayer.",
   "studio.stereo": "stereo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Placer derrière le sujet",
   "studio.textBehindDone": "Une copie détourée est maintenant devant. Elle est analysée sur cet appareil.",
   "studio.textToSpeech": "Synthèse vocale…",

@@ -882,6 +882,7 @@
   "studio.stabilize": "Stabilizza: {0}",
   "studio.stabilizeSkipped": "CipCit si è chiuso mentre misurava il tremolio di una clip, quindi la sua stabilizzazione viene saltata e il progetto si apre. Disattiva e riattiva Stabilizza per riprovare.",
   "studio.stereo": "stereo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Metti dietro il soggetto",
   "studio.textBehindDone": "Ora davanti c’è una copia scontornata. Viene analizzata su questo dispositivo.",
   "studio.textToSpeech": "Sintesi vocale…",

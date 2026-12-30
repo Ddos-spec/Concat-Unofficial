@@ -612,14 +612,25 @@ fn save_to_photos(path: &Path) -> Result<String, String> {
         return Err(t("export.photosNotAllowed"));
     }
     let url = NSURL::from_file_path(path).ok_or("the export's path is not a file URL")?;
+    // A saved frame and a GIF are pictures to Photos, not videos.
+    let picture = path.extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("png") || ext.eq_ignore_ascii_case("gif")
+    });
     let change = RcBlock::new(move || {
         // SAFETY: a PHAssetChangeRequest, made inside a change block as
         // Photos requires.
         let _: Option<Retained<AnyObject>> = unsafe {
-            msg_send![
-                class!(PHAssetChangeRequest),
-                creationRequestForAssetFromVideoAtFileURL: &*url
-            ]
+            if picture {
+                msg_send![
+                    class!(PHAssetChangeRequest),
+                    creationRequestForAssetFromImageAtFileURL: &*url
+                ]
+            } else {
+                msg_send![
+                    class!(PHAssetChangeRequest),
+                    creationRequestForAssetFromVideoAtFileURL: &*url
+                ]
+            }
         };
     });
     // SAFETY: Photos' shared library; `performChangesAndWait:error:` off

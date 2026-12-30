@@ -882,6 +882,7 @@
   "studio.stabilize": "Stabiliziraj: {0}",
   "studio.stabilizeSkipped": "CipCit se zatvorio dok je mjerio podrhtavanje isječka, pa se njegova stabilizacija preskače i projekt se otvara. Isključi pa ponovno uključi Stabiliziraj za novi pokušaj.",
   "studio.stereo": "stereo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Stavi iza subjekta",
   "studio.textBehindDone": "Izrezana kopija sada je ispred. Analizira se na ovom uređaju.",
   "studio.textToSpeech": "Tekst u govor…",

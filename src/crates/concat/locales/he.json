@@ -882,6 +882,7 @@
   "studio.stabilize": "ייצוב: {0}",
   "studio.stabilizeSkipped": "CipCit נסגר בזמן מדידת הרעידות של קליפ, ולכן הייצוב שלו מדולג והפרויקט נפתח. כבו והפעילו שוב את הייצוב כדי לנסות שוב.",
   "studio.stereo": "סטריאו",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "להניח מאחורי הנושא",
   "studio.textBehindDone": "עותק גזור נמצא כעת מלפנים. הוא מנותח במכשיר הזה.",
   "studio.textToSpeech": "המרת טקסט לדיבור…",

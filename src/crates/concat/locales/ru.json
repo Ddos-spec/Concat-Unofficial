@@ -882,6 +882,7 @@
   "studio.stabilize": "Стабилизация: {0}",
   "studio.stabilizeSkipped": "CipCit закрылся во время измерения дрожания клипа, поэтому его стабилизация пропущена, а проект открывается. Выключите и снова включите Стабилизацию, чтобы повторить.",
   "studio.stereo": "стерео",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Поместить за объект",
   "studio.textBehindDone": "Вырезанная копия теперь впереди. Анализ идёт на этом устройстве.",
   "studio.textToSpeech": "Озвучивание текста…",

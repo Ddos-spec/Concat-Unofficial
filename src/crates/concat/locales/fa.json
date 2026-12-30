@@ -882,6 +882,7 @@
   "studio.stabilize": "لرزش‌گیر: {0}",
   "studio.stabilizeSkipped": "CipCit هنگام اندازه‌گیری لرزش یک کلیپ بسته شد، پس لرزش‌گیر آن رد می‌شود و پروژه باز می‌شود. برای تلاش دوباره، لرزش‌گیر را خاموش و دوباره روشن کنید.",
   "studio.stereo": "Stereo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "پشت سوژه قرار بده",
   "studio.textBehindDone": "یک کپی بریده‌شده اکنون جلو است. روی همین دستگاه تحلیل می‌شود.",
   "studio.textToSpeech": "تبدیل متن به گفتار…",

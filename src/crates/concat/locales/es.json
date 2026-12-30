@@ -882,6 +882,7 @@
   "studio.stabilize": "Estabilizar: {0}",
   "studio.stabilizeSkipped": "CipCit se cerró mientras medía la vibración de un clip, así que se omite su estabilización y el proyecto se abre. Desactiva y vuelve a activar Estabilizar para reintentarlo.",
   "studio.stereo": "stereo",
+  "studio.stillInPhotos": "The picture is in Photos too.",
   "studio.textBehind": "Poner detrás del sujeto",
   "studio.textBehindDone": "Ahora hay una copia recortada delante. Se analiza en este dispositivo.",
   "studio.textToSpeech": "Texto a voz…",

@@ -882,6 +882,7 @@
   "studio.stabilize": "Stabilkan: {0}",
   "studio.stabilizeSkipped": "CipCit tertutup saat mengukur guncangan sebuah klip, jadi stabilisasinya dilewati dan proyek dibuka. Matikan lalu nyalakan lagi Stabilkan untuk mencoba ulang.",
   "studio.stereo": "stereo",
+  "studio.stillInPhotos": "Gambar juga tersimpan di Foto.",
   "studio.textBehind": "Taruh di belakang subjek",
   "studio.textBehindDone": "Salinan yang dipotong kini ada di depan. Dianalisis di perangkat ini.",
   "studio.textToSpeech": "Teks ke ucapan…",

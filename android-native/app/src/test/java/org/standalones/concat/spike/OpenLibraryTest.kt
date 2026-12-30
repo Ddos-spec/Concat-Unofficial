@@ -55,6 +55,11 @@ class OpenLibraryTest {
         assertEquals("\"Bell\" oleh Ann - CC BY 4.0 - https://commons.example/Bell.wav", tracks.first().credit)
     }
 
+    @Test fun anErrorAnswerIsNotAnEmptyResult() {
+        val failed = runCatching { OpenLibrary.parseSounds("""{"error":{"info":"Search is busy"}}""") }
+        assertEquals("Search is busy", failed.exceptionOrNull()?.message)
+    }
+
     @Test fun creditsComeFromTheNotesBesideTheFiles() {
         val folder = Files.createTempDirectory("credits").toFile()
         val song = File(folder, "song.mp3")

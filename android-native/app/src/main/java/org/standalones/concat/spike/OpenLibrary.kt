@@ -81,7 +81,10 @@ internal object OpenLibrary {
     }
 
     fun parseSounds(answer: String): List<Track> {
-        val pages = JSONObject(answer).optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
+        val root = JSONObject(answer)
+        // A busy search backend answers 200 with an error inside: say so, not "no results".
+        root.optJSONObject("error")?.let { error(it.optString("info").ifBlank { "Pencarian sedang sibuk. Coba lagi." }) }
+        val pages = root.optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
         return pages.keys().asSequence().map { pages.getJSONObject(it) }.sortedBy { it.optInt("index") }.mapNotNull { page ->
             val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: return@mapNotNull null
             val meta = info.optJSONObject("extmetadata") ?: return@mapNotNull null
@@ -142,7 +145,13 @@ internal object OpenLibrary {
 
     fun searchMusic(query: String): List<Track> = parseMusic(answer(musicSearchUrl(query)))
 
-    fun searchSounds(query: String): List<Track> = parseSounds(answer(soundSearchUrl(query)))
+    fun searchSounds(query: String): List<Track> {
+        val url = soundSearchUrl(query)
+        return runCatching { parseSounds(answer(url)) }.getOrElse {
+            Thread.sleep(2_000)
+            parseSounds(answer(url))
+        }
+    }
 
     fun resolve(track: Track): Track {
         if (track.url.isNotEmpty()) return track

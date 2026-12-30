@@ -257,9 +257,12 @@ internal fun CapCutStudioEditorScreen(
     val mainTrack = remember(clips) { TimelineOps.mainClips(clips) }
     val overlayTrack = remember(clips) { TimelineOps.overlayClips(clips) }
     val clipAtPlayhead = mainTrack.firstOrNull { position >= it.start && position < it.start + it.duration }
-    val previewClip = clipAtPlayhead
+    val clipUnderPlayhead = clipAtPlayhead
         ?: if (mainTrack.isNotEmpty() && position >= (mainTrack.last().let { it.start + it.duration } - 0.02)) mainTrack.last() else mainTrack.firstOrNull()
-    val activeClip = sortedClips.firstOrNull { it.id == selectedClipId } ?: previewClip
+    val activeClip = sortedClips.firstOrNull { it.id == selectedClipId } ?: clipUnderPlayhead
+    // What is on screen: a deactivated clip is drawn black.
+    val previewClip = clipUnderPlayhead?.let(EditOps::shown)
+    val previewProject = remember(project) { EditOps.rendered(project) }
     var previewReady by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
     LaunchedEffect(engine) {
@@ -519,7 +522,7 @@ internal fun CapCutStudioEditorScreen(
                 }
 
                 PreviewCanvas(
-                    project = project,
+                    project = previewProject,
                     time = position,
                     baseClip = previewClip,
                     baseFlash = maxOf(pose.white, frameMove.white),
@@ -814,7 +817,7 @@ internal fun CapCutStudioEditorScreen(
                                                 durationSec = layer.duration,
                                                 dpPerSec = dpPerSec,
                                                 color = Color(0xFF6D4AA8),
-                                                label = layer.name,
+                                                label = if (layer.off) "(nonaktif) ${layer.name}" else layer.name,
                                                 description = "overlay ${layer.name}",
                                                 selected = selectedClipId == layer.id,
                                                 snapTargets = barTargets(layer.id),
@@ -1403,6 +1406,11 @@ internal fun CapCutStudioEditorScreen(
                                 }
                                 EditorBarIconItem("Warna ke\nsemua", { CapCutIcons.EditorActionIcon("filter") }) {
                                     activeClip?.let { clip -> onEditProject(true) { TimelineOps.applyGradeToAll(it, clip.id) } }
+                                }
+                                activeClip?.let { clip ->
+                                    EditorBarIconItem(if (clip.off) "Aktifkan" else "Nonaktifkan", { CapCutIcons.EditorActionIcon("opacity") }) {
+                                        onEditClip(clip.id, true) { it.copy(off = !it.off) }
+                                    }
                                 }
                                 EditorBarIconItem("Hapus", { CapCutIcons.TrashBinIcon() }) { onDeleteClip() }
                             }

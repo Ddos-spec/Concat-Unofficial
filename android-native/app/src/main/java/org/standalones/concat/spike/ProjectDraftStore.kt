@@ -248,6 +248,7 @@ internal object ProjectDraftStore {
                                 .put("animIn", c.animIn)
                                 .put("animOut", c.animOut)
                                 .put("animCombo", c.animCombo)
+                                .put("off", c.off)
                                 .put(
                                     "speedCurve",
                                     JSONArray().apply {
@@ -408,6 +409,7 @@ internal object ProjectDraftStore {
                         animIn = o.optString("animIn", ""),
                         animOut = o.optString("animOut", ""),
                         animCombo = o.optString("animCombo", ""),
+                        off = o.optBoolean("off", false),
                         speedCurve = o.optJSONArray("speedCurve")?.let { sc ->
                             (0 until sc.length()).mapNotNull { idx ->
                                 val pt = sc.optJSONArray(idx) ?: return@mapNotNull null

@@ -90,6 +90,8 @@ data class ClipView(
     var animOut: String = "",
     var animOutSec: Double = 0.5,
     var animCombo: String = "",
+    /** A deactivated clip keeps its place on the timeline but is neither seen nor heard. */
+    var off: Boolean = false,
 )
 
 data class VideoInfo(
@@ -1403,7 +1405,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     @Synchronized
     fun exportTimelineFile(dest: File, resolutionLabel: String): File {
         require(clipList.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
-        val clean = snapshot().copy(watermark = false)
+        val clean = EditOps.rendered(snapshot()).copy(watermark = false)
         require(EditOps.exportKind(clean) == EditOps.ExportKind.TRANSCODE) {
             "Sumber klip tidak ditemukan."
         }
@@ -1423,7 +1425,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val maxHeight = TimelineExporter.limitFor(resolutionLabel)
         val project = synchronized(this) {
             require(clipList.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
-            val clean = snapshot().copy(watermark = false)
+            val clean = EditOps.rendered(snapshot()).copy(watermark = false)
             require(EditOps.exportKind(clean) == EditOps.ExportKind.TRANSCODE) {
                 "Sumber klip tidak ditemukan."
             }
@@ -1485,7 +1487,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     private fun syncPlayerToPosition(timelineSec: Double, forceSeek: Boolean) {
         syncAudioPlayersToPosition(timelineSec, forceSeek)
-        val clip = clipAt(timelineSec)
+        val clip = clipAt(timelineSec)?.let(EditOps::shown)
         if (clip == null || !File(clip.sourcePath).isFile) {
             activePlayerPath = ""
             videoPreview?.update(null, emptyList(), 0L, 1f, 1f, false, true)

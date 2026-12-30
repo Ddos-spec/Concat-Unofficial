@@ -158,7 +158,7 @@ internal fun TimelineClipStrip(
             .fillMaxHeight()
             .padding(horizontal = 0.5.dp)
             .graphicsLayer {
-                alpha = if (liftPx != null) 0.8f else 1f
+                alpha = if (liftPx != null) 0.8f else if (clip.off) 0.35f else 1f
                 scaleY = if (liftPx != null) 1.08f else 1f
             }
             .clip(shape)

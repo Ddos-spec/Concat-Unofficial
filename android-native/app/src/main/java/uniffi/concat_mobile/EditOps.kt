@@ -1177,6 +1177,18 @@ object EditOps {
         }
     }
 
+    /** [clip] as the preview and the exporters see it: a deactivated clip is black and silent. */
+    fun shown(clip: ClipView): ClipView = if (!clip.off) clip else clip.copy(
+        opacity = 0.0,
+        volume = 0.0,
+        motionOpacity = emptyList(),
+        motionVolume = emptyList(),
+        background = "",
+    )
+
+    fun rendered(project: EditProject): EditProject =
+        if (project.clips.none { it.off }) project else project.copy(clips = project.clips.map(::shown))
+
     /** Main track (lane 0) is magnetic; overlay clips keep their own start time. */
     internal fun repack(clips: List<ClipView>): List<ClipView> {
         var cursor = 0.0

@@ -953,6 +953,7 @@
   "textPanel.center": "居中",
   "textPanel.content": "内容",
   "textPanel.cornerRadius": "圆角半径",
+  "textPanel.curve": "Curve",
   "textPanel.dropShadow": "投影",
   "textPanel.editingTitles": "正在编辑 {0} 个标题",
   "textPanel.font": "字体",

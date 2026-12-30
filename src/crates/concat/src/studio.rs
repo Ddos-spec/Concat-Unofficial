@@ -5934,6 +5934,7 @@ impl Studio {
                 ClipField::WordAnimation => text.word_animation = word_animation_at(value as i32),
                 ClipField::LineHeight => text.line_height = value.clamp(0.7, 2.5),
                 ClipField::Tracking => text.tracking = value.clamp(-0.05, 0.3),
+                ClipField::Curve => text.curve = value.clamp(-1.0, 1.0),
                 ClipField::TextWidth => text.max_width = value.clamp(0.0, 2.0),
                 ClipField::TextHeight => text.max_height = value.clamp(0.0, 2.0),
                 // The stroke's opacity is its colour's alpha; see `hex_rgba`.
@@ -13174,6 +13175,7 @@ impl Studio {
             plate_padding_y: text.background_padding_y as f32,
             line_height: text.line_height as f32,
             tracking: text.tracking as f32,
+            curve: text.curve as f32,
             text_width: text.max_width as f32,
             text_height: text.max_height as f32,
             cutout: match &clip.cutout {

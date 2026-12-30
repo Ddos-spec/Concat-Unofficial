@@ -953,6 +953,7 @@
   "textPanel.center": "Center",
   "textPanel.content": "Content",
   "textPanel.cornerRadius": "Corner radius",
+  "textPanel.curve": "Curve",
   "textPanel.dropShadow": "Drop shadow",
   "textPanel.editingTitles": "Editing {0} titles",
   "textPanel.font": "Font",

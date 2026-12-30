@@ -48,8 +48,8 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 use tiny_skia::{
-    Color, FillRule, FilterQuality, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap,
-    PixmapPaint, Rect, Stroke, Transform,
+    Color, FillRule, FilterQuality, LineCap, LineJoin, Paint, Path, PathBuilder, PathSegment,
+    Pixmap, PixmapPaint, Rect, Stroke, Transform,
 };
 use unicode_bidi::ParagraphBidiInfo;
 use unicode_linebreak::BreakOpportunity;
@@ -101,6 +101,10 @@ pub struct TitleStyle {
     /// A halo of this colour, `#rrggbb[aa]`, around the words; empty for
     /// none.
     pub glow: String,
+    /// How far each line is bent along a circle, `-1.0` to `1.0`: above
+    /// zero the ends fall away (an arch), below zero they rise, and one
+    /// either way takes the widest line all the way round. Zero is straight.
+    pub curve: f64,
     /// A plate behind the block, `#rrggbb[aa]`; empty for none.
     pub background: String,
     /// The plate's corner radius as a fraction of frame height; zero is
@@ -1037,6 +1041,102 @@ enum Mark {
     Layers(Vec<(Path, Color)>),
 }
 
+/// One line's circle, for a curved title.
+#[derive(Clone, Copy)]
+struct Bend {
+    /// Where the circle's centre sits across: the line's own middle.
+    x: f32,
+    /// Signed: above zero the ends fall, below zero they rise.
+    radius: f32,
+}
+
+impl Bend {
+    /// Where the point `(x, y)` of a line on `baseline` lands: its distance
+    /// along the line becomes distance round the circle, and its height
+    /// above the baseline distance out from it.
+    fn point(&self, x: f32, y: f32, baseline: f32) -> (f32, f32) {
+        let angle = (x - self.x) / self.radius;
+        let out = self.radius - (y - baseline);
+        (
+            self.x + out * angle.sin(),
+            baseline + self.radius - out * angle.cos(),
+        )
+    }
+
+    /// `path`, lying on the line at `baseline`, bent. Straight runs longer
+    /// than `step` are cut up first, so a rule or a letter's long bar
+    /// curves with the rest.
+    fn path(&self, path: &Path, baseline: f32, step: f32) -> Option<Path> {
+        let at = |x: f32, y: f32| self.point(x, y, baseline);
+        let line = |builder: &mut PathBuilder, from: (f32, f32), to: (f32, f32)| {
+            let length = (to.0 - from.0).hypot(to.1 - from.1);
+            let pieces = (length / step.max(1.0)).ceil().max(1.0) as usize;
+            for piece in 1..=pieces {
+                let t = piece as f32 / pieces as f32;
+                let (x, y) = at(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+                builder.line_to(x, y);
+            }
+        };
+        let mut builder = PathBuilder::new();
+        let mut start = (0.0, 0.0);
+        let mut pen = (0.0, 0.0);
+        for segment in path.segments() {
+            match segment {
+                PathSegment::MoveTo(to) => {
+                    start = (to.x, to.y);
+                    pen = start;
+                    let (x, y) = at(to.x, to.y);
+                    builder.move_to(x, y);
+                }
+                PathSegment::LineTo(to) => {
+                    line(&mut builder, pen, (to.x, to.y));
+                    pen = (to.x, to.y);
+                }
+                PathSegment::QuadTo(a, to) => {
+                    let (ax, ay) = at(a.x, a.y);
+                    let (x, y) = at(to.x, to.y);
+                    builder.quad_to(ax, ay, x, y);
+                    pen = (to.x, to.y);
+                }
+                PathSegment::CubicTo(a, b, to) => {
+                    let (ax, ay) = at(a.x, a.y);
+                    let (bx, by) = at(b.x, b.y);
+                    let (x, y) = at(to.x, to.y);
+                    builder.cubic_to(ax, ay, bx, by, x, y);
+                    pen = (to.x, to.y);
+                }
+                PathSegment::Close => {
+                    if pen != start {
+                        line(&mut builder, pen, start);
+                        pen = start;
+                    }
+                    builder.close();
+                }
+            }
+        }
+        builder.finish()
+    }
+
+    /// The box round a word's box once bent: its ends and its middle.
+    fn around(&self, left: f32, top: f32, width: f32, height: f32, baseline: f32) -> WordRect {
+        let mut low = (f32::MAX, f32::MAX);
+        let mut high = (f32::MIN, f32::MIN);
+        for x in [left, left + width / 2.0, left + width] {
+            for y in [top, top + height] {
+                let (x, y) = self.point(x, y, baseline);
+                low = (low.0.min(x), low.1.min(y));
+                high = (high.0.max(x), high.1.max(y));
+            }
+        }
+        WordRect {
+            x: low.0.round() as i32,
+            y: low.1.round() as i32,
+            width: (high.0 - low.0).max(0.0).round() as u32,
+            height: (high.1 - low.1).max(0.0).round() as u32,
+        }
+    }
+}
+
 /// A colour from `#rrggbb` or `#rrggbbaa`; anything else is `None`.
 fn colour(hex: &str) -> Option<Color> {
     let hex = hex.trim().strip_prefix('#')?;
@@ -1712,7 +1812,7 @@ fn paint(
         looks: &looks,
         metrics: &metrics,
     };
-    let lines: Vec<Line> = style
+    let mut lines: Vec<Line> = style
         .content
         .lines()
         .zip(&casting.paragraphs)
@@ -1781,7 +1881,6 @@ fn paint(
     let left = outer_left + pad_x;
     // The words are centred in a box taller than they are.
     let top = (frame_h - outer_h) / 2.0 + pad_y + (box_h - words_h) / 2.0;
-    let block_dx = (outer_left + outer_w / 2.0 - anchor_x).round() as i32;
     let indent_of = |line: &Line| match style.align {
         Align::Left => 0.0,
         Align::Center => (box_w - line.width) / 2.0,
@@ -1820,15 +1919,27 @@ fn paint(
         })
         .collect();
     let mut word_rects = Vec::new();
-    for (row, line) in lines.iter().enumerate() {
+    // The glyphs that paint their own colours, placed like the words.
+    let mut marks: Vec<Mark> = Vec::new();
+    let curve = style.curve.clamp(-1.0, 1.0) as f32;
+    // A hair of curve is a straight line with a very long radius.
+    let curved = curve.abs() >= 0.005;
+    let step = em / 8.0;
+    for (row, line) in lines.iter_mut().enumerate() {
         let indent = indent_of(line);
         let baseline = baseline_of(row);
+        // The same circle for every line, each about its own middle.
+        let bend = curved.then(|| Bend {
+            x: left + indent + line.width / 2.0,
+            radius: words_w / (curve * std::f32::consts::TAU),
+        });
+        let mut of_line: Vec<PathBuilder> = looks.iter().map(|_| PathBuilder::new()).collect();
         for (look, path) in &line.paths {
             let path = path
                 .clone()
                 .transform(Transform::from_translate(left + indent, baseline))
                 .expect("a translated glyph path stays finite");
-            placed[*look].push_path(&path);
+            of_line[*look].push_path(&path);
         }
         // Rules share the glyphs' fill, outline and shadow.
         for &(look, start_x, end_x) in &line.stretches {
@@ -1843,25 +1954,142 @@ fn paint(
                         thickness,
                     )
                 {
-                    placed[look].push_rect(rect);
+                    of_line[look].push_rect(rect);
                 }
+            }
+        }
+        for (look, builder) in of_line.into_iter().enumerate() {
+            let Some(path) = builder.finish() else {
+                continue;
+            };
+            match bend {
+                Some(bend) => {
+                    if let Some(path) = bend.path(&path, baseline, step) {
+                        placed[look].push_path(&path);
+                    }
+                }
+                None => placed[look].push_path(&path),
+            }
+        }
+        for mark in std::mem::take(&mut line.marks) {
+            match mark {
+                Mark::Bitmap {
+                    x,
+                    y,
+                    width,
+                    height,
+                    pixmap,
+                } => {
+                    let (mut x, mut y) = (left + indent + x, baseline + y);
+                    // A picture is moved along the curve, not bent.
+                    if let Some(bend) = bend {
+                        let (cx, cy) = bend.point(x + width / 2.0, y + height / 2.0, baseline);
+                        (x, y) = (cx - width / 2.0, cy - height / 2.0);
+                    }
+                    marks.push(Mark::Bitmap {
+                        x,
+                        y,
+                        width,
+                        height,
+                        pixmap,
+                    });
+                }
+                Mark::Layers(layers) => marks.push(Mark::Layers(
+                    layers
+                        .into_iter()
+                        .filter_map(|(path, colour)| {
+                            let path = path
+                                .transform(Transform::from_translate(left + indent, baseline))?;
+                            let path = match bend {
+                                Some(bend) => bend.path(&path, baseline, step)?,
+                                None => path,
+                            };
+                            Some((path, colour))
+                        })
+                        .collect(),
+                )),
             }
         }
         let line_top = baseline - line.ascent;
         for &(start_x, end_x) in &line.words {
-            word_rects.push(WordRect {
-                x: (left + indent + start_x).round() as i32,
-                y: line_top.round() as i32,
-                width: (end_x - start_x).max(0.0).round() as u32,
-                height: (line.ascent + line.descent).round() as u32,
+            let (x, width) = (left + indent + start_x, (end_x - start_x).max(0.0));
+            let height = line.ascent + line.descent;
+            word_rects.push(match bend {
+                Some(bend) => bend.around(x, line_top, width, height, baseline),
+                None => WordRect {
+                    x: x.round() as i32,
+                    y: line_top.round() as i32,
+                    width: width.round() as u32,
+                    height: height.round() as u32,
+                },
             });
         }
     }
-    let words: Vec<(usize, Path)> = placed
+    let mut words: Vec<(usize, Path)> = placed
         .into_iter()
         .enumerate()
         .filter_map(|(look, builder)| Some((look, builder.finish()?)))
         .collect();
+
+    // The block: left, top, width and height. A curved title's is the box
+    // round what its lines became, brought back to the middle of the
+    // frame, so its place and its outline behave as a straight one's do.
+    let mut block = (outer_left, (frame_h - outer_h) / 2.0, outer_w, outer_h);
+    if curved {
+        let mut bent = Ink(None);
+        for (_, path) in &words {
+            bent.add(path.bounds(), (0.0, 0.0), 0.0);
+        }
+        for mark in &marks {
+            match mark {
+                Mark::Bitmap {
+                    x,
+                    y,
+                    width,
+                    height,
+                    ..
+                } => {
+                    if let Some(rect) = Rect::from_xywh(*x, *y, *width, *height) {
+                        bent.add(rect, (0.0, 0.0), 0.0);
+                    }
+                }
+                Mark::Layers(layers) => {
+                    for (path, _) in layers {
+                        bent.add(path.bounds(), (0.0, 0.0), 0.0);
+                    }
+                }
+            }
+        }
+        if let Some([x0, y0, x1, y1]) = bent.0 {
+            let lift = frame_h / 2.0 - (y0 + y1) / 2.0;
+            let moved = Transform::from_translate(0.0, lift);
+            words = words
+                .into_iter()
+                .filter_map(|(look, path)| Some((look, path.transform(moved)?)))
+                .collect();
+            for mark in &mut marks {
+                match mark {
+                    Mark::Bitmap { y, .. } => *y += lift,
+                    Mark::Layers(layers) => {
+                        *layers = std::mem::take(layers)
+                            .into_iter()
+                            .filter_map(|(path, colour)| Some((path.transform(moved)?, colour)))
+                            .collect();
+                    }
+                }
+            }
+            for word in &mut word_rects {
+                word.y += lift.round() as i32;
+            }
+            block = (
+                x0 - pad_x,
+                y0 + lift - pad_y,
+                x1 - x0 + 2.0 * pad_x,
+                y1 - y0 + 2.0 * pad_y,
+            );
+        }
+    }
+    let block_dx = (block.0 + block.2 / 2.0 - anchor_x).round() as i32;
 
     // Everything about to be painted, in the frame's pixels: the plate,
     // the words with the outer half of their outline, their shadow and
@@ -1879,8 +2107,7 @@ fn paint(
     let glow = colour(&style.glow);
     let glow_spread = stroke_w + em * 0.05;
     let glow_blur = (em * 0.09).round().max(1.0) as usize;
-    let plate_rect = plate
-        .and_then(|_| Rect::from_xywh(outer_left, (frame_h - outer_h) / 2.0, outer_w, outer_h));
+    let plate_rect = plate.and_then(|_| Rect::from_xywh(block.0, block.1, block.2, block.3));
     // A pixel more than the edges, for the anti-aliasing either side.
     let mut ink = Ink(None);
     if let Some(rect) = plate_rect {
@@ -1902,25 +2129,22 @@ fn paint(
             ink.add(path.bounds(), shadow_offset, 2.0 * shadow_blur as f32 + 1.0);
         }
     }
-    for (row, line) in lines.iter().enumerate() {
-        let at = (left + indent_of(line), baseline_of(row));
-        for mark in &line.marks {
-            match mark {
-                Mark::Bitmap {
-                    x,
-                    y,
-                    width,
-                    height,
-                    ..
-                } => {
-                    if let Some(rect) = Rect::from_xywh(*x, *y, *width, *height) {
-                        ink.add(rect, at, 1.0);
-                    }
+    for mark in &marks {
+        match mark {
+            Mark::Bitmap {
+                x,
+                y,
+                width,
+                height,
+                ..
+            } => {
+                if let Some(rect) = Rect::from_xywh(*x, *y, *width, *height) {
+                    ink.add(rect, (0.0, 0.0), 1.0);
                 }
-                Mark::Layers(layers) => {
-                    for (path, _) in layers {
-                        ink.add(path.bounds(), at, 1.0);
-                    }
+            }
+            Mark::Layers(layers) => {
+                for (path, _) in layers {
+                    ink.add(path.bounds(), (0.0, 0.0), 1.0);
                 }
             }
         }
@@ -1963,7 +2187,7 @@ fn paint(
     if layers == Layers::Plate {
         return Ok((
             canvas,
-            (outer_w.round() as u32, outer_h.round() as u32, block_dx, 0),
+            (block.2.round() as u32, block.3.round() as u32, block_dx, 0),
             word_rects,
         ));
     }
@@ -2060,50 +2284,42 @@ fn paint(
     // own, so the fill cannot have them. No shadow and no outline round
     // them either; they are pictures, and a box would be a box.
     // https://github.com/jub0t/Concat/issues/276
-    for (row, line) in lines.iter().enumerate() {
-        if line.marks.is_empty() {
-            continue;
-        }
-        let indent = indent_of(line);
-        let baseline = baseline_of(row);
-        let placed = Transform::from_translate(left + indent + shift_x, baseline + shift_y);
-        for mark in &line.marks {
-            match mark {
-                Mark::Bitmap {
-                    x,
-                    y,
-                    width,
-                    height,
-                    pixmap,
-                } => {
-                    let scale_x = *width / pixmap.width() as f32;
-                    let scale_y = *height / pixmap.height() as f32;
-                    canvas.draw_pixmap(
-                        0,
-                        0,
-                        pixmap.as_ref(),
-                        &PixmapPaint {
-                            // A strike is drawn far bigger than it lands;
-                            // nearest would stair-step its round edges.
-                            quality: FilterQuality::Bilinear,
-                            ..PixmapPaint::default()
-                        },
-                        Transform::from_row(
-                            scale_x,
-                            0.0,
-                            0.0,
-                            scale_y,
-                            left + indent + *x + shift_x,
-                            baseline + *y + shift_y,
-                        ),
-                        None,
-                    );
-                }
-                Mark::Layers(layers) => {
-                    for (path, layer_colour) in layers {
-                        paint.set_color(*layer_colour);
-                        canvas.fill_path(path, &paint, FillRule::Winding, placed, None);
-                    }
+    for mark in &marks {
+        match mark {
+            Mark::Bitmap {
+                x,
+                y,
+                width,
+                height,
+                pixmap,
+            } => {
+                let scale_x = *width / pixmap.width() as f32;
+                let scale_y = *height / pixmap.height() as f32;
+                canvas.draw_pixmap(
+                    0,
+                    0,
+                    pixmap.as_ref(),
+                    &PixmapPaint {
+                        // A strike is drawn far bigger than it lands;
+                        // nearest would stair-step its round edges.
+                        quality: FilterQuality::Bilinear,
+                        ..PixmapPaint::default()
+                    },
+                    Transform::from_row(
+                        scale_x,
+                        0.0,
+                        0.0,
+                        scale_y,
+                        *x + shift_x,
+                        *y + shift_y,
+                    ),
+                    None,
+                );
+            }
+            Mark::Layers(layers) => {
+                for (path, layer_colour) in layers {
+                    paint.set_color(*layer_colour);
+                    canvas.fill_path(path, &paint, FillRule::Winding, shift, None);
                 }
             }
         }
@@ -2111,7 +2327,7 @@ fn paint(
 
     Ok((
         canvas,
-        (outer_w.round() as u32, outer_h.round() as u32, block_dx, 0),
+        (block.2.round() as u32, block.3.round() as u32, block_dx, 0),
         word_rects,
     ))
 }
@@ -2450,6 +2666,7 @@ mod tests {
             stroke_color: "#000000".to_owned(),
             shadow: true,
             glow: String::new(),
+            curve: 0.0,
             background: String::new(),
             background_radius: 0.0135,
             background_padding_x: 0.0315,
@@ -2632,6 +2849,26 @@ mod tests {
 
     /// A limit narrower than the words wraps them: the block comes out no
     /// wider than the limit and taller than the one-line block.
+    #[test]
+    fn a_curve_arches_the_words_and_a_negative_one_sags_them() {
+        let fonts = Fonts::new();
+        let mut title = style("one two three four five");
+        title.shadow = false;
+        let flat = render_frame(&fonts, &title, 640, 360).expect("renders");
+        for curve in [0.5, -0.5] {
+            title.curve = curve;
+            let bent = render_frame(&fonts, &title, 640, 360).expect("renders");
+            assert!(bent.block_height > flat.block_height);
+            assert!(bent.block_width < flat.block_width);
+            assert_eq!(bent.words.len(), 5);
+            // The middle word stands above the first on an arch, below it
+            // on a sag.
+            let (end, middle) = (bent.words[0].y, bent.words[2].y);
+            assert_eq!(middle < end, curve > 0.0, "{middle} and {end} at {curve}");
+            assert!(pixels_in(&bent, bent.words[0], is_white) > 0);
+        }
+    }
+
     #[test]
     fn a_width_limit_wraps_words_onto_more_lines() {
         let fonts = Fonts::new();

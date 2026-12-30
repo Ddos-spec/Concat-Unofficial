@@ -953,6 +953,7 @@
   "textPanel.center": "กึ่งกลาง",
   "textPanel.content": "เนื้อหา",
   "textPanel.cornerRadius": "ความโค้งมุม",
+  "textPanel.curve": "Curve",
   "textPanel.dropShadow": "เงาตกกระทบ",
   "textPanel.editingTitles": "กำลังแก้ไขไตเติล {0} รายการ",
   "textPanel.font": "ฟอนต์",

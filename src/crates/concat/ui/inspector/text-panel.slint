@@ -77,6 +77,7 @@ export component TextPanel inherits VerticalLayout {
     property <bool> pad-locked: false;
     property <float> line-height;
     property <float> tracking;
+    property <float> curve;
     property <float> box-w;
     property <float> box-h;
     /// Each side's unit: 0 is pixels, 1 is Auto, which is zero in the
@@ -108,6 +109,7 @@ export component TextPanel inherits VerticalLayout {
         root.plate-pad-y = root.selected.plate-padding-y * root.frame-h;
         root.line-height = root.selected.line-height;
         root.tracking = root.selected.tracking;
+        root.curve = root.selected.curve;
         root.box-w = root.selected.text-width * root.frame-w;
         root.box-h = root.selected.text-height * root.frame-h;
         root.w-mode = root.box-w > 0 ? 0 : 1;
@@ -834,6 +836,19 @@ export component TextPanel inherits VerticalLayout {
             unit: "%";
             unit-scale: 100;
             changed(v) => { root.set(ClipField.tracking, v); root.commit(); }
+        }
+
+        Param {
+            label: I18n.t("textPanel.curve");
+            value <=> root.curve;
+            minimum: -1;
+            maximum: 1;
+            step: 0.01;
+            default-value: 0;
+            fmt: ParamFormat.outline;
+            unit: "%";
+            unit-scale: 100;
+            changed(v) => { root.set(ClipField.curve, v); root.commit(); }
         }
         }
     }

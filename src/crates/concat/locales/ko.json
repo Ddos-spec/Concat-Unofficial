@@ -953,6 +953,7 @@
   "textPanel.center": "가운데",
   "textPanel.content": "내용",
   "textPanel.cornerRadius": "모서리 반경",
+  "textPanel.curve": "Curve",
   "textPanel.dropShadow": "그림자",
   "textPanel.editingTitles": "제목 {0}개 편집 중",
   "textPanel.font": "글꼴",

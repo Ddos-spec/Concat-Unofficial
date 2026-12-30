@@ -953,6 +953,7 @@
   "textPanel.center": "توسيط",
   "textPanel.content": "المحتوى",
   "textPanel.cornerRadius": "نصف قطر الزوايا",
+  "textPanel.curve": "Curve",
   "textPanel.dropShadow": "ظل منسدل",
   "textPanel.editingTitles": "تحرير {0} عناوين",
   "textPanel.font": "الخط",

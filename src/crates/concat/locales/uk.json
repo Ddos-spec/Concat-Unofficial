@@ -953,6 +953,7 @@
   "textPanel.center": "По центру",
   "textPanel.content": "Вміст",
   "textPanel.cornerRadius": "Радіус кутів",
+  "textPanel.curve": "Curve",
   "textPanel.dropShadow": "Тінь",
   "textPanel.editingTitles": "Редагування титрів: {0}",
   "textPanel.font": "Шрифт",

@@ -1675,6 +1675,8 @@ pub struct TextStyle {
     /// default - for none, and then not written at all.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub glow: String,
+    /// Bend of each line, `-1.0` (sag) to `1.0` (arch).
+    pub curve: f64,
     /// A solid background behind the text, `#rrggbb[aa]`; its alpha is the
     /// background's opacity. Empty string for none. The painter and older
     /// comments call it the plate.
@@ -1771,6 +1773,7 @@ impl TextStyle {
         self.stroke_width = finite(self.stroke_width, base.stroke_width).max(0.0);
         self.line_height = finite(self.line_height, base.line_height).max(0.5);
         self.tracking = finite(self.tracking, base.tracking);
+        self.curve = finite(self.curve, base.curve).clamp(-1.0, 1.0);
         self.max_width = finite(self.max_width, base.max_width).max(0.0);
         self.max_height = finite(self.max_height, base.max_height).max(0.0);
         self.background_radius = finite(self.background_radius, base.background_radius).max(0.0);
@@ -1804,6 +1807,7 @@ impl Default for TextStyle {
             stroke_color: "#000000".to_owned(),
             shadow: true,
             glow: String::new(),
+            curve: 0.0,
             background: String::new(),
             background_radius: 0.0135,
             background_padding_x: 0.0315,

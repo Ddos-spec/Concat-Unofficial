@@ -88,6 +88,7 @@ internal object HardwareExporter {
                 fadeOut = it.fadeOut,
                 playbackRate = it.playbackRate,
                 pitchPreserve = it.pitchPreserve,
+                voice = it.voice,
             )
         }
 
@@ -394,6 +395,7 @@ internal object HardwareExporter {
                 val clipHasAudio = hasAudioTrack(c.sourcePath)
                 val video = ArrayList<Effect>()
                 val audio = ArrayList<AudioProcessor>()
+                val voicePitch = VoiceStyle.pitch(c.voice)
                 if (abs(c.playbackRate - 1.0) > 0.001) {
                     val rate = c.playbackRate.toFloat()
                     video.add(SpeedChangeEffect(rate))
@@ -401,10 +403,12 @@ internal object HardwareExporter {
                         audio.add(
                             SonicAudioProcessor().apply {
                                 setSpeed(rate)
-                                setPitch(if (c.pitchPreserve) 1.0f else rate)
+                                setPitch((if (c.pitchPreserve) 1.0f else rate) * voicePitch)
                             }
                         )
                     }
+                } else if (voicePitch != 1f && clipHasAudio) {
+                    audio.add(SonicAudioProcessor().apply { setPitch(voicePitch) })
                 }
                 if (clipHasAudio) {
                     hasAnyAudio = true
@@ -537,14 +541,19 @@ internal object HardwareExporter {
                             speedSegments.getOrNull(segmentIndex(timeUs) + 1)?.sourceStartUs ?: C.TIME_UNSET
                     }
                     processors.add(SpeedChangingAudioProcessor(provider))
+                    if (VoiceStyle.pitch(c.voice) != 1f) {
+                        processors.add(SonicAudioProcessor().apply { setPitch(VoiceStyle.pitch(c.voice)) })
+                    }
                 } else if (abs(c.playbackRate - 1.0) > 0.001) {
                     val rate = c.playbackRate.toFloat()
                     processors.add(
                         SonicAudioProcessor().apply {
                             setSpeed(rate)
-                            setPitch(if (c.pitchPreserve) 1.0f else rate)
+                            setPitch((if (c.pitchPreserve) 1.0f else rate) * VoiceStyle.pitch(c.voice))
                         }
                     )
+                } else if (VoiceStyle.pitch(c.voice) != 1f) {
+                    processors.add(SonicAudioProcessor().apply { setPitch(VoiceStyle.pitch(c.voice)) })
                 }
                 processors.addAll(volumeProcessors(c.volume, c.motionVolume))
                 clipAudioSeq.addItem(
@@ -611,11 +620,12 @@ internal object HardwareExporter {
                 )
                 .build()
             val processors = ArrayList<AudioProcessor>()
-            if (abs(a.playbackRate - 1.0) > 0.001) {
+            val voicePitch = VoiceStyle.pitch(a.voice)
+            if (abs(a.playbackRate - 1.0) > 0.001 || voicePitch != 1f) {
                 val rate = a.playbackRate.toFloat()
                 processors.add(SonicAudioProcessor().apply {
                     setSpeed(rate)
-                    setPitch(if (a.pitchPreserve) 1f else rate)
+                    setPitch((if (a.pitchPreserve) 1f else rate) * voicePitch)
                 })
             }
             if (a.fadeIn > 0.01 || a.fadeOut > 0.01) {

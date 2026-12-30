@@ -1023,6 +1023,19 @@ internal fun CapCutStudioEditorScreen(
                 onEdit = onEditProject,
                 onDone = { onSelectTab("ClipEdit") },
             )
+            "PengubahSuara" -> VoicePanel(
+                clip = activeClip,
+                onVoice = { voice ->
+                    activeClip?.let { clip -> onEditProject(true) { EditOps.setClipVoice(it, clip.id, voice) } }
+                },
+                onDone = { onSelectTab("ClipEdit") },
+            )
+            "TeksSuara" -> TtsPanel(
+                engine = engine,
+                position = position,
+                onChanged = onChangeTransition,
+                onDone = { onSelectTab("Audio") },
+            )
             "Kroma" -> ChromaPanel(
                 clip = activeClip,
                 position = position,
@@ -1277,6 +1290,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Bekukan", { CapCutIcons.EditorActionIcon("freeze") }) { onToggleFreeze() }
                                 EditorBarIconItem("Topeng", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Topeng") }
                                 EditorBarIconItem("Kroma", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Kroma") }
+                                EditorBarIconItem("Ubah\nsuara", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("PengubahSuara") }
                                 EditorBarIconItem("Retouch", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("RetouchWajah") }
                                 EditorBarIconItem("Duplikat", { CapCutIcons.EditorActionIcon("duplicate") }) { onDuplicateClip() }
                                 EditorBarIconItem("Ganti", { CapCutIcons.EditorActionIcon("extract") }) {
@@ -1330,6 +1344,7 @@ internal fun CapCutStudioEditorScreen(
                             }
                             "Audio" -> {
                                 EditorBarIconItem("Online", { CapCutIcons.AudioNote() }) { onOpenLibrary() }
+                                EditorBarIconItem("Teks ke\nsuara", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("TeksSuara") }
                                 EditorBarIconItem("Suara", { CapCutIcons.AudioNote() }) { onPickAudio() }
                                 EditorBarIconItem("Rekam", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("RekamAudio") }
                                 EditorBarIconItem("Ekstrak", { CapCutIcons.EditorActionIcon("extract") }) { onExtractAudio() }

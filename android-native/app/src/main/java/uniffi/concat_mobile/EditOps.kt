@@ -22,6 +22,8 @@ data class AudioItem(
     val pitchPreserve: Boolean = true,
     /** Volume keyframes, seconds from [start]; when present they replace [volume]. */
     val volumeKeys: List<Pair<Double, Double>> = emptyList(),
+    /** A [VoiceStyle] name, or "" for the voice as recorded. */
+    val voice: String = "",
 )
 
 data class TransitionCut(
@@ -341,6 +343,11 @@ object EditOps {
     fun setClipChroma(project: EditProject, clipId: String, chroma: String): EditProject {
         require(chroma in listOf("", "Hijau", "Biru") || ChromaKey.parse(chroma) != null) { "Warna kroma tidak valid." }
         return project.copy(clips = project.clips.map { if (it.id == clipId) it.copy(chroma = chroma) else it.copy() })
+    }
+
+    fun setClipVoice(project: EditProject, clipId: String, voice: String): EditProject {
+        require(voice.isEmpty() || voice in VoiceStyle.pitches) { "Suara tidak dikenal." }
+        return project.copy(clips = project.clips.map { if (it.id == clipId) it.copy(voice = voice) else it.copy() })
     }
 
     fun setClipPitchPreserve(project: EditProject, clipId: String, preserve: Boolean): EditProject =
@@ -704,6 +711,7 @@ object EditOps {
             fadeOut = 0.0,
             playbackRate = clip.playbackRate,
             pitchPreserve = clip.pitchPreserve,
+            voice = clip.voice,
         )
         return project.copy(
             clips = project.clips.map {
@@ -730,6 +738,7 @@ object EditOps {
             fadeOut = 0.0,
             playbackRate = clip.playbackRate,
             pitchPreserve = clip.pitchPreserve,
+            voice = clip.voice,
         )
         // Mute source clip so HardwareExporter / preview never double-mixes the extracted audio.
         val clips = project.clips.map {

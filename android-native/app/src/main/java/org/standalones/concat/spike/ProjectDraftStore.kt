@@ -302,6 +302,7 @@ internal object ProjectDraftStore {
                                 .put("fadeOut", a.fadeOut)
                                 .put("playbackRate", a.playbackRate)
                                 .put("pitchPreserve", a.pitchPreserve)
+                                .put("voice", a.voice)
                         )
                     }
                 },
@@ -460,6 +461,7 @@ internal object ProjectDraftStore {
                     fadeOut = o.optDouble("fadeOut", 0.0).coerceAtLeast(0.0),
                     playbackRate = o.optDouble("playbackRate", 1.0).coerceIn(0.25, 4.0),
                     pitchPreserve = o.optBoolean("pitchPreserve", true),
+                    voice = o.optString("voice", ""),
                 )
             }
 

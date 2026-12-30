@@ -869,9 +869,9 @@ internal fun CapCutAppRoot(
                 activeEditorTab in listOf("KecepatanNormal", "KecepatanKurva") -> activeEditorTab = "KecepatanMenu"
                 activeEditorTab in listOf(
                     "KecepatanMenu", "Volume", "Filter", "Sesuaikan",
-                    "Transform", "Crop", "Trim", "OpacityFade", "Topeng", "Kroma", "RetouchWajah", "Animasi",
+                    "Transform", "Crop", "Trim", "OpacityFade", "Topeng", "Kroma", "PengubahSuara", "RetouchWajah", "Animasi",
                 ) -> activeEditorTab = "ClipEdit"
-                activeEditorTab in listOf("RekamAudio", "SfxPanel", "AudioInspector", "NoiseReduction") -> activeEditorTab = "Audio"
+                activeEditorTab in listOf("RekamAudio", "SfxPanel", "AudioInspector", "NoiseReduction", "TeksSuara") -> activeEditorTab = "Audio"
                 activeEditorTab in listOf(
                     "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi",
                 ) -> activeEditorTab = "Root"

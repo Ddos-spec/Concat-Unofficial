@@ -1492,7 +1492,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             (clip.playbackRate * evaluateVelocityMultiplier(currentSpeedPreset, timelineSec, clip)).toFloat().coerceIn(0.25f,4f)
         }
         videoPreview?.update(clip, activeEffects.toList(), targetMs, speed,
-            if (clip.pitchPreserve) 1f else speed, playingState, forceSeek,
+            (if (clip.pitchPreserve) 1f else speed) * VoiceStyle.pitch(clip.voice), playingState, forceSeek,
             videoInfo.width.toFloat() / videoInfo.height.toFloat().coerceAtLeast(1f),
             EditOps.motionAt(clip, "volume", local).toFloat(), timelineSec)
     }
@@ -1529,7 +1529,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
                 val gain = EditOps.audioGain(item, timelineSec).toFloat().coerceIn(0f, 1f)
                 ap.setVolume(gain, gain)
                 val targetSpeed = item.playbackRate.toFloat()
-                val targetPitch = if (item.pitchPreserve) 1f else targetSpeed
+                val targetPitch = (if (item.pitchPreserve) 1f else targetSpeed) * VoiceStyle.pitch(item.voice)
                 val params = ap.playbackParams
                 if (kotlin.math.abs(params.speed - targetSpeed) > 0.001f || kotlin.math.abs(params.pitch - targetPitch) > 0.001f) {
                     ap.playbackParams = params.setSpeed(targetSpeed).setPitch(targetPitch)

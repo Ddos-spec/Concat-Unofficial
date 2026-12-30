@@ -51,6 +51,7 @@ use consolidate::MergeJob;
 mod grade;
 mod masking;
 mod tighten;
+mod transcript;
 mod transfer;
 use masking::{MaskFrame, MaskGrip};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -1067,6 +1068,8 @@ pub struct Studio {
     pub sounds: crate::panes::sounds::SoundsPane,
     /// The library's Stickers page: the asset pack's pictures.
     pub stickers: crate::panes::stickers::StickerShelf,
+    /// The sheet a clip is edited by its words in; see `transcript`.
+    pub(crate) transcript: transcript::TranscriptPanel,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -2600,6 +2603,7 @@ impl Studio {
             speech: crate::panes::speech::SpeechPane::with_saved(&host.dirs),
             sounds: crate::panes::sounds::SoundsPane::open(&host.dirs),
             stickers: crate::panes::stickers::StickerShelf::open(&host.dirs),
+            transcript: transcript::TranscriptPanel::default(),
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),
@@ -10646,6 +10650,7 @@ impl Studio {
         self.captions.pace = Default::default();
         self.speech.running = false;
         self.speech.pace = Default::default();
+        self.transcript_close();
         // No dialog about files the project that just closed could not
         // find stays up over the launch screen.
         self.relink = Default::default();
@@ -13770,6 +13775,7 @@ impl Studio {
                 .collect(),
         );
         app.set_captions(self.captions.data(self));
+        self.transcript.publish(app);
         let voices = installed(&self.settings.voices);
         sync(
             &models.speech_models,
@@ -14289,6 +14295,14 @@ impl Studio {
                 "remove-fillers",
                 t("studio.removeFillers"),
                 Glyph::Split,
+                "",
+                steady && !installed(&self.settings.transcribers).is_empty(),
+            ));
+            // What it says, written out, to cut by the words.
+            rows.push(action(
+                "edit-words",
+                t("transcript.menu"),
+                Glyph::TextMark,
                 "",
                 steady && !installed(&self.settings.transcribers).is_empty(),
             ));
@@ -14960,6 +14974,11 @@ impl Studio {
                 self.menu_target = None;
                 self.freeze_at_playhead();
             }
+            "edit-words" => {
+                if let Some(id) = self.sole_selection() {
+                    self.open_transcript(&id);
+                }
+            }
             // After the selected clip, on its lane, as the menu does; with
             // nothing selected, at the playhead on the rows copied from.
             "paste" => {
@@ -15083,6 +15102,7 @@ impl Studio {
             "grade-all" => self.grade_every_clip(id),
             "remove-pauses" => self.tighten_clip(id, tighten::Tighten::Pauses),
             "remove-fillers" => self.tighten_clip(id, tighten::Tighten::Fillers),
+            "edit-words" => self.open_transcript(id),
             "toggle-disabled" => {
                 let ids = if self.selection.iter().any(|held| held == id) {
                     self.selection.clone()

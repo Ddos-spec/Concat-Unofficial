@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 CipCit contributors
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph } from "../icons.slint";
+import { Button, Modal } from "../primitives/modal.slint";
+
+// Editing by words: what a clip says, line by line. A tap picks a word and
+// shows where it is said; Cut takes the picked words out of the clip and
+// closes the gaps, as one undo step. See `studio/transcript.rs`.
+
+export struct TranscriptWordData {
+    row: int,
+    text: string,
+    picked: bool,
+    /// "um", "uh" and their kind.
+    filler: bool,
+}
+
+export struct TranscriptLineData {
+    /// Where the line starts in the clip, as m:ss.
+    time: string,
+    words: [TranscriptWordData],
+}
+
+export global Transcript {
+    in property <bool> open;
+    /// The transcriber is still reading.
+    in property <bool> busy;
+    in property <string> message;
+    in property <[TranscriptLineData]> lines;
+    in property <int> picked-count;
+
+    callback toggled(row: int);
+    callback pick-fillers();
+    callback clear();
+    callback cut();
+    callback closed();
+}
+
+export component TranscriptDialog inherits Modal {
+    open: Transcript.open;
+    title: I18n.t("transcript.title");
+    glyph: Glyph.text-mark;
+    surface-width: 520px;
+    closed => { Transcript.closed(); }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        Text {
+            text: Transcript.busy ? I18n.t("captions.transcribing")
+                : Transcript.message != "" ? Transcript.message
+                : I18n.t("transcript.hint");
+            color: Theme.fg-muted;
+            font-size: Theme.fs-sm;
+            wrap: word-wrap;
+        }
+
+        list := Flickable {
+            vertical-stretch: 1;
+            min-height: 120px;
+            preferred-height: Math.min(rows.preferred-height, 340px);
+            content-width: self.width;
+            content-height: Math.max(self.height, rows.preferred-height);
+
+            rows := VerticalLayout {
+                x: 0;
+                y: 0;
+                width: list.width;
+                alignment: start;
+                spacing: 6px;
+
+                for line in Transcript.lines: HorizontalLayout {
+                    alignment: start;
+                    spacing: 4px;
+
+                    Text {
+                        width: 34px;
+                        text: line.time;
+                        color: Theme.fg-dim;
+                        font-family: Theme.font-technical;
+                        font-size: Theme.fs-xs;
+                        vertical-alignment: center;
+                    }
+
+                    for word in line.words: Rectangle {
+                        width: said.preferred-width + 10px;
+                        height: 28px;
+                        border-radius: Theme.r-sm;
+                        background: word.picked ? Theme.accent
+                            : word.filler ? Theme.danger-soft
+                            : Theme.field;
+                        accessible-role: button;
+                        accessible-label: word.text;
+                        accessible-checkable: true;
+                        accessible-checked: word.picked;
+                        accessible-action-default => { Transcript.toggled(word.row); }
+
+                        said := Text {
+                            text: word.text;
+                            color: word.picked ? Theme.on-accent : Theme.fg;
+                            font-size: Theme.fs;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Transcript.toggled(word.row); }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            Button {
+                ghost: true;
+                label: I18n.t("transcript.pickFillers");
+                enabled: !Transcript.busy && Transcript.lines.length > 0;
+                clicked => { Transcript.pick-fillers(); }
+            }
+            Button {
+                ghost: true;
+                label: I18n.t("transcript.clear");
+                enabled: Transcript.picked-count > 0;
+                clicked => { Transcript.clear(); }
+            }
+        }
+
+        Button {
+            block: true;
+            primary: true;
+            large: true;
+            glyph: Glyph.split;
+            label: I18n.t1("transcript.cut", Transcript.picked-count);
+            enabled: !Transcript.busy && Transcript.picked-count > 0;
+            clicked => { Transcript.cut(); }
+        }
+    }
+}

@@ -72,6 +72,57 @@ pub fn fillers_heard(segments: &[Segment], window: f64) -> Result<Vec<CutRange>,
     filler_ranges(&words, FILLERS, false, window)
 }
 
+/// Whether `word` is one of the sounds that carry nothing ("um", "uh"),
+/// whatever punctuation the transcriber set around it.
+pub fn is_filler(word: &str) -> bool {
+    let token = word
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    FILLERS.contains(&token.as_str())
+}
+
+/// A gap between words shorter than this goes with the word cut before it,
+/// so a removed word does not leave its breath behind.
+const WORD_GAP: f64 = 0.25;
+
+/// The stretches to cut for the words picked out of a transcript, by their
+/// row in `words`: what editing a video by its text takes out. Words picked
+/// side by side are one cut, pause between them and all. In the words' own
+/// seconds, held to `0..window`.
+pub fn word_cuts(
+    words: &[Word],
+    picked: &std::collections::BTreeSet<usize>,
+    window: f64,
+) -> Vec<CutRange> {
+    let window = window.max(0.0);
+    let mut cuts = Vec::new();
+    let mut rows = picked
+        .iter()
+        .copied()
+        .filter(|&row| row < words.len())
+        .peekable();
+    while let Some(first) = rows.next() {
+        let mut last = first;
+        while rows.peek() == Some(&(last + 1)) {
+            last += 1;
+            rows.next();
+        }
+        let start = words[first].start.clamp(0.0, window);
+        let mut end = words[last].end;
+        if let Some(next) = words.get(last + 1)
+            && next.start >= end
+            && next.start - end <= WORD_GAP
+        {
+            end = next.start;
+        }
+        let end = end.clamp(0.0, window);
+        if end > start {
+            cuts.push(CutRange { start, end });
+        }
+    }
+    merge_ranges(cuts)
+}
+
 /// A nonempty source interval proposed for removal.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CutRange {
@@ -278,6 +329,42 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn words_picked_in_a_transcript_become_cuts() {
+        let word = |start: f64, end: f64, text: &str| Word {
+            start,
+            end,
+            text: text.to_owned(),
+        };
+        let words = [
+            word(0.0, 0.4, "Um,"),
+            word(0.5, 0.8, "this"),
+            word(0.9, 1.2, "is"),
+            word(2.0, 2.5, "it"),
+        ];
+        assert!(is_filler("Um,") && !is_filler("this"));
+        // Two words side by side are one cut, running on to the next word
+        // when it follows closely.
+        let picked = [0, 1].into_iter().collect();
+        assert_eq!(
+            word_cuts(&words, &picked, 3.0),
+            [CutRange {
+                start: 0.0,
+                end: 0.9
+            }]
+        );
+        // A long pause after a word stays, and a row past the end is nothing.
+        let picked = [2, 9].into_iter().collect();
+        assert_eq!(
+            word_cuts(&words, &picked, 3.0),
+            [CutRange {
+                start: 0.9,
+                end: 1.2
+            }]
+        );
+        assert!(word_cuts(&words, &Default::default(), 3.0).is_empty());
     }
 
     #[test]

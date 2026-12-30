@@ -53,6 +53,9 @@ import {
 } from "dialogs/relink.slint";
 import { ConfirmData, ConfirmDialog } from "dialogs/confirm.slint";
 import { CaptionsDialog, CaptionsSheetData } from "dialogs/captions.slint";
+import {
+    Transcript, TranscriptDialog, TranscriptLineData, TranscriptWordData,
+} from "dialogs/transcript.slint";
 import { SpeechDialog, SpeechSheetData } from "dialogs/speech.slint";
 import { NewVoiceData, NewVoiceDialog } from "dialogs/new-voice.slint";
 import { AvatarData } from "primitives/avatar.slint";
@@ -186,6 +189,9 @@ export {
     Sounds,
     PackStickers,
     PackStickerData,
+    Transcript,
+    TranscriptLineData,
+    TranscriptWordData,
     VoiceCardData,
     NewVoiceData,
 }
@@ -241,7 +247,7 @@ export component App inherits Window {
     }
     property <bool> sheet-open: root.export.open || root.settings.open
         || root.project-sheet.open || root.captions.open || root.speech.open
-        || root.start.composing || root.new-voice.open;
+        || root.start.composing || root.new-voice.open || Transcript.open;
     changed sheet-open => {
         if (!root.sheet-open) {
             keys.focus();
@@ -669,6 +675,7 @@ export component App inherits Window {
                     if (!root.start.busy) { root.start-dismiss(); }
                     return accept;
                 }
+                if (Transcript.open) { Transcript.closed(); return accept; }
                 // The tool cards, under the sheets: the one in front first.
                 // A floating card closes with its job running, which goes
                 // on and is there again when it is opened; a phone's sheet
@@ -936,6 +943,18 @@ export component App inherits Window {
     // sheet the launch screen can put up, and never at the same time — the
     // scrim keeps the rail from being pressed — so the order between the two
     // decides nothing and this one reads first because it comes first.
+    TranscriptDialog {
+        fill: root.sheets-fill;
+        inset-top: root.safe-area-insets.top;
+        inset-bottom: root.safe-area-insets.bottom;
+        inset-left: root.safe-area-insets.left;
+        inset-right: root.safe-area-insets.right;
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+
     NewProjectDialog {
         fill: root.sheets-fill;
         inset-top: root.safe-area-insets.top;

@@ -1327,6 +1327,12 @@ export component PhoneEditor inherits Rectangle {
                 label: I18n.t("phone.captions");
                 clicked => { Editor.captions(); }
             }
+            // What it says, written out, to cut by the words.
+            if (root.is-video || root.is-audio) && !Editor.selected-clip.batch-volume: ToolItem {
+                glyph: Glyph.text-mark;
+                label: I18n.t("transcript.menu");
+                clicked => { Editor.shortcut("edit-words"); }
+            }
             if Editor.title-selected: ToolItem {
                 glyph: Glyph.volume;
                 label: I18n.t("phone.speak");

@@ -1529,6 +1529,25 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             state.place_sticker(id.as_str());
         }));
 
+    // ── editing by words ──
+    app.global::<ui::Transcript>()
+        .on_toggled(on_window!(|state, row: i32| {
+            state.transcript_toggle(row.max(0) as usize);
+        }));
+    app.global::<ui::Transcript>()
+        .on_pick_fillers(on_window!(|state| {
+            state.transcript_pick_fillers();
+        }));
+    app.global::<ui::Transcript>().on_clear(on_window!(|state| {
+        state.transcript_clear();
+    }));
+    app.global::<ui::Transcript>().on_cut(on_window!(|state| {
+        state.transcript_cut();
+    }));
+    app.global::<ui::Transcript>().on_closed(on_window!(|state| {
+        state.transcript_close();
+    }));
+
     // ── the library's Audio page ──
     {
         let sounds = app.global::<Sounds>();

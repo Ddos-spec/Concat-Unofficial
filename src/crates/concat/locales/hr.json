@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "FONT NIJE PRONAĐEN",
   "textPanel.fontNotFoundTip": "Ovaj font nije instaliran na ovom uređaju, pa se naslov crta zamjenskim fontom. Instalirajte ga ili odaberite drugi.",
   "textPanel.fontWeight": "Debljina fonta",
+  "textPanel.glow": "Sjaj",
+  "textPanel.glowColor": "Boja sjaja",
   "textPanel.horizontal": "Vodoravno",
   "textPanel.importFont": "Uvezi font…",
   "textPanel.italic": "Kurziv",

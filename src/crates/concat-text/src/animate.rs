@@ -402,6 +402,7 @@ mod tests {
             stroke_width: 0.004,
             stroke_color: "#000000".to_owned(),
             shadow: true,
+            glow: String::new(),
             background: "#20408080".to_owned(),
             background_radius: 0.01,
             background_padding_x: 0.03,

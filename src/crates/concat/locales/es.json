@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "FUENTE NO ENCONTRADA",
   "textPanel.fontNotFoundTip": "Esta fuente no está instalada en este equipo, así que el título se dibuja con una fuente de reserva. Instálala o elige otra.",
   "textPanel.fontWeight": "Grosor de fuente",
+  "textPanel.glow": "Resplandor",
+  "textPanel.glowColor": "Color del resplandor",
   "textPanel.horizontal": "Horizontal",
   "textPanel.importFont": "Importar una fuente…",
   "textPanel.italic": "Cursiva",

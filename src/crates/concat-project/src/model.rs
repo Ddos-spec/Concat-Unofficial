@@ -1671,6 +1671,10 @@ pub struct TextStyle {
     pub stroke_color: String,
     /// A drop shadow for legibility over footage. On by default.
     pub shadow: bool,
+    /// A halo of this colour, `#rrggbb[aa]`, around the words. Empty - the
+    /// default - for none, and then not written at all.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub glow: String,
     /// A solid background behind the text, `#rrggbb[aa]`; its alpha is the
     /// background's opacity. Empty string for none. The painter and older
     /// comments call it the plate.
@@ -1799,6 +1803,7 @@ impl Default for TextStyle {
             stroke_width: 0.0,
             stroke_color: "#000000".to_owned(),
             shadow: true,
+            glow: String::new(),
             background: String::new(),
             background_radius: 0.0135,
             background_padding_x: 0.0315,

@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "POLICE INTROUVABLE",
   "textPanel.fontNotFoundTip": "Cette police n'est pas installée sur cet appareil : le titre est dessiné avec une police de secours. Installez-la ou choisissez-en une autre.",
   "textPanel.fontWeight": "Graisse de la police",
+  "textPanel.glow": "Lueur",
+  "textPanel.glowColor": "Couleur de la lueur",
   "textPanel.horizontal": "Horizontal",
   "textPanel.importFont": "Importer une police…",
   "textPanel.italic": "Italique",

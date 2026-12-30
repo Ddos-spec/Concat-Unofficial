@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "الخط غير موجود",
   "textPanel.fontNotFoundTip": "هذا الخط غير مثبّت على هذا الجهاز، لذا يُرسم العنوان بخط بديل. ثبّته، أو اختر خطًا آخر.",
   "textPanel.fontWeight": "سُمك الخط",
+  "textPanel.glow": "توهج",
+  "textPanel.glowColor": "لون التوهج",
   "textPanel.horizontal": "أفقي",
   "textPanel.importFont": "استيراد خط…",
   "textPanel.italic": "مائل",

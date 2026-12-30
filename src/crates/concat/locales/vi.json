@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "KHÔNG TÌM THẤY PHÔNG CHỮ",
   "textPanel.fontNotFoundTip": "Phông chữ này chưa được cài trên máy nên tiêu đề đang dùng phông thay thế. Hãy cài đặt phông hoặc chọn phông khác.",
   "textPanel.fontWeight": "Độ đậm phông chữ",
+  "textPanel.glow": "Phát sáng",
+  "textPanel.glowColor": "Màu phát sáng",
   "textPanel.horizontal": "Ngang",
   "textPanel.importFont": "Nhập phông chữ…",
   "textPanel.italic": "Nghiêng",

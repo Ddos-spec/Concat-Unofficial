@@ -116,6 +116,7 @@ struct PresetStyle {
     stroke_width: Option<f64>,
     stroke_color: Option<String>,
     shadow: Option<bool>,
+    glow: Option<String>,
     background: Option<String>,
     background_radius: Option<f64>,
     background_padding_x: Option<f64>,
@@ -156,6 +157,7 @@ impl PresetStyle {
             stroke_width: self.stroke_width.unwrap_or(0.0).max(0.0),
             stroke_color: self.stroke_color.unwrap_or(base.stroke_color),
             shadow: self.shadow.unwrap_or(true),
+            glow: self.glow.unwrap_or_default(),
             background: self.background.unwrap_or_default(),
             background_radius: self
                 .background_radius

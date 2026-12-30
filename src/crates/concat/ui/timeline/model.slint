@@ -341,7 +341,7 @@ export global Backdrop {
 
 /// The same again for the properties that are text rather than numbers.
 export enum ClipTextField {
-    content, font-family, color, stroke-color, background,
+    content, font-family, color, stroke-color, background, glow,
 }
 
 /// The selected clip, flattened for the inspector.
@@ -536,6 +536,9 @@ export struct SelectedClipData {
     /// the stroke colour's alpha, 0..1, as its own dial
     stroke-opacity: float,
     shadow: bool,
+    /// the halo's colour, and whether there is one
+    glow: color,
+    glowing: bool,
     /// the background behind the words - the plate, to the painter; fully
     /// transparent means none
     plate: color,

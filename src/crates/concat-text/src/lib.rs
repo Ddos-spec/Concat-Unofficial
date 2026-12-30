@@ -98,6 +98,9 @@ pub struct TitleStyle {
     pub stroke_color: String,
     /// A soft drop shadow behind the words.
     pub shadow: bool,
+    /// A halo of this colour, `#rrggbb[aa]`, around the words; empty for
+    /// none.
+    pub glow: String,
     /// A plate behind the block, `#rrggbb[aa]`; empty for none.
     pub background: String,
     /// The plate's corner radius as a fraction of frame height; zero is
@@ -1871,6 +1874,11 @@ fn paint(
     let stroke_w = style.stroke_width.max(0.0) as f32 * frame_h;
     let shadow_offset = (em * 0.05, em * 0.07);
     let shadow_blur = (em * 0.04).round().max(1.0) as usize;
+    // The halo: the words drawn this much fatter than their outline, then
+    // blurred this far.
+    let glow = colour(&style.glow);
+    let glow_spread = stroke_w + em * 0.05;
+    let glow_blur = (em * 0.09).round().max(1.0) as usize;
     let plate_rect = plate
         .and_then(|_| Rect::from_xywh(outer_left, (frame_h - outer_h) / 2.0, outer_w, outer_h));
     // A pixel more than the edges, for the anti-aliasing either side.
@@ -1885,6 +1893,10 @@ fn paint(
             0.0
         };
         ink.add(path.bounds(), (0.0, 0.0), edge + 1.0);
+        if glow.is_some() {
+            let by = glow_spread + 2.0 * glow_blur as f32 + 1.0;
+            ink.add(path.bounds(), (0.0, 0.0), by);
+        }
         if style.shadow {
             // The blur is a box run twice, so it spreads twice its radius.
             ink.add(path.bounds(), shadow_offset, 2.0 * shadow_blur as f32 + 1.0);
@@ -1954,6 +1966,40 @@ fn paint(
             (outer_w.round() as u32, outer_h.round() as u32, block_dx, 0),
             word_rects,
         ));
+    }
+
+    // The halo, under the shadow and the words: one layer for the whole
+    // title, laid down twice so it is bright close in and soft further out.
+    if let Some(glow) = glow
+        && !words.is_empty()
+        && let Some(mut layer) = Pixmap::new(canvas.width(), canvas.height())
+    {
+        let mut light = Paint {
+            anti_alias: true,
+            ..Paint::default()
+        };
+        light.set_color(glow);
+        let fat = Stroke {
+            width: glow_spread * 2.0,
+            line_join: LineJoin::Round,
+            line_cap: LineCap::Round,
+            ..Stroke::default()
+        };
+        for (_, path) in &words {
+            layer.stroke_path(path, &light, &fat, shift, None);
+            layer.fill_path(path, &light, FillRule::Winding, shift, None);
+        }
+        blur(&mut layer, glow_blur);
+        for _ in 0..2 {
+            canvas.draw_pixmap(
+                0,
+                0,
+                layer.as_ref(),
+                &PixmapPaint::default(),
+                Transform::identity(),
+                None,
+            );
+        }
     }
 
     // The shadow: the words again, offset down and right, black, blurred on
@@ -2403,6 +2449,7 @@ mod tests {
             stroke_width: 0.0,
             stroke_color: "#000000".to_owned(),
             shadow: true,
+            glow: String::new(),
             background: String::new(),
             background_radius: 0.0135,
             background_padding_x: 0.0315,
@@ -2855,6 +2902,20 @@ mod tests {
                 _ => assert!(right <= 320 && left > 0, "{left}..{right}"),
             }
         }
+    }
+
+    #[test]
+    fn a_glow_lights_the_air_around_the_words() {
+        let fonts = Fonts::new();
+        let mut plain = style("Glow");
+        plain.shadow = false;
+        let mut lit = plain.clone();
+        lit.glow = "#00ff00".to_owned();
+        let green = |png: &[u8]| coloured_pixels(png, |r, g, b| g > 40 && r < 20 && b < 20);
+        let plain = render(&fonts, &plain, 640, 360).expect("renders");
+        let lit = render(&fonts, &lit, 640, 360).expect("renders");
+        assert_eq!(green(&plain.png), 0);
+        assert!(green(&lit.png) > 100);
     }
 
     #[test]

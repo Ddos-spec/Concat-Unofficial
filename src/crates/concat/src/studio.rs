@@ -6183,6 +6183,7 @@ impl Studio {
                 ClipTextField::Color => text.color = hex_of(value),
                 ClipTextField::StrokeColor => text.stroke_color = hex_rgba(value),
                 ClipTextField::Background => text.background = hex_with_alpha(value),
+                ClipTextField::Glow => text.glow = hex_with_alpha(value),
                 _ => {}
             }
         }
@@ -13086,6 +13087,8 @@ impl Studio {
             stroke_hex: hex_of(stroke).into(),
             stroke_opacity: f32::from(stroke.alpha()) / 255.0,
             shadow: text.shadow,
+            glow: colour_of(&text.glow),
+            glowing: !text.glow.is_empty(),
             plate,
             plate_hex: hex_of(plate).into(),
             plated: plate.alpha() > 0,

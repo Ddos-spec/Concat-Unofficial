@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "ŞRİFT TAPILMADI",
   "textPanel.fontNotFoundTip": "Bu şrift bu kompüterdə quraşdırılmayıb, ona görə yazı əvəzedici şriftlə göstərilir. Onu quraşdırın, ya da başqasını seçin.",
   "textPanel.fontWeight": "Şrift qalınlığı",
+  "textPanel.glow": "Parıltı",
+  "textPanel.glowColor": "Parıltı rəngi",
   "textPanel.horizontal": "Üfüqi",
   "textPanel.importFont": "Şrift idxal et…",
   "textPanel.italic": "Kursiv",

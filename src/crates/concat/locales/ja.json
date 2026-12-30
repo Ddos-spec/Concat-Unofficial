@@ -911,6 +911,8 @@
   "textPanel.fontNotFound": "フォントが見つかりません",
   "textPanel.fontNotFoundTip": "このフォントはこの端末にインストールされていないため、代替フォントで表示しています。インストールするか、別のフォントを選んでください。",
   "textPanel.fontWeight": "フォントの太さ",
+  "textPanel.glow": "光彩",
+  "textPanel.glowColor": "光彩の色",
   "textPanel.horizontal": "水平",
   "textPanel.importFont": "フォントを読み込む…",
   "textPanel.italic": "斜体",

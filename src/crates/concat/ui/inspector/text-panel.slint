@@ -549,6 +549,26 @@ export component TextPanel inherits VerticalLayout {
             toggled(on) => { root.set(ClipField.shadow, on ? 1 : 0); root.commit(); }
         }
 
+        SwitchRow {
+            label: I18n.t("textPanel.glow");
+            checked: root.selected.glowing;
+
+            toggled(on) => {
+                root.set-colour(ClipTextField.glow, on ? #00e5ff : Colors.transparent);
+                root.commit();
+            }
+        }
+
+        if root.selected.glowing: ColourField {
+            label: I18n.t("textPanel.glowColor");
+            value: root.selected.glow;
+            alpha: false;
+            changed(shade) => {
+                root.set-colour(ClipTextField.glow, shade);
+                root.commit();
+            }
+        }
+
         // The background: the plate, to the painter and the document. A
         // colour, not a flag - turning it off is clearing it, and fully
         // transparent is what "none" is stored as.

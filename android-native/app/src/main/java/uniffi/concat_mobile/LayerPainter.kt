@@ -58,13 +58,32 @@ internal class LayerPainter(private val frames: FrameSource) {
         project: EditProject,
         time: Double,
         includeTransition: Boolean = true,
+        /** The main clip on screen, when the caller drew it: its people go over the texts behind them. */
+        base: ClipView? = null,
+        /** True when the caller has put the texts behind people in place itself. */
+        behindDone: Boolean = false,
     ) {
         if (includeTransition) drawTransitionPartner(canvas, width, height, project, time)
+        val between = base != null && !behindDone && project.texts.any { it.behind && EditOps.textOpacity(it, time) > 0.0 }
+        if (between && base != null) {
+            drawBehind(canvas, width, height, project, time)
+            val local = (time - base.start).coerceIn(0.0, base.duration)
+            var pose = ClipMotion.sample(base, local)
+            pose = pose.copy(alpha = pose.alpha * ClipMotion.opacity(base, local))
+            val person = base.copy(cutout = PersonCutout.KEY)
+            drawPicture(canvas, width, height, person, local, pose, fill = CanvasBackground.parse(base.background) == null)
+        }
         activeOverlays(project, time).forEach { drawOverlay(canvas, width, height, it, time) }
         project.texts.forEach { item ->
             if (item.stickerPlacement != null) drawSticker(canvas, width, height, item, time)
-            else drawText(canvas, width, height, item, time)
+            else if (!item.behind || !(between || behindDone)) drawText(canvas, width, height, item, time)
         }
+    }
+
+    /** Only the texts that people stand in front of. */
+    fun drawBehind(canvas: Canvas, width: Int, height: Int, project: EditProject, time: Double) {
+        project.texts.filter { it.behind && it.stickerPlacement == null }
+            .forEach { drawText(canvas, width, height, it, time) }
     }
 
     /** The main-track frame under the layers, for a preview that has to mix with it. */
@@ -577,6 +596,25 @@ internal class LayerCompositor(private val painter: LayerPainter) {
             ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap = it }
         val overlay = IntArray(width * height)
         val rgb = picture.getPlaneData(0)
+        val behind = project.texts.any { it.behind && it.stickerPlacement == null && EditOps.textOpacity(it, time) > 0.0 }
+        if (behind) {
+            // The people are found on the finished frame, so their outline matches it exactly.
+            for (i in overlay.indices) {
+                overlay[i] = Color.rgb(rgb[i * 3].toInt() + 128, rgb[i * 3 + 1].toInt() + 128, rgb[i * 3 + 2].toInt() + 128)
+            }
+            raster.setPixels(overlay, 0, width, 0, 0, width, height)
+            val person = PersonCutout.mask(raster)
+            raster.eraseColor(Color.TRANSPARENT)
+            painter.drawBehind(Canvas(raster), width, height, project, time)
+            raster.getPixels(overlay, 0, width, 0, 0, width, height)
+            for (i in overlay.indices) {
+                val alpha = Color.alpha(overlay[i])
+                if (alpha == 0) continue
+                val kept = (alpha * (1f - person.alpha(i % width, i / width, width, height))).roundToInt()
+                overlay[i] = (overlay[i] and 0x00FFFFFF) or (kept shl 24)
+            }
+            lay(overlay, rgb)
+        }
         // A mixing layer has to see the frame it mixes with, so that frame goes into the raster first.
         if (Blend.active(project, time)) {
             for (i in overlay.indices) {
@@ -586,8 +624,13 @@ internal class LayerCompositor(private val painter: LayerPainter) {
         } else {
             raster.eraseColor(Color.TRANSPARENT)
         }
-        painter.draw(Canvas(raster), width, height, project, time, includeTransition = false)
+        painter.draw(Canvas(raster), width, height, project, time, includeTransition = false, behindDone = behind)
         raster.getPixels(overlay, 0, width, 0, 0, width, height)
+        lay(overlay, rgb)
+    }
+
+    /** Alpha-composites ARGB [overlay] onto the frame's signed RGB bytes. */
+    private fun lay(overlay: IntArray, rgb: ByteArray) {
         for (i in overlay.indices) {
             val pixel = overlay[i]
             val alpha = Color.alpha(pixel)

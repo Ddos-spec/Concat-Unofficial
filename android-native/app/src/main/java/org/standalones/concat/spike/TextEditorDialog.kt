@@ -250,6 +250,10 @@ internal fun TextEditorDialog(
                     Swatches("Latar", draft.backgroundColor) {
                         draft = draft.copy(backgroundColor = (it and 0xFFFFFF) or 0xCC000000.toInt())
                     }
+                    Text("Lapisan", color = Color(0xFFD0D2D8), fontSize = 12.sp)
+                    Choices(listOf(false to "Di depan", true to "Di belakang orang"), draft.behind, "Lapisan") {
+                        draft = draft.copy(behind = it)
+                    }
                     Text("Animasi", color = Color(0xFFD0D2D8), fontSize = 12.sp)
                     Choices(
                         listOf("" to "Tanpa") + KineticPreset.entries.map { it.name to animationLabel(it) },

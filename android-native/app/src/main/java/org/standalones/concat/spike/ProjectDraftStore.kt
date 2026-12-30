@@ -291,6 +291,7 @@ internal object ProjectDraftStore {
                                 .put("curve", t.curve.toDouble())
                                 .put("glow", t.glow.toDouble())
                                 .put("glowColor", t.glowColor)
+                                .put("behind", t.behind)
                                 .put("wordStarts", JSONArray().apply { t.wordStarts.forEach { put(it) } })
                         )
                     }
@@ -458,6 +459,7 @@ internal object ProjectDraftStore {
                     curve = o.optDouble("curve", 0.0).toFloat(),
                     glow = o.optDouble("glow", 0.0).toFloat(),
                     glowColor = o.optInt("glowColor", 0),
+                    behind = o.optBoolean("behind", false),
                     wordStarts = o.optJSONArray("wordStarts")
                         ?.let { times -> (0 until times.length()).map { times.optDouble(it, 0.0) } }
                         .orEmpty(),

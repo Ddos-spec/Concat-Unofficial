@@ -171,6 +171,8 @@ data class TextOverlayItem(
     var glow: Float = 0f,
     /** Zero glows in the text's own colour. */
     var glowColor: Int = 0,
+    /** The people in the main picture stand in front of this text. */
+    var behind: Boolean = false,
 )
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {

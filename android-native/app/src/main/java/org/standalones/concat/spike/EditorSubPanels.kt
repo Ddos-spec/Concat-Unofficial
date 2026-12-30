@@ -362,6 +362,18 @@ internal fun ClipAdjustPanel(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        val presetContext = LocalContext.current
+        var presets by remember { mutableStateOf(GradePreset.load(presetContext)) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudioActionPill("Simpan preset", false) { presets = GradePreset.save(presetContext, active) }
+            for (preset in presets) {
+                val applied = GradePreset.of(preset.name, active) == preset
+                StudioActionPill(preset.name, applied) { onEdit(active.id, true) { preset.applyTo(it) } }
+                if (applied) {
+                    StudioActionPill("Hapus ${preset.name}", false) { presets = GradePreset.remove(presetContext, preset.name) }
+                }
+            }
+        }
         StudioActionPill(if (reading) "Membaca gambar…" else "Warna otomatis", false) {
             if (!reading) {
                 autoScope.launch {

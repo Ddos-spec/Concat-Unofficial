@@ -51,6 +51,7 @@ mod doodle;
 use consolidate::MergeJob;
 mod grade;
 mod masking;
+mod multicam;
 mod shorts;
 mod sync;
 mod tighten;
@@ -14483,6 +14484,15 @@ impl Studio {
                     steady && !installed(&self.settings.transcribers).is_empty(),
                 ));
             }
+            if clip.kind == model::ClipKind::Video {
+                rows.push(action(
+                    "cut-to-angle",
+                    t("angle.menu"),
+                    Glyph::Film,
+                    "",
+                    !locked && self.can_cut_to(&clip.id),
+                ));
+            }
             // What it says, written out, to cut by the words.
             rows.push(action(
                 "edit-words",
@@ -15165,6 +15175,11 @@ impl Studio {
                     self.make_shorts(&id);
                 }
             }
+            "cut-to-angle" => {
+                if let Some(id) = self.sole_selection() {
+                    self.cut_to_angle(&id);
+                }
+            }
             "freeze" => {
                 self.menu_target = None;
                 self.freeze_at_playhead();
@@ -15306,6 +15321,7 @@ impl Studio {
             "sync-sound" => self.sync_by_sound(id),
             "deflicker" => self.deflicker_clip(id),
             "make-shorts" => self.make_shorts(id),
+            "cut-to-angle" => self.cut_to_angle(id),
             "toggle-disabled" => {
                 let ids = if self.selection.iter().any(|held| held == id) {
                     self.selection.clone()

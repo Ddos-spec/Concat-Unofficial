@@ -2,6 +2,8 @@
   "_": {
     "name": "한국어"
   },
+  "angle.menu": "Show this angle from here",
+  "angle.needsTwo": "Put two camera angles on separate tracks, line them up, and place the playhead over both",
   "animation.combo": "콤보",
   "animation.in": "인",
   "animation.none": "없음",

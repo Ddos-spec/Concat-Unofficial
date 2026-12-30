@@ -2,6 +2,8 @@
   "_": {
     "name": "Deutsch"
   },
+  "angle.menu": "Show this angle from here",
+  "angle.needsTwo": "Put two camera angles on separate tracks, line them up, and place the playhead over both",
   "animation.combo": "Kombi",
   "animation.in": "Eingang",
   "animation.none": "Keine",

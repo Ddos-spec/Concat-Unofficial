@@ -2,6 +2,8 @@
   "_": {
     "name": "Português (Brasil)"
   },
+  "angle.menu": "Show this angle from here",
+  "angle.needsTwo": "Put two camera angles on separate tracks, line them up, and place the playhead over both",
   "animation.combo": "Combinada",
   "animation.in": "Entrada",
   "animation.none": "Nenhuma",

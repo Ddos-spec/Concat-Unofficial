@@ -2,6 +2,8 @@
   "_": {
     "name": "فارسی"
   },
+  "angle.menu": "Show this angle from here",
+  "angle.needsTwo": "Put two camera angles on separate tracks, line them up, and place the playhead over both",
   "animation.combo": "ترکیبی",
   "animation.in": "ورود",
   "animation.none": "هیچ",

@@ -1322,6 +1322,11 @@ export component PhoneEditor inherits Rectangle {
                 label: I18n.t("shorts.menu");
                 clicked => { Editor.shortcut("make-shorts"); }
             }
+            if root.is-video: ToolItem {
+                glyph: Glyph.film;
+                label: I18n.t("angle.menu");
+                clicked => { Editor.shortcut("cut-to-angle"); }
+            }
             if root.is-picture || root.is-shape: ToolItem {
                 glyph: Glyph.flip-h;
                 label: I18n.t("timelinePane.mirror");

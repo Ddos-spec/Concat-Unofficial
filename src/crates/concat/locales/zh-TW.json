@@ -2,6 +2,8 @@
   "_": {
     "name": "繁體中文"
   },
+  "angle.menu": "Show this angle from here",
+  "angle.needsTwo": "Put two camera angles on separate tracks, line them up, and place the playhead over both",
   "animation.combo": "組合",
   "animation.in": "進場",
   "animation.none": "無",

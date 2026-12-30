@@ -2,6 +2,8 @@
   "_": {
     "name": "Bahasa Indonesia"
   },
+  "angle.menu": "Tampilkan sudut ini mulai dari sini",
+  "angle.needsTwo": "Taruh dua sudut kamera di trek berbeda, sejajarkan, lalu letakkan playhead di atas keduanya",
   "animation.combo": "Kombo",
   "animation.in": "Masuk",
   "animation.none": "Tanpa",

@@ -873,6 +873,7 @@ def features(package, component):
     relight()
     short_clips()
     body_effect()
+    new_effect()
     screen_recording()
 
 
@@ -926,6 +927,36 @@ def body_effect():
                          f"red {before:.3f} to {after:.3f}")
             tap(wait_for("Tanpa efek", seconds=15), 4)
             saved("the body effect comes off", lambda d: not any(c["bodyFx"] for c in d["clips"]))
+        finally:
+            back_to_root()
+
+
+def new_effect():
+    """The shader only compiles on a device: two colours leave the test card no red, and not black."""
+    def tile():
+        width, height = screen_size()
+        for _ in range(12):
+            node = find(dump(), "Efek Dua Warna")
+            if node:
+                return node
+            shell(f"input swipe {width // 2} {int(height * 0.9)} {width // 2} {int(height * 0.72)} 500")
+            time.sleep(1)
+        raise RuntimeError("the two-colour effect was not found in the list")
+
+    with report.step("one of the newer effects"):
+        root_tool("Efek")
+        try:
+            wait_for("Efek Halo Blur", seconds=15)
+            node = tile()
+            before, dark = preview_red(), preview_dark()
+            tap(node, 6)
+            saved("the two-colour effect is on the project", lambda d: "Dua Warna" in d["effects"])
+            after, darker = preview_red(), preview_dark()
+            screenshot("42-new-effect")
+            report.check("the shader draws it", before > 0.02 and after < before * 0.3 and darker < dark + 0.3,
+                         f"red {before:.3f} to {after:.3f}, black {dark:.3f} to {darker:.3f}")
+            tap(tile(), 3)
+            saved("the two-colour effect comes off", lambda d: "Dua Warna" not in d["effects"])
         finally:
             back_to_root()
 

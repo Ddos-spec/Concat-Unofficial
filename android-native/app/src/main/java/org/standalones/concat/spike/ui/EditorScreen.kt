@@ -1497,9 +1497,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Suara", { CapCutIcons.AudioNote() }) { onPickAudio() }
                                 EditorBarIconItem("Rekam", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("RekamAudio") }
                                 EditorBarIconItem("Ekstrak", { CapCutIcons.EditorActionIcon("extract") }) { onExtractAudio() }
-                                if (RnnoiseDenoiser.isAvailable) {
-                                    EditorBarIconItem("Kurangi noise", { AudioDenoiseIcon() }) { onSelectTab("NoiseReduction") }
-                                }
+                                EditorBarIconItem("Kurangi noise", { AudioDenoiseIcon() }) { onSelectTab("NoiseReduction") }
                                 EditorBarIconItem("SFX", { CapCutIcons.MagicStar() }) { onSelectTab("SfxPanel") }
                             }
                             else -> {

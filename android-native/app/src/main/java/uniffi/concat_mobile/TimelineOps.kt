@@ -31,25 +31,6 @@ internal object TimelineMath {
             project.audios.filter { it.id != exceptId }.flatMap { listOf(it.start, it.start + it.duration) } +
             project.markers
 
-    /** Remove the marker at [atSec], or put one there. */
-    fun toggleMarker(project: EditProject, atSec: Double): EditProject {
-        val near = project.markers.filter { kotlin.math.abs(it - atSec) < 0.15 }
-        val next = if (near.isEmpty()) project.markers + atSec.coerceAtLeast(0.0) else project.markers - near.toSet()
-        return project.copy(markers = next.sorted())
-    }
-
-    /**
-     * Put a marker on every beat of the added sound [audioId]. [beats] are seconds into the part
-     * of its file that plays; markers already under that sound are replaced.
-     */
-    fun markBeats(project: EditProject, audioId: String, beats: List<Double>): EditProject {
-        val item = project.audios.firstOrNull { it.id == audioId } ?: throw IllegalArgumentException("Audio tidak ada.")
-        val end = item.start + item.duration
-        val outside = project.markers.filter { it < item.start || it > end }
-        val found = beats.map { item.start + it / item.playbackRate }.filter { it >= item.start && it <= end }
-        return project.copy(markers = (outside + found).sorted())
-    }
-
     /** Seconds between ruler labels so they stay readable at this zoom. */
     fun rulerStep(dpPerSec: Float): Int =
         listOf(1, 2, 5, 10, 15, 30, 60).firstOrNull { it * dpPerSec >= 44f } ?: 120
@@ -70,6 +51,25 @@ internal object TimelineMath {
 
 /** Pure timeline edits on [EditProject] beyond what [EditOps] covers. */
 internal object TimelineOps {
+    /** Remove the marker at [atSec], or put one there. */
+    fun toggleMarker(project: EditProject, atSec: Double): EditProject {
+        val near = project.markers.filter { kotlin.math.abs(it - atSec) < 0.15 }
+        val next = if (near.isEmpty()) project.markers + atSec.coerceAtLeast(0.0) else project.markers - near.toSet()
+        return project.copy(markers = next.sorted())
+    }
+
+    /**
+     * Put a marker on every beat of the added sound [audioId]. [beats] are seconds into the part
+     * of its file that plays; markers already under that sound are replaced.
+     */
+    fun markBeats(project: EditProject, audioId: String, beats: List<Double>): EditProject {
+        val item = project.audios.firstOrNull { it.id == audioId } ?: throw IllegalArgumentException("Audio tidak ada.")
+        val end = item.start + item.duration
+        val outside = project.markers.filter { it < item.start || it > end }
+        val found = beats.map { item.start + it / item.playbackRate }.filter { it >= item.start && it <= end }
+        return project.copy(markers = (outside + found).sorted())
+    }
+
     const val MIN_EFFECT_SEC = 0.2
 
     private const val MIN_CLIP_SEC = 0.1

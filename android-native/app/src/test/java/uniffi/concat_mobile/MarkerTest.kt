@@ -13,7 +13,7 @@ class MarkerTest {
         val marked = TimelineOps.toggleMarker(TimelineOps.toggleMarker(project, 3.0), 1.0)
         assertEquals(listOf(1.0, 3.0), marked.markers)
         assertEquals(listOf(3.0), TimelineOps.toggleMarker(marked, 1.1).markers)
-        assertTrue(1.0 in TimelineOps.snapEdges(marked))
+        assertTrue(1.0 in TimelineMath.snapEdges(marked))
     }
 
     @Test

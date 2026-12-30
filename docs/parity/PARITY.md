@@ -8,11 +8,11 @@ Statuses below the baseline tables were updated in [inventory.json](inventory.js
 
 | Platform | All 140 | Priority 1 | Proven by a run (verified) |
 |---|---|---|---|
-| Desktop | 70.2% | 84.4% | 48.5% |
-| Android | 33.4% | 58.3% | 15.9% |
-| iOS | 49.0% | 60.8% | 0.8% |
+| Desktop | 72.5% | 85.7% | 46.7% |
+| Android | 47.8% | 71.3% | 15.3% |
+| iOS | 56.2% | 66.0% | 0.7% |
 
-"Blocked" features (server-side or licensed) are left out of these percentages: 66.2% / 31.5% / 46.2% when counted as missing.
+"Blocked" features (server-side or licensed) are left out of these percentages: 71.0% / 46.8% / 55.0% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified".
 
 ## Baseline scores (65938a25)
 

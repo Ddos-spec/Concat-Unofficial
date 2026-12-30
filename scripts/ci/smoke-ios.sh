@@ -24,6 +24,7 @@
 #      or a preview that failed ("Preview failed", logged as
 #      `preview: ...`, #312); and failing at the end unless the app's
 #      first log line (the logger's "CipCit <version> · ios ...") is there.
+#      launch.png is the launch screen at that point.
 #
 # --project DIR adds a third part: DIR (a project, with its media beside it
 # in DIR/..) is copied into the app's Documents, the app is started again with
@@ -228,6 +229,9 @@ echo "-- the app's output --"
 head -n 40 "$out/console.txt"
 echo
 echo "the app is up after ${wait_secs}s with nothing fatal in its output; see $out/"
+# The launch screen as it was first drawn, before anything is opened.
+xcrun simctl io "$device" screenshot "$out/launch.png" > /dev/null \
+  || fail "no screenshot of the launch screen"
 
 if [ -n "$project" ]; then
   say "the editor on $(basename "$project")"

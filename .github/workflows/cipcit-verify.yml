@@ -581,6 +581,12 @@ jobs:
           PYTHONPATH=scripts/ci python3 -c 'import sys; from cipcit_common import colours
           n = colours("shots/screen.png"); print(f"{n} colours in shots/screen.png")
           sys.exit(0 if n > 20 else "::error::the simulator screenshot is blank")'
+      - name: The launch screen was drawn
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          PYTHONPATH=scripts/ci python3 -c 'import sys; from cipcit_common import colours
+          n = colours("shots/launch.png"); print(f"{n} colours in shots/launch.png")
+          sys.exit(0 if n > 20 else "::error::the iOS launch screen is blank")'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

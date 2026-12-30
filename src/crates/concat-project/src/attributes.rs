@@ -22,10 +22,7 @@ fn seen(kind: ClipKind) -> bool {
 
 /// A clip with sound of its own.
 fn heard(kind: ClipKind) -> bool {
-    matches!(
-        kind,
-        ClipKind::Video | ClipKind::Audio | ClipKind::Compound
-    )
+    matches!(kind, ClipKind::Video | ClipKind::Audio | ClipKind::Compound)
 }
 
 /// `target` as it is once `source`'s attributes are pasted on it. Only what
@@ -79,8 +76,8 @@ pub fn with_attributes(target: &Clip, source: &Clip) -> Clip {
         out.filters = source.filters.clone();
         taken.push(KeyProperty::Volume);
     }
-    let layers = source.kind == target.kind
-        && matches!(target.kind, ClipKind::Layer | ClipKind::SoundLayer);
+    let layers =
+        source.kind == target.kind && matches!(target.kind, ClipKind::Layer | ClipKind::SoundLayer);
     if both(heard) || layers {
         // No ramp may be longer than the clip it ramps.
         out.fade_in = source.fade_in.min(target.duration);

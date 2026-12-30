@@ -3232,11 +3232,9 @@ impl Timeline {
         self.tracks
             .iter()
             .find(|track| {
-                self.clips
-                    .iter()
-                    .any(|clip| {
-                        clip.track_id == track.id && clip.kind.is_visual() && !clip.disabled
-                    })
+                self.clips.iter().any(|clip| {
+                    clip.track_id == track.id && clip.kind.is_visual() && !clip.disabled
+                })
             })
             .map(|track| track.id.as_str())
     }

@@ -448,7 +448,13 @@ pub fn download(
         .and_then(|value| value.parse().ok())
         .unwrap_or(found.bytes);
     let partial = target.with_extension("partial");
-    let written = take(&mut response.into_reader(), &partial, total, cancel, progress);
+    let written = take(
+        &mut response.into_reader(),
+        &partial,
+        total,
+        cancel,
+        progress,
+    );
     if let Err(error) = written {
         let _ = std::fs::remove_file(&partial);
         return Err(error);
@@ -529,7 +535,10 @@ mod tests {
         );
         assert_eq!(commons_license("CC0").as_deref(), Some("CC0"));
         assert_eq!(commons_license("CC BY 4.0").as_deref(), Some("CC BY 4.0"));
-        assert_eq!(commons_license("CC BY 2.0 de").as_deref(), Some("CC BY 2.0 de"));
+        assert_eq!(
+            commons_license("CC BY 2.0 de").as_deref(),
+            Some("CC BY 2.0 de")
+        );
         assert_eq!(commons_license("CC BY-SA 4.0"), None);
         assert_eq!(commons_license("CC BY-NC 4.0"), None);
         assert_eq!(commons_license("GFDL"), None);
@@ -617,12 +626,8 @@ mod tests {
         let clip = |name: &str, muted: bool| {
             let path = dir.path().join(name);
             std::fs::write(credit_path(&path), format!("{name} line")).expect("write");
-            let mut clip = concat_export::ExportClip::blank(
-                concat_export::ClipKind::Audio,
-                0.0,
-                1.0,
-                0,
-            );
+            let mut clip =
+                concat_export::ExportClip::blank(concat_export::ClipKind::Audio, 0.0, 1.0, 0);
             clip.path = path.to_string_lossy().into_owned();
             clip.hidden = muted;
             clip.muted = muted;

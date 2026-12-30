@@ -149,6 +149,7 @@ import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.Engine
 import uniffi.concat_mobile.Timelines
 import uniffi.concat_mobile.Lanes
+import uniffi.concat_mobile.Lamp
 import uniffi.concat_mobile.TemplateSlot
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.StickerPlacement
@@ -593,7 +594,7 @@ internal fun CapCutStudioEditorScreen(
             // So are the video effects: animated ones are redrawn every tenth of a second.
             val stillEffects = if (photo == null) emptyList() else activeEffects.filter { EffectStrength.activeAt(it, position) }
             val stillTime = if (stillEffects.any(::isAnimatedEffect)) (position * 10).toInt() / 10.0 else null
-            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg, it.mask, it.chroma, it.curves, it.hsl, it.filterName, it.filterIntensity, it.opacity) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
+            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg, it.mask, it.chroma, it.curves, it.hsl, it.filterName, it.filterIntensity, it.opacity, it.light) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
                 val still = photo
                 value = if (still == null) null else withContext(Dispatchers.Default) {
                     gradedStill(still)?.let { mattedStill(still, framedStill(still, it)) }
@@ -830,7 +831,7 @@ internal fun CapCutStudioEditorScreen(
         }
 
         // 4. Multi-track timeline
-        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Latar", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
+        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Latar", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi", "Cahaya")
         if (!isLargeHalfSheet) {
             val dpPerSec = zoomDp.dp
             val density = LocalDensity.current
@@ -1241,6 +1242,7 @@ internal fun CapCutStudioEditorScreen(
                 onCompound = { compound.group(it) },
             )
         } else when (activeTab) {
+            "Cahaya" -> LightPanel(clip = activeClip, onEditClip = onEditClip, onDone = { onSelectTab("ClipEdit") })
             "Trek" -> TrackPanel(
                 project = project,
                 heightIndex = trackHeight,
@@ -1698,6 +1700,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Balik", { CapCutIcons.EditorActionIcon("reverse") }) { onToggleBalik() }
                                 EditorBarIconItem("Bekukan", { CapCutIcons.EditorActionIcon("freeze") }) { onToggleFreeze() }
                                 EditorBarIconItem("Topeng", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Topeng") }
+                                EditorBarIconItem("Cahaya", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("Cahaya") }
                                 EditorBarIconItem("Kroma", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Kroma") }
                                 EditorBarIconItem("Ubah\nsuara", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("PengubahSuara") }
                                 EditorBarIconItem("Retouch", { CapCutIcons.RetouchFace(color = Color.White) }) { onSelectTab("RetouchWajah") }
@@ -1998,7 +2001,8 @@ private fun gradedStill(clip: ClipView): android.graphics.Bitmap? {
     val saturation = 1f + clip.saturation / 100f
     val look = PackArt.table(clip.filterName)
     val tool = ColorTools.table(clip.curves, clip.hsl)
-    if (look == null && tool == null && grade.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f) return photo
+    val lamp = Lamp.parse(clip.light)
+    if (look == null && tool == null && lamp == null && grade.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f) return photo
     val w = photo.width
     val h = photo.height
     val pixels = IntArray(w * h)
@@ -2016,6 +2020,7 @@ private fun gradedStill(clip: ClipView): android.graphics.Bitmap? {
             if (look != null) PackArt.apply(look, clip.filterIntensity, rgb)
             if (tool != null) PackArt.apply(tool, 1f, rgb)
             ColorGrade.pixel(rgb, grade, (x + 0.5f) / w, (y + 0.5f) / h)
+            lamp?.shade(rgb, x + 0.5f, y + 0.5f, w, h)
             pixels[y * w + x] = (color and 0xFF000000.toInt()) or
                 ((rgb[0] * 255f + 0.5f).toInt() shl 16) or
                 ((rgb[1] * 255f + 0.5f).toInt() shl 8) or

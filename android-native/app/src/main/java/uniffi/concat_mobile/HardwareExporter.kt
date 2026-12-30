@@ -350,11 +350,13 @@ internal object HardwareExporter {
         if (background == null) {
             add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
             addAll(colors.filterIsInstance<GradeEffect>())
+            if (hasLight(c)) add(LightEffect(c))
             addAll(GlShaderEffects.matte(ClipMotion.withoutKeyedOpacity(c)))
             if (ClipMotion.animates(c, project)) add(MotionEffect(c, project))
         } else {
             // Grade and matte the picture alone; the canvas step blends its opacity over the background.
             addAll(colors.filterIsInstance<GradeEffect>())
+            if (hasLight(c)) add(LightEffect(c))
             addAll(GlShaderEffects.matte(c.copy(opacity = 1.0)))
             add(CanvasFillEffect(w, h, background, c))
             if (ClipMotion.hasTransition(c, project)) add(MotionEffect(c, project, transitionOnly = true))
@@ -380,6 +382,7 @@ internal object HardwareExporter {
             add(Presentation.createForAspectRatio(canvasAspect, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
         }
         addAll(colors.filterIsInstance<GradeEffect>())
+        if (hasLight(clip)) add(LightEffect(clip, clock))
         addAll(GlShaderEffects.matte(if (whole) clip.copy(opacity = 1.0) else ClipMotion.withoutKeyedOpacity(clip)))
         addAll(effects.distinct().flatMap { effectForName(it, clock) })
     }

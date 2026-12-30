@@ -211,7 +211,9 @@ internal class LayerPainter(private val frames: FrameSource) {
                 frames.between(clip.sourcePath, at, side)
             else -> frames.frame(clip.sourcePath, at, side)
         } ?: return
-        val bitmap = grade(clip, cut(clip, source))
+        // Stepped, so frames with the same correction share one graded bitmap.
+        val gain = (flickerGain(clip, local) * 200f).roundToInt() / 200f
+        val bitmap = grade(clip, cut(clip, source), gain)
         val turned = ((clip.rotationDeg % 180) + 180) % 180 != 0
         val orientedW = if (turned) bitmap.height else bitmap.width
         val orientedH = if (turned) bitmap.width else bitmap.height
@@ -272,14 +274,15 @@ internal class LayerPainter(private val frames: FrameSource) {
     }
 
     /** Adjust sliders, filter, mask and chroma key for a layer frame, cached per clip. */
-    private fun grade(clip: ClipView, source: Bitmap): Bitmap {
+    private fun grade(clip: ClipView, source: Bitmap, gain: Float): Bitmap {
         val params = ColorGrade.params(clip)
         val look = PackArt.table(clip.filterName)
         val tool = ColorTools.table(clip.curves, clip.hsl)
         val plain = look == null && tool == null && params.isIdentity && clip.brightness == 0f && clip.contrast == 0f &&
             clip.saturation == 0f && clip.mask.isEmpty() && clip.chroma.isEmpty()
-        if (plain) return source
-        val key = "${clip.filterName}:${clip.filterIntensity}:${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}:${clip.curves}:${clip.hsl}"
+        val lamp = Lamp.parse(clip.light)
+        if (plain && lamp == null && gain == 1f) return source
+        val key = "${clip.filterName}:${clip.filterIntensity}:${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}:${clip.curves}:${clip.hsl}:${clip.light}:$gain"
         graded[clip.id]?.let { (from, cachedKey, result) -> if (from === source && cachedKey == key) return result }
         val w = source.width
         val h = source.height
@@ -313,6 +316,7 @@ internal class LayerPainter(private val frames: FrameSource) {
                 if (look != null) PackArt.apply(look, clip.filterIntensity, rgb)
                 if (tool != null) PackArt.apply(tool, 1f, rgb)
                 if (!params.isIdentity) ColorGrade.pixel(rgb, params, (x + 0.5f) / w, (y + 0.5f) / h)
+                lightPixel(rgb, lamp, gain, x + 0.5f, y + 0.5f, w, h)
                 val covered = shape?.coverage(x + 0.5f, y + 0.5f, w, h) ?: 1f
                 pixels[i] = Color.argb(
                     (Color.alpha(color) * covered).roundToInt(),

@@ -541,6 +541,7 @@ internal object TimelineExporter {
             clip
         }
         ColorGrade.apply(shown, clip)
+        if (hasLight(clip)) light(shown, clip, local)
         shade(shown, shaded, local, effects.filter { EffectStrength.activeAt(it, time) })
         if (!whole && person != null) blackOut(shown, person)
         SoftwareEffects.apply(shown, effects, time)
@@ -570,6 +571,22 @@ internal object TimelineExporter {
             PersonCutout.mask(bitmap)
         } finally {
             bitmap.recycle()
+        }
+    }
+
+    /** The flicker correction and lamp of [clip] on its picture. */
+    private fun light(pic: Picture, clip: ClipView, local: Double) {
+        val lamp = Lamp.parse(clip.light)
+        val gain = flickerGain(clip, local)
+        val data = pic.getPlaneData(0)
+        val rgb = FloatArray(3)
+        for (y in 0 until pic.height) {
+            for (x in 0 until pic.width) {
+                val i = (y * pic.width + x) * 3
+                for (c in 0..2) rgb[c] = (data[i + c] + 128) / 255f
+                lightPixel(rgb, lamp, gain, x + 0.5f, y + 0.5f, pic.width, pic.height)
+                for (c in 0..2) data[i + c] = ((rgb[c] * 255f + 0.5f).toInt().coerceIn(0, 255) - 128).toByte()
+            }
         }
     }
 

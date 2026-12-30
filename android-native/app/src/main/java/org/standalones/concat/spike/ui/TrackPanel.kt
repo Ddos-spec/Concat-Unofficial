@@ -36,7 +36,7 @@ internal fun TrackPanel(
     Column(Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 14.dp, vertical = 8.dp)) {
         EditorPanelHeader("Trek", onDone)
         // The titles say "Trek …" so they do not read as the toolbar's own "Teks" or "Audio".
-        Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 130.dp).verticalScroll(rememberScrollState())) {
             for ((row, name, actions) in Lanes.rows) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.width(92.dp))

@@ -94,7 +94,14 @@ internal object SceneCutDetector {
         return meanDifference(a.luma, b.luma) + meanDifference(a.chroma, b.chroma) * 0.7
     }
 
-    private fun decode(source: File, firstUs: Long, lastUs: Long, shouldCancel: () -> Boolean): List<SceneFrame> {
+    internal fun decode(
+        source: File,
+        firstUs: Long,
+        lastUs: Long,
+        shouldCancel: () -> Boolean,
+        intervalUs: Long = SAMPLE_INTERVAL_US,
+        timeoutNs: Long = DECODE_TIMEOUT_NS,
+    ): List<SceneFrame> {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(source.absolutePath)
@@ -111,7 +118,7 @@ internal object SceneCutDetector {
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
-                val deadline = System.nanoTime() + DECODE_TIMEOUT_NS
+                val deadline = System.nanoTime() + timeoutNs
                 val info = MediaCodec.BufferInfo()
                 // Keep codec timestamps nonnegative, then restore original source time.
                 val shiftUs = (-extractor.sampleTime).coerceAtLeast(0L)
@@ -144,7 +151,7 @@ internal object SceneCutDetector {
                         if (info.size > 0 && timeUs in nextSampleUs until lastUs) {
                             codec.getOutputImage(outputIndex)?.use { image ->
                                 result += sample(image, timeUs)
-                                nextSampleUs = timeUs + SAMPLE_INTERVAL_US
+                                nextSampleUs = timeUs + intervalUs.coerceAtLeast(1L)
                             }
                         }
                         outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0

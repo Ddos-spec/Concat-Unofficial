@@ -105,6 +105,10 @@ data class ClipView(
     var reframeH: Double = 1.0,
     /** Slow motion makes the frames in between instead of holding each one. */
     var smooth: Boolean = false,
+    /** A [Lamp] placed in the picture, or "". */
+    var light: String = "",
+    /** Flicker correction: (source second, gain); see [Flicker]. */
+    var deflicker: List<Pair<Double, Double>> = emptyList(),
 )
 
 data class VideoInfo(

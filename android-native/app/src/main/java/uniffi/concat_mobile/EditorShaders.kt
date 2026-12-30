@@ -142,6 +142,51 @@ internal data class GradeEffect(val params: ColorGrade.Params) : GlEffect {
 }
 
 /**
+ * The flicker correction and the lamp of one clip. [clock] gives the timeline second when frame
+ * timestamps do not (the preview player); otherwise the first frame seen is the clip's time zero.
+ */
+@UnstableApi
+internal class LightEffect(private val clip: ClipView, private val clock: (() -> Double)? = null) : GlEffect {
+    override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = shader {
+        var originUs = Long.MIN_VALUE
+        val lamp = Lamp.parse(clip.light)
+        FrameShader(useHdr, FRAGMENT) { program, width, height, presentationTimeUs ->
+            if (originUs == Long.MIN_VALUE || presentationTimeUs < originUs) originUs = presentationTimeUs
+            val local = clock?.let { it() - clip.start } ?: ((presentationTimeUs - originUs) / 1_000_000.0)
+            program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
+            program.setFloatUniform("uGain", flickerGain(clip, local.coerceIn(0.0, clip.duration)))
+            program.setFloatsUniform("uLamp", floatArrayOf(lamp?.x ?: 0f, lamp?.y ?: 0f, lamp?.radius ?: 1f, lamp?.strength ?: 0f))
+            program.setFloatUniform("uWarmth", lamp?.warmth ?: 0f)
+        }
+    }
+
+    private companion object {
+        const val FRAGMENT = """
+            precision highp float;
+            varying vec2 vUv;
+            uniform sampler2D uTexture;
+            uniform vec2 uSize;
+            uniform float uGain;
+            uniform vec4 uLamp;
+            uniform float uWarmth;
+            void main() {
+                vec4 center = texture2D(uTexture, vUv);
+                vec3 rgb = clamp(center.rgb * uGain, 0.0, 1.0);
+                if (uLamp.w > 0.0) {
+                    vec2 pixel = vec2(vUv.x, 1.0 - vUv.y) * uSize;
+                    vec2 d = (pixel - uLamp.xy * uSize) / (uLamp.z * min(uSize.x, uSize.y));
+                    float near = exp(-1.5 * dot(d, d));
+                    float base = 1.0 - 0.45 * uLamp.w + 1.3 * uLamp.w * near;
+                    float tint = 0.18 * uWarmth * uLamp.w * near;
+                    rgb = clamp(rgb * vec3(base + tint, base, base - tint), 0.0, 1.0);
+                }
+                gl_FragColor = vec4(rgb, center.a);
+            }
+        """
+    }
+}
+
+/**
  * Applies [ClipMotion] to one clip inside the Transformer pipeline: move, scale, rotate, fade and
  * flash. The first frame the program sees is the clip's local time zero, whatever offset the
  * sequence adds to presentation timestamps.

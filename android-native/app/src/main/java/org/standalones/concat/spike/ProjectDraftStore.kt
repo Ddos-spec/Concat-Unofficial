@@ -307,6 +307,8 @@ internal object ProjectDraftStore {
                                 .put("reframeW", c.reframeW)
                                 .put("reframeH", c.reframeH)
                                 .put("smooth", c.smooth)
+                                .put("light", c.light)
+                                .put("deflicker", keyArray(c.deflicker))
                                 .put(
                                     "speedCurve",
                                     JSONArray().apply {
@@ -508,6 +510,8 @@ internal object ProjectDraftStore {
                         reframeW = o.optDouble("reframeW", 1.0),
                         reframeH = o.optDouble("reframeH", 1.0),
                         smooth = o.optBoolean("smooth", false),
+                        light = o.optString("light", ""),
+                        deflicker = keyList(o.optJSONArray("deflicker")),
                         speedCurve = o.optJSONArray("speedCurve")?.let { sc ->
                             (0 until sc.length()).mapNotNull { idx ->
                                 val pt = sc.optJSONArray(idx) ?: return@mapNotNull null

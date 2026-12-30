@@ -867,6 +867,27 @@ def features(package, component):
 
     compound_and_timelines()
     track_heads()
+    relight()
+
+
+def relight():
+    """A lamp on the clip changes the picture; flicker removal stores a correction per frame."""
+    with report.step("a lamp on the clip"):
+        clip_tool("Cahaya")
+        before = preview_dark()
+        try:
+            tap(wait_for("Lampu kiri", seconds=15), 4)
+            saved("the lamp is kept on the clip", lambda d: main_clip(d)["light"].startswith("lampu:"))
+            screenshot("38-relight")
+            report.note(f"black share {before:.2f} -> {preview_dark():.2f}")
+            tap(wait_for("Hilangkan kedip", seconds=15), 3)
+            saved("the flicker correction is measured", lambda d: len(main_clip(d)["deflicker"]) > 10, seconds=180)
+            tap(wait_for("Kembalikan kedip", seconds=15), 3)
+            saved("the correction comes off", lambda d: not main_clip(d)["deflicker"])
+            tap(wait_for("Tanpa lampu", seconds=15), 3)
+            saved("the lamp comes off", lambda d: not main_clip(d)["light"])
+        finally:
+            back_to_root()
 
 
 def track_heads():

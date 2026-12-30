@@ -153,6 +153,7 @@ internal fun CapCutAppRoot(
     var faceRetouchStrength by remember { mutableStateOf(0f) }
     var exportRes by remember { mutableStateOf("1080P") }
     var exportFps by remember { mutableStateOf(60) }
+    var exportHevc by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableStateOf(0f) }
     var exportedVideo by remember { mutableStateOf<Uri?>(null) }
@@ -1604,7 +1605,7 @@ internal fun CapCutAppRoot(
                             exportProgress = 0f
                             exportJob = scope.launch {
                                 val exported = runCatching {
-                                    engine.exportTimelineMp4(context, exportRes, exportFps) { exportProgress = it }
+                                    engine.exportTimelineMp4(context, exportRes, exportFps, exportHevc) { exportProgress = it }
                                 }
                                 exporting = false
                                 exported.onSuccess { uri ->
@@ -1638,6 +1639,8 @@ internal fun CapCutAppRoot(
                         onConfirmExport = requestAndExport,
                         progress = exportProgress,
                         onCancelExport = { exportJob?.cancel() },
+                        hevc = exportHevc,
+                        onSelectHevc = { exportHevc = it },
                     )
                 }
             }

@@ -123,6 +123,8 @@ internal fun CapCutCleanExportSheet(
     onConfirmExport: () -> Unit,
     progress: Float = 0f,
     onCancelExport: () -> Unit = {},
+    hevc: Boolean = false,
+    onSelectHevc: (Boolean) -> Unit = {},
 ) {
     Box(
         Modifier
@@ -204,6 +206,34 @@ internal fun CapCutCleanExportSheet(
                     ) {
                         Text(
                             "maks ${rate}fps",
+                            color = if (active) InkBlack else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Codec", color = MutedGray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+                for (wanted in listOf(false, true)) {
+                    val active = hevc == wanted
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (active) Color.White else StudioElevated)
+                            .clickable(enabled = !exporting) { onSelectHevc(wanted) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            if (wanted) "HEVC (lebih kecil)" else "H.264",
                             color = if (active) InkBlack else Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,

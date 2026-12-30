@@ -1403,9 +1403,12 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         context: android.content.Context,
         resolutionLabel: String,
         fps: Int,
+        hevc: Boolean = false,
         onProgress: (Float) -> Unit = {},
     ): android.net.Uri {
         require(fps > 0) { "Frame rate tidak didukung." }
+        HardwareExporter.videoMime =
+            if (hevc) androidx.media3.common.MimeTypes.VIDEO_H265 else androidx.media3.common.MimeTypes.VIDEO_H264
         val maxHeight = TimelineExporter.limitFor(resolutionLabel)
         val project = synchronized(this) {
             require(clipList.isNotEmpty()) { "Tidak ada klip untuk diekspor." }

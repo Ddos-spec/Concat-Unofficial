@@ -56,6 +56,13 @@ import kotlinx.coroutines.withContext
  * and timeline gaps on the main track fall back to [TimelineExporter].
  */
 internal object HardwareExporter {
+    /**
+     * The codec of the next export. Transformer falls back to H.264 on a phone without an HEVC
+     * encoder. A software render is transcoded to it when its audio is muxed in.
+     */
+    @Volatile
+    var videoMime: String = MimeTypes.VIDEO_H264
+
     fun supports(p: EditProject): Boolean {
         val main = TimelineOps.mainClips(p.clips)
         if (main.isEmpty()) return false
@@ -668,7 +675,7 @@ internal object HardwareExporter {
             suspendCancellableCoroutine<Unit> { cont ->
                 val handler = android.os.Handler(android.os.Looper.getMainLooper())
                 val transformer = Transformer.Builder(context)
-                    .setVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setVideoMimeType(videoMime)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {

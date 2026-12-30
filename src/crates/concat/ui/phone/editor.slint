@@ -14,6 +14,7 @@ import { KeyframesPane } from "../workspace/keyframes-pane.slint";
 import { ContextMenu } from "../primitives/context-menu.slint";
 import {
     CategoryPillBar, GroupPillBar, MediaCard, MediaItemData, PresetGrid, ShapeGrid, ShelfGrid,
+    SourcePreview,
     ShelfSearch, TemplateList,
 } from "../workspace/media-pane.slint";
 import { PackStickers, PackStickerGrid } from "../workspace/pack-stickers.slint";
@@ -68,6 +69,8 @@ component PhoneMediaGrid inherits Rectangle {
     in property <[MediaItemData]> items;
 
     callback picked(id: int);
+    /// The mark in a card's corner: see the file on the monitor first.
+    callback previewed(id: int);
 
     property <length> gap: 8px;
     property <length> min-card: 100px;
@@ -113,6 +116,29 @@ component PhoneMediaGrid inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
         }
+    }
+
+    // Look before placing: a press here plays the file on the monitor and
+    // leaves the picks as they are.
+    for entry[index] in root.items: Rectangle {
+        x: Math.mod(index, root.cols) * (root.card-w + root.gap) + 4px;
+        y: Math.floor(index / root.cols) * (root.card-h + root.gap) + root.card-w * 9 / 16 - self.height - 4px;
+        width: 30px;
+        height: 30px;
+        border-radius: 15px;
+        background: #000000a6;
+        accessible-role: button;
+        accessible-label: I18n.t("previewPane.source");
+        accessible-action-default => { root.previewed(entry.id); }
+
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            glyph: Glyph.eye;
+            size: 16px;
+            tint: #ffffff;
+        }
+        TouchArea { clicked => { root.previewed(entry.id); } }
     }
 }
 
@@ -469,7 +495,18 @@ export component PhoneEditor inherits Rectangle {
         root.sheet = name;
         root.sheet-needs-clip = needs-clip;
     }
+    function step(frames: float) {
+        if (SourcePreview.open) {
+            SourcePreview.seek(SourcePreview.time + frames / Editor.frame-rate);
+        } else {
+            Editor.step-frames(frames);
+        }
+    }
     function hide() {
+        // A file being looked at gives the monitor back with its sheet.
+        if (SourcePreview.open) {
+            SourcePreview.closed();
+        }
         root.sheet = "";
         root.sheet-needs-clip = false;
     }
@@ -650,10 +687,12 @@ export component PhoneEditor inherits Rectangle {
             frame-rate: Editor.frame-rate;
             ratio-index: Editor.ratio-index;
             quality-index: Editor.quality-index;
-            playhead: Editor.playhead;
-            duration: Editor.preview-duration;
-            playhead-free: Editor.playhead-free;
-            playing: Editor.playing;
+            playhead: SourcePreview.open ? SourcePreview.time : Editor.playhead;
+            duration: SourcePreview.open ? SourcePreview.duration : Editor.preview-duration;
+            playhead-free: Editor.playhead-free && !SourcePreview.open;
+            playing: SourcePreview.open ? SourcePreview.playing : Editor.playing;
+            source-name: SourcePreview.open ? SourcePreview.name : "";
+            source-closed => { SourcePreview.closed(); }
             has-picture: Editor.has-picture;
             clip-name: Editor.preview-clip-name;
             frame: Editor.preview-frame;
@@ -666,8 +705,14 @@ export component PhoneEditor inherits Rectangle {
             painting: Editor.painting && Editor.selected-clip.cutout == 2;
 
             play-toggled => { Editor.play-toggled(); }
-            seek(seconds) => { Editor.seek(seconds); }
-            step(frames) => { Editor.step-frames(frames); }
+            seek(seconds) => {
+                if (SourcePreview.open) {
+                    SourcePreview.seek(seconds);
+                } else {
+                    Editor.seek(seconds);
+                }
+            }
+            step(frames) => { root.step(frames); }
             ratio-changed(index) => { Editor.ratio-changed(index); }
             quality-changed(index) => { Editor.quality-changed(index); }
             stage-pressed(x, y, additive) => {
@@ -696,7 +741,8 @@ export component PhoneEditor inherits Rectangle {
     // The frame steps are for the cut a drag cannot land on: a finger
     // lifting off the glass nudges the lanes a little, and a frame is a
     // pixel or less at most zooms (#244). Held, they keep stepping.
-    property <int> frames: Math.round(Math.max(0, Editor.playhead) * Editor.frame-rate);
+    property <int> frames: Math.round(Math.max(0,
+        SourcePreview.open ? SourcePreview.time : Editor.playhead) * Editor.frame-rate);
     property <int> rate: Math.max(1, Math.round(Editor.frame-rate));
 
     Rectangle {
@@ -725,7 +771,8 @@ export component PhoneEditor inherits Rectangle {
                     font-size: Theme.fs-lg;
                 }
                 Text {
-                    text: Fmt.short-duration(Editor.preview-duration);
+                    text: Fmt.short-duration(SourcePreview.open
+                        ? SourcePreview.duration : Editor.preview-duration);
                     color: Theme.fg-dim;
                     font-family: Theme.font-technical;
                     font-size: Theme.fs-xs;
@@ -775,7 +822,7 @@ export component PhoneEditor inherits Rectangle {
             enabled: root.frames > 0;
             glyph: Glyph.step-back;
             label: I18n.t("previewPane.previousFrame");
-            clicked => { Editor.step-frames(-1); }
+            clicked => { root.step(-1); }
         }
 
         // The same size as its neighbours, and ten pixels of air above and
@@ -786,8 +833,9 @@ export component PhoneEditor inherits Rectangle {
             size: 40px;
             icon-size: 18px;
             accent: true;
-            glyph: Editor.playing ? Glyph.pause : Glyph.play;
-            label: Editor.playing ? I18n.t("previewPane.pause") : I18n.t("previewPane.play");
+            property <bool> running: SourcePreview.open ? SourcePreview.playing : Editor.playing;
+            glyph: self.running ? Glyph.pause : Glyph.play;
+            label: self.running ? I18n.t("previewPane.pause") : I18n.t("previewPane.play");
             clicked => { Editor.play-toggled(); }
         }
 
@@ -799,7 +847,7 @@ export component PhoneEditor inherits Rectangle {
             repeats: true;
             glyph: Glyph.step-forward;
             label: I18n.t("previewPane.nextFrame");
-            clicked => { Editor.step-frames(1); }
+            clicked => { root.step(1); }
         }
     }
 
@@ -1321,6 +1369,7 @@ export component PhoneEditor inherits Rectangle {
             PhoneMediaGrid {
                 items: Editor.media;
                 picked(id) => { Editor.media-select(id, true); }
+                previewed(id) => { Editor.media-preview(id); }
             }
             // Room under the last row for the Add bar over it.
             if Editor.media-selected-count > 0: Rectangle {

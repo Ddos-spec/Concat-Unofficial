@@ -134,6 +134,8 @@ export global Editor {
     in-out property <[TemplateCardData]> templates;
     callback library-save-template();
     callback library-export-project();
+    /// The bin's card, by row, shown on the monitor without a pick.
+    callback media-preview(row: int);
     callback library-use-template(path: string);
     callback library-delete-template(path: string);
     /// Adjustments page: import `.cube` tables as looks of the user's own,

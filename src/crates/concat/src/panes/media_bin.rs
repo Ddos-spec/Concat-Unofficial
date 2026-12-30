@@ -31,6 +31,8 @@ pub enum MediaMsg {
     FilterChanged(MediaFilter),
     /// 0 added, 1 name, 2 kind.
     SortChanged(i32),
+    /// Show the card's file on the monitor, whatever is picked.
+    Preview(i32),
     /// A card clicked, by its row; additive keeps what was selected.
     Select {
         row: i32,
@@ -110,6 +112,14 @@ impl MediaBin {
         match msg {
             MediaMsg::FilterChanged(filter) => self.filter = filter,
             MediaMsg::SortChanged(index) => self.sort = (index.max(0) as usize).min(2),
+            MediaMsg::Preview(row) => {
+                if let Some(id) = self
+                    .by_row(studio.project(), row)
+                    .map(|item| item.id.clone())
+                {
+                    studio.preview_media(&id, row);
+                }
+            }
             MediaMsg::Select { row, additive } => {
                 let Some(id) = self
                     .by_row(studio.project(), row)

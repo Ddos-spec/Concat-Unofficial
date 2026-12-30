@@ -322,6 +322,7 @@ internal object HardwareExporter {
         } else if (clip.filterName.isNotBlank() && !ColorGrade.hasFilter(clip.filterName)) {
             addAll(effectForName(clip.filterName))
         }
+        ColorTools.table(clip.curves, clip.hsl)?.let { add(SingleColorLut.createFromCube(PackArt.cube(it, 1f))) }
         val grade = ColorGrade.params(clip)
         if (!grade.isIdentity) add(GradeEffect(grade))
     }

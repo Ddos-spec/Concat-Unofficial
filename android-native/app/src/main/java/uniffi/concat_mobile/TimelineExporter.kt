@@ -594,6 +594,7 @@ internal object TimelineExporter {
         val named = clip.filterName
             .takeUnless { ColorGrade.hasFilter(it) || it.startsWith(PackArt.LOOK_PREFIX) }.orEmpty()
         val look = PackArt.table(clip.filterName)
+        val tool = ColorTools.table(clip.curves, clip.hsl)
         val graded = FloatArray(3)
         val joined = "$named ${clip.adjust} ${effects.joinToString(" ")}"
         val hasGrade = clip.brightness != 0f || clip.contrast != 0f || clip.saturation != 0f || joined.isNotBlank()
@@ -623,6 +624,15 @@ internal object TimelineExporter {
                     graded[1] = green / 255f
                     graded[2] = blue / 255f
                     PackArt.apply(look, clip.filterIntensity, graded)
+                    red = (graded[0] * 255f).roundToInt().coerceIn(0, 255)
+                    green = (graded[1] * 255f).roundToInt().coerceIn(0, 255)
+                    blue = (graded[2] * 255f).roundToInt().coerceIn(0, 255)
+                }
+                if (tool != null) {
+                    graded[0] = red / 255f
+                    graded[1] = green / 255f
+                    graded[2] = blue / 255f
+                    PackArt.apply(tool, 1f, graded)
                     red = (graded[0] * 255f).roundToInt().coerceIn(0, 255)
                     green = (graded[1] * 255f).roundToInt().coerceIn(0, 255)
                     blue = (graded[2] * 255f).roundToInt().coerceIn(0, 255)

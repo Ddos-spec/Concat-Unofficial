@@ -8,6 +8,7 @@ import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
+import uniffi.concat_mobile.ColorTools
 import uniffi.concat_mobile.CanvasBackground
 import uniffi.concat_mobile.CropRect
 import uniffi.concat_mobile.EffectStrength
@@ -440,7 +441,7 @@ internal fun CapCutStudioEditorScreen(
             // So are the video effects: animated ones are redrawn every tenth of a second.
             val stillEffects = if (photo == null) emptyList() else activeEffects.filter { EffectStrength.activeAt(it, position) }
             val stillTime = if (stillEffects.any(::isAnimatedEffect)) (position * 10).toInt() / 10.0 else null
-            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg, it.mask, it.chroma) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
+            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg, it.mask, it.chroma, it.curves, it.hsl, it.filterName, it.filterIntensity, it.opacity) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
                 val still = photo
                 value = if (still == null) null else withContext(Dispatchers.Default) {
                     gradedStill(still)?.let { mattedStill(still, framedStill(still, it)) }
@@ -1062,6 +1063,12 @@ internal fun CapCutStudioEditorScreen(
                 onEdit = onEditClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
+            "Warna" -> ColorPanel(
+                clip = activeClip,
+                others = sortedClips.filter { it.id != activeClip?.id },
+                onEdit = onEditClip,
+                onDone = { onSelectTab("ClipEdit") },
+            )
             "Transform" -> ClipTransformPanel(
                 clip = activeClip,
                 onTransform = onTransformClip,
@@ -1380,6 +1387,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Volume", { CapCutIcons.EditorActionIcon("volume") }) { onSelectTab("Volume") }
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
+                                EditorBarIconItem("Kurva &\nHSL", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Warna") }
                                 EditorBarIconItem("Putar/Cermin", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Transform") }
                                 EditorBarIconItem("Potong\nbingkai", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Crop") }
                                 EditorBarIconItem("Animasi", { ClipAnimationIcon() }) { onSelectTab("Animasi") }
@@ -1580,7 +1588,9 @@ private fun gradedStill(clip: ClipView): android.graphics.Bitmap? {
     val grade = ColorGrade.params(clip)
     val contrast = (1f + clip.contrast) / (1.0001f - clip.contrast)
     val saturation = 1f + clip.saturation / 100f
-    if (grade.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f) return photo
+    val look = PackArt.table(clip.filterName)
+    val tool = ColorTools.table(clip.curves, clip.hsl)
+    if (look == null && tool == null && grade.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f) return photo
     val w = photo.width
     val h = photo.height
     val pixels = IntArray(w * h)
@@ -1595,6 +1605,8 @@ private fun gradedStill(clip: ClipView): android.graphics.Bitmap? {
             }
             val grey = 0.299f * rgb[0] + 0.587f * rgb[1] + 0.114f * rgb[2]
             for (c in 0..2) rgb[c] = (grey + (rgb[c] - grey) * saturation).coerceIn(0f, 1f)
+            if (look != null) PackArt.apply(look, clip.filterIntensity, rgb)
+            if (tool != null) PackArt.apply(tool, 1f, rgb)
             ColorGrade.pixel(rgb, grade, (x + 0.5f) / w, (y + 0.5f) / h)
             pixels[y * w + x] = (color and 0xFF000000.toInt()) or
                 ((rgb[0] * 255f + 0.5f).toInt() shl 16) or

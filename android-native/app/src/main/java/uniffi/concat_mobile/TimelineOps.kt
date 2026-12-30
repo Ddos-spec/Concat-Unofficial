@@ -423,7 +423,7 @@ internal object TimelineOps {
                 brightness = from.brightness, contrast = from.contrast, saturation = from.saturation,
                 exposure = from.exposure, temperature = from.temperature, tint = from.tint,
                 highlights = from.highlights, shadows = from.shadows, sharpen = from.sharpen,
-                vignette = from.vignette, fade = from.fade,
+                vignette = from.vignette, fade = from.fade, curves = from.curves, hsl = from.hsl,
                 mirror = from.mirror, rotationDeg = from.rotationDeg, crop = from.crop,
                 background = from.background, mask = from.mask, chroma = from.chroma, blend = from.blend,
                 posX = from.posX, posY = from.posY, zoom = from.zoom, angle = from.angle, opacity = from.opacity,
@@ -447,7 +447,7 @@ internal object TimelineOps {
                 brightness = from.brightness, contrast = from.contrast, saturation = from.saturation,
                 exposure = from.exposure, temperature = from.temperature, tint = from.tint,
                 highlights = from.highlights, shadows = from.shadows, sharpen = from.sharpen,
-                vignette = from.vignette, fade = from.fade,
+                vignette = from.vignette, fade = from.fade, curves = from.curves, hsl = from.hsl,
             )
         }
     }

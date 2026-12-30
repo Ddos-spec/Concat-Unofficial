@@ -92,6 +92,9 @@ data class ClipView(
     var animCombo: String = "",
     /** A deactivated clip keeps its place on the timeline but is neither seen nor heard. */
     var off: Boolean = false,
+    /** Tone curves and colour wheels, and per-hue adjustments; see [ColorTools]. */
+    var curves: String = "",
+    var hsl: String = "",
 )
 
 data class VideoInfo(

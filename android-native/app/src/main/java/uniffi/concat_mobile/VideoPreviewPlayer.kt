@@ -116,7 +116,7 @@ internal class VideoPreviewPlayer(context: Context) {
             clip.mask,clip.chroma,clip.opacity,request.effects,clip.exposure,clip.temperature,clip.tint,
             clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade,
             clip.crop,clip.mirror,clip.rotationDeg,clip.background,request.canvasAspect,
-            clip.motionOpacity.isEmpty())
+            clip.motionOpacity.isEmpty(),clip.curves,clip.hsl)
         // A player keeps the effects its pipeline started with when it is paused:
         // setting others changes nothing on screen. So a paused player is replaced,
         // once a slider has settled.

@@ -217,10 +217,11 @@ internal class LayerPainter(private val frames: FrameSource) {
     private fun grade(clip: ClipView, source: Bitmap): Bitmap {
         val params = ColorGrade.params(clip)
         val look = PackArt.table(clip.filterName)
-        val plain = look == null && params.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f &&
-            clip.mask.isEmpty() && clip.chroma.isEmpty()
+        val tool = ColorTools.table(clip.curves, clip.hsl)
+        val plain = look == null && tool == null && params.isIdentity && clip.brightness == 0f && clip.contrast == 0f &&
+            clip.saturation == 0f && clip.mask.isEmpty() && clip.chroma.isEmpty()
         if (plain) return source
-        val key = "${clip.filterName}:${clip.filterIntensity}:${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}"
+        val key = "${clip.filterName}:${clip.filterIntensity}:${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}:${clip.curves}:${clip.hsl}"
         graded[clip.id]?.let { (from, cachedKey, result) -> if (from === source && cachedKey == key) return result }
         val w = source.width
         val h = source.height
@@ -251,6 +252,7 @@ internal class LayerPainter(private val frames: FrameSource) {
                 rgb[1] = ((g - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
                 rgb[2] = ((b - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
                 if (look != null) PackArt.apply(look, clip.filterIntensity, rgb)
+                if (tool != null) PackArt.apply(tool, 1f, rgb)
                 if (!params.isIdentity) ColorGrade.pixel(rgb, params, (x + 0.5f) / w, (y + 0.5f) / h)
                 pixels[i] = Color.argb(
                     Color.alpha(color),

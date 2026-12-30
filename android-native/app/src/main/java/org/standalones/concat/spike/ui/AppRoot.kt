@@ -107,6 +107,7 @@ import uniffi.concat_mobile.ConcatCatalog
 import uniffi.concat_mobile.HardwareExporter
 import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.EditProject
+import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.VideoInfo
 import uniffi.concat_mobile.Engine
 import uniffi.concat_mobile.TemplateSlot
@@ -639,6 +640,30 @@ internal fun CapCutAppRoot(
             if (tool != null) runEditorTool(tool) else currentScreen = "Editor"
         }
     }
+    // New media for one of the user's saved templates, taken in the order it was picked.
+    var pendingTemplate by rememberSaveable { mutableStateOf<String?>(null) }
+    val templateMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        val id = pendingTemplate
+        pendingTemplate = null
+        if (id == null || uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val filled = withContext(Dispatchers.IO) {
+                runCatching {
+                    val media = uris.map { uri ->
+                        val file = copyIn(uri)
+                        val seconds = if (MediaKind.isPhoto(file.absolutePath)) 0.0 else mediaSeconds(file)
+                        SlotMedia(file.absolutePath, file.name, seconds)
+                    }
+                    TemplateStore.fill(context.filesDir, id, media)
+                }
+            }
+            filled.onSuccess {
+                switchProject(ProjectDraftStore.newId(), it)
+                selectedAspect = aspectLabelFor(engine.video())
+                currentScreen = "Editor"
+            }.onFailure { Toast.makeText(context, it.message ?: "Templat gagal dipakai.", Toast.LENGTH_LONG).show() }
+        }
+    }
     // Any video of the user's becomes a template: its cuts are the slots, its sound the music.
     val templateVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -1001,6 +1026,24 @@ internal fun CapCutAppRoot(
                     libraryRevision++
                 },
                 onManageProjects = { showProjectDialog = true },
+                templates = remember(libraryRevision) { TemplateStore.list(context.filesDir) },
+                onSaveTemplate = { id, name ->
+                    runCatching {
+                        val kept = if (id == projectId) engine.exportProject() else
+                            ProjectDraftStore.load(context.filesDir, id) ?: error("Media proyek ini sudah tidak ada.")
+                        TemplateStore.save(context.filesDir, name, kept)
+                    }.onSuccess { Toast.makeText(context, "Tersimpan di Templat saya.", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(context, it.message ?: "Templat gagal disimpan.", Toast.LENGTH_LONG).show() }
+                    libraryRevision++
+                },
+                onUseTemplate = { id ->
+                    pendingTemplate = id
+                    templateMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                },
+                onDeleteTemplate = { id ->
+                    TemplateStore.delete(context.filesDir, id)
+                    libraryRevision++
+                },
                 onNavigateTab = { tab ->
                     when (tab) {
                         "Edit" -> currentScreen = "Home"

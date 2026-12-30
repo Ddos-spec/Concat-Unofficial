@@ -58,7 +58,7 @@ import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.MediaBin
 
-private fun lengthOf(file: File): Double {
+internal fun mediaSeconds(file: File): Double {
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(file.absolutePath)
@@ -73,7 +73,7 @@ private fun lengthOf(file: File): Double {
 /** Everything imported so far; files without a readable length are left out. */
 private fun binItems(folder: File): List<BinItem> = folder.listFiles().orEmpty().filter { it.isFile }.mapNotNull { file ->
     val kind = MediaBin.kindOf(file.name)
-    val seconds = if (kind == BinItem.Kind.PHOTO) 0.0 else lengthOf(file)
+    val seconds = if (kind == BinItem.Kind.PHOTO) 0.0 else mediaSeconds(file)
     if (kind != BinItem.Kind.PHOTO && seconds <= 0.0) null
     else BinItem(file.absolutePath, file.name.substringAfter('_'), kind, file.lastModified(), seconds)
 }

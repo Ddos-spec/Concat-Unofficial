@@ -192,9 +192,37 @@ internal fun CapCutCleanHomeScreen(
     onRenameProject: (String, String) -> Unit = { _, _ -> },
     onDuplicateProject: (String) -> Unit = {},
     onDeleteProject: (String) -> Unit = {},
+    templates: List<SavedTemplate> = emptyList(),
+    onSaveTemplate: (String, String) -> Unit = { _, _ -> },
+    onUseTemplate: (String) -> Unit = {},
+    onDeleteTemplate: (String) -> Unit = {},
 ) {
-    ProjectMenu(onRenameProject, onDuplicateProject, onDeleteProject) { openMenu ->
-    HomeContent(projects, onVideoBaru, onEditFoto, onOpenProject, onNavigateTab, onQuickTool, onManageProjects, openMenu)
+    ProjectMenu(onRenameProject, onDuplicateProject, onDeleteProject, onSaveTemplate) { openMenu ->
+    HomeContent(
+        projects, onVideoBaru, onEditFoto, onOpenProject, onNavigateTab, onQuickTool, onManageProjects, openMenu,
+        templates, onUseTemplate, onDeleteTemplate,
+    )
+    }
+}
+
+/** One of the user's own templates, to fill with other media. */
+@Composable
+private fun TemplateRow(template: SavedTemplate, onUse: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(template.name, color = InkBlack, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${template.slots.size} media  |  %.1f dtk".format(template.durationSec), color = MutedGray, fontSize = 12.sp)
+        }
+        TextButton(onClick = onUse, modifier = Modifier.semantics { contentDescription = "Pakai ${template.name}" }) {
+            Text("Pakai")
+        }
+        TextButton(onClick = onDelete, modifier = Modifier.semantics { contentDescription = "Buang templat ${template.name}" }) {
+            Text("Buang", color = Color(0xFFFF6B6B))
+        }
     }
 }
 
@@ -208,6 +236,9 @@ private fun HomeContent(
     onQuickTool: (String) -> Unit,
     onManageProjects: () -> Unit,
     onProjectMenu: (ProjectSummary) -> Unit,
+    templates: List<SavedTemplate>,
+    onUseTemplate: (String) -> Unit,
+    onDeleteTemplate: (String) -> Unit,
 ) {
     Column(
         Modifier
@@ -333,6 +364,15 @@ private fun HomeContent(
                     ProjectRow(project, onOpen = { onOpenProject(project.id) }, onMenu = { onProjectMenu(project) })
                 }
             }
+            if (templates.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text("Templat saya", color = InkBlack, fontSize = 17.5.sp, fontWeight = FontWeight.Bold)
+                for (template in templates) {
+                    key(template.id) {
+                        TemplateRow(template, onUse = { onUseTemplate(template.id) }, onDelete = { onDeleteTemplate(template.id) })
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
         }
 
@@ -398,6 +438,7 @@ private fun ProjectMenu(
     onRename: (String, String) -> Unit,
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onSaveTemplate: (String, String) -> Unit,
     content: @Composable ((ProjectSummary) -> Unit) -> Unit,
 ) {
     var menu by remember { mutableStateOf<ProjectSummary?>(null) }
@@ -412,6 +453,7 @@ private fun ProjectMenu(
                 Column {
                     TextButton(onClick = { menu = null; renaming = project }) { Text("Ganti nama") }
                     TextButton(onClick = { menu = null; onDuplicate(project.id) }) { Text("Gandakan") }
+                    TextButton(onClick = { menu = null; onSaveTemplate(project.id, project.name) }) { Text("Simpan sebagai templat") }
                     TextButton(onClick = { menu = null; deleting = project }) { Text("Hapus", color = Color(0xFFFF6B6B)) }
                 }
             },

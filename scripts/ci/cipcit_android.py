@@ -699,6 +699,20 @@ def features(package, component):
     with report.step("the sound alone"):
         export_other("Audio saja", ".m4a", "audio")
 
+    with report.step("a project is kept as a template"):
+        back_to_root()
+        name = draft()["name"]
+        shell(f"am force-stop {package}")
+        shell(f"am start -W -n {component}", timeout=180)
+        tap(wait_for(f"Menu {name}", seconds=60), 2)
+        tap(wait_for("Simpan sebagai templat", seconds=10), 2)
+        kept = shell(f"run-as {package} ls files/templates", check=False)
+        report.check("the template is written", ".json" in kept, kept.strip())
+        screenshot("33-template")
+        tap(wait_for(name, seconds=30, contains=True), 3)
+        if not wait_for_editor(90):
+            raise RuntimeError("the project did not reopen from the home screen")
+
     with report.step("a project with a missing file asks before it opens"):
         back_to_root()
         doc = draft()

@@ -419,6 +419,7 @@
   "previewPane.play": "הפעלה",
   "previewPane.previousFrame": "הפריים הקודם",
   "previewPane.quarter": "רבע",
+  "previewPane.safeZones": "קווי עזר לאזור בטוח",
   "previewPane.saveFrameAs": "שמירת פריים הווידאו בשם…",
   "previewPane.source": "מקור",
   "project.hdrMonitorNote": "המוניטור מציג ציר זמן HDR עם מיפוי טונים ל-SDR, עד שתגיע תצוגה מקדימה ב-HDR.",

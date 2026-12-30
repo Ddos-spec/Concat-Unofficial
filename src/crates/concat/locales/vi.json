@@ -419,6 +419,7 @@
   "previewPane.play": "Phát",
   "previewPane.previousFrame": "Khung hình trước đó",
   "previewPane.quarter": "Một phần tư",
+  "previewPane.safeZones": "Đường dẫn vùng an toàn",
   "previewPane.saveFrameAs": "Lưu khung hình video thành…",
   "previewPane.source": "Nguồn",
   "project.hdrMonitorNote": "Màn hình xem trước hiển thị dòng thời gian HDR đã ánh xạ tông màu sang SDR cho đến khi có tính năng xem trước HDR.",

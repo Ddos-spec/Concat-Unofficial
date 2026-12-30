@@ -419,6 +419,7 @@
   "previewPane.play": "Reprodukcija",
   "previewPane.previousFrame": "Prethodna sličica",
   "previewPane.quarter": "Četvrtina",
+  "previewPane.safeZones": "Vodilice sigurne zone",
   "previewPane.saveFrameAs": "Spremi sličicu videa kao…",
   "previewPane.source": "Izvor",
   "project.hdrMonitorNote": "Monitor prikazuje HDR vremensku crtu mapiranu u SDR, dok ne stigne HDR pregled.",

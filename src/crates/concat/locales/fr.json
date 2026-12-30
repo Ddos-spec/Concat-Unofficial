@@ -419,6 +419,7 @@
   "previewPane.play": "Lecture",
   "previewPane.previousFrame": "Image précédente",
   "previewPane.quarter": "Quart",
+  "previewPane.safeZones": "Repères de zone sûre",
   "previewPane.saveFrameAs": "Enregistrer l’image vidéo sous…",
   "previewPane.source": "Source",
   "project.hdrMonitorNote": "Le moniteur affiche une timeline HDR ramenée en SDR, en attendant l'aperçu HDR.",

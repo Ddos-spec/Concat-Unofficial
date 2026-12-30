@@ -419,6 +419,7 @@
   "previewPane.play": "Riproduci",
   "previewPane.previousFrame": "Fotogramma precedente",
   "previewPane.quarter": "Un quarto",
+  "previewPane.safeZones": "Guide area sicura",
   "previewPane.saveFrameAs": "Salva fotogramma come…",
   "previewPane.source": "Sorgente",
   "project.hdrMonitorNote": "Il monitor mostra una timeline HDR convertita in SDR, finché non arriva l'anteprima HDR.",

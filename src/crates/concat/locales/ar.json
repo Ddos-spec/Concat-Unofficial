@@ -419,6 +419,7 @@
   "previewPane.play": "تشغيل",
   "previewPane.previousFrame": "الإطار السابق",
   "previewPane.quarter": "الربع",
+  "previewPane.safeZones": "أدلة المنطقة الآمنة",
   "previewPane.saveFrameAs": "حفظ إطار الفيديو باسم…",
   "previewPane.source": "المصدر",
   "project.hdrMonitorNote": "تعرض شاشة العرض مخططًا زمنيًا بتقنية HDR مع تعيين درجاته إلى SDR، إلى أن تتوفر معاينة HDR.",

@@ -419,6 +419,7 @@
   "previewPane.play": "播放",
   "previewPane.previousFrame": "上一帧",
   "previewPane.quarter": "四分之一",
+  "previewPane.safeZones": "安全区域参考线",
   "previewPane.saveFrameAs": "视频帧另存为…",
   "previewPane.source": "源",
   "project.hdrMonitorNote": "在支持 HDR 预览之前，监视器会把 HDR 时间线色调映射为 SDR 显示。",

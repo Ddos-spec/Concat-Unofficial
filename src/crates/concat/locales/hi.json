@@ -419,6 +419,7 @@
   "previewPane.play": "चलाएं",
   "previewPane.previousFrame": "पिछला फ़्रेम",
   "previewPane.quarter": "चौथाई",
+  "previewPane.safeZones": "सुरक्षित क्षेत्र गाइड",
   "previewPane.saveFrameAs": "वीडियो फ़्रेम इस रूप में सेव करें…",
   "previewPane.source": "स्रोत",
   "project.hdrMonitorNote": "जब तक HDR प्रीव्यू नहीं आता, मॉनिटर HDR टाइमलाइन को SDR में टोन-मैप करके दिखाता है।",

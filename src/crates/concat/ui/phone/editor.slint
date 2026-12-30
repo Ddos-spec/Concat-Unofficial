@@ -9,7 +9,7 @@ import { Editor } from "../editor.slint";
 import { Lanes } from "../timeline/lanes.slint";
 import { ClipField, ClipKind, SelectedClipData } from "../timeline/model.slint";
 import { Param, ParamFormat, SwitchRow } from "../inspector/controls.slint";
-import { PreviewPane } from "../workspace/preview-pane.slint";
+import { PreviewPane, SafeZones } from "../workspace/preview-pane.slint";
 import { ContextMenu } from "../primitives/context-menu.slint";
 import {
     CategoryPillBar, GroupPillBar, MediaCard, MediaItemData, PresetGrid, ShapeGrid, ShelfGrid,
@@ -1626,6 +1626,12 @@ export component PhoneEditor inherits Rectangle {
 
         // ── the inspector's pages ──
         if root.sheet == "canvas": PhoneCanvas { own: false; }
+        // How the monitor is looked at, under the canvas it frames.
+        if root.sheet == "canvas": SwitchRow {
+            label: I18n.t("previewPane.safeZones");
+            checked: SafeZones.shown;
+            toggled(on) => { SafeZones.shown = on; }
+        }
         if root.sheet == "clip-canvas": PhoneCanvas { own: true; }
 
         if root.sheet == "clip-mask": PhoneMaskPanel {

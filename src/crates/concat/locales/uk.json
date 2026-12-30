@@ -419,6 +419,7 @@
   "previewPane.play": "Відтворити",
   "previewPane.previousFrame": "Попередній кадр",
   "previewPane.quarter": "Чверть",
+  "previewPane.safeZones": "Напрямні безпечної зони",
   "previewPane.saveFrameAs": "Зберегти кадр відео як…",
   "previewPane.source": "Джерело",
   "project.hdrMonitorNote": "Монітор показує HDR-часову шкалу з тоновим відображенням у SDR, доки не з’явиться перегляд HDR.",

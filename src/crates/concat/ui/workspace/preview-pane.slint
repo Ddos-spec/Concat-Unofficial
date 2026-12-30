@@ -40,6 +40,59 @@ import { ContextMenu, MenuMetrics, MenuRow } from "../primitives/context-menu.sl
 /// An outline in the shape of the thing it selects. Beats any label at saying
 /// "tall" or "wide" at a glance, and it is drawn at ratio rather than to a
 /// fixed box, capped into a 14px slot so a row of them stays aligned.
+/// Whether the monitor draws its safe-zone guides: how to look, not part of
+/// the project, so it is never written and never exported.
+export global SafeZones {
+    in-out property <bool> shown;
+}
+
+// The guides over the picture: thirds, and where words are safe. A tall
+// frame marks what a phone's feed covers - the name and caption at the
+// foot, the buttons down the right - and a wide one the broadcast
+// action- and title-safe frames.
+component SafeZoneGuides inherits Rectangle {
+    in property <bool> tall: root.height > root.width;
+    property <color> line: #ffffff59;
+
+    for third in [1, 2]: Rectangle {
+        x: root.width * third / 3;
+        width: 1px;
+        height: root.height;
+        background: #ffffff33;
+    }
+    for third in [1, 2]: Rectangle {
+        y: root.height * third / 3;
+        width: root.width;
+        height: 1px;
+        background: #ffffff33;
+    }
+
+    if root.tall: Rectangle {
+        x: root.width * 0.04;
+        y: root.height * 0.1;
+        width: root.width * 0.82;
+        height: root.height * 0.7;
+        border-width: 1px;
+        border-color: #ffd60ab3;
+    }
+    if !root.tall: Rectangle {
+        x: root.width * 0.035;
+        y: root.height * 0.035;
+        width: root.width * 0.93;
+        height: root.height * 0.93;
+        border-width: 1px;
+        border-color: root.line;
+    }
+    if !root.tall: Rectangle {
+        x: root.width * 0.05;
+        y: root.height * 0.05;
+        width: root.width * 0.9;
+        height: root.height * 0.9;
+        border-width: 1px;
+        border-color: #ffd60ab3;
+    }
+}
+
 component RatioGlyph inherits Rectangle {
     in property <float> ratio-w: 16;
     in property <float> ratio-h: 9;
@@ -851,6 +904,16 @@ export component PreviewPane inherits Rectangle {
 
             VerticalLayout {
                 alignment: center;
+                IconButton {
+                    glyph: Glyph.frame;
+                    label: I18n.t("previewPane.safeZones");
+                    checked: SafeZones.shown;
+                    clicked => { SafeZones.shown = !SafeZones.shown; }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
                 PaneSwitcher {
                     kind: PaneKind.preview;
                     seat: root.pane-seat;
@@ -1069,6 +1132,11 @@ export component PreviewPane inherits Rectangle {
                     height: parent.height;
                     source: root.frame;
                     image-fit: contain;
+                }
+
+                if SafeZones.shown: SafeZoneGuides {
+                    width: parent.width;
+                    height: parent.height;
                 }
             }
 

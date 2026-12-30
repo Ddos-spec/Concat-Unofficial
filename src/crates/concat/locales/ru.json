@@ -419,6 +419,7 @@
   "previewPane.play": "Воспроизвести",
   "previewPane.previousFrame": "Предыдущий кадр",
   "previewPane.quarter": "Четверть",
+  "previewPane.safeZones": "Направляющие безопасной зоны",
   "previewPane.saveFrameAs": "Сохранить кадр как…",
   "previewPane.source": "Источник",
   "project.hdrMonitorNote": "Пока нет HDR-просмотра, монитор показывает HDR-таймлайн, приведённый к SDR.",

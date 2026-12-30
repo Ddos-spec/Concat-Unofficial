@@ -419,6 +419,7 @@
   "previewPane.play": "চালান",
   "previewPane.previousFrame": "আগের ফ্রেম",
   "previewPane.quarter": "এক-চতুর্থাংশ",
+  "previewPane.safeZones": "নিরাপদ অঞ্চল নির্দেশিকা",
   "previewPane.saveFrameAs": "ভিডিও ফ্রেম সংরক্ষণ করুন…",
   "previewPane.source": "সোর্স",
   "project.hdrMonitorNote": "HDR প্রিভিউ না আসা পর্যন্ত মনিটর SDR-এ টোন-ম্যাপ করা HDR টাইমলাইন দেখায়।",

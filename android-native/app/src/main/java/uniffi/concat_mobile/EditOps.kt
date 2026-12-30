@@ -219,17 +219,50 @@ object EditOps {
         val clip = project.clips.firstOrNull { it.id == clipId } ?: error("Klip tidak ada.")
         require(!MediaKind.isPhoto(clip.sourcePath)) { "Foto tidak punya kecepatan." }
         val unit = speeds.mapIndexed { i, speed -> i.toDouble() / (speeds.size - 1) to speed.coerceIn(0.25, 4.0) }
+        return withUnitCurve(project, clip, unit, "Kustom")
+    }
+
+    /**
+     * A velocity edit: the clip slows on each of [beats] (seconds into it) and rushes between
+     * them, keeping its average speed, so its length stays and every slow moment is on a beat.
+     */
+    fun setVelocity(project: EditProject, clipId: String, beats: List<Double>): EditProject {
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: error("Klip tidak ada.")
+        require(!MediaKind.isPhoto(clip.sourcePath)) { "Foto tidak punya kecepatan." }
+        val kept = ArrayList<Double>()
+        beats.map { it / clip.duration }.filter { it > 0.02 && it < 0.98 }.sorted().forEach {
+            if (kept.isEmpty() || it - kept.last() >= 0.04) kept.add(it)
+        }
+        require(kept.isNotEmpty()) { "Tidak ada ketukan di dalam klip ini." }
+        val slow = (clip.playbackRate * 0.4).coerceIn(0.25, 4.0)
+        val fast = (clip.playbackRate * 1.6).coerceIn(0.25, 4.0)
+        val unit = ArrayList<Pair<Double, Double>>()
+        unit.add(0.0 to fast)
+        kept.forEachIndexed { i, beat ->
+            if (i > 0) unit.add((kept[i - 1] + beat) / 2.0 to fast)
+            unit.add(beat to slow)
+        }
+        unit.add(1.0 to fast)
+        return withUnitCurve(project, clip, unit, "Velocity")
+    }
+
+    /** [clip] playing the speeds [unit] gives over its length, as (share of it, speed). */
+    private fun withUnitCurve(project: EditProject, clip: ClipView, unit: List<Pair<Double, Double>>, preset: String): EditProject {
         // The average speed decides how long the same footage now lasts.
         val rate = integrateCurve(unit, 1.0)
         val duration = sourceSpan(clip) / rate
         val updated = stretchMotion(clip, duration / clip.duration).copy(
             duration = duration,
             playbackRate = rate,
-            speedPreset = "Kustom",
+            speedPreset = preset,
             speedCurve = unit.map { (u, speed) -> u * duration to speed },
         )
-        return project.copy(clips = repack(project.clips.map { if (it.id == clipId) updated else it.copy() }))
+        return project.copy(clips = repack(project.clips.map { if (it.id == clip.id) updated else it.copy() }))
     }
+
+    /** True when [clip] plays any part of itself slower than it was shot. */
+    fun isSlowed(clip: ClipView): Boolean =
+        if (clip.speedCurve.size >= 2) clip.speedCurve.any { it.second < 0.999 } else clip.playbackRate < 0.999
 
     fun setClipSpeedPreset(project: EditProject, clipId: String, preset: String): EditProject {
         val selected = project.clips.firstOrNull { it.id == clipId } ?: error("Klip tidak ada.")
@@ -891,16 +924,21 @@ object EditOps {
 
     fun integrateCurve(keys: List<Pair<Double, Double>>, until: Double): Double {
         if (until <= 0.0) return 0.0
-        val steps = 32
-        val dt = until / steps
+        // The curve is straight between its keys, so one trapezoid per stretch is exact, however
+        // many keys a velocity edit has.
         var acc = 0.0
+        var from = 0.0
         var left = interpolate(keys, 0.0)
-        for (step in 1..steps) {
-            val right = interpolate(keys, step * dt)
-            acc += (left + right) * 0.5 * dt
+        for (at in keys.map { it.first }.sorted()) {
+            if (at <= from) continue
+            val to = minOf(at, until)
+            val right = interpolate(keys, to)
+            acc += (left + right) * 0.5 * (to - from)
+            from = to
             left = right
+            if (to >= until) return acc
         }
-        return acc
+        return acc + left * (until - from)
     }
 
     fun setEffect(project: EditProject, name: String): EditProject {

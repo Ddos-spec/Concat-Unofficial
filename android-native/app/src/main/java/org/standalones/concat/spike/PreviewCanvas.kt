@@ -84,32 +84,41 @@ internal class PreviewFrames(private val scope: CoroutineScope) : FrameSource {
         return latest[path]
     }
 
-    private val cutouts = object : LinkedHashMap<Pair<String, Long>, Bitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Long>, Bitmap>) = size > 12
+    private val derived = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>) = size > 12
     }
-    private val latestCutout = HashMap<String, Bitmap>()
+    private val latestDerived = HashMap<String, Bitmap>()
 
-    override fun cutout(path: String, sourceSec: Double, maxSide: Int): Bitmap? {
-        val step = if (MediaKind.isPhoto(path)) 0L else (sourceSec * 10.0).roundToLong()
-        val key = path to step
-        cutouts[key]?.let { return it }
-        if (busy.add("cutout:$path")) {
+    /** A picture made from decoded frames off the main thread; the last one made while it is. */
+    private fun derive(of: String, key: String, make: () -> Bitmap?): Bitmap? {
+        derived[key]?.let { return it }
+        if (busy.add(of)) {
             scope.launch {
-                val bitmap = withContext(Dispatchers.Default) {
-                    cache.frame(path, step / 10.0, min(maxSide, 720))?.let { frame ->
-                        // A phone the model cannot run on still shows the whole picture.
-                        runCatching { PersonCutout.apply(frame) }.getOrDefault(frame)
-                    }
-                }
-                busy.remove("cutout:$path")
+                val bitmap = withContext(Dispatchers.Default) { make() }
+                busy.remove(of)
                 if (bitmap != null) {
-                    cutouts[key] = bitmap
-                    latestCutout[path] = bitmap
+                    derived[key] = bitmap
+                    latestDerived[of] = bitmap
                     generation++
                 }
             }
         }
-        return latestCutout[path]
+        return latestDerived[of]
+    }
+
+    override fun cutout(path: String, sourceSec: Double, maxSide: Int): Bitmap? {
+        val step = if (MediaKind.isPhoto(path)) 0L else (sourceSec * 10.0).roundToLong()
+        return derive("cutout:$path", "cutout:$path:$step") {
+            cache.frame(path, step / 10.0, min(maxSide, 720))?.let { frame ->
+                // A phone the model cannot run on still shows the whole picture.
+                runCatching { PersonCutout.apply(frame) }.getOrDefault(frame)
+            }
+        }
+    }
+
+    override fun between(path: String, sourceSec: Double, maxSide: Int): Bitmap? {
+        val step = (sourceSec * 120.0).roundToLong()
+        return derive("between:$path", "between:$path:$step") { cache.between(path, step / 120.0, min(maxSide, 360)) }
     }
 
     fun close() = cache.close()
@@ -337,9 +346,10 @@ internal fun PreviewCanvas(
         if (baseFlash > 0f) drawRect(Color.White, alpha = baseFlash.coerceIn(0f, 1f))
         drawIntoCanvas {
             val behindPeople = project.texts.any { text -> text.behind && EditOps.textOpacity(text, time) > 0.0 }
-            val redrawn = baseClip?.cutout?.isNotEmpty() == true || baseClip?.focusX?.isNotEmpty() == true
+            val redrawn = baseClip != null &&
+                (baseClip.cutout.isNotEmpty() || baseClip.focusX.isNotEmpty() || (baseClip.smooth && EditOps.isSlowed(baseClip)))
             if (Blend.active(project, time) || behindPeople || redrawn) {
-                // The video view cannot be mixed with, cut out or panned, so its frame is drawn here.
+                // The video view cannot be mixed with, cut out, panned or interpolated, so its frame is drawn here.
                 val raster = mixed[0]?.takeIf { old -> old.width == width && old.height == height }
                     ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { made -> mixed[0] = made }
                 val canvas = android.graphics.Canvas(raster)

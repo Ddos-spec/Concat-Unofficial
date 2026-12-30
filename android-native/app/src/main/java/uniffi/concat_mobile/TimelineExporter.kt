@@ -209,10 +209,15 @@ internal object TimelineExporter {
             framesPerSecond = (frameCount / duration).roundToInt().coerceIn(8, 60)
         }
 
-        fun frameAt(second: Double): Picture {
-            val index = (second.coerceIn(0.0, duration) * frameCount / duration).roundToInt()
-                .coerceIn(0, frameCount - 1)
-            grab.seekToFramePrecise(index)
+        fun frameAt(second: Double): Picture =
+            frame((second.coerceIn(0.0, duration) * frameCount / duration).roundToInt())
+
+        /** Where [second] falls, in frames; between two of them unless it is whole. */
+        fun position(second: Double): Double =
+            (second.coerceIn(0.0, duration) * frameCount / duration).coerceIn(0.0, frameCount - 1.0)
+
+        fun frame(index: Int): Picture {
+            grab.seekToFramePrecise(index.coerceIn(0, frameCount - 1))
             return grab.nativeFrame ?: throw IllegalArgumentException("Sumber bukan video.")
         }
 
@@ -232,6 +237,43 @@ internal object TimelineExporter {
         val rawRgb = Picture.create(src.width, src.height, ColorSpace.RGB)
         ColorUtil.getTransform(src.color, ColorSpace.RGB).transform(src, rawRgb)
         return fitRgb(rawRgb, width, height, sourceRotDeg, clip, inside)
+    }
+
+    /** The clip's frame at [second], made from its neighbours when it falls between two. */
+    private fun smoothFrame(
+        source: SourceClip,
+        second: Double,
+        width: Int,
+        height: Int,
+        clip: ClipView,
+        inside: Boolean,
+    ): Picture {
+        val position = source.position(second)
+        val index = position.toInt()
+        val t = (position - index).toFloat()
+        fun rgb(at: Int): Picture {
+            val src = source.frame(at)
+            val out = Picture.create(src.width, src.height, ColorSpace.RGB)
+            ColorUtil.getTransform(src.color, ColorSpace.RGB).transform(src, out)
+            return out
+        }
+        if (t < 0.05f || t > 0.95f) return fitRgb(rgb(position.roundToInt()), width, height, source.rotationDeg, clip, inside)
+        val first = fitRgb(rgb(index), width, height, source.rotationDeg, clip, inside)
+        val second2 = fitRgb(rgb(index + 1), width, height, source.rotationDeg, clip, inside)
+        fun argb(picture: Picture): IntArray {
+            val data = picture.getPlaneData(0)
+            return IntArray(picture.width * picture.height) { i ->
+                android.graphics.Color.rgb(data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128)
+            }
+        }
+        val mixed = FrameInterpolation.between(argb(first), argb(second2), first.width, first.height, t)
+        val data = first.getPlaneData(0)
+        for (i in mixed.indices) {
+            data[i * 3] = ((mixed[i] shr 16 and 255) - 128).toByte()
+            data[i * 3 + 1] = ((mixed[i] shr 8 and 255) - 128).toByte()
+            data[i * 3 + 2] = ((mixed[i] and 255) - 128).toByte()
+        }
+        return first
     }
 
     private fun photoRgb(bitmap: android.graphics.Bitmap): Picture {
@@ -419,6 +461,8 @@ internal object TimelineExporter {
                 "Foto tidak terbaca: ${clip.name}"
             }
             fitRgb(photoRgb(bitmap), width, height, 0, clip, whole)
+        } else if (clip.smooth && EditOps.isSlowed(clip)) {
+            smoothFrame(source, EditOps.sampleSourceTime(clip, local), width, height, clip, whole)
         } else {
             toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip, whole)
         }

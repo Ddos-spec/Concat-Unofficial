@@ -13,6 +13,25 @@ import kotlin.math.roundToLong
 internal interface FrameSource {
     fun frame(path: String, sourceSec: Double, maxSide: Int): Bitmap?
 
+    /**
+     * The picture at [sourceSec] made from the frames either side of it, for smooth slow motion;
+     * null while it is not ready.
+     */
+    fun between(path: String, sourceSec: Double, maxSide: Int): Bitmap? {
+        val position = sourceSec * 30.0
+        val index = position.toLong()
+        val t = (position - index).toFloat()
+        val first = frame(path, index / 30.0, maxSide) ?: return null
+        if (t < 0.05f) return first
+        val second = frame(path, (index + 1) / 30.0, maxSide) ?: return first
+        if (second.width != first.width || second.height != first.height) return first
+        val w = first.width
+        val h = first.height
+        val a = IntArray(w * h).also { first.getPixels(it, 0, w, 0, 0, w, h) }
+        val b = IntArray(w * h).also { second.getPixels(it, 0, w, 0, 0, w, h) }
+        return Bitmap.createBitmap(FrameInterpolation.between(a, b, w, h, t), w, h, Bitmap.Config.ARGB_8888)
+    }
+
     /** [frame] with everything but people see-through; null while it is not ready. */
     fun cutout(path: String, sourceSec: Double, maxSide: Int): Bitmap? =
         frame(path, sourceSec, maxSide)?.let(PersonCutout::apply)

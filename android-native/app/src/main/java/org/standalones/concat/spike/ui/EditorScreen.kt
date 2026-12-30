@@ -278,6 +278,36 @@ internal fun CapCutStudioEditorScreen(
         }
     }
 
+    /** Velocity: slows [clip] on the timeline's markers, or on the beat of the music under it. */
+    fun rampOnBeats(clip: ClipView) {
+        freezeScope.launch {
+            val end = clip.start + clip.duration
+            var beats = project.markers.filter { it > clip.start && it < end }
+            if (beats.isEmpty()) {
+                val music = audios.firstOrNull { it.start < end && it.start + it.duration > clip.start }
+                if (music != null) {
+                    Toast.makeText(freezeContext, "Mencari ketukan…", Toast.LENGTH_SHORT).show()
+                    beats = withContext(Dispatchers.Default) {
+                        runCatching {
+                            val samples = CaptionAudio.decodeLong(
+                                File(music.sourcePath),
+                                music.sourceOffset,
+                                (music.duration * music.playbackRate).coerceAtMost(600.0),
+                            )
+                            BeatDetector.detect(samples, LocalWhisper.SAMPLE_RATE).map { music.start + it / music.playbackRate }
+                        }.getOrDefault(emptyList())
+                    }
+                }
+            }
+            val local = beats.map { it - clip.start }.filter { it > clip.duration * 0.02 && it < clip.duration * 0.98 }
+            if (local.isEmpty()) {
+                Toast.makeText(freezeContext, "Tambahkan musik atau Penanda di atas klip ini dulu.", Toast.LENGTH_LONG).show()
+            } else {
+                onEditProject(true) { EditOps.setVelocity(it, clip.id, local) }
+            }
+        }
+    }
+
     fun openText(item: TextOverlayItem? = null) {
         engine.pause()
         textDraft = item ?: TextOverlayItem(id = "", text = "", stylePreset = "Bold", startSec = position, durationSec = 3.0)
@@ -1554,6 +1584,17 @@ internal fun CapCutStudioEditorScreen(
                             "KecepatanMenu" -> {
                                 EditorBarIconItem("Normal", { CapCutIcons.SpeedNormalGraphIcon() }) { onSelectTab("KecepatanNormal") }
                                 EditorBarIconItem("Efek\nkecepatan", { CapCutIcons.SpeedometerIcon() }) { onSelectTab("KecepatanKurva") }
+                                activeClip?.takeIf { !MediaKind.isPhoto(it.sourcePath) && !it.frozen }?.let { clip ->
+                                    EditorBarIconItem("Velocity\nketukan", { CapCutIcons.SpeedCurveGraphIcon(color = Color.White) }) {
+                                        rampOnBeats(clip)
+                                    }
+                                    EditorBarIconItem(if (clip.smooth) "Halus\naktif" else "Gerak\nhalus", { CapCutIcons.SpeedNormalGraphIcon() }) {
+                                        onEditClip(clip.id, true) { it.copy(smooth = !it.smooth) }
+                                        if (!clip.smooth && !EditOps.isSlowed(clip)) {
+                                            Toast.makeText(freezeContext, "Bekerja saat klip diperlambat.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
                             }
                             "Teks" -> {
                                 EditorBarIconItem("Tambahkan\nteks", { CapCutIcons.TextAddAIcon() }) {

@@ -103,6 +103,8 @@ data class ClipView(
     /** The window's size as a share of the cropped picture. */
     var reframeW: Double = 1.0,
     var reframeH: Double = 1.0,
+    /** Slow motion makes the frames in between instead of holding each one. */
+    var smooth: Boolean = false,
 )
 
 data class VideoInfo(

@@ -75,6 +75,8 @@ internal object HardwareExporter {
             // Removing the background reads every frame's pixels, which the software path does.
             // So does a crop window that moves (auto reframe).
             if (!plain || c.cutout.isNotEmpty() || c.focusX.isNotEmpty()) return false
+            // In-between frames are made from pixels too.
+            if (c.smooth && EditOps.isSlowed(c)) return false
         }
         // Overlay frames are decoded one by one into the layer bitmap, so any timing works there.
         if (!TimelineOps.overlayClips(p.clips).all { File(it.sourcePath).isFile }) return false

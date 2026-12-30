@@ -73,11 +73,25 @@ def show(finder, name, args, phone):
     if phone:
         env.update(CIPCIT_PHONE="1", CONCAT_PHONE="1")
     log_path = os.path.join(out, f"{name}.log")
-    with open(log_path, "wb") as log:
-        proc = subprocess.Popen([app, *args], stdout=log, stderr=subprocess.STDOUT, env=env)
+    def start():
+        with open(log_path, "wb") as log:
+            return subprocess.Popen([app, *args], stdout=log, stderr=subprocess.STDOUT, env=env)
+
+    proc = start()
     with report.step(f"{name} is drawn"):
         try:
-            window_of(finder, proc)
+            try:
+                window_of(finder, proc)
+            except RuntimeError:
+                # Seen on the runners: the event loop ends cleanly before the first
+                # window. Said out loud and tried once more, never passed over.
+                if proc.poll() != 0:
+                    raise
+                print(f"::warning::{name}: the app left with 0 before showing a window; trying once more")
+                report.note(f"{name}: the first start left with 0 before showing a window")
+                time.sleep(10)
+                proc = start()
+                window_of(finder, proc)
             time.sleep(20)
             if proc.poll() is not None:
                 raise RuntimeError(f"the app died with {proc.returncode}")

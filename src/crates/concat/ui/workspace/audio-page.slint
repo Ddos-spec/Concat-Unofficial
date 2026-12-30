@@ -4,6 +4,7 @@
 import { I18n } from "../i18n.slint";
 import { Theme, Fmt, Glyph, Icon, Payload } from "../primitives/primitives.slint";
 import { Wave } from "../primitives/wave.slint";
+import { SearchField } from "../inspector/controls.slint";
 import { SourcePreview } from "source-preview.slint";
 import { Avatar, AvatarData } from "../primitives/avatar.slint";
 
@@ -84,6 +85,17 @@ export global Sounds {
     /// What is typed in the library's search field.
     in-out property <string> concat-query;
     callback concat-search(query: string);
+
+    /// Openly licensed music and sounds, searched from this device: what
+    /// the last search found, and where it stands - 0 nothing asked, 1
+    /// searching, 2 answered, 3 failed.
+    in property <[SoundCardData]> online;
+    in property <int> online-state;
+    in property <string> online-error;
+    in-out property <string> online-query;
+    /// The shelf the next search asks: 0 music, 1 sounds.
+    callback online-shelf(shelf: int);
+    callback online-search(query: string);
 
     /// The Import button: the system's picker, for sound files.
     callback import();
@@ -202,7 +214,8 @@ export component SoundRow inherits Rectangle {
                         overflow: elide;
                     }
                     Text {
-                        text: root.item.detail == "" ? Fmt.short-duration(root.item.duration)
+                        text: root.item.duration <= 0 ? root.item.detail
+                            : root.item.detail == "" ? Fmt.short-duration(root.item.duration)
                             : "\{Fmt.short-duration(root.item.duration)} · \{root.item.detail}";
                         color: Theme.fg-dim;
                         font-family: Theme.font-technical;
@@ -285,6 +298,65 @@ export component SoundList inherits VerticalLayout {
             root.added(entry.id);
         }
         remove => { Sounds.remove(entry.id); }
+    }
+}
+
+// The free shelves: a search field that asks on Enter, what the search
+// found, and what became of it.
+export component OnlineSounds inherits VerticalLayout {
+    in property <bool> touch-sized;
+    /// A find went onto the timeline.
+    callback added(id: string);
+
+    spacing: 8px;
+    alignment: start;
+
+    Text {
+        text: I18n.t("sounds.onlineHint");
+        color: Theme.fg-muted;
+        font-size: Theme.fs-sm;
+        wrap: word-wrap;
+    }
+    SearchField {
+        height: root.touch-sized ? 40px : Theme.h + 4px;
+        text <=> Sounds.online-query;
+        placeholder: I18n.t("sounds.search");
+        accepted(query) => { Sounds.online-search(query); }
+    }
+    Rectangle {
+        height: root.touch-sized ? 40px : Theme.h + 4px;
+        border-radius: Theme.r;
+        background: ask.has-hover ? Theme.field-hover : Theme.field;
+        Text {
+            text: Sounds.online-state == 1 ? I18n.t("sounds.onlineSearching")
+                : I18n.t("sounds.onlineSearch");
+            color: Theme.fg;
+            font-size: Theme.fs;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        ask := TouchArea {
+            enabled: Sounds.online-state != 1;
+            mouse-cursor: pointer;
+            clicked => { Sounds.online-search(Sounds.online-query); }
+        }
+    }
+    if Sounds.online-state == 2 && Sounds.online.length == 0: Text {
+        text: I18n.t("sounds.onlineEmpty");
+        color: Theme.fg-muted;
+        font-size: Theme.fs-sm;
+        wrap: word-wrap;
+    }
+    if Sounds.online-state == 3: Text {
+        text: I18n.t1("sounds.onlineFailed", Sounds.online-error);
+        color: Theme.danger;
+        font-size: Theme.fs-sm;
+        wrap: word-wrap;
+    }
+    SoundList {
+        items: Sounds.online;
+        touch-sized: root.touch-sized;
+        added(id) => { root.added(id); }
     }
 }
 

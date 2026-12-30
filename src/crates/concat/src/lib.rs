@@ -478,6 +478,8 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             .set_voices_saved(ModelRc::from(models.voices_saved.clone()));
         app.global::<Sounds>()
             .set_concat(ModelRc::from(models.sounds_concat.clone()));
+        app.global::<Sounds>()
+            .set_online(ModelRc::from(models.sounds_online.clone()));
         app.global::<ui::PackStickers>()
             .set_groups(ModelRc::from(models.sticker_groups.clone()));
         app.global::<ui::PackStickers>()
@@ -1546,6 +1548,13 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         }));
         sounds.on_concat_search(on_window!(|state, query: SharedString| {
             state.handle(Msg::Sounds(SoundsMsg::Search(query.to_string())));
+        }));
+        // The free catalogues, asked only when a search is typed.
+        sounds.on_online_shelf(on_window!(|state, shelf: i32| {
+            state.handle(Msg::Sounds(SoundsMsg::OnlineShelf(shelf)));
+        }));
+        sounds.on_online_search(on_window!(|state, query: SharedString| {
+            state.handle(Msg::Sounds(SoundsMsg::OnlineSearch(query.to_string())));
         }));
         sounds.on_voice_open(on_window!(|state, id: SharedString| {
             state.open_voice(id.as_str());

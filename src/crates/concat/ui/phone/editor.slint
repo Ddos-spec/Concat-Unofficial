@@ -23,7 +23,7 @@ import { AnimationPanel } from "../inspector/animation-panel.slint";
 import { RoundButton, ToolItem, ToolStrip } from "controls.slint";
 import { PhoneSheet } from "sheet.slint";
 import { PhoneCanvas } from "canvas.slint";
-import { Sounds, SoundList, VoiceList } from "../workspace/audio-page.slint";
+import { Sounds, SoundList, VoiceList, OnlineSounds } from "../workspace/audio-page.slint";
 
 // The editor as a phone shows it: one screen, held upright, driven by a
 // finger. Shown in place of the title strip and the dock wherever the
@@ -159,6 +159,27 @@ component SheetButton inherits Rectangle {
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }
+}
+
+// One of a row of chips that pick a sheet's shelf.
+component ShelfChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> current;
+    callback picked();
+
+    height: 32px;
+    width: words.preferred-width + 28px;
+    border-radius: 16px;
+    background: root.current ? Theme.accent : Theme.field;
+
+    words := Text {
+        text: root.label;
+        color: root.current ? Theme.on-accent : Theme.fg-muted;
+        font-size: Theme.fs;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+    TouchArea { clicked => { root.picked(); } }
 }
 
 /// A line of quiet words in a sheet: what a page is for, or why it is
@@ -1244,28 +1265,66 @@ export component PhoneEditor inherits Rectangle {
             padding: 12px;
             spacing: 12px;
 
-            // Three shelves, as chips across the top: the user's sounds,
-            // the voices, the styles.
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: start;
-                for shelf[index] in [I18n.t("sounds.mine"), I18n.t("voices.voices"), I18n.t("voices.styles")]: Rectangle {
-                    height: 32px;
-                    width: chip-text.preferred-width + 28px;
-                    border-radius: 16px;
-                    background: root.audio-shelf == index ? Theme.accent : Theme.field;
-                    chip-text := Text {
-                        text: shelf;
-                        color: root.audio-shelf == index ? Theme.on-accent : Theme.fg-muted;
-                        font-size: Theme.fs;
-                        vertical-alignment: center;
-                        horizontal-alignment: center;
+            // The shelves, as chips across the top: the user's sounds, the
+            // free catalogues, CipCit's own, the voices, the styles. More
+            // than a narrow screen holds, so the row scrolls sideways.
+            Flickable {
+                height: 32px;
+                content-width: Math.max(self.width, chips.preferred-width);
+
+                chips := HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    ShelfChip {
+                        label: I18n.t("sounds.mine");
+                        current: root.audio-shelf == 0;
+                        picked => { root.audio-shelf = 0; }
                     }
-                    TouchArea { clicked => { root.audio-shelf = index; } }
+                    ShelfChip {
+                        label: I18n.t("sounds.onlineMusic");
+                        current: root.audio-shelf == 3;
+                        picked => {
+                            root.audio-shelf = 3;
+                            Sounds.online-shelf(0);
+                        }
+                    }
+                    ShelfChip {
+                        label: I18n.t("sounds.onlineSounds");
+                        current: root.audio-shelf == 4;
+                        picked => {
+                            root.audio-shelf = 4;
+                            Sounds.online-shelf(1);
+                        }
+                    }
+                    if Sounds.concat-state == 2: ShelfChip {
+                        label: I18n.t("paneSwitcher.library");
+                        current: root.audio-shelf == 5;
+                        picked => { root.audio-shelf = 5; }
+                    }
+                    ShelfChip {
+                        label: I18n.t("voices.voices");
+                        current: root.audio-shelf == 1;
+                        picked => { root.audio-shelf = 1; }
+                    }
+                    ShelfChip {
+                        label: I18n.t("voices.styles");
+                        current: root.audio-shelf == 2;
+                        picked => { root.audio-shelf = 2; }
+                    }
                 }
             }
 
-            if root.audio-shelf > 0: VoiceList {
+            if root.audio-shelf == 3 || root.audio-shelf == 4: OnlineSounds {
+                touch-sized: true;
+                added => { root.hide(); }
+            }
+            if root.audio-shelf == 5: SoundList {
+                items: Sounds.concat;
+                touch-sized: true;
+                added => { root.hide(); }
+            }
+
+            if root.audio-shelf == 1 || root.audio-shelf == 2: VoiceList {
                 styles: root.audio-shelf == 2;
                 touch-sized: true;
                 opened => { root.hide(); }

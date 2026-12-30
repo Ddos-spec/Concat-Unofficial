@@ -28,6 +28,7 @@ impl Drop for RenderedFile {
     fn drop(&mut self) {
         if !self.keep {
             let _ = std::fs::remove_file(self.folder.join("merged.mp4"));
+            let _ = std::fs::remove_file(self.folder.join("merged.mp4.credit"));
             let _ = std::fs::remove_dir(&self.folder);
         }
     }
@@ -113,6 +114,8 @@ impl Studio {
         };
         let output = folder.join("merged.mp4");
         let request = plan.request(session.project(), &root, &output);
+        // A free sound mixed into the merged file still asks for its credit.
+        let credits = concat_host::openlib::clip_credits(&request.clips);
         let compositor = self.host.monitor.off_thread();
         self.merge_job = Some(MergeJob {
             cancel: job.cancel_handle(),
@@ -143,6 +146,11 @@ impl Studio {
                         }
                     },
                 );
+                let result = result.and_then(|done| {
+                    concat_host::openlib::keep_credits(&output, &credits)
+                        .map_err(|error| error.to_string())?;
+                    Ok(done)
+                });
                 let cancel = job.cancel_handle();
                 (plan, rendered, output, cancel, result)
             },

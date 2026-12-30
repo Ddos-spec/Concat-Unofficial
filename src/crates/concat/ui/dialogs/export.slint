@@ -27,6 +27,8 @@ export enum ExportPhase { idle, running, done, failed }
 
 export struct ExportData {
     open: bool,
+    /// the credit lines owed for free music and sounds used, one a line
+    credits: string,
     /// the file name, without folder or extension
     name: string,
     /// the whole path, already shortened for display by whoever owns it
@@ -530,6 +532,47 @@ component ExportFooter inherits VerticalLayout {
             font-size: Theme.fs;
             font-weight: Theme.weight-title;
             vertical-alignment: center;
+        }
+    }
+
+    // What the free music and sounds used ask to be said where the video
+    // is published.
+    if root.data.phase == ExportPhase.done && root.data.credits != "": VerticalLayout {
+        spacing: 6px;
+
+        Text {
+            text: I18n.t("export.credits");
+            color: Theme.fg-muted;
+            font-size: Theme.fs-sm;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            border-radius: Theme.r;
+            background: Theme.field;
+
+            VerticalLayout {
+                padding: 8px;
+                lines := TextInput {
+                    text: root.data.credits;
+                    read-only: true;
+                    single-line: false;
+                    wrap: word-wrap;
+                    color: Theme.fg;
+                    font-size: Theme.fs-sm;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                label: I18n.t("common.copy");
+                ghost: true;
+                clicked => {
+                    lines.select-all();
+                    lines.copy();
+                    lines.clear-selection();
+                }
+            }
         }
     }
 

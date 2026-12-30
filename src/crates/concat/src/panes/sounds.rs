@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use concat_host::openlib::{self, Found, Shelf};
 use concat_host::sounds::{self, Catalogue, Library, Sound};
 use concat_project::Command;
 use slint::SharedString;
@@ -36,6 +37,11 @@ use crate::ui::{SoundCardData, VoiceCardData};
 const MINE: &str = "mine-";
 /// The prefix of a card id on the Concat shelf.
 const CONCAT: &str = "concat-";
+/// The prefix of a card id on the free shelves.
+const WEB: &str = "web-";
+/// How long a free sound not yet downloaded is drawn while it is dragged:
+/// the catalogues do not say.
+const UNKNOWN_SECONDS: f64 = 10.0;
 
 /// The Concat shelf's categories, as the manifest names them; the sidebar
 /// shows them in the interface's language, after All.
@@ -57,6 +63,81 @@ pub enum ConcatState {
     Soon,
     /// It could not be reached.
     Offline,
+}
+
+/// Where a free shelf's search stands.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum OnlineState {
+    /// Nothing asked yet.
+    #[default]
+    Idle,
+    Searching,
+    /// Answered: the finds, or none.
+    Ready,
+    Failed(String),
+}
+
+/// The free music and sounds: what was asked, and what came back.
+#[derive(Default)]
+pub struct Online {
+    pub shelf: Shelf,
+    pub query: String,
+    pub state: OnlineState,
+    /// The finds on screen, by card id, in the catalogue's order.
+    order: Vec<String>,
+    /// Every find of this run, so a card still downloading, or one being
+    /// dragged, outlives the next search.
+    known: HashMap<String, Found>,
+    /// Counts searches, so a late answer to an old one is dropped.
+    asked: u64,
+}
+
+impl Online {
+    /// Turns to the other shelf, and forgets what the last one listed.
+    fn turn(&mut self, shelf: Shelf) {
+        if self.shelf != shelf {
+            self.shelf = shelf;
+            self.order.clear();
+            self.state = OnlineState::Idle;
+            self.asked += 1;
+        }
+    }
+
+    /// Starts a search, and says which one it is.
+    fn begin(&mut self, query: String) -> u64 {
+        self.query = query;
+        self.state = OnlineState::Searching;
+        self.order.clear();
+        self.asked += 1;
+        self.asked
+    }
+
+    /// Takes a search's answer, unless another has been asked since.
+    fn answer(&mut self, asked: u64, result: Result<Vec<Found>, String>) {
+        if asked != self.asked {
+            return;
+        }
+        match result {
+            Ok(found) => {
+                self.state = OnlineState::Ready;
+                self.order.clear();
+                for find in found {
+                    let card = format!("{WEB}{}", find.key());
+                    if !self.order.contains(&card) {
+                        self.order.push(card.clone());
+                    }
+                    self.known.insert(card, find);
+                }
+            }
+            Err(error) => self.state = OnlineState::Failed(error),
+        }
+    }
+}
+
+/// A card that has to be downloaded before it can be used.
+enum Source {
+    Concat(sounds::Listed),
+    Web(Found),
 }
 
 /// What to do with a Concat sound once it has arrived.
@@ -96,6 +177,12 @@ pub enum SoundsMsg {
     Fetching(String, f32),
     /// A Concat sound's download is done.
     Fetched(String, Result<PathBuf, String>),
+    /// A free shelf picked: 0 music, 1 sounds.
+    OnlineShelf(i32),
+    /// A search asked of the free shelf shown.
+    OnlineSearch(String),
+    /// Its answer, and which search it is for.
+    OnlineFound(u64, Result<Vec<Found>, String>),
 }
 
 /// The page's state.
@@ -117,6 +204,8 @@ pub struct SoundsPane {
     pub category: usize,
     /// Case-insensitive search filter applied to both shelves.
     pub search: String,
+    /// The free shelves; see [`concat_host::openlib`].
+    pub online: Online,
     /// Downloads running, by card: how far, and what to do once in.
     fetching: HashMap<String, (f32, Then)>,
     /// Stops the downloads when the window goes.
@@ -202,6 +291,21 @@ impl SoundsPane {
             SoundsMsg::Search(query) => {
                 self.search = query;
             }
+            SoundsMsg::OnlineShelf(index) => self.online.turn(match index {
+                1 => Shelf::Sounds,
+                _ => Shelf::Music,
+            }),
+            SoundsMsg::OnlineSearch(query) => {
+                let shelf = self.online.shelf;
+                let asked = self.online.begin(query.clone());
+                crate::host::spawn(
+                    move || openlib::search(shelf, &query),
+                    move |studio, _, _, result| {
+                        studio.handle(Msg::Sounds(SoundsMsg::OnlineFound(asked, result)));
+                    },
+                );
+            }
+            SoundsMsg::OnlineFound(asked, result) => self.online.answer(asked, result),
             SoundsMsg::Fetching(card, done) => {
                 if let Some((progress, _)) = self.fetching.get_mut(&card) {
                     *progress = done;
@@ -212,8 +316,8 @@ impl SoundsPane {
                     return;
                 };
                 let name = self
-                    .listed(&card)
-                    .map(|sound| sound.name.clone())
+                    .summary(&card)
+                    .map(|(name, _)| name)
                     .unwrap_or_default();
                 match result {
                     Ok(path) => match then {
@@ -321,6 +425,10 @@ impl SoundsPane {
             let path = sounds::cached_file(self.dirs.as_ref()?, sound);
             return path.is_file().then(|| (sound.name.clone(), path));
         }
+        if let Some(found) = self.online.known.get(card) {
+            let path = openlib::cached_file(self.dirs.as_ref()?, found);
+            return path.is_file().then(|| (found.title.clone(), path));
+        }
         let id = card.strip_prefix(MINE)?;
         let sound = self.library.get(id)?;
         Some((sound.name.clone(), self.library.path_of(sound)))
@@ -330,6 +438,9 @@ impl SoundsPane {
     pub fn summary(&self, card: &str) -> Option<(String, f64)> {
         if let Some(sound) = self.listed(card) {
             return Some((sound.name.clone(), sound.duration));
+        }
+        if let Some(found) = self.online.known.get(card) {
+            return Some((found.title.clone(), UNKNOWN_SECONDS));
         }
         let id = card.strip_prefix(MINE)?;
         let sound = self.library.get(id)?;
@@ -344,7 +455,12 @@ impl SoundsPane {
     /// Downloads a Concat sound on a worker, then does `then` with it. A
     /// second ask while it comes only changes what is done with it.
     pub fn fetch(&mut self, card: &str, then: Then) {
-        let (Some(sound), Some(dirs)) = (self.listed(card).cloned(), self.dirs.clone()) else {
+        let source = self
+            .listed(card)
+            .cloned()
+            .map(Source::Concat)
+            .or_else(|| self.online.known.get(card).cloned().map(Source::Web));
+        let (Some(source), Some(dirs)) = (source, self.dirs.clone()) else {
             return;
         };
         if let Some((_, held)) = self.fetching.get_mut(card) {
@@ -356,7 +472,7 @@ impl SoundsPane {
         let (key, done) = (card.to_owned(), card.to_owned());
         crate::host::spawn(
             move || {
-                sounds::fetch_sound(&dirs, &sound, &cancel, &mut |received, total| {
+                let mut progress = |received: u64, total: u64| {
                     if total > 0 {
                         let fraction = (received as f32 / total as f32).clamp(0.0, 1.0);
                         let key = key.clone();
@@ -364,7 +480,13 @@ impl SoundsPane {
                             studio.handle(Msg::Sounds(SoundsMsg::Fetching(key, fraction)));
                         });
                     }
-                })
+                };
+                match &source {
+                    Source::Concat(sound) => {
+                        sounds::fetch_sound(&dirs, sound, &cancel, &mut progress)
+                    }
+                    Source::Web(found) => openlib::download(&dirs, found, &cancel, &mut progress),
+                }
             },
             move |studio, _, _, result| {
                 studio.handle(Msg::Sounds(SoundsMsg::Fetched(done, result)));
@@ -405,6 +527,36 @@ impl SoundsPane {
                     removable: false,
                     progress,
                 }
+            })
+            .collect()
+    }
+
+    /// The free shelf's cards: what the last search found.
+    pub fn online_rows(&self) -> Vec<SoundCardData> {
+        let Some(dirs) = self.dirs.as_ref() else {
+            return Vec::new();
+        };
+        self.online
+            .order
+            .iter()
+            .filter_map(|card| {
+                let found = self.online.known.get(card)?;
+                let detail = if found.author.is_empty() {
+                    found.license.clone()
+                } else {
+                    format!("{} · {}", found.author, found.license)
+                };
+                Some(SoundCardData {
+                    id: card.as_str().into(),
+                    name: found.title.as_str().into(),
+                    // Not said by the catalogues; the row leaves it out.
+                    duration: 0.0,
+                    wave: SharedString::new(),
+                    detail: detail.into(),
+                    removable: false,
+                    ready: openlib::cached_file(dirs, found).is_file(),
+                    progress: self.fetching.get(card).map_or(-1.0, |(done, _)| *done),
+                })
             })
             .collect()
     }
@@ -664,8 +816,16 @@ impl Studio {
             return Ok(item.id.clone());
         }
         if !target.exists() {
+            // A free sound's credit line goes where the sound goes, so the
+            // export that uses it can list it.
+            let credit = openlib::credit_path(path);
             std::fs::create_dir_all(&folder)
-                .and_then(|()| std::fs::copy(path, &target).map(drop))
+                .and_then(|()| {
+                    if credit.is_file() {
+                        std::fs::copy(&credit, openlib::credit_path(&target))?;
+                    }
+                    std::fs::copy(path, &target).map(drop)
+                })
                 .map_err(|error| tf("sounds.couldNotCopy", &[&name, &error]))?;
         }
         let summary = concat_host::media::probe(&target_text)?;
@@ -688,6 +848,58 @@ impl Studio {
 mod tests {
     use super::*;
     use concat_host::sounds::Listed;
+
+    fn find(page: &str, title: &str) -> Found {
+        Found {
+            shelf: Shelf::Sounds,
+            identifier: String::new(),
+            title: title.to_owned(),
+            author: "Ann".to_owned(),
+            license: "CC0".to_owned(),
+            page: page.to_owned(),
+            url: "https://example.org/a.wav".to_owned(),
+            extension: "wav".to_owned(),
+            bytes: 1,
+        }
+    }
+
+    #[test]
+    fn a_late_answer_to_an_old_search_is_dropped() {
+        let mut online = Online::default();
+        let first = online.begin("rain".to_owned());
+        let second = online.begin("wind".to_owned());
+        online.answer(first, Ok(vec![find("a", "Rain")]));
+        assert_eq!(online.state, OnlineState::Searching);
+        online.answer(second, Ok(vec![find("b", "Wind")]));
+        assert_eq!(online.state, OnlineState::Ready);
+        assert_eq!(online.order.len(), 1);
+        online.turn(Shelf::Music);
+        online.turn(Shelf::Sounds);
+        assert!(online.order.is_empty());
+        // The card is still known, for a download on its way.
+        assert_eq!(online.known.len(), 1);
+    }
+
+    #[test]
+    fn free_cards_name_their_author_and_licence() {
+        let scratch = std::env::temp_dir().join("concat-sounds-online-test");
+        let dirs = concat_host::AppDirs {
+            config: scratch.join("config"),
+            data: scratch.join("data"),
+        };
+        let mut pane = SoundsPane {
+            dirs: Some(dirs),
+            ..SoundsPane::default()
+        };
+        let asked = pane.online.begin("rain".to_owned());
+        pane.online.answer(asked, Ok(vec![find("a", "Rain")]));
+        let rows = pane.online_rows();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].detail.as_str(), "Ann · CC0");
+        assert!(!rows[0].ready);
+        let held = pane.summary(rows[0].id.as_str()).map(|(name, _)| name);
+        assert_eq!(held.as_deref(), Some("Rain"));
+    }
 
     #[test]
     fn concat_rows_filters_cc0_sfx_and_music_by_category_and_search() {

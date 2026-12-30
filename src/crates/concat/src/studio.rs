@@ -712,6 +712,8 @@ pub struct Models {
     pub sounds_mine: Rc<VecModel<crate::ui::SoundCardData>>,
     pub voices_saved: Rc<VecModel<crate::ui::VoiceCardData>>,
     pub sounds_concat: Rc<VecModel<crate::ui::SoundCardData>>,
+    /// The free music or sounds the last search found.
+    pub sounds_online: Rc<VecModel<crate::ui::SoundCardData>>,
     /// The Stickers page's library: its categories and the picked one.
     pub sticker_groups: Rc<VecModel<SharedString>>,
     pub stickers: Rc<VecModel<crate::ui::PackStickerData>>,
@@ -796,6 +798,7 @@ impl Models {
             sounds_mine: Rc::new(VecModel::default()),
             voices_saved: Rc::new(VecModel::default()),
             sounds_concat: Rc::new(VecModel::default()),
+            sounds_online: Rc::new(VecModel::default()),
             sticker_groups: Rc::new(VecModel::default()),
             stickers: Rc::new(VecModel::default()),
             voices_builtin: Rc::new(VecModel::default()),
@@ -13627,6 +13630,7 @@ impl Studio {
         // The Audio page.
         sync(&models.sounds_mine, self.sounds.mine());
         sync(&models.sounds_concat, self.sounds.concat_rows());
+        sync(&models.sounds_online, self.sounds.online_rows());
         sync(
             &models.sticker_groups,
             self.stickers
@@ -13649,6 +13653,15 @@ impl Studio {
                 ConcatState::Offline => 4,
             });
             page.set_concat_category(self.sounds.category as i32);
+            use crate::panes::sounds::OnlineState;
+            let (state, error) = match &self.sounds.online.state {
+                OnlineState::Idle => (0, ""),
+                OnlineState::Searching => (1, ""),
+                OnlineState::Ready => (2, ""),
+                OnlineState::Failed(error) => (3, error.as_str()),
+            };
+            page.set_online_state(state);
+            page.set_online_error(error.into());
         }
         app.global::<crate::ui::Sounds>()
             .set_importing(self.sounds.importing);

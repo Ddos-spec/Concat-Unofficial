@@ -13,7 +13,7 @@ import { Select } from "../primitives/select.slint";
 import { Wave } from "../primitives/wave.slint";
 import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
 import { SourcePreview } from "source-preview.slint";
-import { Sounds, SoundList, VoiceList } from "audio-page.slint";
+import { Sounds, SoundList, VoiceList, OnlineSounds } from "audio-page.slint";
 import { PackStickers, PackStickerGrid } from "pack-stickers.slint";
 
 export { SourcePreview }
@@ -2246,6 +2246,24 @@ export component MediaPane inherits Rectangle {
                             current: root.audio-category == 1;
                             clicked => { root.audio-category = 1; }
                         }
+                        if root.sounds-open: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("sounds.onlineMusic");
+                            current: root.audio-category == 2;
+                            clicked => {
+                                root.audio-category = 2;
+                                Sounds.online-shelf(0);
+                            }
+                        }
+                        if root.sounds-open: CategoryRow {
+                            height: 24px;
+                            label: I18n.t("sounds.onlineSounds");
+                            current: root.audio-category == 3;
+                            clicked => {
+                                root.audio-category = 3;
+                                Sounds.online-shelf(1);
+                            }
+                        }
                         CategoryHeading {
                             height: 26px;
                             title: I18n.t("voices.voices");
@@ -2662,6 +2680,13 @@ export component MediaPane inherits Rectangle {
                     SoundList {
                         items: Sounds.concat;
                     }
+                }
+
+                // Free music (2) or sounds (3), searched from here.
+                if root.tab == 8 && (root.audio-category == 2 || root.audio-category == 3): VerticalLayout {
+                    padding: 8px;
+
+                    OnlineSounds { }
                 }
 
                 // Voices: the user's saved clones and the models' own

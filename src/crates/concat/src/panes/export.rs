@@ -89,6 +89,9 @@ pub struct ExportPane {
     pub message: String,
     /// Where the finished file is, for Reveal.
     pub written: String,
+    /// The credit lines the render's free music and sounds ask for, one a
+    /// line; empty when it uses none. See [`concat_host::openlib`].
+    pub credits: String,
     /// When the render started, for a real ETA.
     started_at: Option<std::time::Instant>,
 }
@@ -136,6 +139,7 @@ impl Default for ExportPane {
             stage: String::new(),
             message: String::new(),
             written: String::new(),
+            credits: String::new(),
             started_at: None,
         }
     }
@@ -526,6 +530,9 @@ impl ExportPane {
         request.height = height;
         request.rate_num = num;
         request.rate_den = den;
+        // Read now, from what is about to be written, not from whatever
+        // the timeline holds when the render ends.
+        self.credits = concat_host::openlib::clip_credits(&request.clips).join("\n");
 
         studio.pause();
         // The monitor's readers that sit idle are closed now rather than
@@ -594,6 +601,7 @@ impl ExportPane {
             .count();
         let container = self.codec(studio).container();
         ExportData {
+            credits: self.credits.as_str().into(),
             open: self.open,
             name: self.name.as_str().into(),
             // Where the file ends up: on a phone, the folder its gallery

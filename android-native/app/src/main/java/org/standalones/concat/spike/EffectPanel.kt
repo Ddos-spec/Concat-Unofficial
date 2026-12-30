@@ -56,6 +56,7 @@ internal val effectNames = listOf(
     "Halo Blur", "Bloom Pulse", "Retro DV", "Neon Glow", "Hitam Putih", "Skin Smooth",
     "Glitch", "Getar", "Zoom Denyut", "Kilat", "Piksel", "Aberasi",
     "Vinyet", "Bintik", "Sepia", "Negatif", "Cermin Ganda", "Kaleidoskop",
+    "Gelombang", "Hujan", "Salju", "Bocor Cahaya", "Termal", "Sketsa", "Posterisasi", "Dua Warna",
 )
 
 /** The project frame with one effect applied by the software renderer, at thumbnail size. */
@@ -103,7 +104,10 @@ internal fun effectedBitmap(source: Bitmap, effects: List<String>, time: Double)
 
 /** Effects whose picture changes over time. */
 internal fun isAnimatedEffect(tag: String): Boolean =
-    EffectStrength.name(tag) in setOf("Glitch", "Getar", "Zoom Denyut", "Kilat", "Bintik", "Bloom Pulse", "Neon Glow")
+    EffectStrength.name(tag) in setOf(
+        "Glitch", "Getar", "Zoom Denyut", "Kilat", "Bintik", "Bloom Pulse", "Neon Glow",
+        "Gelombang", "Hujan", "Salju", "Bocor Cahaya",
+    )
 
 @Composable
 private fun EffectTile(frame: ImageBitmap?, name: String, percent: Int?, modifier: Modifier, onClick: () -> Unit) {

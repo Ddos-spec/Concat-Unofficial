@@ -51,6 +51,40 @@ internal object SoftwareEffects {
                 val r = get(x, y, 0).toDouble()
                 val g = get(x, y, 1).toDouble()
                 val b = get(x, y, 2).toDouble()
+                val lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255.0
+                // What the effect works out once for the whole pixel.
+                val mark: Double = when (name) {
+                    "sketsa" -> {
+                        val near = max(1, floor(min(width, height) / 540.0).toInt())
+                        fun light(px: Int, py: Int) =
+                            (get(px, py, 0) * 0.299 + get(px, py, 1) * 0.587 + get(px, py, 2) * 0.114) / 255.0
+                        val gx = light(x + near, y) - light(x - near, y)
+                        val gy = light(x, y + near) - light(x, y - near)
+                        1.0 - (sqrt(gx * gx + gy * gy) * 3.0).coerceIn(0.0, 1.0)
+                    }
+                    "hujan" -> {
+                        val column = floor(u * 60.0)
+                        val drift = v * 1.5 - time * (1.5 + random(column, 1.0)) + random(column, 2.0)
+                        if (drift - floor(drift) >= 0.85 && u * 60.0 - column <= 0.25) 1.0 else 0.0
+                    }
+                    "salju" -> {
+                        val qx = u * 14.0 + sin(time + v * 6.0) * 0.3
+                        val qy = v * 14.0 * height / width - time * 1.5
+                        val cellX = floor(qx)
+                        val cellY = floor(qy)
+                        val dx = qx - cellX - 0.5 - (random(cellX, cellY) - 0.5) * 0.6
+                        val dy = qy - cellY - 0.5 - (random(cellY, cellX) - 0.5) * 0.6
+                        val edge = ((sqrt(dx * dx + dy * dy) - 0.08) / 0.08).coerceIn(0.0, 1.0)
+                        if (random(cellX + 7.0, cellY + 3.0) >= 0.4) 1.0 - edge * edge * (3.0 - 2.0 * edge) else 0.0
+                    }
+                    "bocor cahaya" -> {
+                        val dx = u - (0.2 + 0.6 * (0.5 + 0.5 * sin(time * 0.7)))
+                        val dy = (v - 0.1) * height / width
+                        val glow = max(0.0, 1.0 - sqrt(dx * dx + dy * dy) / 0.9)
+                        glow * glow * s
+                    }
+                    else -> 0.0
+                }
                 for (c in 0..2) {
                     val own = if (c == 0) r else if (c == 1) g else b
                     val value: Double = when (name) {
@@ -77,6 +111,32 @@ internal object SoftwareEffects {
                             val way = if (c == 0) 0.03 * s else -0.03 * s
                             pick(u + (u - 0.5) * way, v + (v - 0.5) * way, c).toDouble()
                         }
+                        "posterisasi" -> {
+                            val levels = floor(24.0 - 21.0 * s + 0.5)
+                            floor(own / 255.0 * levels + 0.5) / levels * 255.0
+                        }
+                        "termal" -> {
+                            val stop = when {
+                                lum < 0.33 -> lum / 0.33
+                                lum < 0.66 -> (lum - 0.33) / 0.33
+                                else -> (lum - 0.66) / 0.34
+                            }
+                            val band = if (lum < 0.33) 0 else if (lum < 0.66) 1 else 2
+                            val from = HEAT[band][c]
+                            own + ((from + (HEAT[band + 1][c] - from) * stop) * 255.0 - own) * s
+                        }
+                        "sketsa" -> own + (mark * 255.0 - own) * s
+                        "gelombang" -> pick(u + sin(v * 22.0 + time * 4.0) * 0.02 * s, v, c).toDouble()
+                        "hujan" -> {
+                            val dim = own * (1.0 - 0.15 * s)
+                            dim + (RAIN[c] * 255.0 - dim) * 0.6 * s * mark
+                        }
+                        "salju" -> {
+                            val cold = own + (SNOW[c] * 255.0 - own) * 0.08 * s
+                            cold + (255.0 - cold) * mark * s
+                        }
+                        "bocor cahaya" -> 255.0 - (255.0 - own) * (1.0 - LEAK[c] * mark)
+                        "dua warna" -> own + ((DARK[c] + (PALE[c] - DARK[c]) * lum) * 255.0 - own) * s
                         else -> {
                             val brown = when (c) {
                                 0 -> 0.393 * r + 0.769 * g + 0.189 * b
@@ -92,9 +152,21 @@ internal object SoftwareEffects {
         }
     }
 
+    // The same colours as the shader.
+    private val HEAT = arrayOf(
+        doubleArrayOf(0.05, 0.0, 0.3), doubleArrayOf(0.6, 0.0, 0.6),
+        doubleArrayOf(1.0, 0.35, 0.0), doubleArrayOf(1.0, 1.0, 0.6),
+    )
+    private val RAIN = doubleArrayOf(0.8, 0.85, 1.0)
+    private val SNOW = doubleArrayOf(0.85, 0.9, 1.0)
+    private val LEAK = doubleArrayOf(1.0, 0.55, 0.2)
+    private val DARK = doubleArrayOf(0.16, 0.05, 0.36)
+    private val PALE = doubleArrayOf(0.55, 1.0, 0.9)
+
     private val looks = setOf(
         "negatif", "piksel", "glitch", "vinyet", "bintik", "cermin ganda", "kaleidoskop", "kilat", "zoom denyut",
-        "getar", "aberasi", "sepia",
+        "getar", "aberasi", "sepia", "posterisasi", "termal", "sketsa", "gelombang", "hujan", "salju",
+        "bocor cahaya", "dua warna",
     )
 
     private fun glows(picture: Picture, effects: List<String>, time: Double) {

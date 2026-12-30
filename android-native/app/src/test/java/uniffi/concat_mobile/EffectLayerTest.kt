@@ -18,7 +18,8 @@ import org.robolectric.annotation.Config
 class EffectLayerTest {
     private val looks = listOf(
         "Negatif", "Piksel", "Glitch", "Vinyet", "Bintik", "Cermin Ganda", "Kaleidoskop", "Kilat", "Zoom Denyut",
-        "Getar", "Aberasi", "Sepia",
+        "Getar", "Aberasi", "Sepia", "Gelombang", "Hujan", "Salju", "Bocor Cahaya", "Termal", "Sketsa",
+        "Posterisasi", "Dua Warna",
     )
 
     /** A picture with no symmetry, so that every effect has something to change. */

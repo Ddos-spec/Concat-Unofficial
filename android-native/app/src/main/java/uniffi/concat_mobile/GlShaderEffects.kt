@@ -51,7 +51,8 @@ internal object GlShaderEffects {
     private enum class Mode(val code: Int) {
         SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
-        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25)
+        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25), POSTER(26), THERMAL(27),
+        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -59,7 +60,9 @@ internal object GlShaderEffects {
         "negatif" to Mode.INVERT, "piksel" to Mode.PIXEL, "glitch" to Mode.GLITCH, "vinyet" to Mode.VIGNETTE,
         "bintik" to Mode.GRAIN, "cermin ganda" to Mode.MIRROR, "kaleidoskop" to Mode.KALEIDOSCOPE,
         "kilat" to Mode.FLASH, "zoom denyut" to Mode.ZOOM, "getar" to Mode.SHAKE, "aberasi" to Mode.ABERRATION,
-        "sepia" to Mode.SEPIA,
+        "sepia" to Mode.SEPIA, "posterisasi" to Mode.POSTER, "termal" to Mode.THERMAL, "sketsa" to Mode.SKETCH,
+        "gelombang" to Mode.WAVE, "hujan" to Mode.RAIN, "salju" to Mode.SNOW, "bocor cahaya" to Mode.LEAK,
+        "dua warna" to Mode.DUOTONE,
     )
 
     /**
@@ -223,6 +226,7 @@ internal object GlShaderEffects {
             float rnd(float a, float b) { return fract(sin(a*12.9898+b*78.233)*43758.5453); }
             // Picture coordinates with the origin at the top left, like the software renderer.
             vec3 pick(vec2 p) { return sampleAt(vec2(p.x,1.0-p.y)).rgb; }
+            float luma(vec3 c) { return dot(c,vec3(0.299,0.587,0.114)); }
             void main() {
                 vec4 center=sampleAt(vUv);
                 vec3 rgb=center.rgb;
@@ -313,7 +317,40 @@ internal object GlShaderEffects {
                     } else if(uMode==23) {
                         vec3 brown=vec3(dot(c,vec3(0.393,0.769,0.189)),dot(c,vec3(0.349,0.686,0.168)),dot(c,vec3(0.272,0.534,0.131)));
                         rgb=lin(mix(c,brown,s));
-                    }
+                    } else if(uMode==26) {
+                        float levels=floor(mix(24.0,3.0,s)+0.5);
+                        rgb=lin(floor(c*levels+0.5)/levels);
+                    } else if(uMode==27) {
+                        float l=luma(c);
+                        vec3 heat=l<0.33 ? mix(vec3(0.05,0.0,0.3),vec3(0.6,0.0,0.6),l/0.33)
+                            : l<0.66 ? mix(vec3(0.6,0.0,0.6),vec3(1.0,0.35,0.0),(l-0.33)/0.33)
+                            : mix(vec3(1.0,0.35,0.0),vec3(1.0,1.0,0.6),(l-0.66)/0.34);
+                        rgb=lin(mix(c,heat,s));
+                    } else if(uMode==28) {
+                        vec2 near=vec2(max(1.0,floor(min(uSize.x,uSize.y)/540.0)))/uSize;
+                        float gx=luma(srgb(pick(p+vec2(near.x,0.0))))-luma(srgb(pick(p-vec2(near.x,0.0))));
+                        float gy=luma(srgb(pick(p+vec2(0.0,near.y))))-luma(srgb(pick(p-vec2(0.0,near.y))));
+                        float paper=1.0-clamp(sqrt(gx*gx+gy*gy)*3.0,0.0,1.0);
+                        rgb=lin(mix(c,vec3(paper),s));
+                    } else if(uMode==29) rgb=pick(p+vec2(sin(p.y*22.0+uTime*4.0)*0.02*s,0.0));
+                    else if(uMode==30) {
+                        float col=floor(p.x*60.0);
+                        float fall=fract(p.y*1.5-uTime*(1.5+rnd(col,1.0))+rnd(col,2.0));
+                        float drop=step(0.85,fall)*step(fract(p.x*60.0),0.25);
+                        rgb=lin(mix(c*(1.0-0.15*s),vec3(0.8,0.85,1.0),0.6*s*drop));
+                    } else if(uMode==31) {
+                        vec2 q=vec2(p.x*14.0+sin(uTime+p.y*6.0)*0.3,p.y*14.0*uSize.y/uSize.x-uTime*1.5);
+                        vec2 cell=floor(q);
+                        vec2 offset=vec2(rnd(cell.x,cell.y)-0.5,rnd(cell.y,cell.x)-0.5)*0.6;
+                        float d=length(fract(q)-0.5-offset);
+                        float flake=(1.0-smoothstep(0.08,0.16,d))*step(0.4,rnd(cell.x+7.0,cell.y+3.0));
+                        rgb=lin(mix(mix(c,vec3(0.85,0.9,1.0),0.08*s),vec3(1.0),flake*s));
+                    } else if(uMode==32) {
+                        vec2 at=vec2(0.2+0.6*(0.5+0.5*sin(uTime*0.7)),0.1);
+                        float d=length((p-at)*vec2(1.0,uSize.y/uSize.x));
+                        float glow=max(0.0,1.0-d/0.9);
+                        rgb=lin(1.0-(1.0-c)*(1.0-vec3(1.0,0.55,0.2)*glow*glow*s));
+                    } else if(uMode==33) rgb=lin(mix(c,mix(vec3(0.16,0.05,0.36),vec3(0.55,1.0,0.9),luma(c)),s));
                 } else {
                     // A fixed 5x5 footprint gives bounded shader work per pixel.
                     vec2 stepUv=vec2(max(1.0,min(uSize.x,uSize.y)/360.0))/uSize;

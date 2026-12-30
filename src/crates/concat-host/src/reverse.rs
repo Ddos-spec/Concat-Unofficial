@@ -93,6 +93,171 @@ pub fn target_for(
     )))
 }
 
+/// Where the steadied copy of `media`'s span lives under `project`; see
+/// [`target_for`].
+pub fn deflicker_target_for(
+    project: &Path,
+    media: &str,
+    start: f64,
+    duration: f64,
+) -> Option<PathBuf> {
+    let target = target_for(project, media, start, duration, false)?;
+    let name = target.file_name()?.to_string_lossy().into_owned();
+    Some(target.with_file_name(name.replacen("reverse-", "deflicker-", 1)))
+}
+
+/// Seconds either side of a frame whose brightness it is steadied against.
+const STEADY_SECONDS: f64 = 0.5;
+
+/// What each frame is multiplied by to take the flicker out of `lumas`,
+/// the frames' mean brightness: towards the mean of the frames within
+/// `reach` of it that are anything like it. A cut to a darker or brighter
+/// shot is not like it, so it is left as it is.
+fn steadying(lumas: &[f32], reach: usize) -> Vec<f32> {
+    lumas
+        .iter()
+        .enumerate()
+        .map(|(at, &own)| {
+            let from = at.saturating_sub(reach);
+            let to = (at + reach + 1).min(lumas.len());
+            let (sum, count) = lumas[from..to]
+                .iter()
+                .filter(|&&other| (other - own).abs() <= 0.35 * own.max(0.05))
+                .fold((0.0f32, 0u32), |(sum, count), &other| {
+                    (sum + other, count + 1)
+                });
+            // A frame is always like itself, so there is at least one.
+            (sum / count.max(1) as f32 / own.max(0.01)).clamp(0.6, 1.6)
+        })
+        .collect()
+}
+
+/// The mean brightness of a frame of 8-bit RGBA, `0..=1`.
+fn mean_luma(pixels: &[u8]) -> f32 {
+    let sum: f64 = pixels
+        .chunks_exact(4)
+        .map(|p| {
+            0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])
+        })
+        .sum();
+    (sum / (pixels.len() / 4).max(1) as f64 / 255.0) as f32
+}
+
+/// Multiplies the colour of 8-bit RGBA by `gain`; alpha is left.
+fn brighten(pixels: &mut [u8], gain: f32) {
+    let table: [u8; 256] =
+        std::array::from_fn(|value| (value as f32 * gain).round().min(255.0) as u8);
+    for pixel in pixels.chunks_exact_mut(4) {
+        for channel in &mut pixel[..3] {
+            *channel = table[usize::from(*channel)];
+        }
+    }
+}
+
+/// The span's frames from its in-point, each handed to `each` until the
+/// span's end.
+fn span_frames(
+    request: &ReverseRequest,
+    size: Option<(u32, u32)>,
+    expected: f64,
+    job: &crate::jobs::Job,
+    mut each: impl FnMut(&Frame) -> Result<(), String>,
+) -> Result<(), String> {
+    let start = Rational::approximate(request.start).unwrap_or(Rational::ZERO);
+    let mut options = DecodeOptions::default()
+        .in_software()
+        .threaded(2)
+        .starting_at(start);
+    options.size = size;
+    let mut decoder =
+        Decoder::open(&request.media_path, &options).map_err(|error| error.to_string())?;
+    let end = request.start + request.duration;
+    let mut count = 0u64;
+    while let Some(frame) = decoder.next_frame().map_err(|error| error.to_string())? {
+        if job.cancelled() {
+            return Err("deflicker cancelled".to_owned());
+        }
+        let past = match decoder.position() {
+            Some(at) => at.as_f64() >= end,
+            None => count as f64 >= expected,
+        };
+        if past {
+            break;
+        }
+        each(&frame)?;
+        count += 1;
+    }
+    Ok(())
+}
+
+/// The span with its flicker taken out: read once small to learn how bright
+/// each frame is, then written again with each brought to its neighbours'
+/// level, the sound beside it as it was.
+fn steadied(
+    request: &ReverseRequest,
+    job: &crate::jobs::Job,
+    progress: &mut dyn FnMut(f32),
+) -> Result<(), String> {
+    let info = concat_media::probe(&request.media_path).map_err(|error| error.to_string())?;
+    let video = info
+        .video
+        .as_ref()
+        .ok_or_else(|| "no video stream".to_owned())?;
+    let rate = video.frame_rate;
+    let fps = rate.fps().as_f64();
+    let expected = (request.duration * fps).max(1.0);
+    let width = video.width & !1;
+    let height = video.height & !1;
+    if width == 0 || height == 0 {
+        return Err("the picture is too small to steady".to_owned());
+    }
+
+    let mut lumas = Vec::new();
+    span_frames(request, Some((64, 64)), expected, job, |frame| {
+        lumas.push(mean_luma(frame.pixels()));
+        progress((0.3 * lumas.len() as f64 / expected).min(0.3) as f32);
+        Ok(())
+    })?;
+    if lumas.is_empty() {
+        return Err("the span holds no frames".to_owned());
+    }
+    let reach = (fps * STEADY_SECONDS).round().max(1.0) as usize;
+    let gains = steadying(&lumas, reach);
+
+    let partial_video = request.target.with_extension("part.mp4");
+    let mut encoder = Encoder::create(&partial_video, width, height, rate, &copy_options())
+        .map_err(|error| error.to_string())?;
+    let mut written = 0usize;
+    let encoded = span_frames(request, None, expected, job, |frame| {
+        let mut frame = crate::enhance::crop(frame, width, height);
+        let gain = gains.get(written).copied().unwrap_or(1.0);
+        brighten(frame.pixels_mut(), gain);
+        encoder
+            .write_frame(&frame)
+            .map_err(|error| error.to_string())?;
+        written += 1;
+        progress((0.3 + 0.7 * written as f64 / expected).min(0.99) as f32);
+        Ok(())
+    })
+    .and_then(|()| encoder.finish().map_err(|error| error.to_string()));
+    if let Err(error) = encoded {
+        let _ = std::fs::remove_file(&partial_video);
+        return Err(error);
+    }
+
+    if info.audio.is_none() {
+        return land(&partial_video, &request.target, Ok(()));
+    }
+    let partial_audio = request.target.with_extension("part.m4a");
+    let partial_muxed = request.target.with_extension("muxed.part.mp4");
+    let muxed = mix_to_file(&[span_clip(request, "")], request.duration, &partial_audio)
+        .and_then(|()| mux(&partial_video, &partial_audio, &partial_muxed))
+        .map_err(|error| error.to_string());
+    let _ = std::fs::remove_file(&partial_video);
+    let _ = std::fs::remove_file(&partial_audio);
+    land(&partial_muxed, &request.target, muxed)
+}
+
 impl Default for Reversers {
     fn default() -> Self {
         Self::new()
@@ -143,6 +308,29 @@ impl Reversers {
             footage(request, &job, progress)
         };
         result.map(|()| request.target.clone())
+    }
+
+    /// Writes the span `request` covers with its flicker taken out, or
+    /// finds it already written; [`Reversers::reverse`]'s terms, and its
+    /// slot. The target is [`deflicker_target_for`]'s.
+    pub fn deflicker(
+        &self,
+        request: &ReverseRequest,
+        progress: &mut dyn FnMut(f32),
+    ) -> Result<PathBuf, String> {
+        if request.target.is_file() {
+            return Ok(request.target.clone());
+        }
+        if request.audio_only || !request.duration.is_finite() || request.duration <= 0.0 {
+            return Err("nothing to steady".to_owned());
+        }
+        let job = self.gate.begin("deflicker")?;
+        if let Some(folder) = request.target.parent() {
+            std::fs::create_dir_all(folder)
+                .map_err(|error| format!("{}: {error}", folder.display()))?;
+        }
+        progress(0.0);
+        steadied(request, &job, progress).map(|()| request.target.clone())
     }
 }
 
@@ -424,6 +612,29 @@ mod tests {
         std::fs::write(&media, b"not really, but longer").expect("write");
         assert_ne!(target_for(&project, &media, 1.5, 4.0, false), Some(span));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn flicker_is_evened_out_and_a_cut_is_left_alone() {
+        let flickering: Vec<f32> = (0..20).map(|n| if n % 2 == 0 { 0.5 } else { 0.4 }).collect();
+        let evened: Vec<f32> = steadying(&flickering, 5)
+            .iter()
+            .zip(&flickering)
+            .map(|(gain, luma)| gain * luma)
+            .collect();
+        for level in &evened[5..15] {
+            assert!((level - 0.45).abs() < 0.01, "{level}");
+        }
+        let cut: Vec<f32> = [[0.2; 10], [0.8; 10]].concat();
+        assert!(steadying(&cut, 5).iter().all(|gain| (gain - 1.0).abs() < 1e-5));
+    }
+
+    #[test]
+    fn brightening_keeps_alpha_and_stops_at_white() {
+        let mut pixels = [100, 200, 0, 128];
+        brighten(&mut pixels, 1.5);
+        assert_eq!(pixels, [150, 255, 0, 128]);
+        assert!((mean_luma(&[255, 255, 255, 0]) - 1.0).abs() < 1e-5);
     }
 
     #[test]

@@ -7944,6 +7944,16 @@ impl Studio {
     /// project's cache, and points the clip at the copy when it is there;
     /// see `concat_host::reverse`. The import is never touched.
     pub fn reverse_clip(&mut self, id: &str) {
+        self.bake_clip(id, false);
+    }
+
+    /// Writes the span clip `id` covers with its flicker taken out, and
+    /// points the clip at that copy, the way [`Studio::reverse_clip`] does.
+    pub fn deflicker_clip(&mut self, id: &str) {
+        self.bake_clip(id, true);
+    }
+
+    fn bake_clip(&mut self, id: &str, steady: bool) {
         if !self.reverse_jobs.is_empty() || self.host.reversers.is_busy() {
             self.notify(&t("studio.reverseAlreadyWorkOne"), true);
             return;
@@ -7953,7 +7963,7 @@ impl Studio {
         };
         let audio_only = match clip.kind {
             model::ClipKind::Video => false,
-            model::ClipKind::Audio => true,
+            model::ClipKind::Audio if !steady => true,
             _ => return,
         };
         if self.locked(&clip.track_id) {
@@ -7977,9 +7987,12 @@ impl Studio {
         // what `speed` holds then.
         let start = clip.source_start;
         let covered = clip.duration * clip.speed;
-        let Some(target) =
+        let target = if steady {
+            concat_host::reverse::deflicker_target_for(&project, &media.path, start, covered)
+        } else {
             concat_host::reverse::target_for(&project, &media.path, start, covered, audio_only)
-        else {
+        };
+        let Some(target) = target else {
             self.notify(&tf("studio.couldNotRead", &[&media.path]), true);
             return;
         };
@@ -7992,14 +8005,19 @@ impl Studio {
         };
         let clip_id = clip.id.clone();
         self.reverse_jobs.insert(clip_id.clone(), 0.0);
-        self.notify(&tf("studio.reversing", &[&media.name]), false);
+        let working = if steady {
+            tf("studio.deflickering", &[&media.name])
+        } else {
+            tf("studio.reversing", &[&media.name])
+        };
+        self.notify(&working, false);
         let reversers = Arc::clone(&self.host.reversers);
         let epoch = crate::host::project_epoch();
         spawn_in_project(
             move || {
                 let mut last = -1.0f32;
                 let reporting = clip_id.clone();
-                let result = reversers.reverse(&request, &mut |fraction| {
+                let mut report = |fraction: f32| {
                     if fraction - last >= 0.01 {
                         last = fraction;
                         let id = reporting.clone();
@@ -8009,13 +8027,18 @@ impl Studio {
                             }
                         });
                     }
-                });
+                };
+                let result = if steady {
+                    reversers.deflicker(&request, &mut report)
+                } else {
+                    reversers.reverse(&request, &mut report)
+                };
                 (clip_id, start, covered, result)
             },
-            |studio, _, _, (clip_id, start, covered, result)| {
+            move |studio, _, _, (clip_id, start, covered, result)| {
                 studio.reverse_jobs.remove(&clip_id);
                 match result {
-                    Ok(path) => studio.adopt_reversed(&clip_id, &path, start, covered),
+                    Ok(path) => studio.adopt_reversed(&clip_id, &path, start, covered, steady),
                     Err(error) if error.contains("cancelled") => {}
                     Err(error) => studio.notify(&tf("studio.reverse", &[&error]), true),
                 }
@@ -8027,7 +8050,14 @@ impl Studio {
     /// the copy's own zero, and shows it - unless the clip has moved on
     /// its file meanwhile, in which case the copy covers a span the clip
     /// no longer shows, and the ask has to be made again.
-    fn adopt_reversed(&mut self, id: &str, path: &std::path::Path, start: f64, covered: f64) {
+    fn adopt_reversed(
+        &mut self,
+        id: &str,
+        path: &std::path::Path,
+        start: f64,
+        covered: f64,
+        steady: bool,
+    ) {
         let Some(clip) = self.clip(id).cloned() else {
             return;
         };
@@ -8046,7 +8076,8 @@ impl Studio {
         };
         let mut item = summary.to_new_media();
         if let Some(original) = self.project().media.iter().find(|m| m.id == clip.media_id) {
-            item.name = format!("{} (reversed)", original.name);
+            let made = if steady { "steadied" } else { "reversed" };
+            item.name = format!("{} ({made})", original.name);
         }
         item.origin = Some(model::MediaOrigin::Processed);
         self.apply(Command::ReplaceClipMedia {
@@ -8057,7 +8088,12 @@ impl Studio {
             offset: 0.0,
         });
         self.request_preview();
-        self.notify(&t("studio.reversedClipNowShows"), false);
+        let done = if steady {
+            t("studio.deflickered")
+        } else {
+            t("studio.reversedClipNowShows")
+        };
+        self.notify(&done, false);
     }
 
     /// Clip `clip`'s in-point in its original's seconds: its own, or, while
@@ -14382,6 +14418,15 @@ impl Studio {
                 "",
                 steady && (clip.speed - 1.0).abs() < 1e-9,
             ));
+            if clip.kind == model::ClipKind::Video {
+                rows.push(action(
+                    "deflicker",
+                    t("studio.deflicker"),
+                    Glyph::Sun,
+                    "",
+                    !locked,
+                ));
+            }
             // What it says, written out, to cut by the words.
             rows.push(action(
                 "edit-words",
@@ -15054,6 +15099,11 @@ impl Studio {
                     self.reverse_clip(&id);
                 }
             }
+            "deflicker" => {
+                if let Some(id) = self.sole_selection() {
+                    self.deflicker_clip(&id);
+                }
+            }
             "freeze" => {
                 self.menu_target = None;
                 self.freeze_at_playhead();
@@ -15193,6 +15243,7 @@ impl Studio {
             "remove-fillers" => self.tighten_clip(id, tighten::Tighten::Fillers),
             "edit-words" => self.open_transcript(id),
             "sync-sound" => self.sync_by_sound(id),
+            "deflicker" => self.deflicker_clip(id),
             "toggle-disabled" => {
                 let ids = if self.selection.iter().any(|held| held == id) {
                     self.selection.clone()

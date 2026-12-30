@@ -1312,6 +1312,11 @@ export component PhoneEditor inherits Rectangle {
                 enabled: Editor.reversible;
                 clicked => { Editor.shortcut("reverse"); }
             }
+            if root.is-video: ToolItem {
+                glyph: Glyph.sun;
+                label: I18n.t("studio.deflicker");
+                clicked => { Editor.shortcut("deflicker"); }
+            }
             if root.is-picture || root.is-shape: ToolItem {
                 glyph: Glyph.flip-h;
                 label: I18n.t("timelinePane.mirror");

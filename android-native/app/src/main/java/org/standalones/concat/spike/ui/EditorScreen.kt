@@ -4,6 +4,8 @@ import uniffi.concat_mobile.TimelineMath
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.SoundSync
+import uniffi.concat_mobile.OtherExport
+import uniffi.concat_mobile.TimelineExporter
 import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
@@ -229,6 +231,7 @@ internal fun CapCutStudioEditorScreen(
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var guides by remember { mutableStateOf(Guides.entries.getOrElse(editorPrefs.getInt("guides", 0)) { Guides.OFF }) }
     var showScopes by remember { mutableStateOf(false) }
+    var drawing by remember { mutableStateOf(false) }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
     // Ids of the clips picked together; null while one clip is edited at a time.
@@ -348,6 +351,46 @@ internal fun CapCutStudioEditorScreen(
             previewError = engine.previewError()
             delay(250)
         }
+    }
+
+    if (drawing) {
+        // The frame under the playhead, to draw over; the drawing alone becomes the overlay.
+        val under by produceState<ImageBitmap?>(null) {
+            value = withContext(Dispatchers.Default) {
+                runCatching {
+                    TimelineExporter.Renderer(previewProject, 720).use { renderer ->
+                        val picture = renderer.frame(position)
+                        android.graphics.Bitmap.createBitmap(
+                            OtherExport.pixels(picture), picture.width, picture.height, android.graphics.Bitmap.Config.ARGB_8888,
+                        ).asImageBitmap()
+                    }
+                }.getOrNull()
+            }
+        }
+        DrawDialog(
+            frame = under,
+            aspect = aspect,
+            onDismiss = { drawing = false },
+            onSave = { strokes ->
+                drawing = false
+                val at = position
+                freezeScope.launch {
+                    val written = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val folder = File(freezeContext.filesDir, "drawings").apply { mkdirs() }
+                            File(folder, "${System.currentTimeMillis()}_Gambar.png").also { file ->
+                                file.outputStream().use {
+                                    check(renderDrawing(strokes, videoWidth, videoHeight).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                                }
+                            }
+                        }
+                    }
+                    written.onSuccess { file ->
+                        onEditProject(true) { TimelineOps.addDrawing(it, file.absolutePath, at) }
+                    }.onFailure { Toast.makeText(freezeContext, it.message ?: "Gambar gagal disimpan.", Toast.LENGTH_LONG).show() }
+                }
+            },
+        )
     }
 
     textDraft?.let { draft ->
@@ -1731,6 +1774,10 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Audio", { CapCutIcons.AudioNote() }) { onSelectTab("Audio") }
                                 EditorBarIconItem("Teks", { CapCutIcons.TextT() }) { onSelectTab("Teks") }
                                 EditorBarIconItem("Stiker", { CapCutIcons.PeeledStickerIcon() }) { openSticker() }
+                                EditorBarIconItem("Gambar", { CapCutIcons.EditorActionIcon("mask") }) {
+                                    engine.pause()
+                                    drawing = true
+                                }
                                 EditorBarIconItem("Efek", { CapCutIcons.MagicStar() }) { onSelectTab("EfekGrid") }
                                 EditorBarIconItem("Transisi", { ClipTransitionIcon() }) {
                                     tappedCut = null

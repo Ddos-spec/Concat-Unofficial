@@ -641,6 +641,18 @@ def features(package, component):
         tap(toolbar_item("Tutup skop"), 2)
         report.check("the scopes close", find(dump(), "Histogram warna") is None)
 
+    with report.step("drawing over the picture"):
+        root_tool("Gambar")
+        pad = wait_for("Kanvas gambar", seconds=30)
+        shell(f"input swipe {pad.x - 200} {pad.y} {pad.x + 200} {pad.y + 80} 500")
+        time.sleep(1)
+        screenshot("26d-drawing")
+        tap(wait_for("Simpan", seconds=10), 3)
+        saved("the drawing is an overlay at full size",
+              lambda d: any(c["name"] == "Gambar" and c["lane"] > 0 and c["zoom"] == 1 for c in d["clips"]))
+        root_tool("Gambar")
+        tap(wait_for("Batal", seconds=20), 2)
+
     with report.step("picking several clips"):
         clip_tool("Pilih banyak")
         wait_for("klip dipilih", seconds=15, contains=True)

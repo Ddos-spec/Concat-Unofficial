@@ -189,6 +189,15 @@ internal object TimelineOps {
         return project.copy(clips = EditOps.repack(project.clips + layer))
     }
 
+    /** A finger drawing the shape of the video, laid over the whole frame from [atSec]. */
+    fun addDrawing(project: EditProject, path: String, atSec: Double): EditProject {
+        val id = "drawing_${java.util.UUID.randomUUID().toString().take(8)}"
+        val clip = ClipView(id, "Gambar", 1u, 0.0, MediaKind.DEFAULT_PHOTO_SEC, path)
+        val placed = addOverlay(project, clip, atSec)
+        // An overlay comes in at half size; a drawing belongs where its lines were drawn.
+        return placed.copy(clips = placed.clips.map { if (it.id == id) it.copy(zoom = 1.0) else it })
+    }
+
     private fun effectKey(tag: String) = EffectStrength.name(tag).replace(" ", "").lowercase()
 
     /** The stored form of an effect at [percent]. */

@@ -1272,6 +1272,13 @@ export component PhoneEditor inherits Rectangle {
                 current: root.sheet == "transitions";
                 clicked => { root.show("transitions", true); }
             }
+            // The built-in templates work on the clip in hand.
+            if root.is-video: ToolItem {
+                glyph: Glyph.slot;
+                label: I18n.t("mediaPane.templates");
+                current: root.sheet == "templates";
+                clicked => { root.show("templates", true); }
+            }
             // Every key on the clip, and the ease into each: the desk's
             // Keyframes panel.
             if root.is-picture || root.is-text || root.is-audio: ToolItem {

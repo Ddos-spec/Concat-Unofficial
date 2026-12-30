@@ -105,6 +105,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -126,6 +127,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -146,6 +148,7 @@ import uniffi.concat_mobile.HardwareExporter
 import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.Engine
 import uniffi.concat_mobile.Timelines
+import uniffi.concat_mobile.Lanes
 import uniffi.concat_mobile.TemplateSlot
 import uniffi.concat_mobile.TextOverlayItem
 import uniffi.concat_mobile.StickerPlacement
@@ -234,6 +237,7 @@ internal fun CapCutStudioEditorScreen(
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var guides by remember { mutableStateOf(Guides.entries.getOrElse(editorPrefs.getInt("guides", 0)) { Guides.OFF }) }
     var showScopes by remember { mutableStateOf(false) }
+    var trackHeight by remember { mutableStateOf(editorPrefs.getInt("track_height", 1).coerceIn(TRACK_HEIGHTS.indices)) }
     var drawing by remember { mutableStateOf(false) }
     // The phone's own camera records into app storage; the path outlives the trip to the camera.
     var recordingPath by rememberSaveable { mutableStateOf("") }
@@ -366,7 +370,7 @@ internal fun CapCutStudioEditorScreen(
         ?: if (mainTrack.isNotEmpty() && position >= (mainTrack.last().let { it.start + it.duration } - 0.02)) mainTrack.last() else mainTrack.firstOrNull()
     val activeClip = sortedClips.firstOrNull { it.id == selectedClipId } ?: clipUnderPlayhead
     // What is on screen: a deactivated clip is drawn black.
-    val previewClip = clipUnderPlayhead?.let(EditOps::shown)?.let { AdjustLayer.applied(project, it, position) }
+    val previewClip = clipUnderPlayhead?.let { EditOps.shown(Lanes.clip(project.laneFlags, it)) }?.let { AdjustLayer.applied(project, it, position) }
     val previewProject = remember(project) { EditOps.rendered(project) }
     var previewReady by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
@@ -913,8 +917,17 @@ internal fun CapCutStudioEditorScreen(
                                     )
                                 }
                             }
+                            // How a row looks under its track head: faded when hidden, tinted when locked.
+                            fun rowLook(row: String, height: Dp): Modifier {
+                                val tall = height * TRACK_HEIGHTS[trackHeight].second
+                                var look = Modifier.fillMaxWidth().height(tall)
+                                if (Lanes.has(project, row, Lanes.LOCK)) look = look.background(Color(0x40FFC83D))
+                                if (Lanes.has(project, row, Lanes.HIDE)) look = look.alpha(0.35f)
+                                else if (Lanes.has(project, row, Lanes.MUTE)) look = look.alpha(0.6f)
+                                return look
+                            }
                             // Main video track
-                            Box(Modifier.fillMaxWidth().height(54.dp)) {
+                            Box(rowLook(Lanes.MAIN, 54.dp)) {
                                 // Main clips ripple together, so their own track is not a target.
                                 val snapTargets = if (!snapping) {
                                     emptyList()
@@ -973,7 +986,7 @@ internal fun CapCutStudioEditorScreen(
                             fun barTargets(id: String) =
                                 if (snapping) listOf(position, 0.0) + TimelineMath.snapEdges(project, id) else emptyList()
                             for ((_, layers) in overlayTrack.groupBy { it.lane }) {
-                                Box(Modifier.fillMaxWidth().height(30.dp)) {
+                                Box(rowLook(Lanes.OVERLAY, 30.dp)) {
                                     for (layer in layers) {
                                         key(layer.id) {
                                             TimelineBar(
@@ -1006,7 +1019,7 @@ internal fun CapCutStudioEditorScreen(
                             // Text and stickers remain separate so one cannot hide the other's edit control.
                             for ((isSticker, items) in listOf(false to captions, true to stickers)) {
                                 if (items.isEmpty()) continue
-                                Box(Modifier.fillMaxWidth().height(28.dp)) {
+                                Box(rowLook(if (isSticker) Lanes.STICKER else Lanes.TEXT, 28.dp)) {
                                     for (t in items) {
                                         key(t.id) {
                                             TimelineBar(
@@ -1103,7 +1116,7 @@ internal fun CapCutStudioEditorScreen(
                             }
                             // Audio: tap selects, tap again opens the inspector.
                             if (audios.isNotEmpty()) {
-                                Box(Modifier.fillMaxWidth().height(26.dp)) {
+                                Box(rowLook(Lanes.AUDIO, 26.dp)) {
                                     for (a in audios) {
                                         val audioTitle = File(a.sourcePath).name.substringAfter("_", File(a.sourcePath).name)
                                         key(a.id) {
@@ -1228,6 +1241,16 @@ internal fun CapCutStudioEditorScreen(
                 onCompound = { compound.group(it) },
             )
         } else when (activeTab) {
+            "Trek" -> TrackPanel(
+                project = project,
+                heightIndex = trackHeight,
+                onHeight = {
+                    trackHeight = it
+                    editorPrefs.edit().putInt("track_height", it).apply()
+                },
+                onEdit = onEditProject,
+                onDone = { onSelectTab("Root") },
+            )
             "Linimasa" -> TimelinesPanel(
                 project = project,
                 onEdit = onEditProject,
@@ -1856,6 +1879,7 @@ internal fun CapCutStudioEditorScreen(
                                     drawing = true
                                 }
                                 EditorBarIconItem("Linimasa", { CapCutIcons.EditorActionIcon("duplicate") }) { onSelectTab("Linimasa") }
+                                EditorBarIconItem("Trek", { CapCutIcons.EditorActionIcon("mask") }) { onSelectTab("Trek") }
                                 EditorBarIconItem("Bin\nmedia", { CapCutIcons.EditorActionIcon("duplicate") }) {
                                     engine.pause()
                                     showBin = true

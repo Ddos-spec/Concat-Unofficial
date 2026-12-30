@@ -397,6 +397,7 @@ internal object ProjectDraftStore {
         if (project.timelineId != Timelines.FIRST) doc.put("timelineId", project.timelineId)
         if (project.timelineName.isNotEmpty()) doc.put("timelineName", project.timelineName)
         if (project.openRender.isNotEmpty()) doc.put("openRender", project.openRender)
+        if (project.laneFlags.isNotEmpty()) doc.put("laneFlags", JSONArray(project.laneFlags.sorted()))
         if (project.timelines.isNotEmpty()) {
             doc.put(
                 "timelines",
@@ -603,6 +604,9 @@ internal object ProjectDraftStore {
                 timelineId = doc.optString("timelineId").ifBlank { Timelines.FIRST },
                 timelineName = doc.optString("timelineName"),
                 openRender = doc.optString("openRender"),
+                laneFlags = doc.optJSONArray("laneFlags")?.let { list ->
+                    (0 until list.length()).map { list.optString(it) }.toSet()
+                }.orEmpty(),
                 timelines = timelineDocs(doc).mapNotNull { line ->
                     val inner = line.optJSONObject("content")?.let(::content) ?: return@mapNotNull null
                     SavedTimeline(line.optString("id"), line.optString("name"), inner, line.optString("render"))

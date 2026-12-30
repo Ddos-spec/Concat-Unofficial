@@ -60,6 +60,8 @@ data class EditProject(
     val openRender: String = "",
     /** The other timelines of the project, the contents of compound clips among them. */
     val timelines: List<SavedTimeline> = emptyList(),
+    /** What the track heads switched on, as "row:action"; see [Lanes]. */
+    val laneFlags: Set<String> = emptySet(),
 )
 
 data class PcmAudio(val samples: ShortArray, val sampleRate: Int)
@@ -1334,8 +1336,10 @@ object EditOps {
         background = "",
     )
 
-    fun rendered(project: EditProject): EditProject =
-        if (project.clips.none { it.off }) project else project.copy(clips = project.clips.map(::shown))
+    fun rendered(project: EditProject): EditProject {
+        val seen = Lanes.view(project)
+        return if (seen.clips.none { it.off }) seen else seen.copy(clips = seen.clips.map(::shown))
+    }
 
     /** Main track (lane 0) is magnetic; overlay clips keep their own start time. */
     internal fun repack(clips: List<ClipView>): List<ClipView> {

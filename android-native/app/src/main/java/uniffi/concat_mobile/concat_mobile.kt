@@ -208,6 +208,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     private var timelineId = Timelines.FIRST
     private var timelineName = ""
     private var openRender = ""
+    private var laneFlags: Set<String> = emptySet()
+    private var lockRefused = false
     private var otherTimelines: List<SavedTimeline> = emptyList()
     private val activeEffects = mutableSetOf<String>()
     private var videoInfo = VideoInfo(1080u, 1920u, 60.0)
@@ -244,7 +246,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         pause()
         undoStack.clear()
         redoStack.clear()
-        adopt(project)
+        adopt(project, restoring = true)
+        lockRefused = false
         currentPos = 0.0
         syncPlayerToPosition(0.0, forceSeek = true)
     }
@@ -262,6 +265,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         timelineName = ""
         openRender = ""
         otherTimelines = emptyList()
+        laneFlags = emptySet()
         activeEffects.clear()
         currentSpeedPreset = "Normal"
         faceSmoothness = 0.0
@@ -295,7 +299,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val prev = undoStack.removeLastOrNull() ?: return false
         pause()
         redoStack.addLast(snapshot())
-        adopt(prev)
+        adopt(prev, restoring = true)
         currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
         syncPlayerToPosition(currentPos, forceSeek = true)
         return true
@@ -306,7 +310,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val next = redoStack.removeLastOrNull() ?: return false
         pause()
         undoStack.addLast(snapshot())
-        adopt(next)
+        adopt(next, restoring = true)
         currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
         syncPlayerToPosition(currentPos, forceSeek = true)
         return true
@@ -332,9 +336,15 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         timelineName = timelineName,
         openRender = openRender,
         timelines = otherTimelines,
+        laneFlags = laneFlags,
     )
 
-    private fun adopt(project: EditProject) {
+    /** Takes [project] as the open one. A change to a locked row is refused unless it is being [restoring]d. */
+    private fun adopt(project: EditProject, restoring: Boolean = false) {
+        if (!restoring && laneFlags.isNotEmpty() && Lanes.breaksLock(snapshot(), project)) {
+            lockRefused = true
+            return
+        }
         clipList.clear()
         clipList.addAll(project.clips)
         textList.clear()
@@ -353,9 +363,17 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         timelineName = project.timelineName
         openRender = project.openRender
         otherTimelines = project.timelines
+        laneFlags = project.laneFlags
         val smoothTag = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
         faceSmoothness = smoothTag?.substringBefore('@')?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
     }
+
+    /** True once after a change was refused because its row is locked. */
+    @Synchronized
+    fun takeLockNotice(): Boolean = lockRefused.also { lockRefused = false }
+
+    private fun refusedByLock(row: String): Boolean =
+        Lanes.has(laneFlags, row, Lanes.LOCK).also { if (it) lockRefused = true }
 
     @Synchronized
     fun currentSpeedPresetName(): String = currentSpeedPreset
@@ -515,6 +533,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     @Synchronized
     fun makeVideoFromPrompt(prompt: String): List<ClipView> {
+        if (refusedByLock(Lanes.MAIN) || refusedByLock(Lanes.TEXT)) return clips()
         pushUndo()
         val file = File(storageDir, "prompt-${System.currentTimeMillis()}.mp4")
         PromptVideo.render(prompt, file)
@@ -688,6 +707,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val before = snapshot()
         val after = change(before)
         if (after == before) return
+        if (Lanes.breaksLock(before, after)) {
+            lockRefused = true
+            return
+        }
         if (recordUndo) pushUndo()
         adopt(after)
         currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
@@ -931,7 +954,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         return synchronized(this) {
             pushUndo()
             pause()
-            adopt(project)
+            adopt(project, restoring = true)
             currentSpeedPreset = template.speedPreset
             currentPos = 0.0
             syncPlayerToPosition(0.0, forceSeek = true)
@@ -1031,10 +1054,11 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     @Synchronized
     fun deleteClipAtPlayhead(targetClipId: String? = null): List<ClipView> {
         if (clipList.isEmpty()) return clips()
-        pushUndo()
         val idx = targetClipId?.let { id -> clipList.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
             ?: clipList.indexOfFirst { currentPos >= it.start && currentPos <= it.start + it.duration }
                 .let { if (it >= 0) it else clipList.lastIndex }
+        if (refusedByLock(Lanes.rowOf(clipList[idx]))) return clips()
+        pushUndo()
         clipList.removeAt(idx)
         repackTimeline()
         currentPos = currentPos.coerceIn(0.0, max(0.0, duration()))
@@ -1245,6 +1269,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     @Synchronized
     fun generateOfflineAutoCaptions(): List<TextOverlayItem> {
         require(clipList.isNotEmpty()) { "Impor video dulu." }
+        if (refusedByLock(Lanes.TEXT)) return texts()
         val cues = mutableListOf<TextOverlayItem>()
         for (clip in clipList.filterNot { MediaKind.isPhoto(it.sourcePath) }) {
             val file = File(clip.sourcePath)
@@ -1599,7 +1624,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     private fun syncPlayerToPosition(timelineSec: Double, forceSeek: Boolean) {
         syncAudioPlayersToPosition(timelineSec, forceSeek)
-        val clip = clipAt(timelineSec)?.let(EditOps::shown)
+        val clip = clipAt(timelineSec)?.let { EditOps.shown(Lanes.clip(laneFlags, it)) }
         if (clip == null || !File(clip.sourcePath).isFile) {
             activePlayerPath = ""
             videoPreview?.update(null, emptyList(), 0L, 1f, 1f, false, true)
@@ -1626,7 +1651,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     }
 
     private fun syncAudioPlayersToPosition(timelineSec: Double, forceSeek: Boolean) {
-        val activeItems = if (!playingState) emptyList() else audioList.filter {
+        val heard = audioList.map { Lanes.audio(laneFlags, it) }
+        val activeItems = if (!playingState) emptyList() else heard.filter {
             timelineSec >= it.start - 0.01 &&
                 timelineSec < it.start + it.duration &&
                 it.volume > 0.001 &&

@@ -281,6 +281,9 @@ internal fun CapCutAppRoot(
         selectedAspect = aspectLabelFor(video)
         faceRetouchStrength = engine.faceSmoothValue().toFloat().coerceIn(0f, 100f)
         engineRevision++
+        if (engine.takeLockNotice()) {
+            Toast.makeText(context, "Trek terkunci. Buka kuncinya di menu Trek.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun useProjectId(id: String) {
@@ -930,7 +933,7 @@ internal fun CapCutAppRoot(
                 ) -> activeEditorTab = "ClipEdit"
                 activeEditorTab in listOf("RekamAudio", "SfxPanel", "AudioInspector", "NoiseReduction", "TeksSuara", "Lirik") -> activeEditorTab = "Audio"
                 activeEditorTab in listOf(
-                    "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi", "Overlay", "LapisanWarna", "Terjemah", "Linimasa",
+                    "ClipEdit", "Audio", "Teks", "Rasio", "Latar", "Keyframe", "SubtitleLokal", "SubtitleSrt", "EfekGrid", "EfekMenu", "RetouchMenu", "Transisi", "Overlay", "LapisanWarna", "Terjemah", "Linimasa", "Trek",
                 ) -> activeEditorTab = "Root"
                 else -> {
                     engine.pause()

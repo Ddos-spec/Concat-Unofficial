@@ -866,6 +866,39 @@ def features(package, component):
         report.check("the project reopens with its clips", len(draft()["clips"]) == len(doc["clips"]))
 
     compound_and_timelines()
+    track_heads()
+
+
+def track_heads():
+    """A hidden row leaves the picture, and a locked row keeps its clips."""
+    with report.step("hiding the video track blacks the preview"):
+        root_tool("Trek")
+        before = preview_dark()
+        try:
+            tap(in_row("Sembunyikan video", "Kunci video"), 3)
+            saved("the hidden track is saved", lambda d: "main:hide" in d.get("laneFlags", []))
+            after = preview_dark()
+            screenshot("37-track-hidden")
+            report.check("the preview loses the hidden track", after > before + 0.1, f"black {before:.2f} -> {after:.2f}")
+            tap(in_row("Tersembunyi: video", "Kunci video"), 3)
+            saved("the track shows again", lambda d: "main:hide" not in d.get("laneFlags", []))
+        finally:
+            back_to_root()
+
+    with report.step("a locked track refuses a change"):
+        root_tool("Trek")
+        tap(in_row("Kunci video", "Sembunyikan video"), 2)
+        saved("the lock is saved", lambda d: "main:lock" in d.get("laneFlags", []))
+        try:
+            clip_tool("Nonaktifkan")
+            time.sleep(3)
+            report.check("a clip on a locked track cannot be switched off", not main_clip(draft())["off"])
+        finally:
+            root_tool("Trek")
+            tap(in_row("Terkunci: video", "Sembunyikan video"), 2)
+            saved("the track is unlocked", lambda d: "main:lock" not in d.get("laneFlags", []))
+            restore("off", lambda: clip_tool("Aktifkan"))
+            back_to_root()
 
 
 def compound_and_timelines():

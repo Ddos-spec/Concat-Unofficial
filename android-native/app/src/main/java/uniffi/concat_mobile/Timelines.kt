@@ -137,6 +137,8 @@ internal object Timelines {
         // Titles, sounds and whole-timeline effects stay outside, over the compound clip.
         return EditProject(
             clips = EditOps.repack(inside),
+            // Hidden or silent layers stay so inside; the main row's state applies to the clip itself.
+            laneFlags = project.laneFlags.filter { it == "${Lanes.OVERLAY}:${Lanes.HIDE}" || it == "${Lanes.OVERLAY}:${Lanes.MUTE}" }.toSet(),
             texts = emptyList(),
             effects = emptyList(),
             video = project.video.copy(),

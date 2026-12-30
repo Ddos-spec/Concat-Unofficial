@@ -1642,6 +1642,26 @@ internal fun CapCutAppRoot(
                         onCancelExport = { exportJob?.cancel() },
                         hevc = exportHevc,
                         onSelectHevc = { exportHevc = it },
+                        onOther = { kind ->
+                            if (!exporting) {
+                                exporting = true
+                                exportProgress = 0f
+                                exportJob = scope.launch {
+                                    val made = runCatching { engine.exportOther(context, kind) { exportProgress = it } }
+                                    exporting = false
+                                    val message = made.fold(
+                                        onSuccess = { uri ->
+                                            if (uri.scheme == "content") "${kind.label} tersimpan di galeri" else "${kind.label} tersimpan di file lokal"
+                                        },
+                                        onFailure = { err ->
+                                            if (err is java.util.concurrent.CancellationException) "Ekspor dibatalkan" else err.message ?: "Ekspor gagal"
+                                        },
+                                    )
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                    currentScreen = "Editor"
+                                }
+                            }
+                        },
                     )
                 }
             }

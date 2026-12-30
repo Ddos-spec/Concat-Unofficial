@@ -1470,6 +1470,19 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         }
     }
 
+    /** A still, a GIF or the sound of the timeline as it stands. */
+    internal suspend fun exportOther(
+        context: android.content.Context,
+        kind: OtherExport.Kind,
+        onProgress: (Float) -> Unit = {},
+    ): android.net.Uri {
+        val project = synchronized(this) {
+            require(clipList.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
+            EditOps.rendered(snapshot()).copy(watermark = false)
+        }
+        return OtherExport.run(context, kind, project, position(), onProgress)
+    }
+
     private fun repackTimeline() {
         // Without a main track there is nothing to lay a layer over, so the layers become the track.
         if (clipList.none { it.lane == 0u }) {

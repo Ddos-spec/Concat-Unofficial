@@ -41,63 +41,95 @@ internal object TimelineExporter {
         val cap = maxHeight.coerceIn(2, 2160)
         val ordered = TimelineOps.mainClips(project.clips)
         require(ordered.isNotEmpty()) { "Trek utama kosong." }
-        val sources = mutableListOf<SourceClip?>()
-        val frames = FrameCache(4)
+        val renderer = Renderer(project, cap, frames = FrameCache(4))
         try {
-            for (c in ordered) sources.add(if (MediaKind.isPhoto(c.sourcePath)) null else openClip(c))
-            val first = sources.first()
-            val (baseW, baseH) = if (first != null) first.width to first.height else
-                requireNotNull(FrameCache.photoSize(ordered.first().sourcePath)) { "Foto tidak terbaca." }
-            val firstRot = (((first?.rotationDeg ?: 0) + ordered.first().rotationDeg) % 360 + 360) % 360
-            val rotW = if (firstRot == 90 || firstRot == 270) baseH else baseW
-            val rotH = if (firstRot == 90 || firstRot == 270) baseW else baseH
-            val (width, height) = aspectOutputSize(rotW, rotH, project.video, cap)
-            require(height in 2..cap)
+            require(renderer.height in 2..cap)
             dest.parentFile?.mkdirs()
             if (dest.exists()) dest.delete()
-            val fps = requestedFps?.coerceIn(1, 60)
-                ?: sources.firstNotNullOfOrNull { it }?.framesPerSecond ?: 30
+            val fps = requestedFps?.coerceIn(1, 60) ?: renderer.sourceFps
             val encoder = SequenceEncoder.createSequenceEncoder(dest, fps)
-            val byId = ordered.indices.associate { ordered[it].id to sources[it] }
             val total = (TimelineOps.duration(project.clips) * fps).roundToInt().coerceAtLeast(1)
-            val layers = LayerCompositor(LayerPainter(frames))
             for (i in 0 until total) {
                 if (cancelled()) throw kotlin.coroutines.cancellation.CancellationException("Ekspor dibatalkan.")
                 val whenSec = i.toDouble() / fps
-                val transition = ClipMotion.activeTransition(project, whenSec)
-                fun paint(clip: ClipView) =
-                    paintClip(
-                        byId[clip.id], frames, AdjustLayer.applied(project, clip, whenSec), whenSec, width, height,
-                        project.effects, transition,
-                    )
-                val shown = if (transition == null) {
-                    paint(EditOps.topClip(ordered, whenSec) ?: ordered.last())
-                } else when (transition.style) {
-                    TransitionStyle.DISSOLVE, TransitionStyle.ZOOM, TransitionStyle.ZOOM_OUT ->
-                        blend(paint(transition.outgoing), paint(transition.incoming), transition.mix.toDouble())
-                    TransitionStyle.SLIDE_LEFT, TransitionStyle.SLIDE_UP,
-                    TransitionStyle.SLIDE_RIGHT, TransitionStyle.SLIDE_DOWN ->
-                        lighten(paint(transition.outgoing), paint(transition.incoming))
-                    else -> if (transition.style.shaped) {
-                        reveal(paint(transition.outgoing), paint(transition.incoming), transition.style, transition.mix)
-                    } else {
-                        paint(if (transition.beforeCut) transition.outgoing else transition.incoming)
-                    }
-                }
                 project.audios.forEach { item ->
                     check(EditOps.audioGain(item, whenSec).isFinite())
                 }
-                layers.apply(shown, project, whenSec)
-                encoder.encodeNativeFrame(shown)
+                encoder.encodeNativeFrame(renderer.frame(whenSec))
                 onProgress((i + 1f) / total)
             }
             encoder.finish()
         } finally {
-            sources.forEach { it?.close() }
-            frames.close()
+            renderer.close()
         }
         require(dest.isFile && dest.length() > 32L) { "Encoder tidak menghasilkan video." }
         return dest
+    }
+
+    /** Paints the finished picture at any moment; an export, a still and a GIF are all made of these. */
+    internal class Renderer(
+        private val project: EditProject,
+        cap: Int,
+        private val frames: FrameCache = FrameCache(4),
+    ) : java.io.Closeable {
+        private val ordered = TimelineOps.mainClips(project.clips)
+        private val sources = mutableListOf<SourceClip?>()
+        private val byId: Map<String, SourceClip?>
+        private val layers = LayerCompositor(LayerPainter(frames))
+        val width: Int
+        val height: Int
+        val sourceFps: Int
+
+        init {
+            require(ordered.isNotEmpty()) { "Trek utama kosong." }
+            try {
+                for (c in ordered) sources.add(if (MediaKind.isPhoto(c.sourcePath)) null else openClip(c))
+                val first = sources.first()
+                val (baseW, baseH) = if (first != null) first.width to first.height else
+                    requireNotNull(FrameCache.photoSize(ordered.first().sourcePath)) { "Foto tidak terbaca." }
+                val firstRot = (((first?.rotationDeg ?: 0) + ordered.first().rotationDeg) % 360 + 360) % 360
+                val rotW = if (firstRot == 90 || firstRot == 270) baseH else baseW
+                val rotH = if (firstRot == 90 || firstRot == 270) baseW else baseH
+                val size = aspectOutputSize(rotW, rotH, project.video, cap)
+                width = size.first
+                height = size.second
+                sourceFps = sources.firstNotNullOfOrNull { it }?.framesPerSecond ?: 30
+                byId = ordered.indices.associate { ordered[it].id to sources[it] }
+            } catch (error: Throwable) {
+                close()
+                throw error
+            }
+        }
+
+        fun frame(whenSec: Double): Picture {
+            val transition = ClipMotion.activeTransition(project, whenSec)
+            fun paint(clip: ClipView) =
+                paintClip(
+                    byId[clip.id], frames, AdjustLayer.applied(project, clip, whenSec), whenSec, width, height,
+                    project.effects, transition,
+                )
+            val shown = if (transition == null) {
+                paint(EditOps.topClip(ordered, whenSec) ?: ordered.last())
+            } else when (transition.style) {
+                TransitionStyle.DISSOLVE, TransitionStyle.ZOOM, TransitionStyle.ZOOM_OUT ->
+                    blend(paint(transition.outgoing), paint(transition.incoming), transition.mix.toDouble())
+                TransitionStyle.SLIDE_LEFT, TransitionStyle.SLIDE_UP,
+                TransitionStyle.SLIDE_RIGHT, TransitionStyle.SLIDE_DOWN ->
+                    lighten(paint(transition.outgoing), paint(transition.incoming))
+                else -> if (transition.style.shaped) {
+                    reveal(paint(transition.outgoing), paint(transition.incoming), transition.style, transition.mix)
+                } else {
+                    paint(if (transition.beforeCut) transition.outgoing else transition.incoming)
+                }
+            }
+            layers.apply(shown, project, whenSec)
+            return shown
+        }
+
+        override fun close() {
+            sources.forEach { it?.close() }
+            frames.close()
+        }
     }
 
     /** The two halves of a push never overlap and are black elsewhere, so the brighter one wins. */
@@ -124,15 +156,9 @@ internal object TimelineExporter {
         return outgoing
     }
 
-    suspend fun export(
-        context: Context,
-        project: EditProject,
-        maxHeight: Int,
-        fps: Int,
-        onProgress: (Float) -> Unit = {},
-    ): Uri {
-        // These visual transforms cannot yet be matched by the audio mixer. Never
-        // publish a successful-looking export with missing or out-of-sync sound.
+    /** These speed edits cannot yet be matched by the audio mixer; refuse rather than drift. */
+    suspend fun requireMixableSound(project: EditProject) {
+        // Never publish a successful-looking export with missing or out-of-sync sound.
         withContext(Dispatchers.IO) {
             for (clip in project.clips) {
                 if (EditOps.peakVolume(clip) <= 0.001 || !HardwareExporter.hasAudioTrack(clip.sourcePath)) continue
@@ -145,6 +171,16 @@ internal object TimelineExporter {
                 }
             }
         }
+    }
+
+    suspend fun export(
+        context: Context,
+        project: EditProject,
+        maxHeight: Int,
+        fps: Int,
+        onProgress: (Float) -> Unit = {},
+    ): Uri {
+        requireMixableSound(project)
         val rawOut = File(context.cacheDir, "concat-export-${System.currentTimeMillis()}.mp4")
         val rendered = try {
             withContext(Dispatchers.Default) {

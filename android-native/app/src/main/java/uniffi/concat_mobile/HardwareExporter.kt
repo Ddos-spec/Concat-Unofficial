@@ -506,13 +506,46 @@ internal object HardwareExporter {
         renderedVideo: File,
         project: EditProject,
     ): File {
-        // Main-track sound is laid end to end; overlay sound joins the added audio tracks.
-        val ordered = TimelineOps.mainClips(project.clips).filterNot { MediaKind.isPhoto(it.sourcePath) }
         if (project.clips.isEmpty()) return renderedVideo
-        val videoTotalSec = TimelineOps.duration(project.clips)
         val reverseFiles = ArrayList<File>()
         try {
-        val audioSeqs = withContext(Dispatchers.IO) {
+        val audioSeqs = projectAudio(context, project, reverseFiles)
+        if (audioSeqs.isEmpty()) return renderedVideo
+
+        val videoItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(renderedVideo)))
+            .setRemoveAudio(true)
+            .build()
+        val sequences = ArrayList<EditedMediaItemSequence>(1 + audioSeqs.size)
+        sequences.add(EditedMediaItemSequence.Builder(videoItem).build())
+        sequences.addAll(audioSeqs)
+        val composition = Composition.Builder(sequences)
+            .experimentalSetForceAudioTrack(true)
+            .build()
+        val muxed = File(context.cacheDir, "concat-muxed-${System.currentTimeMillis()}.mp4")
+        return try {
+            runTransformer(context, composition, muxed)
+            require(muxed.isFile && muxed.length() > 1024L) { "Mux audio gagal." }
+            renderedVideo.delete()
+            muxed
+        } catch (error: Throwable) {
+            runCatching { muxed.delete() }
+            throw error
+        }
+        } finally {
+            reverseFiles.forEach { runCatching { it.delete() } }
+        }
+    }
+
+    /** The sound of the whole timeline, as sequences laid over each other. */
+    private suspend fun projectAudio(
+        context: Context,
+        project: EditProject,
+        reverseFiles: MutableList<File>,
+    ): List<EditedMediaItemSequence> {
+        // Main-track sound is laid end to end; overlay sound joins the added audio tracks.
+        val ordered = TimelineOps.mainClips(project.clips).filterNot { MediaKind.isPhoto(it.sourcePath) }
+        val videoTotalSec = TimelineOps.duration(project.clips)
+        return withContext(Dispatchers.IO) {
             val out = ArrayList<EditedMediaItemSequence>()
             val clipAudioSeq = EditedMediaItemSequence.Builder()
             var clipCursorUs = 0L
@@ -587,27 +620,27 @@ internal object HardwareExporter {
             out.addAll(buildAudioSequences(project.audios + overlayAudio(project), videoTotalSec))
             out
         }
-        if (audioSeqs.isEmpty()) return renderedVideo
+    }
 
-        val videoItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(renderedVideo)))
-            .setRemoveAudio(true)
-            .build()
-        val sequences = ArrayList<EditedMediaItemSequence>(1 + audioSeqs.size)
-        sequences.add(EditedMediaItemSequence.Builder(videoItem).build())
-        sequences.addAll(audioSeqs)
-        val composition = Composition.Builder(sequences)
-            .experimentalSetForceAudioTrack(true)
-            .build()
-        val muxed = File(context.cacheDir, "concat-muxed-${System.currentTimeMillis()}.mp4")
-        return try {
-            runTransformer(context, composition, muxed)
-            require(muxed.isFile && muxed.length() > 1024L) { "Mux audio gagal." }
-            renderedVideo.delete()
-            muxed
-        } catch (error: Throwable) {
-            runCatching { muxed.delete() }
-            throw error
-        }
+    /** Writes only the sound of the project, as AAC in an MP4 container (.m4a). */
+    suspend fun renderAudio(context: Context, project: EditProject): File {
+        require(project.clips.isNotEmpty()) { "Tidak ada klip untuk diekspor." }
+        val reverseFiles = ArrayList<File>()
+        try {
+            val sequences = projectAudio(context, project, reverseFiles)
+            require(sequences.isNotEmpty()) { "Proyek ini tidak punya suara." }
+            val composition = Composition.Builder(sequences)
+                .experimentalSetForceAudioTrack(true)
+                .build()
+            val out = File(context.cacheDir, "cipcit-audio-${System.currentTimeMillis()}.m4a")
+            return try {
+                runTransformer(context, composition, out)
+                require(out.isFile && out.length() > 1024L) { "Ekspor audio gagal." }
+                out
+            } catch (error: Throwable) {
+                runCatching { out.delete() }
+                throw error
+            }
         } finally {
             reverseFiles.forEach { runCatching { it.delete() } }
         }

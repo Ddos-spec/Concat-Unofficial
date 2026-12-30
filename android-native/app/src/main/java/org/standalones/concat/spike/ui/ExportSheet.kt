@@ -125,6 +125,7 @@ internal fun CapCutCleanExportSheet(
     onCancelExport: () -> Unit = {},
     hevc: Boolean = false,
     onSelectHevc: (Boolean) -> Unit = {},
+    onOther: (uniffi.concat_mobile.OtherExport.Kind) -> Unit = {},
 ) {
     Box(
         Modifier
@@ -240,6 +241,26 @@ internal fun CapCutCleanExportSheet(
                             maxLines = 1,
                             softWrap = false,
                         )
+                    }
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Lainnya", color = MutedGray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+                for (kind in uniffi.concat_mobile.OtherExport.Kind.entries) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(StudioElevated)
+                            .clickable(enabled = !exporting) { onOther(kind) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(kind.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }

@@ -8,6 +8,8 @@ import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
+import uniffi.concat_mobile.CropRect
+import uniffi.concat_mobile.Framing
 import uniffi.concat_mobile.ClipMotion
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput

@@ -568,8 +568,11 @@ def preview_dark():
 def scrub(share):
     """Slides the timeline: a positive share of the width moves the playhead later."""
     width, height = screen_size()
-    handle = find(dump(), "Pangkas awal klip")
-    y = handle.y if handle else int(height * 0.68)
+    nodes = dump()
+    handle = find(nodes, "Pangkas awal klip")
+    # With no clip selected, the video row sits a little under the transport row and its "Magnet".
+    transport = find(nodes, "Magnet")
+    y = handle.y if handle else transport.y + int(height * 0.08) if transport else int(height * 0.75)
     start = 0.85 if share > 0 else 0.15
     shell(f"input swipe {int(width * start)} {y} {int(width * (start - share))} {y} 600")
     time.sleep(2)

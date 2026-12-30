@@ -212,6 +212,8 @@ internal fun CapCutStudioEditorScreen(
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
+    val freezeScope = rememberCoroutineScope()
+    val freezeContext = LocalContext.current.applicationContext
     // The cut whose button was tapped, so that the transition panel opens on it.
     var tappedCut by remember { mutableStateOf<Double?>(null) }
     var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
@@ -1304,7 +1306,17 @@ internal fun CapCutStudioEditorScreen(
                                     }
                                 }
                                 EditorBarIconItem("Bingkai\nbeku", { CapCutIcons.EditorActionIcon("freeze") }) {
-                                    activeClip?.let { clip -> onEditProject(true) { TimelineOps.insertFreeze(it, clip.id, position) } }
+                                    activeClip?.let { clip ->
+                                        val at = position
+                                        freezeScope.launch {
+                                            val still = withContext(Dispatchers.IO) { FreezeFrame.grab(freezeContext, clip, at) }
+                                            if (still == null) {
+                                                Toast.makeText(freezeContext, "Bingkai tidak bisa diambil dari klip ini.", Toast.LENGTH_LONG).show()
+                                            } else {
+                                                onEditProject(true) { TimelineOps.insertFreeze(it, clip.id, at, still) }
+                                            }
+                                        }
+                                    }
                                 }
                                 EditorBarIconItem("Salin", { CapCutIcons.EditorActionIcon("duplicate") }) {
                                     copiedClip = activeClip?.copy()

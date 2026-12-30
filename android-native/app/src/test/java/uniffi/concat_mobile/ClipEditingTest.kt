@@ -1,7 +1,6 @@
 package uniffi.concat_mobile
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,21 +15,21 @@ class ClipEditingTest {
 
     @Test
     fun aFreezeFrameIsInsertedWhereThePlayheadIs() {
-        val frozen = TimelineOps.insertFreeze(project, "a", 2.0)
+        val frozen = TimelineOps.insertFreeze(project, "a", 2.0, "s.png")
         assertEquals(listOf(2.0, 3.0, 4.0, 2.0), frozen.clips.map { it.duration })
         assertEquals(listOf(0.0, 2.0, 5.0, 9.0), frozen.clips.map { it.start })
         val still = frozen.clips[1]
-        assertTrue(still.frozen)
-        assertEquals(2.0, EditOps.sampleSourceTime(still, 1.5), 1e-9)
+        assertEquals("s.png", still.sourcePath)
+        assertEquals(0.0, still.sourceOffset, 0.0)
         assertEquals(0.0, still.volume, 0.0)
         // At the very start nothing has to be cut.
-        val first = TimelineOps.insertFreeze(project, "a", 0.0)
+        val first = TimelineOps.insertFreeze(project, "a", 0.0, "s.png")
         assertEquals(listOf("a_beku", "a", "b"), first.clips.map { it.id })
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun aPhotoCannotBeFrozen() {
-        TimelineOps.insertFreeze(project.copy(clips = listOf(a.copy(sourcePath = "a.jpg"))), "a", 1.0)
+        TimelineOps.insertFreeze(project.copy(clips = listOf(a.copy(sourcePath = "a.jpg"))), "a", 1.0, "s.png")
     }
 
     @Test

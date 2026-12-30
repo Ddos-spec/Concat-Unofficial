@@ -324,8 +324,8 @@ internal object TimelineOps {
         return id
     }
 
-    /** Hold the frame under [atSec] for [seconds] as a still of its own, cutting the clip around it. */
-    fun insertFreeze(project: EditProject, clipId: String, atSec: Double, seconds: Double = 3.0): EditProject {
+    /** Hold [stillPath], the frame under [atSec], for [seconds] as a photo of its own, cutting the clip around it. */
+    fun insertFreeze(project: EditProject, clipId: String, atSec: Double, stillPath: String, seconds: Double = 3.0): EditProject {
         val clip = project.clips.firstOrNull { it.id == clipId } ?: throw IllegalArgumentException("Klip tidak ada.")
         require(!MediaKind.isPhoto(clip.sourcePath)) { "Foto sudah diam; panjangkan saja klipnya." }
         require(!clip.frozen) { "Klip ini sudah beku." }
@@ -335,8 +335,9 @@ internal object TimelineOps {
             id = freshId(project, "${clip.id}_beku"),
             name = "${clip.name} (beku)",
             duration = seconds,
-            frozen = true,
-            frozenSourceSec = EditOps.sampleSourceTime(clip, local),
+            sourcePath = stillPath,
+            sourceOffset = 0.0,
+            frozen = false,
             reversed = false,
             speedCurve = emptyList(),
             playbackRate = 1.0,

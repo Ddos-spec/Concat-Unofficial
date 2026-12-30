@@ -24,7 +24,6 @@ import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.SingleColorLut
-import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
@@ -273,6 +272,20 @@ internal object HardwareExporter {
     internal fun sharedColorEffects(clip: ClipView, effects: List<String>): List<Effect> =
         clipColorEffects(clip) + GlShaderEffects.matte(clip) + effects.distinct().flatMap(::effectForName)
 
+    /**
+     * What the preview player runs on the main picture: the same steps, in the same order, as one
+     * clip of the export. Pose and overlays are drawn by the editor on top.
+     */
+    internal fun previewEffects(clip: ClipView, effects: List<String>, canvasAspect: Float): List<Effect> = buildList {
+        val colors = clipColorEffects(clip)
+        addAll(Framing.geometryEffects(clip))
+        addAll(colors.filterNot { it is GradeEffect })
+        if (canvasAspect > 0f) add(Presentation.createForAspectRatio(canvasAspect, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+        addAll(colors.filterIsInstance<GradeEffect>())
+        addAll(GlShaderEffects.matte(clip))
+        addAll(effects.distinct().flatMap(::effectForName))
+    }
+
     suspend fun export(
         context: Context,
         project: EditProject,
@@ -319,14 +332,7 @@ internal object HardwareExporter {
                     // Always keep 0-gain audio stream if track exists so clip transitions never drop the audio graph.
                     audio.addAll(audioGainProcessors(c.volume))
                 }
-                val sx = if (c.mirror.equals("Horizontal", ignoreCase = true) || c.mirror.equals("Both", ignoreCase = true)) -1f else 1f
-                val sy = if (c.mirror.equals("Vertical", ignoreCase = true) || c.mirror.equals("Both", ignoreCase = true)) -1f else 1f
-                val rot = ((c.rotationDeg % 360) + 360) % 360
-                if (sx < 0f || sy < 0f || rot != 0) {
-                    val tx = ScaleAndRotateTransformation.Builder().setScale(sx, sy)
-                    if (rot != 0) tx.setRotationDegrees((-rot).toFloat())
-                    video.add(tx.build())
-                }
+                video.addAll(Framing.geometryEffects(c))
                 val colors = clipColorEffects(c)
                 video.addAll(colors.filterNot { it is GradeEffect })
                 video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
@@ -386,14 +392,7 @@ internal object HardwareExporter {
             .setImageDurationMs(durationMs)
             .build()
         val video = ArrayList<Effect>()
-        val sx = if (c.mirror.equals("Horizontal", ignoreCase = true) || c.mirror.equals("Both", ignoreCase = true)) -1f else 1f
-        val sy = if (c.mirror.equals("Vertical", ignoreCase = true) || c.mirror.equals("Both", ignoreCase = true)) -1f else 1f
-        val rot = ((c.rotationDeg % 360) + 360) % 360
-        if (sx < 0f || sy < 0f || rot != 0) {
-            val tx = ScaleAndRotateTransformation.Builder().setScale(sx, sy)
-            if (rot != 0) tx.setRotationDegrees((-rot).toFloat())
-            video.add(tx.build())
-        }
+        video.addAll(Framing.geometryEffects(c))
         val colors = clipColorEffects(c)
         video.addAll(colors.filterNot { it is GradeEffect })
         video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))

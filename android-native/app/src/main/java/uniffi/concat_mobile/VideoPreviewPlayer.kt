@@ -38,12 +38,13 @@ internal class VideoPreviewPlayer(context: Context) {
     @Volatile var ready:Boolean=false
         private set
     private data class Request(val clip:ClipView?,val effects:List<String>,val milliseconds:Long,val speed:Float,
-        val pitch:Float,val playing:Boolean,val forceSeek:Boolean)
+        val pitch:Float,val playing:Boolean,val forceSeek:Boolean,val canvasAspect:Float)
 
-    fun update(clip:ClipView?,effects:List<String>,milliseconds:Long,speed:Float,pitch:Float,playing:Boolean,forceSeek:Boolean){
+    fun update(clip:ClipView?,effects:List<String>,milliseconds:Long,speed:Float,pitch:Float,playing:Boolean,forceSeek:Boolean,
+        canvasAspect:Float=0f){
         synchronized(lock){
             if(closed)return
-            pending=Request(clip?.copy(),effects.toList(),milliseconds,speed,pitch,playing,forceSeek || pending?.forceSeek==true)
+            pending=Request(clip?.copy(),effects.toList(),milliseconds,speed,pitch,playing,forceSeek || pending?.forceSeek==true,canvasAspect)
             if(!posted){posted=true;main.post(drain)}
         }
     }
@@ -109,7 +110,8 @@ internal class VideoPreviewPlayer(context: Context) {
         // Values only: a FloatArray in here would differ from itself on every seek.
         val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,
             clip.mask,clip.chroma,clip.opacity,request.effects,clip.exposure,clip.temperature,clip.tint,
-            clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade)
+            clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade,
+            clip.crop,clip.mirror,clip.rotationDeg,request.canvasAspect)
         // A player keeps the effects its pipeline started with when it is paused:
         // setting others changes nothing on screen. So a paused player is replaced,
         // once a slider has settled.
@@ -130,7 +132,7 @@ internal class VideoPreviewPlayer(context: Context) {
             p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))),request.milliseconds)
         }
         if(key!=effectKey){
-            p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));sizeOutput(p);effectKey=key
+            p.setVideoEffects(HardwareExporter.previewEffects(clip,request.effects,request.canvasAspect));sizeOutput(p);effectKey=key
         }
         if(changed)p.prepare()
         p.volume=clip.volume.toFloat().coerceIn(0f,1f)

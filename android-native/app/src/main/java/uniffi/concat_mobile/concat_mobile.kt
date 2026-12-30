@@ -1425,7 +1425,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
             (clip.playbackRate * evaluateVelocityMultiplier(currentSpeedPreset, timelineSec, clip)).toFloat().coerceIn(0.25f,4f)
         }
         videoPreview?.update(clip, activeEffects.toList(), targetMs, speed,
-            if (clip.pitchPreserve) 1f else speed, playingState, forceSeek)
+            if (clip.pitchPreserve) 1f else speed, playingState, forceSeek,
+            videoInfo.width.toFloat() / videoInfo.height.toFloat().coerceAtLeast(1f))
     }
 
     private fun syncAudioPlayersToPosition(timelineSec: Double, forceSeek: Boolean) {

@@ -358,19 +358,16 @@ internal fun CapCutStudioEditorScreen(
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
-            val activeMirror = previewClip?.mirror.orEmpty()
-            val mirrorX = if (activeMirror == "Horizontal" || activeMirror == "Both") -1f else 1f
-            val mirrorY = if (activeMirror == "Vertical" || activeMirror == "Both") -1f else 1f
-            val rotDeg = (previewClip?.rotationDeg ?: 0).toFloat()
             // Same pose the exporters render: placement, In/Out/Combo motion, fades and transition.
             val transition = ClipMotion.activeTransition(project, position)
             val pose = previewClip?.let { ClipMotion.at(it, position, transition) } ?: Pose.IDENTITY
             val photo = previewClip?.takeIf { MediaKind.isPhoto(it.sourcePath) }
             // Video opacity is part of the Media3 effect chain; stills need it applied here.
             val previewAlpha = pose.alpha * (photo?.opacity?.toFloat() ?: 1f)
-            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation) }, photo?.let { ColorGrade.params(it) }) {
+            // Crop, mirror and rotation are part of the player's effects; a still gets them here.
+            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg) }, photo?.let { ColorGrade.params(it) }) {
                 val still = photo
-                value = if (still == null) null else withContext(Dispatchers.Default) { gradedStill(still)?.asImageBitmap() }
+                value = if (still == null) null else withContext(Dispatchers.Default) { gradedStill(still)?.let { framedStill(still, it) }?.asImageBitmap() }
             }
 
             Box(
@@ -382,11 +379,11 @@ internal fun CapCutStudioEditorScreen(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = mirrorX * pose.scale
-                            scaleY = mirrorY * pose.scale
+                            scaleX = pose.scale
+                            scaleY = pose.scale
                             translationX = size.width * pose.tx
                             translationY = size.height * pose.ty
-                            rotationZ = rotDeg + pose.angle
+                            rotationZ = pose.angle
                             alpha = previewAlpha
                         },
                 ) {
@@ -563,7 +560,7 @@ internal fun CapCutStudioEditorScreen(
         }
 
         // 4. Multi-track timeline
-        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
+        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
         if (!isLargeHalfSheet) {
             val dpPerSec = zoomDp.dp
             val density = LocalDensity.current
@@ -889,6 +886,12 @@ internal fun CapCutStudioEditorScreen(
                 onUpdate = onOpacityFadeClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
+            "Crop" -> CropPanel(
+                clip = activeClip,
+                position = position,
+                onEdit = onEditProject,
+                onDone = { onSelectTab("ClipEdit") },
+            )
             "Topeng" -> ClipMaskPanel(
                 clip = activeClip,
                 onSelectMask = onSelectClipMask,
@@ -1117,6 +1120,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Putar/Cermin", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Transform") }
+                                EditorBarIconItem("Potong\nbingkai", { CapCutIcons.EditorActionIcon("transform") }) { onSelectTab("Crop") }
                                 EditorBarIconItem("Animasi", { ClipAnimationIcon() }) { onSelectTab("Animasi") }
                                 EditorBarIconItem("Opasitas", { CapCutIcons.EditorActionIcon("opacity") }) { onSelectTab("OpacityFade") }
                                 EditorBarIconItem("Balik", { CapCutIcons.EditorActionIcon("reverse") }) { onToggleBalik() }
@@ -1230,6 +1234,26 @@ private fun EditorBarIconItem(
 
 
 /** A photo clip's preview with the same colour sliders and filters the export applies (sharpen excluded). */
+/** A still cut, mirrored and turned as the exporters do it. */
+private fun framedStill(clip: ClipView, picture: android.graphics.Bitmap): android.graphics.Bitmap {
+    val rect = Framing.sourceCrop(clip) ?: CropRect.FULL
+    val w = (picture.width * rect.width).roundToInt().coerceIn(1, picture.width)
+    val h = (picture.height * rect.height).roundToInt().coerceIn(1, picture.height)
+    val matrix = android.graphics.Matrix().apply {
+        postScale(if (Framing.mirrorX(clip)) -1f else 1f, if (Framing.mirrorY(clip)) -1f else 1f)
+        postRotate(Framing.degrees(clip).toFloat())
+    }
+    return android.graphics.Bitmap.createBitmap(
+        picture,
+        (picture.width * rect.left).roundToInt().coerceIn(0, picture.width - w),
+        (picture.height * rect.top).roundToInt().coerceIn(0, picture.height - h),
+        w,
+        h,
+        matrix,
+        true,
+    )
+}
+
 private fun gradedStill(clip: ClipView): android.graphics.Bitmap? {
     val photo = FrameCache.loadPhoto(clip.sourcePath, 720) ?: return null
     val grade = ColorGrade.params(clip)

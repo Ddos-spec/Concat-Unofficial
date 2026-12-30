@@ -42,6 +42,7 @@ internal data class TextFont(val key: String, val label: String, val family: Str
  */
 internal class LayerPainter(private val frames: FrameSource) {
     private val graded = HashMap<String, Triple<Bitmap, String, Bitmap>>()
+    private val cuts = HashMap<String, Triple<Bitmap, CropRect, Bitmap>>()
 
     /** [includeTransition] is off when the caller composites the transition itself. */
     fun draw(
@@ -101,7 +102,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         if (pose.alpha <= 0.004f) return
         val source = frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), max(width, height).coerceAtMost(1920))
             ?: return
-        val bitmap = grade(clip, source)
+        val bitmap = grade(clip, cut(clip, source))
         val turned = ((clip.rotationDeg % 180) + 180) % 180 != 0
         val orientedW = if (turned) bitmap.height else bitmap.width
         val orientedH = if (turned) bitmap.width else bitmap.height
@@ -134,6 +135,19 @@ internal class LayerPainter(private val frames: FrameSource) {
             canvas.drawRect(-w / 2f, -h / 2f, w / 2f, h / 2f, flash)
         }
         canvas.restoreToCount(save)
+    }
+
+    /** The clip's crop of a decoded frame, cached so the grade cache below keeps hitting. */
+    private fun cut(clip: ClipView, source: Bitmap): Bitmap {
+        val rect = Framing.sourceCrop(clip) ?: return source
+        cuts[clip.id]?.let { (from, cached, result) -> if (from === source && cached == rect) return result }
+        val w = (source.width * rect.width).roundToInt().coerceIn(1, source.width)
+        val h = (source.height * rect.height).roundToInt().coerceIn(1, source.height)
+        val left = (source.width * rect.left).roundToInt().coerceIn(0, source.width - w)
+        val top = (source.height * rect.top).roundToInt().coerceIn(0, source.height - h)
+        val result = Bitmap.createBitmap(source, left, top, w, h)
+        cuts[clip.id] = Triple(source, rect, result)
+        return result
     }
 
     /** Adjust sliders, filter, mask and chroma key for a layer frame, cached per clip. */
@@ -345,10 +359,11 @@ internal class LayerPainter(private val frames: FrameSource) {
             )
         }
 
-        /** The box of an overlay whose source is [aspect] (width / height) before rotation. */
+        /** The box of an overlay whose source is [aspect] (width / height) before crop and rotation. */
         fun overlayBox(clip: ClipView, aspect: Float, width: Int, height: Int): LayerBox {
             val turned = ((clip.rotationDeg % 180) + 180) % 180 != 0
-            val oriented = if (turned) 1f / aspect else aspect
+            val kept = Framing.croppedAspect(clip, aspect)
+            val oriented = if (turned) 1f / kept else kept
             val canvasAspect = width.toFloat() / height
             val w = if (oriented > canvasAspect) width.toFloat() else height * oriented
             val h = if (oriented > canvasAspect) width / oriented else height.toFloat()

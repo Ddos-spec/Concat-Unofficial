@@ -245,6 +245,7 @@ internal object TimelineExporter {
     private fun fitRgb(rawRgb: Picture, width: Int, height: Int, sourceRotDeg: Int, clip: ClipView?): Picture {
         var oriented = rotateRgb(rawRgb, sourceRotDeg)
         if (clip != null) {
+            Framing.sourceCrop(clip)?.let { oriented = cropRgb(oriented, it) }
             transformRgb(oriented, clip)
             oriented = rotateRgb(oriented, clip.rotationDeg)
         }
@@ -276,6 +277,21 @@ internal object TimelineExporter {
                 into[di + 1] = from[si + 1]
                 into[di + 2] = from[si + 2]
             }
+        }
+        return out
+    }
+
+    internal fun cropRgb(pic: Picture, rect: CropRect): Picture {
+        val w = (pic.width * rect.width).roundToInt().coerceIn(1, pic.width)
+        val h = (pic.height * rect.height).roundToInt().coerceIn(1, pic.height)
+        val left = (pic.width * rect.left).roundToInt().coerceIn(0, pic.width - w)
+        val top = (pic.height * rect.top).roundToInt().coerceIn(0, pic.height - h)
+        if (w == pic.width && h == pic.height) return pic
+        val out = Picture.create(w, h, ColorSpace.RGB)
+        val from = pic.getPlaneData(0)
+        val into = out.getPlaneData(0)
+        for (y in 0 until h) {
+            System.arraycopy(from, ((top + y) * pic.width + left) * 3, into, y * w * 3, w * 3)
         }
         return out
     }

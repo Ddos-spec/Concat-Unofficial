@@ -879,7 +879,7 @@ internal fun AudioTrackInspectorPanel(
 }
 
 @Composable
-private fun StudioActionPill(
+internal fun StudioActionPill(
     label: String,
     active: Boolean,
     modifier: Modifier = Modifier,

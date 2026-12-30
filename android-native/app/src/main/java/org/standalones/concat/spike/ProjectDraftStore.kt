@@ -14,184 +14,300 @@ import uniffi.concat_mobile.EditProject
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.TextOverlayItem
+import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.TransitionCut
 import uniffi.concat_mobile.VideoInfo
 
+/** One saved project as the home list shows it. */
+internal data class ProjectSummary(
+    val id: String,
+    val name: String,
+    val updatedAt: Long,
+    val durationSec: Double,
+    val clipCount: Int,
+    val lead: ClipView?,
+    val coverPath: String,
+)
+
 /**
- * Persists the open project timeline on disk (`last_draft.json`) so drafts survive
- * process death and reopen with real clips, edits, audio tracks, and thumbnails.
+ * The project library on disk: one JSON file per project, so timelines survive process death and
+ * reopen with real clips, edits, audio tracks, and thumbnails. `drafts/current` names the project
+ * the editor has open.
  */
 internal object ProjectDraftStore {
-    private const val FILE_NAME = "last_draft.json"
+    /** The project kept by earlier versions of the app, which held only one. */
+    const val FIRST_ID = "last"
+    private const val FIRST_FILE = "last_draft.json"
+    private const val FOLDER = "drafts"
+    private const val CURRENT_FILE = "current"
+    private val idPattern = Regex("[A-Za-z0-9_-]+")
+
+    private fun fileFor(filesDir: File, id: String): File {
+        require(id.matches(idPattern)) { "Nama proyek tidak sah." }
+        return if (id == FIRST_ID) File(filesDir, FIRST_FILE) else File(File(filesDir, FOLDER), "$id.json")
+    }
+
+    fun newId(): String = "p${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
 
     @Synchronized
-    fun save(filesDir: File, project: EditProject) {
-        val file = File(filesDir, FILE_NAME)
+    fun currentId(filesDir: File): String =
+        runCatching { File(File(filesDir, FOLDER), CURRENT_FILE).readText().trim() }.getOrNull()
+            ?.takeIf { it.matches(idPattern) } ?: FIRST_ID
+
+    @Synchronized
+    fun setCurrent(filesDir: File, id: String) {
+        runCatching { write(File(File(filesDir, FOLDER), CURRENT_FILE), id) }
+    }
+
+    /** A project without clips has nothing to reopen, so saving it removes its file. */
+    @Synchronized
+    fun save(
+        filesDir: File,
+        project: EditProject,
+        id: String = currentId(filesDir),
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val file = fileFor(filesDir, id)
         if (project.clips.isEmpty()) {
             file.delete()
             return
         }
         runCatching {
-            val doc = JSONObject()
-                .put(
-                    "video",
-                    JSONObject()
-                        .put("w", project.video.width.toInt())
-                        .put("h", project.video.height.toInt())
-                        .put("fps", project.video.fps),
-                )
-                .put("effects", JSONArray(project.effects))
-                .put("speedPreset", project.speedPreset)
-                .put("coverImagePath", project.coverImagePath)
-                .put(
-                    "clips",
-                    JSONArray().apply {
-                        for (c in project.clips) {
-                            put(
-                                JSONObject()
-                                    .put("id", c.id)
-                                    .put("name", c.name)
-                                    .put("lane", c.lane.toInt())
-                                    .put("start", c.start)
-                                    .put("duration", c.duration)
-                                    .put("sourcePath", c.sourcePath)
-                                    .put("sourceOffset", c.sourceOffset)
-                                    .put("sourceDuration", c.sourceDuration)
-                                    .put("speedPreset", c.speedPreset)
-                                    .put("playbackRate", c.playbackRate)
-                                    .put("volume", c.volume)
-                                    .put("reversed", c.reversed)
-                                    .put("frozen", c.frozen)
-                                    .put("opacity", c.opacity)
-                                    .put("mirror", c.mirror)
-                                    .put("crop", c.crop)
-                                    .put("mask", c.mask)
-                                    .put("blend", c.blend)
-                                    .put("fadeIn", c.fadeIn)
-                                    .put("fadeOut", c.fadeOut)
-                                    .put("animation", c.animation)
-                                    .put("adjust", c.adjust)
-                                    .put("filterName", c.filterName)
-                                    .put("stabilize", c.stabilize)
-                                    .put("denoise", c.denoise)
-                                    .put("voice", c.voice)
-                                    .put("chroma", c.chroma)
-                                    .put("extracted", c.extracted)
-                                    .put("brightness", c.brightness.toDouble())
-                                    .put("contrast", c.contrast.toDouble())
-                                    .put("saturation", c.saturation.toDouble())
-                                    .put("rotationDeg", c.rotationDeg)
-                                    .put("pitchPreserve", c.pitchPreserve)
-                                    .put("frozenSourceSec", c.frozenSourceSec)
-                                    .put("filterIntensity", c.filterIntensity.toDouble())
-                                    .put("exposure", c.exposure.toDouble())
-                                    .put("temperature", c.temperature.toDouble())
-                                    .put("tint", c.tint.toDouble())
-                                    .put("highlights", c.highlights.toDouble())
-                                    .put("shadows", c.shadows.toDouble())
-                                    .put("sharpen", c.sharpen.toDouble())
-                                    .put("vignette", c.vignette.toDouble())
-                                    .put("fade", c.fade.toDouble())
-                                    .put("posX", c.posX)
-                                    .put("posY", c.posY)
-                                    .put("zoom", c.zoom)
-                                    .put("angle", c.angle)
-                                    .put("animInSec", c.animInSec)
-                                    .put("animOutSec", c.animOutSec)
-                                    .put("animIn", c.animIn)
-                                    .put("animOut", c.animOut)
-                                    .put("animCombo", c.animCombo)
-                                    .put(
-                                        "speedCurve",
-                                        JSONArray().apply {
-                                            for ((x, y) in c.speedCurve) {
-                                                put(JSONArray().put(x).put(y))
-                                            }
-                                        },
-                                    )
-                            )
-                        }
-                    },
-                )
-                .put(
-                    "texts",
-                    JSONArray().apply {
-                        for (t in project.texts) {
-                            put(
-                                JSONObject()
-                                    .put("id", t.id)
-                                    .put("text", t.text)
-                                    .put("stylePreset", t.stylePreset)
-                                    .put("startSec", t.startSec)
-                                    .put("durationSec", t.durationSec)
-                                    .put("inSec", t.inSec)
-                                    .put("outSec", t.outSec)
-                                    .put("colorArgb", t.colorArgb)
-                                    .put("x", t.x)
-                                    .put("y", t.y)
-                                    .put("scale", t.scale)
-                                    .put("rotation", t.rotation)
-                                    .put("font", t.font)
-                                    .put("strokeColor", t.strokeColor)
-                                    .put("strokeWidth", t.strokeWidth.toDouble())
-                                    .put("shadow", t.shadow.toDouble())
-                                    .put("backgroundColor", t.backgroundColor)
-                                    .put("animation", t.animation)
-                            )
-                        }
-                    },
-                )
-                .put(
-                    "audios",
-                    JSONArray().apply {
-                        for (a in project.audios) {
-                            put(
-                                JSONObject()
-                                    .put("id", a.id)
-                                    .put("sourcePath", a.sourcePath)
-                                    .put("start", a.start)
-                                    .put("duration", a.duration)
-                                    .put("sourceOffset", a.sourceOffset)
-                                    .put("volume", a.volume)
-                                    .put("fadeIn", a.fadeIn)
-                                    .put("fadeOut", a.fadeOut)
-                                    .put("playbackRate", a.playbackRate)
-                                    .put("pitchPreserve", a.pitchPreserve)
-                            )
-                        }
-                    },
-                )
-                .put(
-                    "transitions",
-                    JSONArray().apply {
-                        for (tr in project.transitions) {
-                            put(
-                                JSONObject()
-                                    .put("id", tr.id)
-                                    .put("atSec", tr.atSec)
-                                    .put("duration", tr.duration)
-                                    .put("outgoingId", tr.outgoingId)
-                                    .put("incomingId", tr.incomingId)
-                                    .put("type", tr.type)
-                            )
-                        }
-                    },
-                )
-            val tmpFile = File(filesDir, "$FILE_NAME.tmp")
-            tmpFile.writeText(doc.toString())
-            if (!tmpFile.renameTo(file)) {
-                file.writeText(doc.toString())
-                tmpFile.delete()
+            val old = readDoc(file)
+            val doc = encode(project)
+            // Opening a project saves it back unchanged; that must not move it up the list.
+            if (old != null) {
+                val content = JSONObject(old.toString()).apply { remove("name"); remove("updatedAt") }
+                if (content.toString() == doc.toString()) return
             }
+            val name = old?.optString("name").orEmpty().ifBlank { defaultName(project) }
+            write(file, doc.put("name", name).put("updatedAt", now).toString())
         }
     }
 
     @Synchronized
-    fun load(filesDir: File): EditProject? {
-        val file = File(filesDir, FILE_NAME)
-        if (!file.isFile) return null
+    fun load(filesDir: File, id: String = currentId(filesDir)): EditProject? =
+        readDoc(fileFor(filesDir, id))?.let(::decode)
+
+    /** Every project that can still be opened, the most recently changed first. */
+    @Synchronized
+    fun list(filesDir: File): List<ProjectSummary> {
+        val saved = File(filesDir, FOLDER).listFiles().orEmpty()
+            .filter { it.name.endsWith(".json") && it.name.removeSuffix(".json").matches(idPattern) }
+            .map { it.name.removeSuffix(".json") to it }
+        return (listOf(FIRST_ID to File(filesDir, FIRST_FILE)) + saved).mapNotNull { (id, file) ->
+            val doc = readDoc(file) ?: return@mapNotNull null
+            val project = decode(doc) ?: return@mapNotNull null
+            ProjectSummary(
+                id = id,
+                name = doc.optString("name").ifBlank { defaultName(project) },
+                updatedAt = doc.optLong("updatedAt", file.lastModified()),
+                durationSec = TimelineOps.duration(project.clips),
+                clipCount = project.clips.size,
+                lead = TimelineOps.mainClips(project.clips).firstOrNull(),
+                coverPath = project.coverImagePath,
+            )
+        }.sortedByDescending { it.updatedAt }
+    }
+
+    @Synchronized
+    fun rename(filesDir: File, id: String, name: String) {
+        val trimmed = name.trim().take(80)
+        if (trimmed.isEmpty()) return
+        val file = fileFor(filesDir, id)
+        val doc = readDoc(file) ?: return
+        runCatching { write(file, doc.put("name", trimmed).toString()) }
+    }
+
+    /** A copy of the project under a new id, sharing the same media files; null if it cannot be read. */
+    @Synchronized
+    fun duplicate(filesDir: File, id: String, now: Long = System.currentTimeMillis()): String? {
+        val doc = readDoc(fileFor(filesDir, id)) ?: return null
+        val copy = newId()
+        val name = doc.optString("name").ifBlank { "Proyek" }
         return runCatching {
-            val doc = JSONObject(file.readText())
+            write(fileFor(filesDir, copy), doc.put("name", "$name (salinan)").put("updatedAt", now).toString())
+            copy
+        }.getOrNull()
+    }
+
+    /** Removes the project only; its media may be used by another one. */
+    @Synchronized
+    fun delete(filesDir: File, id: String) {
+        fileFor(filesDir, id).delete()
+    }
+
+    private fun defaultName(project: EditProject): String =
+        TimelineOps.mainClips(project.clips).firstOrNull()?.name.orEmpty()
+            // Imported files carry a random prefix that means nothing to the user.
+            .replaceFirst(Regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}_"), "")
+            .substringBeforeLast('.')
+            .ifBlank { "Proyek" }
+
+    private fun readDoc(file: File): JSONObject? =
+        if (file.isFile) runCatching { JSONObject(file.readText()) }.getOrNull() else null
+
+    private fun write(file: File, text: String) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(file)) {
+            file.writeText(text)
+            tmp.delete()
+        }
+    }
+
+    private fun encode(project: EditProject): JSONObject {
+        val doc = JSONObject()
+            .put(
+                "video",
+                JSONObject()
+                    .put("w", project.video.width.toInt())
+                    .put("h", project.video.height.toInt())
+                    .put("fps", project.video.fps),
+            )
+            .put("effects", JSONArray(project.effects))
+            .put("speedPreset", project.speedPreset)
+            .put("coverImagePath", project.coverImagePath)
+            .put(
+                "clips",
+                JSONArray().apply {
+                    for (c in project.clips) {
+                        put(
+                            JSONObject()
+                                .put("id", c.id)
+                                .put("name", c.name)
+                                .put("lane", c.lane.toInt())
+                                .put("start", c.start)
+                                .put("duration", c.duration)
+                                .put("sourcePath", c.sourcePath)
+                                .put("sourceOffset", c.sourceOffset)
+                                .put("sourceDuration", c.sourceDuration)
+                                .put("speedPreset", c.speedPreset)
+                                .put("playbackRate", c.playbackRate)
+                                .put("volume", c.volume)
+                                .put("reversed", c.reversed)
+                                .put("frozen", c.frozen)
+                                .put("opacity", c.opacity)
+                                .put("mirror", c.mirror)
+                                .put("crop", c.crop)
+                                .put("mask", c.mask)
+                                .put("blend", c.blend)
+                                .put("fadeIn", c.fadeIn)
+                                .put("fadeOut", c.fadeOut)
+                                .put("animation", c.animation)
+                                .put("adjust", c.adjust)
+                                .put("filterName", c.filterName)
+                                .put("stabilize", c.stabilize)
+                                .put("denoise", c.denoise)
+                                .put("voice", c.voice)
+                                .put("chroma", c.chroma)
+                                .put("extracted", c.extracted)
+                                .put("brightness", c.brightness.toDouble())
+                                .put("contrast", c.contrast.toDouble())
+                                .put("saturation", c.saturation.toDouble())
+                                .put("rotationDeg", c.rotationDeg)
+                                .put("pitchPreserve", c.pitchPreserve)
+                                .put("frozenSourceSec", c.frozenSourceSec)
+                                .put("filterIntensity", c.filterIntensity.toDouble())
+                                .put("exposure", c.exposure.toDouble())
+                                .put("temperature", c.temperature.toDouble())
+                                .put("tint", c.tint.toDouble())
+                                .put("highlights", c.highlights.toDouble())
+                                .put("shadows", c.shadows.toDouble())
+                                .put("sharpen", c.sharpen.toDouble())
+                                .put("vignette", c.vignette.toDouble())
+                                .put("fade", c.fade.toDouble())
+                                .put("posX", c.posX)
+                                .put("posY", c.posY)
+                                .put("zoom", c.zoom)
+                                .put("angle", c.angle)
+                                .put("animInSec", c.animInSec)
+                                .put("animOutSec", c.animOutSec)
+                                .put("animIn", c.animIn)
+                                .put("animOut", c.animOut)
+                                .put("animCombo", c.animCombo)
+                                .put(
+                                    "speedCurve",
+                                    JSONArray().apply {
+                                        for ((x, y) in c.speedCurve) {
+                                            put(JSONArray().put(x).put(y))
+                                        }
+                                    },
+                                )
+                        )
+                    }
+                },
+            )
+            .put(
+                "texts",
+                JSONArray().apply {
+                    for (t in project.texts) {
+                        put(
+                            JSONObject()
+                                .put("id", t.id)
+                                .put("text", t.text)
+                                .put("stylePreset", t.stylePreset)
+                                .put("startSec", t.startSec)
+                                .put("durationSec", t.durationSec)
+                                .put("inSec", t.inSec)
+                                .put("outSec", t.outSec)
+                                .put("colorArgb", t.colorArgb)
+                                .put("x", t.x)
+                                .put("y", t.y)
+                                .put("scale", t.scale)
+                                .put("rotation", t.rotation)
+                                .put("font", t.font)
+                                .put("strokeColor", t.strokeColor)
+                                .put("strokeWidth", t.strokeWidth.toDouble())
+                                .put("shadow", t.shadow.toDouble())
+                                .put("backgroundColor", t.backgroundColor)
+                                .put("animation", t.animation)
+                        )
+                    }
+                },
+            )
+            .put(
+                "audios",
+                JSONArray().apply {
+                    for (a in project.audios) {
+                        put(
+                            JSONObject()
+                                .put("id", a.id)
+                                .put("sourcePath", a.sourcePath)
+                                .put("start", a.start)
+                                .put("duration", a.duration)
+                                .put("sourceOffset", a.sourceOffset)
+                                .put("volume", a.volume)
+                                .put("fadeIn", a.fadeIn)
+                                .put("fadeOut", a.fadeOut)
+                                .put("playbackRate", a.playbackRate)
+                                .put("pitchPreserve", a.pitchPreserve)
+                        )
+                    }
+                },
+            )
+            .put(
+                "transitions",
+                JSONArray().apply {
+                    for (tr in project.transitions) {
+                        put(
+                            JSONObject()
+                                .put("id", tr.id)
+                                .put("atSec", tr.atSec)
+                                .put("duration", tr.duration)
+                                .put("outgoingId", tr.outgoingId)
+                                .put("incomingId", tr.incomingId)
+                                .put("type", tr.type)
+                        )
+                    }
+                },
+            )
+        return doc
+    }
+
+    private fun decode(doc: JSONObject): EditProject? {
+        return runCatching {
             val vObj = doc.optJSONObject("video")
             val video = VideoInfo(
                 width = (vObj?.optInt("w", 1080) ?: 1080).coerceAtLeast(2).toUInt(),
@@ -343,10 +459,6 @@ internal object ProjectDraftStore {
                 coverImagePath = doc.optString("coverImagePath", "").takeIf { it.isNotBlank() && File(it).isFile }.orEmpty(),
             )
         }.getOrNull()
-    }
-
-    fun clear(filesDir: File) {
-        runCatching { File(filesDir, FILE_NAME).delete() }
     }
 
     fun loadFirstClipThumbnail(clips: List<ClipView>, customCoverPath: String = ""): ImageBitmap? {

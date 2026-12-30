@@ -1,6 +1,7 @@
 package org.standalones.concat.spike
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -31,12 +32,10 @@ class ScreenshotTest {
     fun home() {
         compose.setContent {
             CapCutCleanHomeScreen(
-                clips = emptyList(),
-                duration = 0.0,
-                thumbnail = null,
+                projects = emptyList(),
                 onVideoBaru = {},
                 onEditFoto = {},
-                onOpenDraft = {},
+                onOpenProject = {},
                 onNavigateTab = {},
                 onQuickTool = {},
             )
@@ -54,6 +53,35 @@ class ScreenshotTest {
         compose.onNodeWithText("Edit").assertExists()
         compose.onNodeWithText("Template").assertExists()
         compose.onNodeWithText("Saya").assertExists()
+    }
+
+    @Test
+    fun homeListsProjectsAndOffersTheirMenu() {
+        val opened = mutableListOf<String>()
+        val duplicated = mutableListOf<String>()
+        compose.setContent {
+            CapCutCleanHomeScreen(
+                projects = listOf(
+                    ProjectSummary("a", "Liburan", 0L, 65.0, 3, null, ""),
+                    ProjectSummary("b", "Ulang tahun", 0L, 8.0, 1, null, ""),
+                ),
+                onVideoBaru = {},
+                onEditFoto = {},
+                onOpenProject = { opened.add(it) },
+                onNavigateTab = {},
+                onQuickTool = {},
+                onDuplicateProject = { duplicated.add(it) },
+            )
+        }
+        compose.onNodeWithText("3 klip  |  01:05").assertExists()
+        compose.onNodeWithText("Ulang tahun").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Menu Liburan").performScrollTo().performClick()
+        compose.onNodeWithText("Ganti nama").assertExists()
+        compose.onNodeWithText("Gandakan").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("b"), opened)
+            assertEquals(listOf("a"), duplicated)
+        }
     }
 
     @Test

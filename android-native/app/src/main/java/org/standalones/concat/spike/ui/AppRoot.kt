@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -105,6 +106,8 @@ import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.ConcatCatalog
 import uniffi.concat_mobile.HardwareExporter
 import uniffi.concat_mobile.EditOps
+import uniffi.concat_mobile.EditProject
+import uniffi.concat_mobile.VideoInfo
 import uniffi.concat_mobile.Engine
 import uniffi.concat_mobile.TemplateSlot
 import uniffi.concat_mobile.TextOverlayItem
@@ -161,6 +164,11 @@ internal fun CapCutAppRoot(
     var draftThumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
     var draftReady by remember { mutableStateOf(false) }
     var showProjectDialog by remember { mutableStateOf(false) }
+    // The project library: which one the editor has open, and the list the home screen shows.
+    var projectId by rememberSaveable { mutableStateOf(ProjectDraftStore.currentId(context.filesDir)) }
+    var projects by remember { mutableStateOf(emptyList<ProjectSummary>()) }
+    var libraryRevision by remember { mutableStateOf(0) }
+    var startFresh by remember { mutableStateOf(false) }
 
     // Real Video Frame Thumbnails extracted from device video
     val extractedFrames = remember { mutableStateListOf<ImageBitmap>() }
@@ -270,6 +278,37 @@ internal fun CapCutAppRoot(
         selectedAspect = aspectLabelFor(video)
         faceRetouchStrength = engine.faceSmoothValue().toFloat().coerceIn(0f, 100f)
         engineRevision++
+    }
+
+    fun useProjectId(id: String) {
+        projectId = id
+        ProjectDraftStore.setCurrent(context.filesDir, id)
+    }
+
+    fun blankProject() = EditProject(emptyList(), emptyList(), emptyList(), VideoInfo(1080u, 1920u, 60.0))
+
+    /** Saves the open project and puts [next] in the editor under [id]. */
+    fun switchProject(id: String, next: EditProject) {
+        // All on the main thread with nothing suspending, so no autosave can write one project
+        // under the other's id.
+        val leaving = engine.exportProject()
+        if (leaving.clips.isNotEmpty()) ProjectDraftStore.save(context.filesDir, leaving, projectId)
+        engine.loadProject(next)
+        useProjectId(id)
+        position = 0.0
+        playing = false
+        selectedClipId = null
+        activeEditorTab = "Root"
+        isOriginalAspectChoice = true
+        syncFromEngine()
+        libraryRevision++
+    }
+
+    fun openProject(id: String): Boolean {
+        if (id == projectId && engine.clips().isNotEmpty()) return true
+        val saved = ProjectDraftStore.load(context.filesDir, id) ?: return false
+        switchProject(id, saved)
+        return true
     }
 
     var launchVideoPick: () -> Unit = {}
@@ -544,9 +583,14 @@ internal fun CapCutAppRoot(
     val projectPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         if (uris.isEmpty()) {
             pendingTool = null
+            startFresh = false
             return@rememberLauncherForActivityResult
         }
         scope.launch {
+            val previousId = projectId
+            val fresh = startFresh && engine.clips().isNotEmpty()
+            startFresh = false
+            if (fresh) switchProject(ProjectDraftStore.newId(), blankProject())
             var added = 0
             var problem: String? = null
             for (uri in uris) {
@@ -560,6 +604,8 @@ internal fun CapCutAppRoot(
             problem?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
             if (added == 0) {
                 pendingTool = null
+                // Nothing came in: go back to the project that was open.
+                if (fresh) openProject(previousId)
                 return@launch
             }
             isOriginalAspectChoice = true
@@ -716,10 +762,19 @@ internal fun CapCutAppRoot(
     LaunchedEffect(initialImportPath) {
         if (!initialImportPath.isNullOrBlank()) {
             val f = File(initialImportPath)
-            val opened = f.exists() &&
-                withContext(Dispatchers.IO) { runCatching { engine.importVideo(f.absolutePath) } }
-                    .onFailure { Toast.makeText(context, it.message ?: "Media gagal dimuat.", Toast.LENGTH_LONG).show() }
-                    .isSuccess
+            val kept = withContext(Dispatchers.IO) { ProjectDraftStore.load(context.filesDir, projectId) }
+            val opened = if (kept != null && kept.clips.any { it.sourcePath == f.absolutePath }) {
+                // The activity was recreated: the import is already in this project.
+                engine.loadProject(kept)
+                true
+            } else {
+                // A file from outside starts its own project and leaves the saved one alone.
+                if (kept != null) useProjectId(ProjectDraftStore.newId())
+                f.exists() &&
+                    withContext(Dispatchers.IO) { runCatching { engine.importVideo(f.absolutePath) } }
+                        .onFailure { Toast.makeText(context, it.message ?: "Media gagal dimuat.", Toast.LENGTH_LONG).show() }
+                        .isSuccess
+            }
             if (opened) {
                 isOriginalAspectChoice = true
                 syncFromEngine()
@@ -727,12 +782,15 @@ internal fun CapCutAppRoot(
                 currentScreen = "Editor"
             }
         } else if (engine.clips().isEmpty()) {
-            val saved = withContext(Dispatchers.IO) { ProjectDraftStore.load(context.filesDir) }
+            val saved = withContext(Dispatchers.IO) { ProjectDraftStore.load(context.filesDir, projectId) }
             if (saved != null) {
                 engine.loadProject(saved)
                 isOriginalAspectChoice = true
                 syncFromEngine()
                 selectedAspect = aspectLabelFor(engine.video())
+            } else {
+                // Its media are gone or there is none yet; never write over what is on disk.
+                useProjectId(ProjectDraftStore.newId())
             }
         }
         draftReady = true
@@ -743,7 +801,15 @@ internal fun CapCutAppRoot(
             // Dragging on the preview or timeline changes the project many times a second.
             kotlinx.coroutines.delay(400)
             val snap = engine.exportProject()
-            withContext(Dispatchers.IO) { ProjectDraftStore.save(context.filesDir, snap) }
+            val id = projectId
+            withContext(Dispatchers.IO) { ProjectDraftStore.save(context.filesDir, snap, id) }
+            libraryRevision++
+        }
+    }
+
+    LaunchedEffect(currentScreen, libraryRevision) {
+        if (currentScreen == "Home") {
+            projects = withContext(Dispatchers.IO) { ProjectDraftStore.list(context.filesDir) }
         }
     }
 
@@ -765,8 +831,12 @@ internal fun CapCutAppRoot(
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> engine.pause()
                 Lifecycle.Event.ON_STOP -> {
-                    val snap = engine.exportProject()
-                    scope.launch(Dispatchers.IO) { ProjectDraftStore.save(context.filesDir, snap) }
+                    // Before the draft is loaded the engine is empty and must not be written back.
+                    if (draftReady) {
+                        val snap = engine.exportProject()
+                        val id = projectId
+                        scope.launch(Dispatchers.IO) { ProjectDraftStore.save(context.filesDir, snap, id) }
+                    }
                 }
                 else -> Unit
             }
@@ -843,10 +913,10 @@ internal fun CapCutAppRoot(
                         }
                         TextButton(onClick = {
                             showProjectDialog = false
-                            engine.clearProject()
-                            ProjectDraftStore.clear(context.filesDir)
-                            isOriginalAspectChoice = true
-                            syncFromEngine()
+                            val gone = projectId
+                            switchProject(ProjectDraftStore.newId(), blankProject())
+                            ProjectDraftStore.delete(context.filesDir, gone)
+                            libraryRevision++
                             Toast.makeText(context, "Proyek dihapus.", Toast.LENGTH_SHORT).show()
                         }) {
                             Text("Hapus Proyek", color = Color(0xFFFF6B6B))
@@ -867,21 +937,38 @@ internal fun CapCutAppRoot(
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         when (currentScreen) {
             "Home" -> CapCutCleanHomeScreen(
-                clips = clips,
-                duration = duration,
-                thumbnail = draftThumbnail,
-                onVideoBaru = { launchVideoPick() },
+                projects = projects,
+                onVideoBaru = {
+                    startFresh = true
+                    launchVideoPick()
+                },
                 onEditFoto = {
                     previousScreenBeforePhoto = "Home"
                     photoCoverMode = false
                     launchImagePick()
                 },
-                onOpenDraft = {
-                    if (clips.isEmpty()) {
-                        Toast.makeText(context, "Belum ada proyek terbuka", Toast.LENGTH_SHORT).show()
-                    } else {
+                onOpenProject = { id ->
+                    if (openProject(id)) {
+                        selectedAspect = aspectLabelFor(engine.video())
                         currentScreen = "Editor"
+                    } else {
+                        Toast.makeText(context, "Media proyek ini sudah tidak ada.", Toast.LENGTH_LONG).show()
                     }
+                },
+                onRenameProject = { id, name ->
+                    ProjectDraftStore.rename(context.filesDir, id, name)
+                    libraryRevision++
+                },
+                onDuplicateProject = { id ->
+                    // The copy must include edits the autosave has not written yet.
+                    if (id == projectId) ProjectDraftStore.save(context.filesDir, engine.exportProject(), id)
+                    ProjectDraftStore.duplicate(context.filesDir, id)
+                    libraryRevision++
+                },
+                onDeleteProject = { id ->
+                    if (id == projectId) switchProject(ProjectDraftStore.newId(), blankProject())
+                    ProjectDraftStore.delete(context.filesDir, id)
+                    libraryRevision++
                 },
                 onManageProjects = { showProjectDialog = true },
                 onNavigateTab = { tab ->
@@ -935,7 +1022,10 @@ internal fun CapCutAppRoot(
                         else -> runEditorTool(tool)
                     }
                 },
-                onProyekBaru = { launchVideoPick() },
+                onProyekBaru = {
+                    startFresh = true
+                    launchVideoPick()
+                },
             )
 
             "Teleprompter" -> TeleprompterScreen(onBack = { currentScreen = "SemuaAlat" })
@@ -1145,11 +1235,27 @@ internal fun CapCutAppRoot(
                         val slotsSnapshot = activeSlots.toList()
                         applyingSlots = true
                         scope.launch {
+                            // A template starts its own project; the one on the timeline is kept.
+                            val previousId = projectId
+                            val previous = engine.exportProject()
+                            val fresh = previous.clips.isNotEmpty()
+                            if (fresh) {
+                                ProjectDraftStore.save(context.filesDir, previous, previousId)
+                                useProjectId(ProjectDraftStore.newId())
+                            }
                             val result = withContext(Dispatchers.IO) {
                                 runCatching { engine.applyTemplateSlots(selectedTemplate, slotsSnapshot) }
                             }
                             applyingSlots = false
-                            if (result.isFailure || result.getOrNull().isNullOrEmpty()) {
+                            val failed = result.isFailure || result.getOrNull().isNullOrEmpty()
+                            if (failed && fresh) {
+                                ProjectDraftStore.delete(context.filesDir, projectId)
+                                useProjectId(previousId)
+                            } else if (!failed) {
+                                // Undo must not reach back into the previous project.
+                                engine.loadProject(engine.exportProject())
+                            }
+                            if (failed) {
                                 Toast.makeText(context, result.exceptionOrNull()?.message ?: "Video tidak dapat diterapkan. Periksa klip yang dipilih.", Toast.LENGTH_LONG).show()
                             } else if (currentScreen == "SlotPicker") {
                                 isOriginalAspectChoice = false

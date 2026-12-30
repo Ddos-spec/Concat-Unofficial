@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +60,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -79,6 +81,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -176,15 +180,32 @@ internal fun CatalogPage(
 
 @Composable
 internal fun CapCutCleanHomeScreen(
-    clips: List<ClipView>,
-    duration: Double,
-    thumbnail: ImageBitmap?,
+    projects: List<ProjectSummary>,
     onVideoBaru: () -> Unit,
     onEditFoto: () -> Unit,
-    onOpenDraft: () -> Unit,
+    onOpenProject: (String) -> Unit,
     onNavigateTab: (String) -> Unit,
     onQuickTool: (String) -> Unit,
     onManageProjects: () -> Unit = {},
+    onRenameProject: (String, String) -> Unit = { _, _ -> },
+    onDuplicateProject: (String) -> Unit = {},
+    onDeleteProject: (String) -> Unit = {},
+) {
+    ProjectMenu(onRenameProject, onDuplicateProject, onDeleteProject) { openMenu ->
+    HomeContent(projects, onVideoBaru, onEditFoto, onOpenProject, onNavigateTab, onQuickTool, onManageProjects, openMenu)
+    }
+}
+
+@Composable
+private fun HomeContent(
+    projects: List<ProjectSummary>,
+    onVideoBaru: () -> Unit,
+    onEditFoto: () -> Unit,
+    onOpenProject: (String) -> Unit,
+    onNavigateTab: (String) -> Unit,
+    onQuickTool: (String) -> Unit,
+    onManageProjects: () -> Unit,
+    onProjectMenu: (ProjectSummary) -> Unit,
 ) {
     Column(
         Modifier
@@ -305,63 +326,9 @@ internal fun CapCutCleanHomeScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            val lead = clips.firstOrNull()
-            if (lead != null) {
-                val title = lead.name.substringBeforeLast('.').ifBlank { "Proyek" }
-                val file = File(lead.sourcePath)
-                val stamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(file.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()))
-                val mega = if (file.isFile && file.length() > 0L) "${file.length() / (1024 * 1024)}MB" else ""
-                val totalSec = duration.toInt().coerceAtLeast(0)
-                val clock = "%02d:%02d".format(totalSec / 60, totalSec % 60)
-                val meta = listOf(mega, clock).filter { it.isNotBlank() }.joinToString("  |  ")
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenDraft() }
-                        .padding(vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .size(68.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF16161A)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (thumbnail != null) {
-                            Image(
-                                bitmap = thumbnail,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            CapCutIcons.ScissorsNav(size = 24.dp, color = Color(0xFF8A8B91))
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            title,
-                            color = InkBlack,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(stamp, color = MutedGray, fontSize = 12.sp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            CapCutIcons.ScissorsNav(size = 12.dp, color = MutedGray)
-                            Text(meta, color = MutedGray, fontSize = 12.sp)
-                        }
-                    }
-                    Box(Modifier.clickable { onManageProjects() }.padding(6.dp)) {
-                        CapCutIcons.ThreeDotsHorizontal(size = 20.dp, color = MutedGray)
-                    }
+            for (project in projects) {
+                key(project.id) {
+                    ProjectRow(project, onOpen = { onOpenProject(project.id) }, onMenu = { onProjectMenu(project) })
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -369,6 +336,117 @@ internal fun CapCutCleanHomeScreen(
 
         // 4. Clean White Bottom Navigation Bar (`Edit` | `Template` | `Kotak Masuk` | `Saya`)
         CapCutLightBottomBar(activeTab = "Edit", onSelectTab = onNavigateTab)
+    }
+}
+
+/** One saved project: a frame of its first clip, its name, when it was changed and how long it is. */
+@Composable
+private fun ProjectRow(project: ProjectSummary, onOpen: () -> Unit, onMenu: () -> Unit) {
+    val thumbnail by produceState<ImageBitmap?>(null, project.lead?.sourcePath, project.lead?.sourceOffset, project.coverPath) {
+        value = withContext(Dispatchers.IO) {
+            ProjectDraftStore.loadFirstClipThumbnail(listOfNotNull(project.lead), project.coverPath)
+        }
+    }
+    val stamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(project.updatedAt))
+    val totalSec = project.durationSec.toInt().coerceAtLeast(0)
+    val meta = "${project.clipCount} klip  |  " + "%02d:%02d".format(totalSec / 60, totalSec % 60)
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpen() }.padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF16161A)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val image = thumbnail
+            if (image != null) {
+                Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                CapCutIcons.ScissorsNav(size = 24.dp, color = Color(0xFF8A8B91))
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                project.name,
+                color = InkBlack,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(stamp, color = MutedGray, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CapCutIcons.ScissorsNav(size = 12.dp, color = MutedGray)
+                Text(meta, color = MutedGray, fontSize = 12.sp)
+            }
+        }
+        Box(
+            Modifier.clickable { onMenu() }.semantics { contentDescription = "Menu ${project.name}" }.padding(6.dp),
+        ) {
+            CapCutIcons.ThreeDotsHorizontal(size = 20.dp, color = MutedGray)
+        }
+    }
+}
+
+/** The dialogs behind a project's three dots: rename, duplicate and delete. */
+@Composable
+private fun ProjectMenu(
+    onRename: (String, String) -> Unit,
+    onDuplicate: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    content: @Composable ((ProjectSummary) -> Unit) -> Unit,
+) {
+    var menu by remember { mutableStateOf<ProjectSummary?>(null) }
+    var renaming by remember { mutableStateOf<ProjectSummary?>(null) }
+    var deleting by remember { mutableStateOf<ProjectSummary?>(null) }
+    content { menu = it }
+    menu?.let { project ->
+        AlertDialog(
+            onDismissRequest = { menu = null },
+            title = { Text(project.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column {
+                    TextButton(onClick = { menu = null; renaming = project }) { Text("Ganti nama") }
+                    TextButton(onClick = { menu = null; onDuplicate(project.id) }) { Text("Gandakan") }
+                    TextButton(onClick = { menu = null; deleting = project }) { Text("Hapus", color = Color(0xFFFF6B6B)) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { menu = null }) { Text("Tutup") } },
+        )
+    }
+    renaming?.let { project ->
+        var name by remember(project.id) { mutableStateOf(project.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Ganti nama proyek") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    modifier = Modifier.semantics { contentDescription = "Nama proyek" },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { renaming = null; onRename(project.id, name) }, enabled = name.isNotBlank()) {
+                    Text("Simpan")
+                }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Batal") } },
+        )
+    }
+    deleting?.let { project ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Hapus proyek ini?") },
+            text = { Text("${project.name} dihapus dari daftar. Video asli di galeri tidak ikut terhapus.") },
+            confirmButton = {
+                TextButton(onClick = { deleting = null; onDelete(project.id) }) { Text("Hapus", color = Color(0xFFFF6B6B)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Batal") } },
+        )
     }
 }
 

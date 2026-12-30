@@ -2,6 +2,10 @@ package org.standalones.concat.spike
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import uniffi.concat_mobile.EditProject
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -62,7 +66,7 @@ internal object PairedDesktop {
 }
 
 @Composable
-internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
+internal fun DesktopScreen(engine: Engine, onBack: () -> Unit, onImported: (EditProject, String) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pairing by remember { mutableStateOf(PairedDesktop.load(context)) }
@@ -203,6 +207,49 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
         }
     }
 
+    val packageSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        status = "Menulis berkas proyek..."
+        val project = engine.exportProject()
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt").use { sink ->
+                        requireNotNull(sink) { "Lokasi tidak bisa ditulis." }
+                        sink.buffered().let { out ->
+                            ProjectPackage.export(out, "Proyek CipCit", project)
+                            out.flush()
+                        }
+                    }
+                }.onFailure { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } }
+            }
+            busy = false
+            status = saved.fold(
+                onSuccess = { "Berkas proyek tersimpan. Buka di CipCit ponsel atau desktop." },
+                onFailure = { "Gagal menyimpan: ${it.message}" },
+            )
+        }
+    }
+    val packageOpener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        status = "Membuka berkas proyek..."
+        scope.launch {
+            val opened = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri).use { source ->
+                        requireNotNull(source) { "Berkas tidak bisa dibaca." }
+                        ProjectPackage.import(source.buffered(), context.filesDir)
+                    }
+                }
+            }
+            busy = false
+            opened.onSuccess { (project, name) -> onImported(project, name) }
+                .onFailure { status = "Gagal membuka: ${it.message}" }
+        }
+    }
+
     val saveToDownloads = rememberPublicStorageAction(
         context = context,
         onDeniedFallback = {
@@ -239,6 +286,12 @@ internal fun DesktopScreen(engine: Engine, onBack: () -> Unit) {
                 status = null
             }
         }
+        Text("Satu berkas berisi proyek beserta medianya, untuk pindah perangkat.", color = MutedGray, fontSize = 13.sp)
+        DesktopButton("Simpan berkas proyek (.cipcit)", enabled = !busy, filled = false) {
+            if (engine.clips().isEmpty()) status = "Belum ada klip untuk disimpan."
+            else packageSaver.launch("Proyek CipCit.cipcit")
+        }
+        DesktopButton("Buka berkas proyek (.cipcit)", enabled = !busy, filled = false) { packageOpener.launch(arrayOf("*/*")) }
         DesktopButton("Simpan Proyek ke Download (USB)", enabled = !busy, filled = false) { saveToDownloads() }
         DesktopButton("Bagikan sebagai ZIP", enabled = !busy, filled = false) { shareZip() }
         status?.let { Text(it, color = InkBlack, fontSize = 13.sp, modifier = Modifier.fillMaxWidth()) }

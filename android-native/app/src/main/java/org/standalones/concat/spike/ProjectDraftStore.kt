@@ -190,6 +190,11 @@ internal object ProjectDraftStore {
         }
     }
 
+    /** The draft as it is stored, for a project file. */
+    internal fun toJson(project: EditProject): JSONObject = encode(project)
+
+    internal fun fromJson(doc: JSONObject): EditProject? = decode(doc)
+
     private fun encode(project: EditProject): JSONObject {
         val doc = JSONObject()
             .put(

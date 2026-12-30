@@ -1077,7 +1077,19 @@ internal fun CapCutAppRoot(
                 },
             )
 
-            "Desktop" -> DesktopScreen(engine = engine, onBack = { currentScreen = previousScreenBeforeSub })
+            "Desktop" -> DesktopScreen(
+                engine = engine,
+                onBack = { currentScreen = previousScreenBeforeSub },
+                onImported = { project, name ->
+                    val id = ProjectDraftStore.newId()
+                    switchProject(id, project)
+                    ProjectDraftStore.save(context.filesDir, project, id)
+                    ProjectDraftStore.rename(context.filesDir, id, name)
+                    libraryRevision++
+                    selectedAspect = aspectLabelFor(engine.video())
+                    currentScreen = "Editor"
+                },
+            )
 
             "Catalog" -> CatalogPage(
                 activeEffects = activeEffects,

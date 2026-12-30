@@ -38,34 +38,57 @@ internal object DesktopProjectWriter {
         video: VideoInfo,
         audios: List<AudioItem> = emptyList(),
     ): File {
-        val ordered = clips.sortedBy { it.start }.filter { File(it.sourcePath).isFile }
-        val orderedAudios = audios.sortedBy { it.start }.filter { File(it.sourcePath).isFile }
-        require(ordered.isNotEmpty()) { "Tidak ada klip dengan sumber yang bisa dibaca." }
-        val safeName = projectName.trim().ifEmpty { "Proyek CipCit" }.replace(Regex("[^A-Za-z0-9 _-]+"), "-").trim()
+        val safeName = safeName(projectName)
         val dir = File(root, safeName)
         val mediaDir = File(dir, "media").apply { mkdirs() }
-
-        // One media item per distinct source file; copied beside the document.
-        val mediaIds = LinkedHashMap<String, String>()
-        val mediaJson = JSONArray()
-        var firstFps = 0.0
         val usedNames = HashSet<String>()
-        fun addMediaSource(sourcePath: String, kind: String) {
-            if (mediaIds.containsKey(sourcePath)) return
-            val src = File(sourcePath)
+        // Each source is copied beside the document.
+        val doc = document(safeName, clips, texts, video, audios) { src ->
             var fileName = src.name
             var suffix = 2
             while (!usedNames.add(fileName)) fileName = "${suffix++}_${src.name}"
             val copy = File(mediaDir, fileName)
             if (!copy.isFile || copy.length() != src.length()) src.copyTo(copy, overwrite = true)
-            val probe = probe(copy)
+            "media/$fileName"
+        }
+        File(dir, "concat.json").writeText(doc.toString(2))
+        return dir
+    }
+
+    private fun safeName(name: String) =
+        name.trim().ifEmpty { "Proyek CipCit" }.replace(Regex("[^A-Za-z0-9 _-]+"), "-").trim()
+
+    /** The desktop document. [place] says what each source file is called inside it. */
+    fun document(
+        projectName: String,
+        clips: List<ClipView>,
+        texts: List<TextOverlayItem>,
+        video: VideoInfo,
+        audios: List<AudioItem>,
+        place: (File) -> String,
+    ): JSONObject {
+        val ordered = clips.sortedBy { it.start }.filter { File(it.sourcePath).isFile }
+        val orderedAudios = audios.sortedBy { it.start }.filter { File(it.sourcePath).isFile }
+        require(ordered.isNotEmpty()) { "Tidak ada klip dengan sumber yang bisa dibaca." }
+        val safeName = safeName(projectName)
+
+        // One media item per distinct source file.
+        val mediaIds = LinkedHashMap<String, String>()
+        val mediaJson = JSONArray()
+        var firstFps = 0.0
+        fun addMediaSource(sourcePath: String, kind: String) {
+            if (mediaIds.containsKey(sourcePath)) return
+            val src = File(sourcePath)
+            val path = place(src)
+            val fileName = path.substringAfterLast('/')
+            val probe = probe(src)
             if (kind == "video" && firstFps == 0.0) firstFps = probe.fps
             val id = "m${mediaIds.size + 1}"
             mediaIds[sourcePath] = id
             mediaJson.put(
                 JSONObject()
                     .put("id", id)
-                    .put("path", "media/$fileName")
+                    .put("path", path)
                     .put("name", fileName)
                     .put("duration", probe.durationSec)
                     .put("kind", kind)
@@ -151,8 +174,7 @@ internal object DesktopProjectWriter {
                     .put("rateNum", rateNum)
                     .put("rateDen", rateDen),
             )
-        File(dir, "concat.json").writeText(doc.toString(2))
-        return dir
+        return doc
     }
 
     private fun rateFraction(fps: Double): Pair<Long, Long> {

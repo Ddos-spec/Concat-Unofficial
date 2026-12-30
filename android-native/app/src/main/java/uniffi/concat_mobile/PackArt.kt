@@ -112,6 +112,29 @@ object PackArt {
         return importedFaces.first { it.key == FONT_PREFIX + "user-" + plain }
     }
 
+    /** The files behind those of [keys] that are fonts the user brought in. */
+    fun importedFontFiles(keys: Set<String>): List<File> =
+        importedFaces.filter { it.key in keys }.map { File(it.file) }.filter { it.isFile }
+
+    fun importedLookFiles(keys: Set<String>): List<File> {
+        val folder = importFolder ?: return emptyList()
+        return importedLooks.filter { it.key in keys }.map { File(folder, it.file) }.filter { it.isFile }
+    }
+
+    /** Put back a font or table that came in a project file, under the name it had. */
+    fun restoreFont(name: String, bytes: ByteArray) {
+        if (fontFolder != null && !File(fontFolder, name).exists()) runCatching { importFont(name, bytes) }
+    }
+
+    fun restoreLook(name: String, bytes: ByteArray) {
+        val folder = importFolder ?: return
+        val file = File(folder, name)
+        if (!name.endsWith(".lut17") || file.exists()) return
+        folder.mkdirs()
+        file.writeBytes(bytes)
+        useImported(folder)
+    }
+
     /** Offer the tables saved in [folder] by [importLut]. */
     fun useImported(folder: File) {
         importFolder = folder

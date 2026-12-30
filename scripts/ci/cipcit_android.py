@@ -626,6 +626,14 @@ def features(package, component):
         tap(toolbar_item("Lepas bingkai", anchor="Bagi"), 2)
         saved("the window is released", lambda d: not main_clip(d)["focusX"])
 
+    with report.step("guides over the preview"):
+        root_tool("Panduan")
+        report.check("the safe zone is drawn", find(dump(), "Panduan area aman") is not None)
+        screenshot("26b-guides")
+        tap(toolbar_item("Panduan aktif"), 2)
+        tap(toolbar_item("Panduan penggaris"), 2)
+        report.check("the guides are off again", find(dump(), "Panduan area aman", contains=True) is None)
+
     with report.step("picking several clips"):
         clip_tool("Pilih banyak")
         wait_for("klip dipilih", seconds=15, contains=True)

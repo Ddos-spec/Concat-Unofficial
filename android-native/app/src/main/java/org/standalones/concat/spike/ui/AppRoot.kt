@@ -1331,6 +1331,8 @@ internal fun CapCutAppRoot(
                     exportRes = exportRes,
                     selectedAspect = selectedAspect,
                     canvasAspect = video.width.toFloat() / video.height.toFloat().coerceAtLeast(1f),
+                    videoWidth = video.width.toInt(),
+                    videoHeight = video.height.toInt(),
                     selectedRatioOption = if (isOriginalAspectChoice) "Asli" else selectedAspect,
                     selectedSpeedPreset = clips.firstOrNull { it.id == selectedClipId }?.speedPreset?.ifBlank { "Normal" } ?: "Normal",
                     faceRetouchStrength = faceRetouchStrength,

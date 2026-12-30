@@ -169,6 +169,8 @@ internal fun CapCutStudioEditorScreen(
     exportRes: String,
     selectedAspect: String,
     canvasAspect: Float,
+    videoWidth: Int = 1080,
+    videoHeight: Int = 1920,
     selectedRatioOption: String = selectedAspect,
     selectedSpeedPreset: String,
     faceRetouchStrength: Float,
@@ -224,6 +226,7 @@ internal fun CapCutStudioEditorScreen(
     var zoomDp by rememberSaveable { mutableStateOf(TimelineMath.DEFAULT_ZOOM) }
     val editorPrefs = LocalContext.current.getSharedPreferences("editor", Context.MODE_PRIVATE)
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
+    var guides by remember { mutableStateOf(Guides.entries.getOrElse(editorPrefs.getInt("guides", 0)) { Guides.OFF }) }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
     // Ids of the clips picked together; null while one clip is edited at a time.
@@ -619,6 +622,7 @@ internal fun CapCutStudioEditorScreen(
                     onEdit = onEditProject,
                     modifier = Modifier.matchParentSize(),
                 )
+                PreviewGuides(guides, videoWidth, videoHeight, Modifier.matchParentSize())
             }
 
             if (!isFullscreenPreview && activeTab != "Root") {
@@ -1694,6 +1698,10 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Bin\nmedia", { CapCutIcons.EditorActionIcon("duplicate") }) {
                                     engine.pause()
                                     showBin = true
+                                }
+                                EditorBarIconItem(guides.label, { CapCutIcons.AspectRatioBoxIcon() }) {
+                                    guides = guides.next()
+                                    editorPrefs.edit().putInt("guides", guides.ordinal).apply()
                                 }
                                 EditorBarIconItem("Lapisan\nwarna", { CapCutIcons.EditorActionIcon("adjust") }) {
                                     val start = position.coerceIn(0.0, (duration - 0.3).coerceAtLeast(0.0))

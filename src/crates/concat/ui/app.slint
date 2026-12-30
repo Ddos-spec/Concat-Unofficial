@@ -33,6 +33,7 @@ import {
     VoiceCardData,
 } from "workspace/audio-page.slint";
 import { Scopes } from "workspace/preview-pane.slint";
+import { Doodle, DoodleDialog, DoodleStrokeData } from "dialogs/doodle.slint";
 import { PackStickers, PackStickerData } from "workspace/pack-stickers.slint";
 import {
     ContextMenu,
@@ -194,6 +195,8 @@ export {
     TranscriptLineData,
     TranscriptWordData,
     Scopes,
+    Doodle,
+    DoodleStrokeData,
     VoiceCardData,
     NewVoiceData,
 }
@@ -249,7 +252,7 @@ export component App inherits Window {
     }
     property <bool> sheet-open: root.export.open || root.settings.open
         || root.project-sheet.open || root.captions.open || root.speech.open
-        || root.start.composing || root.new-voice.open || Transcript.open;
+        || root.start.composing || root.new-voice.open || Transcript.open || Doodle.open;
     changed sheet-open => {
         if (!root.sheet-open) {
             keys.focus();
@@ -682,6 +685,7 @@ export component App inherits Window {
                     return accept;
                 }
                 if (Transcript.open) { Transcript.closed(); return accept; }
+                if (Doodle.open) { Doodle.closed(); return accept; }
                 // The tool cards, under the sheets: the one in front first.
                 // A floating card closes with its job running, which goes
                 // on and is there again when it is opened; a phone's sheet
@@ -951,6 +955,18 @@ export component App inherits Window {
     // sheet the launch screen can put up, and never at the same time — the
     // scrim keeps the rail from being pressed — so the order between the two
     // decides nothing and this one reads first because it comes first.
+    DoodleDialog {
+        fill: root.sheets-fill;
+        inset-top: root.safe-area-insets.top;
+        inset-bottom: root.safe-area-insets.bottom;
+        inset-left: root.safe-area-insets.left;
+        inset-right: root.safe-area-insets.right;
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+
     TranscriptDialog {
         fill: root.sheets-fill;
         inset-top: root.safe-area-insets.top;

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 CipCit contributors
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph } from "../icons.slint";
+import { Button, Modal } from "../primitives/modal.slint";
+
+// Drawing over the picture. The board has the frame's shape and shows the
+// frame under the playhead; what is drawn on it becomes a see-through
+// picture clip laid over the video. See `studio/doodle.rs`.
+
+export struct DoodleStrokeData {
+    /// SVG path commands on a board 1000 high.
+    path: string,
+    colour: color,
+    /// As a share of the board's longer side.
+    width: float,
+}
+
+export global Doodle {
+    in property <bool> open;
+    in property <[DoodleStrokeData]> strokes;
+    /// The board's width over its height.
+    in property <float> aspect: 0.5625;
+    in property <image> backdrop;
+    in property <[color]> colours;
+    in property <int> colour;
+    in property <int> size;
+
+    callback open-requested();
+    /// Where the pen is, as shares of the board's width and height.
+    callback pressed(x: float, y: float);
+    callback moved(x: float, y: float);
+    callback released();
+    callback colour-picked(index: int);
+    callback size-picked(index: int);
+    callback undo();
+    callback clear();
+    callback add();
+    callback closed();
+}
+
+export component DoodleDialog inherits Modal {
+    open: Doodle.open;
+    title: I18n.t("doodle.title");
+    glyph: Glyph.brush;
+    surface-width: 520px;
+    closed => { Doodle.closed(); }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        stage := Rectangle {
+            property <length> tall: Math.min(400px, self.width / Math.max(0.1, Doodle.aspect));
+            height: self.tall;
+
+            board := Rectangle {
+                height: stage.tall;
+                width: self.height * Doodle.aspect;
+                x: (parent.width - self.width) / 2;
+                background: #000000;
+                clip: true;
+                accessible-role: image;
+                accessible-label: I18n.t("doodle.board");
+
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: Doodle.backdrop;
+                    image-fit: contain;
+                }
+
+                for stroke in Doodle.strokes: Path {
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: 1000 * Doodle.aspect;
+                    viewbox-height: 1000;
+                    commands: stroke.path;
+                    stroke: stroke.colour;
+                    stroke-width: stroke.width * Math.max(board.width, board.height);
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                }
+
+                pen := TouchArea {
+                    mouse-cursor: crosshair;
+                    pointer-event(event) => {
+                        if (event.button != PointerEventButton.left) {
+                            return;
+                        }
+                        if (event.kind == PointerEventKind.down) {
+                            Doodle.pressed(self.mouse-x / self.width, self.mouse-y / self.height);
+                        } else if (event.kind == PointerEventKind.up
+                            || event.kind == PointerEventKind.cancel) {
+                            Doodle.released();
+                        }
+                    }
+                    moved => {
+                        if (self.pressed) {
+                            Doodle.moved(self.mouse-x / self.width, self.mouse-y / self.height);
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            for shade[index] in Doodle.colours: Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: shade;
+                border-width: index == Doodle.colour ? 3px : 1px;
+                border-color: index == Doodle.colour ? Theme.accent : Theme.line-strong;
+                accessible-role: button;
+                accessible-label: I18n.t1("doodle.colour", index + 1);
+                accessible-action-default => { Doodle.colour-picked(index); }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Doodle.colour-picked(index); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            for dot[index] in [8px, 14px, 22px]: Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: Theme.r;
+                background: index == Doodle.size ? Theme.field : Colors.transparent;
+                accessible-role: button;
+                accessible-label: I18n.t1("doodle.size", index + 1);
+                accessible-action-default => { Doodle.size-picked(index); }
+
+                Rectangle {
+                    width: dot;
+                    height: dot;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    background: Theme.fg;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Doodle.size-picked(index); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            Button {
+                ghost: true;
+                label: I18n.t("doodle.undo");
+                enabled: Doodle.strokes.length > 0;
+                clicked => { Doodle.undo(); }
+            }
+            Button {
+                ghost: true;
+                label: I18n.t("doodle.clear");
+                enabled: Doodle.strokes.length > 0;
+                clicked => { Doodle.clear(); }
+            }
+        }
+
+        Button {
+            block: true;
+            primary: true;
+            large: true;
+            glyph: Glyph.brush;
+            label: I18n.t("doodle.add");
+            enabled: Doodle.strokes.length > 0;
+            clicked => { Doodle.add(); }
+        }
+    }
+}

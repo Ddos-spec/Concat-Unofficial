@@ -29,7 +29,7 @@ const STILL: f64 = 5.0;
 
 /// The first lane above every lane with a clip in the sticker's span, or
 /// none when the topmost is one of those. Lanes are stored bottom first.
-fn lane_above(timeline: &Timeline, start: f64) -> Option<String> {
+pub(crate) fn lane_above(timeline: &Timeline, start: f64) -> Option<String> {
     let above = timeline
         .tracks
         .iter()

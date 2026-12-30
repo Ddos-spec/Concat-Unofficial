@@ -47,6 +47,7 @@ use concat_project::{Command, PlayheadSide};
 mod backdrop;
 mod behind;
 mod consolidate;
+mod doodle;
 use consolidate::MergeJob;
 mod grade;
 mod masking;
@@ -1071,6 +1072,8 @@ pub struct Studio {
     pub stickers: crate::panes::stickers::StickerShelf,
     /// The sheet a clip is edited by its words in; see `transcript`.
     pub(crate) transcript: transcript::TranscriptPanel,
+    /// The sheet for drawing over the picture; see `doodle`.
+    pub(crate) doodle: doodle::DoodlePanel,
     /// A file from the library lent the monitor and the speakers; see
     /// `crate::source`.
     pub source: Option<crate::source::Source>,
@@ -2605,6 +2608,7 @@ impl Studio {
             sounds: crate::panes::sounds::SoundsPane::open(&host.dirs),
             stickers: crate::panes::stickers::StickerShelf::open(&host.dirs),
             transcript: transcript::TranscriptPanel::default(),
+            doodle: doodle::DoodlePanel::default(),
             source: None,
             meters: crate::meters::MeterFeed::default(),
             voiceover: crate::panes::voiceover::VoiceoverPane::default(),
@@ -10709,6 +10713,7 @@ impl Studio {
         self.speech.running = false;
         self.speech.pace = Default::default();
         self.transcript_close();
+        self.doodle_close();
         // No dialog about files the project that just closed could not
         // find stays up over the launch screen.
         self.relink = Default::default();
@@ -13839,6 +13844,7 @@ impl Studio {
         );
         app.set_captions(self.captions.data(self));
         self.transcript.publish(app);
+        self.doodle.publish(app);
         let voices = installed(&self.settings.voices);
         sync(
             &models.speech_models,

@@ -1546,6 +1546,40 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             state.handle(Msg::Monitor(panes::monitor::MonitorMsg::ScopesShown(shown)));
         }));
 
+    // ── drawing over the picture ──
+    let doodle = app.global::<ui::Doodle>();
+    doodle.on_open_requested(on_window!(|state| {
+        state.doodle_open();
+    }));
+    // The pen changes rows of the sheet's model, so it needs no republish.
+    doodle.on_pressed(|x: f32, y: f32| {
+        Shell::with(|shell, _| shell.studio.borrow_mut().doodle_press(x, y));
+    });
+    doodle.on_moved(|x: f32, y: f32| {
+        Shell::with(|shell, _| shell.studio.borrow_mut().doodle_move(x, y));
+    });
+    doodle.on_released(|| {
+        Shell::with(|shell, _| shell.studio.borrow_mut().doodle_release());
+    });
+    doodle.on_colour_picked(on_window!(|state, index: i32| {
+        state.doodle_colour(index.max(0) as usize);
+    }));
+    doodle.on_size_picked(on_window!(|state, index: i32| {
+        state.doodle_size(index.max(0) as usize);
+    }));
+    doodle.on_undo(on_window!(|state| {
+        state.doodle_undo();
+    }));
+    doodle.on_clear(on_window!(|state| {
+        state.doodle_clear();
+    }));
+    doodle.on_add(on_window!(|state| {
+        state.doodle_add();
+    }));
+    doodle.on_closed(on_window!(|state| {
+        state.doodle_close();
+    }));
+
     // ── editing by words ──
     app.global::<ui::Transcript>()
         .on_toggled(on_window!(|state, row: i32| {

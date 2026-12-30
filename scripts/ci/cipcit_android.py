@@ -356,6 +356,24 @@ def pack_art():
             raise RuntimeError("the editor did not come back after adding the sticker")
 
 
+def open_library(package):
+    """A sound found online lands on the timeline, on the device's own connection."""
+    with report.step("a sound from the open library"):
+        back_to_root()
+        tap(toolbar_item("Audio"), 3)
+        tap(wait_for("Online", seconds=20, lowest=0.6), 3)
+        tap(wait_for("Efek suara", seconds=20), 2)
+        tap(wait_for("Cari", seconds=10), 3)
+        screenshot("15-library-results")
+        tap(wait_for("Pakai", seconds=60), 8)
+        deadline = time.time() + 90
+        while time.time() < deadline and find(dump(), "Pustaka online"):
+            time.sleep(3)
+        screenshot("16-library-added")
+        saved = shell(f"run-as {package} ls files/online-audio", check=False)
+        report.check("the sound was downloaded with its credit", ".credit" in saved, saved.strip()[:200])
+
+
 def exported_files(package):
     listing = shell(f"find /sdcard/Movies /sdcard/Android/data/{package}/files -name '*.mp4' "
                     f"-exec stat -c '%s %n' {{}} + 2>/dev/null", check=False)
@@ -465,6 +483,7 @@ def main():
                 pack_art()
                 with report.step("export"):
                     export(package)
+                open_library(package)
             report.check("the app's process is alive at the end", bool(shell(f"pidof {package}", check=False).strip()))
         except Exception as error:  # noqa: BLE001 - reported, then the evidence is kept
             report.fail("the run", f"{type(error).__name__}: {error}")

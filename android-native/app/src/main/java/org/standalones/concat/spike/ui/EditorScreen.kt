@@ -197,6 +197,7 @@ internal fun CapCutStudioEditorScreen(
     onChangeFaceSmooth: (Float, Boolean) -> Unit,
     onSelectClip: (String) -> Unit = {},
     onPickAudio: () -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
     onTrimClip: (String, Double, Double) -> Unit,
 ) {
     val aspect = canvasAspect.coerceIn(0.1f, 10f)
@@ -1158,6 +1159,7 @@ internal fun CapCutStudioEditorScreen(
                                 )
                             }
                             "Audio" -> {
+                                EditorBarIconItem("Online", { CapCutIcons.AudioNote() }) { onOpenLibrary() }
                                 EditorBarIconItem("Suara", { CapCutIcons.AudioNote() }) { onPickAudio() }
                                 EditorBarIconItem("Rekam", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("RekamAudio") }
                                 EditorBarIconItem("Ekstrak", { CapCutIcons.EditorActionIcon("extract") }) { onExtractAudio() }

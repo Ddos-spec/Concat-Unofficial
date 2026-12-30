@@ -153,6 +153,7 @@ internal fun CapCutAppRoot(
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableStateOf(0f) }
     var exportedVideo by remember { mutableStateOf<Uri?>(null) }
+    var showOpenLibrary by remember { mutableStateOf(false) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var replaceTarget by remember { mutableStateOf<String?>(null) }
 
@@ -1384,6 +1385,10 @@ internal fun CapCutAppRoot(
                         engine.pause()
                         audioPicker.launch("audio/*")
                     },
+                    onOpenLibrary = {
+                        engine.pause()
+                        showOpenLibrary = true
+                    },
                     onTrimClip = { clipId, sourceIn, sourceOut ->
                         runCatching { engine.trimClip(clipId, sourceIn, sourceOut) }
                             .onSuccess { syncFromEngine() }
@@ -1393,10 +1398,42 @@ internal fun CapCutAppRoot(
                     },
                 )
 
+                if (showOpenLibrary) {
+                    org.standalones.concat.spike.OpenLibraryDialog(
+                        folder = File(context.filesDir, "online-audio"),
+                        onDismiss = { showOpenLibrary = false },
+                        onAdd = { file ->
+                            showOpenLibrary = false
+                            val start = position.coerceAtLeast(0.0)
+                            scope.launch {
+                                val added = withContext(Dispatchers.IO) { runCatching { engine.addAudioFile(file.absolutePath, start) } }
+                                added.onSuccess {
+                                    syncFromEngine()
+                                    activeEditorTab = "Audio"
+                                    Toast.makeText(context, "Audio ditambahkan", Toast.LENGTH_SHORT).show()
+                                }.onFailure {
+                                    Toast.makeText(context, it.message ?: "Gagal menambahkan audio.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                    )
+                }
+
                 exportedVideo?.let { video ->
+                    val credits = remember(video) {
+                        org.standalones.concat.spike.OpenLibrary.credits(engine.exportProject().audios.map { it.sourcePath })
+                    }
                     AlertDialog(
                         onDismissRequest = { exportedVideo = null },
                         title = { Text("Video tersimpan di galeri") },
+                        text = if (credits.isEmpty()) null else {
+                            {
+                                TextButton(onClick = {
+                                    val board = context.getSystemService(android.content.ClipboardManager::class.java)
+                                    board.setPrimaryClip(android.content.ClipData.newPlainText("kredit", credits.joinToString("\n")))
+                                }) { Text("Salin kredit musik (${credits.size})") }
+                            }
+                        },
                         confirmButton = {
                             TextButton(onClick = {
                                 exportedVideo = null

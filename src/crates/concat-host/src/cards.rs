@@ -351,6 +351,7 @@ impl Painter {
             shadow: true,
             glow: String::new(),
             curve: 0.0,
+            bubble: String::new(),
             background: String::new(),
             background_radius: 0.0,
             background_padding_x: 0.0,

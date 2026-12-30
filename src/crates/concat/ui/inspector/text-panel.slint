@@ -91,6 +91,7 @@ export component TextPanel inherits VerticalLayout {
     property <float> offset-y;
     property <int> weight-index;
     property <int> animation-index;
+    property <int> bubble-index;
 
     property <[float]> weights: [400, 500, 600, 700];
     /// The label column of the rows whose label is two words.
@@ -110,6 +111,7 @@ export component TextPanel inherits VerticalLayout {
         root.line-height = root.selected.line-height;
         root.tracking = root.selected.tracking;
         root.curve = root.selected.curve;
+        root.bubble-index = root.selected.bubble;
         root.box-w = root.selected.text-width * root.frame-w;
         root.box-h = root.selected.text-height * root.frame-h;
         root.w-mode = root.box-w > 0 ? 0 : 1;
@@ -584,6 +586,29 @@ export component TextPanel inherits VerticalLayout {
                 root.set-colour(ClipTextField.background,
                     on ? Theme.plate-on : Colors.transparent);
                 root.commit();
+            }
+        }
+
+        // The plate's shape: a speech bubble, a cloud, a burst. In the
+        // order of `concat_text::bubble::BUBBLES`, after "none".
+        Row {
+            label: I18n.t("textPanel.bubble");
+            label-width: root.label-w;
+            Select {
+                options: [
+                    I18n.t("textPanel.animNone"),
+                    I18n.t("textPanel.bubbleSpeech"),
+                    I18n.t("textPanel.bubbleThought"),
+                    I18n.t("textPanel.bubbleShout"),
+                    I18n.t("textPanel.bubbleRibbon"),
+                    I18n.t("textPanel.bubbleTag"),
+                    I18n.t("textPanel.bubblePill"),
+                ];
+                current <=> root.bubble-index;
+                changed(index) => {
+                    root.set(ClipField.bubble, index);
+                    root.commit();
+                }
             }
         }
 

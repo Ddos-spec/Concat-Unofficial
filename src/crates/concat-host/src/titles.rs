@@ -713,6 +713,7 @@ fn title_style(style: &TextStyle) -> TitleStyle {
         shadow: style.shadow,
         glow: style.glow.clone(),
         curve: style.curve,
+        bubble: style.bubble.clone(),
         background: style.background.clone(),
         background_radius: style.background_radius,
         background_padding_x: style.background_padding_x,

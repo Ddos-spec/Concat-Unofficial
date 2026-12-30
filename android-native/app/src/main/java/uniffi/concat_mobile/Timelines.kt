@@ -91,6 +91,17 @@ internal object Timelines {
         return opened(SavedTimeline(nextId(project), name, kept(project).project), project.timelines + kept(project))
     }
 
+    /** Puts [contents] away as new timelines, without opening them. */
+    fun append(project: EditProject, contents: List<Pair<String, EditProject>>): EditProject {
+        require(project.openRender.isEmpty()) { "Selesaikan isi klip majemuk dulu." }
+        require(entries(project).size + contents.size <= MAX) { "Maksimal $MAX linimasa. Hapus beberapa dulu." }
+        var result = project
+        for ((name, content) in contents) {
+            result = result.copy(timelines = result.timelines + SavedTimeline(nextId(result), name.take(40), content))
+        }
+        return result
+    }
+
     fun rename(project: EditProject, name: String): EditProject = project.copy(timelineName = name.trim().take(40))
 
     /** Deletes the open timeline and shows the one before it. */

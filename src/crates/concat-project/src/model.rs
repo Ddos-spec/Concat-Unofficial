@@ -1677,6 +1677,9 @@ pub struct TextStyle {
     pub glow: String,
     /// Bend of each line, `-1.0` (sag) to `1.0` (arch).
     pub curve: f64,
+    /// Background's shape: speech, thought, shout, ribbon, tag or pill.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub bubble: String,
     /// A solid background behind the text, `#rrggbb[aa]`; its alpha is the
     /// background's opacity. Empty string for none. The painter and older
     /// comments call it the plate.
@@ -1808,6 +1811,7 @@ impl Default for TextStyle {
             shadow: true,
             glow: String::new(),
             curve: 0.0,
+            bubble: String::new(),
             background: String::new(),
             background_radius: 0.0135,
             background_padding_x: 0.0315,

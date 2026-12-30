@@ -39,6 +39,7 @@
 //! converts to pixels once, at the top.
 
 pub mod animate;
+pub mod bubble;
 pub mod karaoke;
 pub mod kinetic;
 
@@ -105,6 +106,9 @@ pub struct TitleStyle {
     /// zero the ends fall away (an arch), below zero they rise, and one
     /// either way takes the widest line all the way round. Zero is straight.
     pub curve: f64,
+    /// The shape the background takes, one of [`bubble::BUBBLES`]; empty
+    /// for the plain box.
+    pub bubble: String,
     /// A plate behind the block, `#rrggbb[aa]`; empty for none.
     pub background: String,
     /// The plate's corner radius as a fraction of frame height; zero is
@@ -2108,10 +2112,19 @@ fn paint(
     let glow_spread = stroke_w + em * 0.05;
     let glow_blur = (em * 0.09).round().max(1.0) as usize;
     let plate_rect = plate.and_then(|_| Rect::from_xywh(block.0, block.1, block.2, block.3));
+    // The background's outline: a bubble round the box, or the box itself.
+    let plate_path = plate_rect.and_then(|rect| {
+        bubble::outline(&style.bubble, rect).or_else(|| {
+            let radius = (style.background_radius.max(0.0) as f32) * frame_h;
+            let mut path = PathBuilder::new();
+            push_rounded_rect(&mut path, rect, radius);
+            path.finish()
+        })
+    });
     // A pixel more than the edges, for the anti-aliasing either side.
     let mut ink = Ink(None);
-    if let Some(rect) = plate_rect {
-        ink.add(rect, (0.0, 0.0), 1.0);
+    if let Some(path) = &plate_path {
+        ink.add(path.bounds(), (0.0, 0.0), 1.0);
     }
     for (look, path) in &words {
         let edge = if stroke_w > 0.0 && looks[*look].edge.is_some() {
@@ -2173,15 +2186,10 @@ fn paint(
     // The plate, first and under everything: the whole box.
     if layers != Layers::Ink
         && let Some(fill) = plate
-        && let Some(rect) = plate_rect
+        && let Some(plate_path) = &plate_path
     {
         paint.set_color(fill);
-        let radius = (style.background_radius.max(0.0) as f32) * frame_h;
-        let mut plate_path = PathBuilder::new();
-        push_rounded_rect(&mut plate_path, rect, radius);
-        if let Some(plate_path) = plate_path.finish() {
-            canvas.fill_path(&plate_path, &paint, FillRule::Winding, shift, None);
-        }
+        canvas.fill_path(plate_path, &paint, FillRule::Winding, shift, None);
     }
 
     if layers == Layers::Plate {
@@ -2660,6 +2668,7 @@ mod tests {
             shadow: true,
             glow: String::new(),
             curve: 0.0,
+            bubble: String::new(),
             background: String::new(),
             background_radius: 0.0135,
             background_padding_x: 0.0315,
@@ -2860,6 +2869,23 @@ mod tests {
             assert_eq!(middle < end, curve > 0.0, "{middle} and {end} at {curve}");
             assert!(pixels_in(&bent, bent.words[0], is_white) > 0);
         }
+    }
+
+    #[test]
+    fn a_bubble_paints_past_the_box_the_words_sit_in() {
+        let fonts = Fonts::new();
+        let mut title = style("hello there");
+        title.shadow = false;
+        title.background = "#2040a0".to_owned();
+        let boxed = render_frame(&fonts, &title, 640, 360).expect("renders");
+        title.bubble = "speech".to_owned();
+        let spoken = render_frame(&fonts, &title, 640, 360).expect("renders");
+        // The tail hangs below the box, which the box alone leaves clear.
+        let painted = |frame: &RenderedFrame| {
+            frame.rgba.chunks_exact(4).filter(|p| p[3] > 0).count()
+        };
+        assert!(painted(&spoken) > painted(&boxed));
+        assert_eq!(spoken.block_width, boxed.block_width);
     }
 
     #[test]

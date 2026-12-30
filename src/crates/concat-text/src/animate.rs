@@ -404,6 +404,7 @@ mod tests {
             shadow: true,
             glow: String::new(),
             curve: 0.0,
+            bubble: String::new(),
             background: "#20408080".to_owned(),
             background_radius: 0.01,
             background_padding_x: 0.03,

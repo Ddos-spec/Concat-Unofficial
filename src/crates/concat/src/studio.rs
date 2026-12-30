@@ -1244,6 +1244,42 @@ fn char_at(text: &str, byte: i32) -> usize {
     text.char_indices().take_while(|(at, _)| *at < byte).count()
 }
 
+/// Puts a title in the bubble the Text tab lists at `row`, row zero being
+/// none. A title with no background is given white paper and dark words, so
+/// the shape shows and the words can be read on it; taking the bubble off
+/// gives both back.
+fn wear_bubble(text: &mut model::TextStyle, row: i32) {
+    const PAPER: &str = "#ffffff";
+    const INK: &str = "#141414";
+    let bubble = usize::try_from(row)
+        .ok()
+        .and_then(|row| row.checked_sub(1))
+        .and_then(|at| concat_text::bubble::BUBBLES.get(at));
+    let Some(bubble) = bubble else {
+        if !text.bubble.is_empty() && text.background == PAPER && text.color == INK {
+            text.background = String::new();
+            text.color = "#ffffff".to_owned();
+        }
+        text.bubble = String::new();
+        return;
+    };
+    text.bubble = (*bubble).to_owned();
+    if text.background.is_empty() {
+        text.background = PAPER.to_owned();
+        if text.color.eq_ignore_ascii_case("#ffffff") {
+            text.color = INK.to_owned();
+        }
+    }
+}
+
+/// The row of that list a title's bubble is at; see [`wear_bubble`].
+fn bubble_row(id: &str) -> i32 {
+    concat_text::bubble::BUBBLES
+        .iter()
+        .position(|held| *held == id)
+        .map_or(0, |at| at as i32 + 1)
+}
+
 /// The preset the Text tab's animation list shows at `row`; row zero, and
 /// any row past the list, is no animation.
 fn word_animation_at(row: i32) -> Option<String> {
@@ -5940,6 +5976,7 @@ impl Studio {
                 ClipField::LineHeight => text.line_height = value.clamp(0.7, 2.5),
                 ClipField::Tracking => text.tracking = value.clamp(-0.05, 0.3),
                 ClipField::Curve => text.curve = value.clamp(-1.0, 1.0),
+                ClipField::Bubble => wear_bubble(text, value as i32),
                 ClipField::TextWidth => text.max_width = value.clamp(0.0, 2.0),
                 ClipField::TextHeight => text.max_height = value.clamp(0.0, 2.0),
                 // The stroke's opacity is its colour's alpha; see `hex_rgba`.
@@ -13263,6 +13300,7 @@ impl Studio {
             line_height: text.line_height as f32,
             tracking: text.tracking as f32,
             curve: text.curve as f32,
+            bubble: bubble_row(&text.bubble),
             text_width: text.max_width as f32,
             text_height: text.max_height as f32,
             cutout: match &clip.cutout {

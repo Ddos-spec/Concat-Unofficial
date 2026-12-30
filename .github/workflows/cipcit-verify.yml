@@ -172,6 +172,11 @@ jobs:
           python3 scripts/assets/build_pack.py --out "$RUNNER_TEMP/pack"
           echo "asset pack: $(du -sh "$RUNNER_TEMP/pack" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           echo "CIPCIT_PACK=$RUNNER_TEMP/pack" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cipcit-pack-folder
+          path: ${{ runner.temp }}/pack
+          if-no-files-found: error
       - name: A project to open
         run: python3 scripts/ci/cipcit_demo.py stage/cipcit-cli out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -527,16 +532,15 @@ jobs:
           export IPHONEOS_DEPLOYMENT_TARGET=15.0
           export CMAKE_OSX_SYSROOT=iphonesimulator
           cargo build --release -p "${{ steps.packages.outputs.app }}" --target aarch64-apple-ios-sim 2>&1 | tee ../build.log
-      - uses: actions/setup-python@v5
+      # Built once, on Linux: Homebrew's FFmpeg has no libvorbis to encode
+      # the pack's sounds with.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          python-version: '3.12'
-      - name: Build the asset pack
+          name: cipcit-pack-folder
+          path: ${{ runner.temp }}/pack
+      - name: The pack goes into the bundle
         run: |
-          set -euo pipefail
-          command -v ffmpeg > /dev/null || brew install ffmpeg
-          python3 -m pip install --quiet pillow 'numpy==2.4.4'
-          python3 scripts/assets/build_pack.py --out "$RUNNER_TEMP/pack"
-          echo "asset pack: $(du -sh "$RUNNER_TEMP/pack" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          test -f "$RUNNER_TEMP/pack/pack.json"
           echo "CIPCIT_PACK=$RUNNER_TEMP/pack" >> "$GITHUB_ENV"
       - name: Bundle
         run: src/scripts/ios-app.sh aarch64-apple-ios-sim release

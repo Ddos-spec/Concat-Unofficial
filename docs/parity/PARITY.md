@@ -2,7 +2,19 @@
 
 Audited at `cipcit` / commit `65938a25`. Another session was editing the working tree (a CipCit rename) while this ran; those uncommitted changes are not scored. Data: [inventory.json](inventory.json). Scores: `python docs/parity/score.py --areas`.
 
-## Scores
+## Rescored 2026-12-30
+
+Statuses below the baseline tables were updated in [inventory.json](inventory.json) from the code and the cipcit-verify runs; the tables and gap list further down still describe the `65938a25` audit.
+
+| Platform | All 140 | Priority 1 | Proven by a run (verified) |
+|---|---|---|---|
+| Desktop | 70.2% | 84.4% | 48.5% |
+| Android | 33.4% | 58.3% | 15.9% |
+| iOS | 49.0% | 60.8% | 0.8% |
+
+"Blocked" features (server-side or licensed) are left out of these percentages: 66.2% / 31.5% / 46.2% when counted as missing.
+
+## Baseline scores (65938a25)
 
 verified = 1, wired = 0.7, partial = 0.35, missing = 0. 140 entries; 8 are blocked and left out of "score".
 

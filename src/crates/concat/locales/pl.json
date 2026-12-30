@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Ustaw głowicę wewnątrz klipu, aby go tam przeciąć",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Wklej",
+  "studio.pasteAttributes": "Wklej atrybuty",
   "studio.projectOpenElsewhere": "Ten projekt jest otwarty w innym CipCit (proces {0}). Zamknij go tam, a potem otwórz tutaj.",
   "studio.projectOpenThroughRemote": "Ten projekt jest otwarty przez Remote API",
   "studio.projectSaved": "Projekt zapisany",

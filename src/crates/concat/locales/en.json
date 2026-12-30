@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Put the playhead inside the clip to cut it there",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Paste",
+  "studio.pasteAttributes": "Paste attributes",
   "studio.projectOpenElsewhere": "This project is open in another CipCit (process {0}). Close it there, then open it here.",
   "studio.projectOpenThroughRemote": "This project is open through the Remote API",
   "studio.projectSaved": "Project saved",

@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Поставте курсор відтворення всередину кліпу, щоб розрізати його там",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Вставити",
+  "studio.pasteAttributes": "Вставити атрибути",
   "studio.projectOpenElsewhere": "Цей проєкт відкрито в іншому CipCit (процес {0}). Закрийте його там, а потім відкрийте тут.",
   "studio.projectOpenThroughRemote": "Цей проєкт відкрито через Remote API",
   "studio.projectSaved": "Проєкт збережено",

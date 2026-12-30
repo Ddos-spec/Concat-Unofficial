@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Coloque o cursor dentro do clipe para cortá-lo ali",
   "studio.parkPlayheadToFreeze": "Coloque o cursor dentro de um clipe de imagem para congelar",
   "studio.paste": "Colar",
+  "studio.pasteAttributes": "Colar atributos",
   "studio.projectOpenElsewhere": "Este projeto está aberto em outro CipCit (processo {0}). Feche-o lá e depois abra-o aqui.",
   "studio.projectOpenThroughRemote": "Este projeto está aberto pela API remota",
   "studio.projectSaved": "Projeto salvo",

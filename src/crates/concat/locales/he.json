@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "יש למקם את סמן ההפעלה בתוך הקליפ כדי לחתוך אותו שם",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "הדבקה",
+  "studio.pasteAttributes": "הדבקת מאפיינים",
   "studio.projectOpenElsewhere": "הפרויקט הזה פתוח ב-CipCit אחר (תהליך {0}). סגרו אותו שם ואז פתחו אותו כאן.",
   "studio.projectOpenThroughRemote": "הפרויקט הזה פתוח דרך ה-Remote API",
   "studio.projectSaved": "הפרויקט נשמר",

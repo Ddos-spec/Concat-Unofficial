@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Letakkan penanda putar di dalam klip untuk memotongnya di titik itu",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Tempel",
+  "studio.pasteAttributes": "Tempel atribut",
   "studio.projectOpenElsewhere": "Proyek ini terbuka di CipCit lain (proses {0}). Tutup di sana, lalu buka di sini.",
   "studio.projectOpenThroughRemote": "Proyek ini terbuka melalui API Jarak Jauh",
   "studio.projectSaved": "Proyek disimpan",

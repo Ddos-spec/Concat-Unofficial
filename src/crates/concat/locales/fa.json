@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "نشانگر پخش را داخل کلیپ بگذارید تا همان‌جا بریده شود",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "چسباندن",
+  "studio.pasteAttributes": "چسباندن ویژگی‌ها",
   "studio.projectOpenElsewhere": "این پروژه در CipCit دیگری باز است (فرایند {0}). آن را آنجا ببندید، سپس اینجا باز کنید.",
   "studio.projectOpenThroughRemote": "این پروژه از طریق API راه دور باز است",
   "studio.projectSaved": "پروژه ذخیره شد",

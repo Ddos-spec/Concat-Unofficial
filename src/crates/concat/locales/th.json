@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "วางหัวเล่นไว้ภายในคลิปเพื่อตัดตรงนั้น",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "วาง",
+  "studio.pasteAttributes": "วางคุณสมบัติ",
   "studio.projectOpenElsewhere": "โปรเจกต์นี้เปิดอยู่ใน CipCit อีกตัวหนึ่ง (โพรเซส {0}) ปิดที่นั่นก่อน แล้วค่อยเปิดที่นี่",
   "studio.projectOpenThroughRemote": "โปรเจกต์นี้เปิดผ่าน API ระยะไกล",
   "studio.projectSaved": "บันทึกโปรเจกต์แล้ว",

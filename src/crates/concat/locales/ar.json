@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "ضع مؤشر التشغيل داخل المقطع لقصّه هناك",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "لصق",
+  "studio.pasteAttributes": "لصق السمات",
   "studio.projectOpenElsewhere": "هذا المشروع مفتوح في نسخة أخرى من CipCit (العملية {0}). أغلقه هناك، ثم افتحه هنا.",
   "studio.projectOpenThroughRemote": "هذا المشروع مفتوح عبر واجهة Remote API",
   "studio.projectSaved": "تم حفظ المشروع",

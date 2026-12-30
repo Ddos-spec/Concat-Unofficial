@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Đặt đầu phát vào trong clip để cắt tại vị trí đó",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Dán",
+  "studio.pasteAttributes": "Dán thuộc tính",
   "studio.projectOpenElsewhere": "Dự án này đang mở trong một CipCit khác (tiến trình {0}). Hãy đóng nó ở đó, rồi mở ở đây.",
   "studio.projectOpenThroughRemote": "Dự án này đang được mở thông qua API từ xa",
   "studio.projectSaved": "Đã lưu dự án",

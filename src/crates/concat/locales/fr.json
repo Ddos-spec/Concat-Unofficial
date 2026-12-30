@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Placez la tête de lecture dans le clip pour le couper à cet endroit",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Coller",
+  "studio.pasteAttributes": "Coller les attributs",
   "studio.projectOpenElsewhere": "Ce projet est ouvert dans un autre CipCit (processus {0}). Fermez-le là-bas, puis ouvrez-le ici.",
   "studio.projectOpenThroughRemote": "Ce projet est ouvert via l’API distante",
   "studio.projectSaved": "Projet enregistré",

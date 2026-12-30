@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Porta la testina dentro la clip per tagliarla lì",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Incolla",
+  "studio.pasteAttributes": "Incolla attributi",
   "studio.projectOpenElsewhere": "Questo progetto è aperto in un altro CipCit (processo {0}). Chiudilo lì, poi aprilo qui.",
   "studio.projectOpenThroughRemote": "Questo progetto è aperto tramite l’API remota",
   "studio.projectSaved": "Progetto salvato",

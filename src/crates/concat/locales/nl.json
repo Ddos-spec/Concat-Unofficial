@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Zet de afspeelkop in de clip om hem daar te knippen",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Plakken",
+  "studio.pasteAttributes": "Kenmerken plakken",
   "studio.projectOpenElsewhere": "Dit project is geopend in een andere CipCit (proces {0}). Sluit het daar en open het dan hier.",
   "studio.projectOpenThroughRemote": "Dit project is geopend via de Remote API",
   "studio.projectSaved": "Project opgeslagen",

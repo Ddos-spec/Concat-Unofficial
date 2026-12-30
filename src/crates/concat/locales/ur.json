@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "کلپ کو وہاں سے کاٹنے کے لیے پلے ہیڈ کو اس کے اندر رکھیں",
   "studio.parkPlayheadToFreeze": "فریز کرنے کے لیے پلے ہیڈ کو کسی تصویری کلپ کے اندر رکھیں۔",
   "studio.paste": "پیسٹ کریں",
+  "studio.pasteAttributes": "خصوصیات چسپاں کریں",
   "studio.projectOpenElsewhere": "یہ پروجیکٹ کسی دوسرے CipCit میں کھلا ہے (پروسیس {0})۔ اسے وہاں بند کریں، پھر یہاں کھولیں۔",
   "studio.projectOpenThroughRemote": "یہ پروجیکٹ Remote API کے ذریعے کھلا ہے",
   "studio.projectSaved": "پروجیکٹ محفوظ ہو گیا",

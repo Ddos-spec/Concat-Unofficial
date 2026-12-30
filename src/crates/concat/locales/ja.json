@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "その位置で切るには、再生ヘッドをクリップ内に置いてください",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "ペースト",
+  "studio.pasteAttributes": "属性を貼り付け",
   "studio.projectOpenElsewhere": "このプロジェクトは別の CipCit で開かれています（プロセス {0}）。そちらで閉じてから、ここで開いてください。",
   "studio.projectOpenThroughRemote": "このプロジェクトはリモート API で開かれています",
   "studio.projectSaved": "プロジェクトを保存しました",

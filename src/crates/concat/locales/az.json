@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Klipi kəsmək üçün oynatma göstəricisini onun içinə qoyun",
   "studio.parkPlayheadToFreeze": "Dondurmaq üçün oynatma göstəricisini şəkil və ya video klipin içinə qoyun",
   "studio.paste": "Yapışdır",
+  "studio.pasteAttributes": "Atributları yapışdır",
   "studio.projectOpenElsewhere": "Bu layihə başqa bir CipCit-də açıqdır (proses {0}). Onu orada bağlayın, sonra burada açın.",
   "studio.projectOpenThroughRemote": "Bu layihə Remote API vasitəsilə açıqdır",
   "studio.projectSaved": "Layihə yadda saxlanıldı",

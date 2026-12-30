@@ -788,6 +788,7 @@
   "studio.parkPlayheadInsideClip": "Postavi playhead unutar klipa da bi ga ondje izrezao",
   "studio.parkPlayheadToFreeze": "Park the playhead inside a picture clip to freeze",
   "studio.paste": "Zalijepi",
+  "studio.pasteAttributes": "Zalijepi svojstva",
   "studio.projectOpenElsewhere": "Ovaj je projekt otvoren u drugom CipCitu (proces {0}). Zatvorite ga ondje, a zatim ga otvorite ovdje.",
   "studio.projectOpenThroughRemote": "Ovaj je projekt otvoren putem udaljenog API-ja",
   "studio.projectSaved": "Projekt spremljen",

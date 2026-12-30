@@ -9906,6 +9906,27 @@ impl Studio {
         self.clipboard = held;
     }
 
+    /// The first copied clip's look and sound laid on `ids`, as one step;
+    /// see [`concat_project::attributes::with_attributes`].
+    pub fn paste_attributes(&mut self, ids: &[String]) {
+        let Some(source) = self.clipboard.first().map(|held| held.clip.clone()) else {
+            return;
+        };
+        self.flush_commit();
+        let commands: Vec<Command> = ids
+            .iter()
+            .filter_map(|id| self.clip(id))
+            .filter(|clip| !self.locked(&clip.track_id))
+            .map(|clip| Command::MatchClip {
+                clip_id: clip.id.clone(),
+                like: Box::new(concat_project::attributes::with_attributes(clip, &source)),
+            })
+            .collect();
+        if !commands.is_empty() {
+            self.apply(Command::Batch { commands });
+        }
+    }
+
     /// Paste: the held clips as a group, its shape kept, as one undo step.
     /// After `after` and on its lane - the clip a menu was opened on, or
     /// the one selected - with the rest of the group on the rows around it
@@ -13780,6 +13801,13 @@ impl Studio {
                 &keymap::label(&self.prefs, "paste"),
                 !self.clipboard.is_empty(),
             ),
+            action(
+                "paste-attributes",
+                t("studio.pasteAttributes"),
+                Glyph::Plus,
+                &keymap::label(&self.prefs, "paste-attributes"),
+                !self.clipboard.is_empty() && !locked,
+            ),
             rule(),
             action(
                 "split",
@@ -14682,6 +14710,10 @@ impl Studio {
                 let after = self.sole_selection();
                 self.paste_clips(after.as_deref());
             }
+            "paste-attributes" => {
+                let ids = self.selection.clone();
+                self.paste_attributes(&ids);
+            }
             _ => {}
         }
     }
@@ -14764,6 +14796,15 @@ impl Studio {
             "duplicate" => self.duplicate_selected(),
             // Pasted after the clip that was right-clicked, on its lane.
             "paste" => self.paste_clips(Some(id)),
+            // On the whole selection when the clip clicked is part of it.
+            "paste-attributes" => {
+                let ids = if self.selection.iter().any(|held| held == id) {
+                    self.selection.clone()
+                } else {
+                    vec![id.to_owned()]
+                };
+                self.paste_attributes(&ids);
+            }
             "split" => {
                 let at = self.playhead;
                 self.flush_commit();

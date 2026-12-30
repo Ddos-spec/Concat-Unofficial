@@ -347,8 +347,35 @@ jobs:
           path: smoke-android/
           if-no-files-found: warn
 
+  # The asset pack the iPhone app carries: stickers, fonts, text styles and
+  # effects. Built on Linux, as build-app.yml builds it for the desktops,
+  # under a name of its own, since a release runs both in one run.
+  ios-pack:
+    name: asset pack for iOS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+          python3 -m pip install --disable-pip-version-check 'numpy==2.4.4'
+          python3 scripts/assets/build_pack.py --out "$RUNNER_TEMP/cipcit-pack"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cipcit-pack-mobile
+          path: ${{ runner.temp }}/cipcit-pack
+          if-no-files-found: error
+
   ios:
     name: iOS arm64
+    needs: ios-pack
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -420,7 +447,14 @@ jobs:
       # The bundle: binary, Info.plist and the sherpa-onnx framework, ad-hoc
       # signed. A developer's identity and provisioning profile go on with
       # codesign before it can be installed on a phone.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cipcit-pack-mobile
+          path: ${{ runner.temp }}/cipcit-pack
+
       - name: Bundle
+        env:
+          CIPCIT_PACK: ${{ runner.temp }}/cipcit-pack
         run: src/scripts/ios-app.sh aarch64-apple-ios release
 
       # Every framework in the app against the iOS it declares (#294). A
@@ -460,6 +494,7 @@ jobs:
   # build's environment is written out in the build step below.
   ios-simulator:
     name: iOS simulator smoke
+    needs: ios-pack
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -547,8 +582,16 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 10
+        with:
+          name: cipcit-pack-mobile
+          path: ${{ runner.temp }}/cipcit-pack
+
       - name: Bundle
         timeout-minutes: 5
+        env:
+          CIPCIT_PACK: ${{ runner.temp }}/cipcit-pack
         run: src/scripts/ios-app.sh aarch64-apple-ios-sim release
 
       # A fresh iPhone simulator: `--smoke` through the first publish, then

@@ -257,6 +257,8 @@ internal fun CapCutStudioEditorScreen(
     fun togglePicked(id: String) {
         picked = picked?.let { if (id in it) it - id else it + id }
     }
+    // The system back gesture ends the picking before it leaves anything else.
+    BackHandler(enabled = picked != null) { picked = null }
     val freezeScope = rememberCoroutineScope()
     val freezeContext = LocalContext.current.applicationContext
     // The cut whose button was tapped, so that the transition panel opens on it.
@@ -1569,10 +1571,13 @@ internal fun CapCutStudioEditorScreen(
                         Spacer(Modifier.width(10.dp))
                     }
 
+                    // Each toolbar opens at its start: one shared position would carry a long clip
+                    // toolbar's offset back to the root toolbar and hide its first tools.
+                    val toolScroll = key(activeTab) { rememberScrollState() }
                     Row(
                         Modifier
                             .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
+                            .horizontalScroll(toolScroll),
                         horizontalArrangement = if (activeTab == "KecepatanMenu") Arrangement.SpaceAround else Arrangement.spacedBy(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

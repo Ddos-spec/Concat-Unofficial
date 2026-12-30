@@ -38,6 +38,8 @@ object CapCutFeedClient {
     private const val UA =
         "Mozilla/5.0 (Linux; Android 14; Infinix X6881) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
     private const val MAX_BYTES = 6 * 1024 * 1024
+    private const val SEARCH_RESULTS = 120
+    private const val SEARCH_PAGES = 30
 
     fun fetchHome(): CapCutHome {
         val html = httpGet("$BASE/template")
@@ -330,13 +332,15 @@ object CapCutFeedClient {
             .forEach { probePaths.add(it) }
         listOf("/template/editors-pick", "/template/social", "/template/effects", "/template/record")
             .forEach { probePaths.add(it) }
+        // Every other category too: a matching template can sit under any of them.
+        categories.forEach { probePaths.add("/template/${it.tagId}") }
 
         var fetches = 0
         for (p in probePaths.distinct()) {
-            if (byId.size >= 24 || fetches >= 5) break
+            if (byId.size >= SEARCH_RESULTS || fetches >= SEARCH_PAGES) break
             val startPage = if (matchingCats.any { "/template/${it.tagId}" == p }) 1 else 2
-            for (pg in startPage..3) {
-                if (byId.size >= 24 || fetches >= 5) break
+            for (pg in startPage..4) {
+                if (byId.size >= SEARCH_RESULTS || fetches >= SEARCH_PAGES) break
                 val key = "$p?page=$pg"
                 if (!seenPaths.add(key)) continue
                 fetches++
@@ -350,7 +354,7 @@ object CapCutFeedClient {
                 page.children
                     .filter { child -> tokens.any { child.lowercase(Locale.ROOT).contains(it) } }
                     .forEach { child ->
-                        if (byId.size < 24 && fetches < 5 && seenPaths.add("$child?page=1")) {
+                        if (byId.size < SEARCH_RESULTS && fetches < SEARCH_PAGES && seenPaths.add("$child?page=1")) {
                             fetches++
                             runCatching { fetchPath(child, 1) }.getOrNull()?.items?.forEach {
                                 byId.putIfAbsent(it.id, it)

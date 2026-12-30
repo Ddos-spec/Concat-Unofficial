@@ -570,6 +570,46 @@ internal fun CapCutAppRoot(
             if (tool != null) runEditorTool(tool) else currentScreen = "Editor"
         }
     }
+    // Any video of the user's becomes a template: its cuts are the slots, its sound the music.
+    val templateVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        Toast.makeText(context, "Menganalisis potongan video...", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val made = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = copyIn(uri)
+                    val found = org.standalones.concat.spike.TemplateCutDetector.detectWithAudio(
+                        context.cacheDir, file.absolutePath, 0, 0.0,
+                    )
+                    val probe = MediaMetadataRetriever()
+                    val ratio = try {
+                        probe.setDataSource(file.absolutePath)
+                        fun read(key: Int) = probe.extractMetadata(key)?.toIntOrNull() ?: 0
+                        val width = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                        val height = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                        val turned = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
+                        val wide = if (turned) height else width
+                        val tall = if (turned) width else height
+                        if (wide > tall) "16:9" else if (wide == tall) "1:1" else "9:16"
+                    } finally {
+                        probe.release()
+                    }
+                    CapCutTemplateMeta(
+                        id = "local_${file.name}", title = "Template dari videoku", author = "", usageText = "",
+                        ratio = ratio, totalDurationSec = found.slots.sum(), slotDurations = found.slots,
+                        speedPreset = "Normal", beatSync = "", effects = emptyList(),
+                        previewAudioFile = found.previewAudioFile,
+                    )
+                }
+            }
+            made.onSuccess {
+                prepareSlotsForTemplate(it)
+                currentScreen = "SlotPicker"
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "Potongan video gagal dianalisis.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val overlayPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -1005,6 +1045,9 @@ internal fun CapCutAppRoot(
                     onConnect = { connectFeed() },
                     onLoadMore = { loadMoreFeed() },
                     onOpenAutoCut = { runEditorTool("AutoCut") },
+                    onTemplateFromVideo = {
+                        templateVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                    },
                     onSelectItem = { openFeedItem(it) },
                     onNavigateTab = { tab ->
                         when (tab) {
@@ -1071,7 +1114,11 @@ internal fun CapCutAppRoot(
                 activeSlotCursor = activeSlotCursor,
                 applying = applyingSlots,
                 onSelectSlotCursor = { if (!applyingSlots) activeSlotCursor = it },
-                onClose = { if (!applyingSlots) currentScreen = "TemplateDetail" },
+                onClose = {
+                    if (!applyingSlots) {
+                        currentScreen = if (selectedTemplate.id.startsWith("local_")) "Templates" else "TemplateDetail"
+                    }
+                },
                 onPickVideo = {
                     if (!applyingSlots) {
                         engine.pause()

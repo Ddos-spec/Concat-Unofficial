@@ -45,7 +45,12 @@ object TemplateCutDetector {
         val hintedTotalMs = if (totalSecHint.isFinite() && totalSecHint > 0.5) (totalSecHint * 1000).toLong() else 0L
         val downloaded = if (previewUrl.startsWith("https://")) {
             runCatching { download(cacheDir, previewUrl) }.getOrNull()
-        } else null
+        } else {
+            // A video the user picked. Work on a copy: the file below is deleted when done.
+            File(previewUrl).takeIf { it.isFile }?.let { source ->
+                File.createTempFile("tpl_local", ".mp4", cacheDir).also { source.copyTo(it, overwrite = true) }
+            }
+        }
         var preservedAudio: File? = null
         try {
             val videoMs = downloaded?.let { runCatching { videoDurationMs(it) }.getOrDefault(0L) } ?: 0L

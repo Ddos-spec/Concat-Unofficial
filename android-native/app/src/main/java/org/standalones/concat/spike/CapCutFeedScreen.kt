@@ -80,6 +80,7 @@ internal fun CapCutCleanTemplateFeedScreen(
     onConnect: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenAutoCut: () -> Unit,
+    onTemplateFromVideo: () -> Unit = {},
     onSelectItem: (CapCutFeedItem) -> Unit,
     onNavigateTab: (String) -> Unit,
 ) {
@@ -138,6 +139,10 @@ internal fun CapCutCleanTemplateFeedScreen(
                         drawLine(InkBlack, Offset(w * 0.68f, w * 0.68f), Offset(w * 0.92f, w * 0.92f), strokeWidth = w * 0.11f, cap = StrokeCap.Round)
                     }
                 }
+            }
+            Column(Modifier.clickable { onTemplateFromVideo() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                CapCutIcons.TemplateCardsNav(size = 22.dp, color = InkBlack)
+                Text("Dari videoku", color = InkBlack, fontSize = 10.sp)
             }
             Column(Modifier.clickable { onOpenAutoCut() }, horizontalAlignment = Alignment.CenterHorizontally) {
                 CapCutIcons.AutoCut(size = 22.dp, color = InkBlack)

@@ -116,12 +116,8 @@ pub fn with_attributes(target: &Clip, source: &Clip) -> Clip {
         )
         .copied()
         .collect();
-    keys.sort_by(|a, b| {
-        (a.property as u8)
-            .cmp(&(b.property as u8))
-            .then(a.at.total_cmp(&b.at))
-    });
     out.keys = keys;
+    out.sort_keys();
     out
 }
 

@@ -865,6 +865,44 @@ def features(package, component):
             raise RuntimeError("the project did not reopen from the home screen")
         report.check("the project reopens with its clips", len(draft()["clips"]) == len(doc["clips"]))
 
+    compound_and_timelines()
+
+
+def compound_and_timelines():
+    """A compound clip is rendered, opened, closed and taken apart; a second timeline is kept."""
+
+    def sources(doc):
+        return sorted(c["sourcePath"] for c in doc["clips"])
+
+    def compounds(doc):
+        return [c for c in doc["clips"] if "/majemuk-" in c["sourcePath"]]
+
+    with report.step("a clip becomes a compound clip and comes apart"):
+        before = sources(draft())
+        # The project was just opened, so the first clip on the main track is the selected one.
+        clip_tool("Klip majemuk")
+        saved("the clip plays a render of its contents", compounds, seconds=240)
+        render = compounds(draft())[0]["sourcePath"]
+        screenshot("34-compound")
+        clip_tool("Buka majemuk")
+        saved("its contents open", lambda d: d.get("openRender") == render)
+        screenshot("35-compound-open")
+        tap(wait_for("Selesai majemuk", seconds=20), 3)
+        saved("closing renders the contents again",
+              lambda d: not d.get("openRender") and compounds(d) and compounds(d)[0]["sourcePath"] != render, seconds=240)
+        clip_tool("Urai majemuk")
+        saved("the clips come back", lambda d: sources(d) == before)
+
+    with report.step("a second timeline in the project"):
+        root_tool("Linimasa")
+        tap(wait_for("Linimasa baru", seconds=15), 3)
+        saved("the new timeline is empty and the first is kept",
+              lambda d: not d["clips"] and any(t["content"]["clips"] for t in d["timelines"]))
+        screenshot("36-timelines")
+        tap(wait_for("Linimasa 1", seconds=15, contains=True), 3)
+        saved("switching back brings the clips", lambda d: d["clips"] and d.get("timelineId", "tl_1") == "tl_1")
+        back_to_root()
+
 
 def check_logcat(path, package):
     with open(path, encoding="utf-8", errors="replace") as handle:

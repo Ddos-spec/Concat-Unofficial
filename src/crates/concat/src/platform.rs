@@ -921,6 +921,19 @@ pub fn open_link(url: &str) -> Result<(), String> {
     }
 }
 
+/// Hands a finished file to the system's share sheet. Only an iPhone has
+/// one here; see `ExportMsg::Share` for what a desk does instead.
+pub fn share_file(path: &str) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    {
+        crate::ios::share_file(path)
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        Err(format!("this device has no share sheet for {path}"))
+    }
+}
+
 /// Whether the microphone may be opened now. A desktop asks when the
 /// device opens, which is the system's business, so it is always yes here;
 /// a phone with nothing installed is too, and the device's own error says

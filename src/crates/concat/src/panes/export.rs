@@ -52,6 +52,9 @@ pub enum ExportMsg {
     FolderChosen(String),
     /// Show the finished file in the file manager.
     Reveal,
+    /// Share the finished file: the system's sheet on an iPhone, and on a
+    /// desk the named site's upload page with the file shown beside it.
+    Share(String),
     Start,
     /// Start over a file already there: the confirmation sheet's answer.
     Overwrite,
@@ -225,6 +228,20 @@ impl ExportPane {
                     && let Err(error) = platform::reveal(&self.written)
                 {
                     studio.notify(&i18n::tf("export.couldNotShowFile", &[&error]), true);
+                }
+            }
+            ExportMsg::Share(to) => {
+                if self.written.is_empty() {
+                    return;
+                }
+                let shared = match upload_page(&to) {
+                    // The file is shown so it can be dragged onto the page.
+                    Some(url) => platform::reveal(&self.written)
+                        .and_then(|()| platform::open_link(url)),
+                    None => platform::share_file(&self.written),
+                };
+                if let Err(error) = shared {
+                    studio.notify(&i18n::tf("export.couldNotShare", &[&error]), true);
                 }
             }
             ExportMsg::Start => self.start(studio),
@@ -808,6 +825,9 @@ impl ExportPane {
                 slint::SharedString::new()
             },
             message: self.message.as_str().into(),
+            can_share: cfg!(target_os = "ios") && !self.written.is_empty(),
+            can_upload: !platform::phone()
+                && (self.written.ends_with(".mp4") || self.written.ends_with(".mov")),
             done_size: match std::fs::metadata(&self.written) {
                 Ok(file) if self.gif => bytes(file.len() as f32),
                 _ => bytes(self.size_bytes(studio)),
@@ -816,6 +836,17 @@ impl ExportPane {
             empty: clips == 0,
         }
     }
+}
+
+/// Where a video is uploaded on each site the finished sheet offers. None
+/// for any other name, which is the system's share sheet.
+fn upload_page(site: &str) -> Option<&'static str> {
+    Some(match site {
+        "tiktok" => "https://www.tiktok.com/upload",
+        "youtube" => "https://www.youtube.com/upload",
+        "instagram" => "https://www.instagram.com/",
+        _ => return None,
+    })
 }
 
 /// The longest timeline written as a GIF; past it the file runs to hundreds
@@ -961,6 +992,14 @@ mod tests {
         ] {
             assert_eq!(file_name(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn each_upload_site_has_a_page_and_nothing_else_does() {
+        for site in ["tiktok", "youtube", "instagram"] {
+            assert!(upload_page(site).is_some_and(|url| url.starts_with("https://")));
+        }
+        assert_eq!(upload_page(""), None);
     }
 
     #[test]

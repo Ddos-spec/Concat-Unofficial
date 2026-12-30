@@ -356,6 +356,41 @@ fn show_photos(mtm: MainThreadMarker) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// The system's share sheet for a finished file: TikTok, Instagram,
+/// Messages, AirDrop and whatever else on the phone takes it. From the main
+/// thread, where the window's callbacks run.
+pub fn share_file(path: &str) -> Result<(), String> {
+    MainThreadMarker::new().ok_or("asked to share off the main thread")?;
+    let top = top_view_controller()?;
+    let url = NSURL::from_file_path(path).ok_or("the export's path is not a file URL")?;
+    let items = NSArray::from_retained_slice(&[url]);
+    // SAFETY: UIKit on the main thread; an activity sheet over the items,
+    // presented as the pickers are.
+    unsafe {
+        let none_activities: Option<&AnyObject> = None;
+        let sheet: Allocated<AnyObject> = msg_send![class!(UIActivityViewController), alloc];
+        let sheet: Retained<AnyObject> = msg_send![
+            sheet,
+            initWithActivityItems: &*items,
+            applicationActivities: none_activities
+        ];
+        // An iPad shows it as a popover, which must be told what it comes
+        // from; an iPhone has none, and nothing is told.
+        let popover: Option<Retained<AnyObject>> =
+            msg_send![&sheet, popoverPresentationController];
+        if let Some(popover) = popover {
+            let view: Option<Retained<AnyObject>> = msg_send![&top, view];
+            if let Some(view) = view {
+                let _: () = msg_send![&popover, setSourceView: &*view];
+            }
+        }
+        let done: Option<&Block<dyn Fn()>> = None;
+        let _: () =
+            msg_send![&top, presentViewController: &*sheet, animated: true, completion: done];
+    }
+    Ok(())
+}
+
 /// The document picker: what the pick asked for from Files - iCloud
 /// Drive, the phone, a USB drive, anything a file provider offers. Media
 /// by its families; anything else - a subtitle, a font - by the type its

@@ -96,6 +96,10 @@ export struct ExportData {
     /// why it failed, when it did
     message: string,
     done-size: string,
+    /// The system's share sheet is there to hand the file to.
+    can-share: bool,
+    /// A desk with a video written: the upload pages are offered.
+    can-upload: bool,
     /// nothing on the timeline to export
     empty: bool,
 }
@@ -482,6 +486,7 @@ component ExportFooter inherits VerticalLayout {
     callback begin();
     callback cancel();
     callback reveal();
+    callback share(to: string);
     callback again();
 
     property <bool> running: root.data.phase == ExportPhase.running;
@@ -626,10 +631,39 @@ component ExportFooter inherits VerticalLayout {
             glyph: Glyph.import;
             clicked => { root.reveal(); }
         }
+        if root.data.can-share: Button {
+            label: I18n.t("export.share");
+            glyph: Glyph.export;
+            primary: true;
+            clicked => { root.share(""); }
+        }
         Button {
             label: I18n.t("export.exportAgain");
             ghost: true;
             clicked => { root.again(); }
+        }
+    }
+
+    if root.data.phase == ExportPhase.done && root.data.can-upload: HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: I18n.t("export.uploadTo");
+                color: Theme.fg-muted;
+                font-size: Theme.fs-sm;
+            }
+        }
+        for site in [
+            { id: "tiktok", name: "TikTok" },
+            { id: "youtube", name: "YouTube" },
+            { id: "instagram", name: "Instagram" },
+        ]: Button {
+            label: site.name;
+            ghost: true;
+            clicked => { root.share(site.id); }
         }
     }
 
@@ -696,6 +730,7 @@ export component ExportDialog inherits Rectangle {
     callback begin();
     callback cancel();
     callback reveal();
+    callback share(to: string);
     callback again();
 
     property <bool> running: root.data.phase == ExportPhase.running;
@@ -958,6 +993,7 @@ export component ExportDialog inherits Rectangle {
                     begin => { root.begin(); }
                     cancel => { root.cancel(); }
                     reveal => { root.reveal(); }
+                    share(to) => { root.share(to); }
                     again => { root.again(); }
                 }
             }

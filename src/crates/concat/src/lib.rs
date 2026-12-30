@@ -2142,6 +2142,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.on_export_browse(on_window!(|state| {
         state.handle(Msg::Export(ExportMsg::Browse));
     }));
+    app.on_export_share(on_window!(|state, to: SharedString| {
+        state.handle(Msg::Export(ExportMsg::Share(to.to_string())));
+    }));
     app.on_export_reveal(on_window!(|state| {
         state.handle(Msg::Export(ExportMsg::Reveal));
     }));

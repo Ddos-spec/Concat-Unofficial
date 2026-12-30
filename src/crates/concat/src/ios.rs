@@ -30,9 +30,11 @@ use std::sync::{Arc, Mutex};
 
 use block2::{Block, RcBlock};
 use objc2::rc::{Allocated, Retained};
-use objc2::runtime::{AnyClass, AnyObject, NSObject};
+use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
 use objc2::{MainThreadMarker, MainThreadOnly, class, define_class, msg_send};
 use objc2_foundation::{NSArray, NSError, NSString, NSURL};
+use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, SharedString};
 
 use crate::i18n::t;
 use crate::platform::PickKinds;
@@ -763,4 +765,173 @@ pub fn open_link(url: &str) -> Result<(), String> {
         ];
     }
     Ok(())
+}
+
+// ── a hardware keyboard ──
+//
+// The window system hands an iPhone or iPad only what a software keyboard
+// types: no Command, no arrows, nothing while no field has the cursor. The
+// GameController framework reports every key of an attached keyboard as it
+// goes down, whatever has the cursor, so the editor's shortcuts are read
+// from there and go through the same table the desktop's do.
+
+#[link(name = "GameController", kind = "framework")]
+unsafe extern "C" {
+    static GCKeyboardDidConnectNotification: &'static NSString;
+}
+
+/// The key codes of the modifiers, which are USB HID usage numbers as all
+/// of the framework's codes are: left and right of each.
+const CONTROL_KEYS: [isize; 2] = [224, 228];
+const SHIFT_KEYS: [isize; 2] = [225, 229];
+const OPTION_KEYS: [isize; 2] = [226, 230];
+const COMMAND_KEYS: [isize; 2] = [227, 231];
+
+/// Runs the editor's shortcuts from a hardware keyboard, one attached now
+/// or later.
+pub(crate) fn watch_keyboard(window: slint::Weak<crate::ui::App>) {
+    listen(window.clone());
+    let again = RcBlock::new(move |_note: *mut AnyObject| listen(window.clone()));
+    // SAFETY: Foundation on the main thread; the centre keeps the block,
+    // and the observer lasts as long as the app.
+    unsafe {
+        let centre: Retained<AnyObject> = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let queue: Retained<AnyObject> = msg_send![class!(NSOperationQueue), mainQueue];
+        let none: Option<&AnyObject> = None;
+        let _: Retained<AnyObject> = msg_send![
+            &centre,
+            addObserverForName: GCKeyboardDidConnectNotification,
+            object: none,
+            queue: &*queue,
+            usingBlock: &*again
+        ];
+    }
+}
+
+/// Puts the key handler on the keyboard, when there is one.
+fn listen(window: slint::Weak<crate::ui::App>) {
+    let handler = RcBlock::new(
+        move |input: *mut AnyObject, _key: *mut AnyObject, code: isize, pressed: Bool| {
+            // SAFETY: the profile the framework handed this call, alive
+            // for its length.
+            let Some(input) = (unsafe { input.as_ref() }) else {
+                return;
+            };
+            if !pressed.as_bool() {
+                return;
+            }
+            let held = |codes: [isize; 2]| {
+                codes.iter().any(|&code| {
+                    // SAFETY: the profile's own button for a key code.
+                    unsafe {
+                        let button: Option<Retained<AnyObject>> =
+                            msg_send![input, buttonForKeyCode: code];
+                        button.is_some_and(|button| msg_send![&button, isPressed])
+                    }
+                })
+            };
+            let shift = held(SHIFT_KEYS);
+            let Some(text) = key_text(code, shift) else {
+                return;
+            };
+            let (option, command, control) =
+                (held(OPTION_KEYS), held(COMMAND_KEYS), held(CONTROL_KEYS));
+            // On a turn of the loop's own, outside the framework's call. A
+            // window that is gone has no shortcuts to run.
+            let _ = window.upgrade_in_event_loop(move |app| {
+                press(&app, text, shift, option, command, control);
+            });
+        },
+    );
+    // SAFETY: GameController on the main thread; the property copies the
+    // block.
+    unsafe {
+        let keyboard: Option<Retained<AnyObject>> =
+            msg_send![class!(GCKeyboard), coalescedKeyboard];
+        let Some(keyboard) = keyboard else {
+            return;
+        };
+        let input: Option<Retained<AnyObject>> = msg_send![&keyboard, keyboardInput];
+        if let Some(input) = input {
+            let _: () = msg_send![&input, setKeyChangedHandler: &*handler];
+        }
+    }
+}
+
+/// One key of a hardware keyboard, handed to the editor.
+fn press(
+    app: &crate::ui::App,
+    text: SharedString,
+    shift: bool,
+    option: bool,
+    command: bool,
+    control: bool,
+) {
+    // Escape closes what is on top, which the window's own key scope
+    // does; it is sent there.
+    if text == SharedString::from(Key::Escape) {
+        app.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        app.window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+        return;
+    }
+    // Command is the shortcuts' primary key here, as on a Mac, and the
+    // Control key is the one nothing is bound to.
+    app.global::<crate::ui::Editor>().invoke_key_chord(
+        text,
+        shift,
+        option,
+        command,
+        control,
+        app.get_on_start(),
+    );
+}
+
+/// What a key types, as the window system would have said it, for the keys
+/// a shortcut can name. Letters and marks are a US keyboard's, by place.
+fn key_text(code: isize, shift: bool) -> Option<SharedString> {
+    let special = |key: Key| Some(SharedString::from(key));
+    let typed = |mark: char| Some(SharedString::from(mark.to_string()));
+    match code {
+        4..=29 => typed(char::from(b'a' + (code - 4) as u8)),
+        30..=38 => typed(char::from(b'1' + (code - 30) as u8)),
+        39 => typed('0'),
+        40 => special(Key::Return),
+        41 => special(Key::Escape),
+        42 => special(Key::Backspace),
+        43 => special(Key::Tab),
+        44 => special(Key::Space),
+        45 => typed('-'),
+        46 => typed(if shift { '+' } else { '=' }),
+        47 => typed('['),
+        48 => typed(']'),
+        49 => typed('\\'),
+        51 => typed(';'),
+        52 => typed('\''),
+        53 => typed('`'),
+        54 => typed(','),
+        55 => typed('.'),
+        56 => typed('/'),
+        58 => special(Key::F1),
+        59 => special(Key::F2),
+        60 => special(Key::F3),
+        61 => special(Key::F4),
+        62 => special(Key::F5),
+        63 => special(Key::F6),
+        64 => special(Key::F7),
+        65 => special(Key::F8),
+        66 => special(Key::F9),
+        67 => special(Key::F10),
+        68 => special(Key::F11),
+        69 => special(Key::F12),
+        74 => special(Key::Home),
+        76 => special(Key::Delete),
+        77 => special(Key::End),
+        79 => special(Key::RightArrow),
+        80 => special(Key::LeftArrow),
+        81 => special(Key::DownArrow),
+        82 => special(Key::UpArrow),
+        _ => None,
+    }
 }

@@ -321,6 +321,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         fonts::register_folder(&concat_host::pack::fonts_dir(&root));
     }
     let app = App::new()?;
+    // An attached keyboard's shortcuts, which the window system does not
+    // report on an iPhone or iPad.
+    #[cfg(target_os = "ios")]
+    ios::watch_keyboard(app.as_weak());
     app.set_macos(platform::MACOS);
     // A phone wears the phone shell - see ui/phone/ - and its lanes keep
     // the playhead at their middle; the strip and the dock are the desk's.

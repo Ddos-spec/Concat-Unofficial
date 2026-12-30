@@ -11,6 +11,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import uniffi.concat_mobile.ClipMotion
 import uniffi.concat_mobile.ColorGrade
+import uniffi.concat_mobile.EffectStrength
+import uniffi.concat_mobile.KineticPreset
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.TransitionStyle
 
@@ -28,6 +30,10 @@ class OwnTemplatesTest {
                 assertTrue(clip.animIn, clip.animIn in motions && clip.animCombo in motions)
             }
             for (cut in project.transitions) assertTrue(cut.type, TransitionStyle.entries.any { it.key == cut.type })
+            for (effect in project.effects) assertTrue(effect, EffectStrength.name(effect) in effectNames)
+            for (title in project.texts) {
+                assertTrue(title.animation, title.animation.isEmpty() || KineticPreset.entries.any { it.name == title.animation })
+            }
         }
     }
 
@@ -39,6 +45,7 @@ class OwnTemplatesTest {
             assertEquals(template.slots, main.map { it.duration })
             assertEquals(OwnTemplates.project(template.id).texts.map { it.text }, project.texts.map { it.text })
             assertEquals(OwnTemplates.project(template.id).transitions.size, project.transitions.size)
+            assertEquals(OwnTemplates.project(template.id).effects, project.effects)
         }
     }
 }

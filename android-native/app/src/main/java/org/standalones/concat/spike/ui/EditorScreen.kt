@@ -387,9 +387,15 @@ internal fun CapCutStudioEditorScreen(
             val alphaHere = previewClip?.takeIf { it.motionOpacity.isNotEmpty() || photo != null || onBackdrop != null }
             val previewAlpha = pose.alpha * (alphaHere?.let { ClipMotion.opacity(it, position - it.start) } ?: 1f)
             // Crop, mirror and rotation are part of the player's effects; a still gets them here.
-            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg) }, photo?.let { ColorGrade.params(it) }) {
+            // So are the video effects: animated ones are redrawn every tenth of a second.
+            val stillEffects = if (photo == null) emptyList() else activeEffects.filter { EffectStrength.activeAt(it, position) }
+            val stillTime = if (stillEffects.any(::isAnimatedEffect)) (position * 10).toInt() / 10.0 else null
+            val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg) }, photo?.let { ColorGrade.params(it) }, stillEffects, stillTime) {
                 val still = photo
-                value = if (still == null) null else withContext(Dispatchers.Default) { gradedStill(still)?.let { framedStill(still, it) }?.asImageBitmap() }
+                value = if (still == null) null else withContext(Dispatchers.Default) {
+                    gradedStill(still)?.let { framedStill(still, it) }
+                        ?.let { effectedBitmap(it, stillEffects, stillTime ?: position) }?.asImageBitmap()
+                }
             }
 
             Box(

@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jcodec.common.model.ColorSpace
 import org.jcodec.common.model.Picture
+import uniffi.concat_mobile.EffectStrength
 import uniffi.concat_mobile.SoftwareEffects
 import uniffi.concat_mobile.TimelineOps
 
@@ -62,36 +63,47 @@ internal fun effectThumbnail(source: Bitmap, name: String, percent: Int): Bitmap
     val fit = min(1f, 200f / max(source.width, source.height))
     val width = (source.width * fit).roundToInt().coerceAtLeast(2)
     val height = (source.height * fit).roundToInt().coerceAtLeast(2)
-    val scaled = Bitmap.createScaledBitmap(source, width, height, true).copy(Bitmap.Config.ARGB_8888, false)
+    val scaled = Bitmap.createScaledBitmap(source, width, height, true)
+    // Just after a beat, so that animated effects show in the still.
+    return effectedBitmap(scaled, listOf(TimelineOps.effectTag(name, percent)), 0.05)
+}
+
+/** [source] with the video effects that are on at [time] seconds, drawn by the software renderer. */
+internal fun effectedBitmap(source: Bitmap, effects: List<String>, time: Double): Bitmap {
+    val active = effects.filter { EffectStrength.activeAt(it, time) }
+    if (active.isEmpty()) return source
+    val width = source.width
+    val height = source.height
     val pixels = IntArray(width * height)
-    scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+    source.copy(Bitmap.Config.ARGB_8888, false).getPixels(pixels, 0, width, 0, 0, width, height)
     fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-    if (name == "Hitam Putih") {
-        val strength = percent.coerceIn(0, 100) / 100f
-        for (i in pixels.indices) {
-            val r = pixels[i] shr 16 and 255
-            val g = pixels[i] shr 8 and 255
-            val b = pixels[i] and 255
-            val lum = 0.299f * r + 0.587f * g + 0.114f * b
-            pixels[i] = rgb((r + (lum - r) * strength).roundToInt(), (g + (lum - g) * strength).roundToInt(),
-                (b + (lum - b) * strength).roundToInt())
-        }
-    } else {
-        val picture = Picture.create(width, height, ColorSpace.RGB)
-        val data = picture.getPlaneData(0)
-        for (i in pixels.indices) {
-            data[i * 3] = ((pixels[i] shr 16 and 255) - 128).toByte()
-            data[i * 3 + 1] = ((pixels[i] shr 8 and 255) - 128).toByte()
-            data[i * 3 + 2] = ((pixels[i] and 255) - 128).toByte()
-        }
-        // Just after a beat, so that animated effects show in the still.
-        SoftwareEffects.apply(picture, listOf(TimelineOps.effectTag(name, percent)), 0.05)
-        for (i in pixels.indices) {
-            pixels[i] = rgb(data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128)
-        }
+    val picture = Picture.create(width, height, ColorSpace.RGB)
+    val data = picture.getPlaneData(0)
+    for (i in pixels.indices) {
+        data[i * 3] = ((pixels[i] shr 16 and 255) - 128).toByte()
+        data[i * 3 + 1] = ((pixels[i] shr 8 and 255) - 128).toByte()
+        data[i * 3 + 2] = ((pixels[i] and 255) - 128).toByte()
+    }
+    SoftwareEffects.apply(picture, active, time)
+    // Black and white is a colour filter rather than one of the software effects.
+    val grey = active.lastOrNull { EffectStrength.name(it) == "Hitam Putih" }?.let { EffectStrength.of(it) } ?: 0f
+    for (i in pixels.indices) {
+        val r = data[i * 3] + 128
+        val g = data[i * 3 + 1] + 128
+        val b = data[i * 3 + 2] + 128
+        val lum = 0.299f * r + 0.587f * g + 0.114f * b
+        pixels[i] = rgb(
+            (r + (lum - r) * grey).roundToInt().coerceIn(0, 255),
+            (g + (lum - g) * grey).roundToInt().coerceIn(0, 255),
+            (b + (lum - b) * grey).roundToInt().coerceIn(0, 255),
+        )
     }
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 }
+
+/** Effects whose picture changes over time. */
+internal fun isAnimatedEffect(tag: String): Boolean =
+    EffectStrength.name(tag) in setOf("Glitch", "Getar", "Zoom Denyut", "Kilat", "Bintik", "Bloom Pulse", "Neon Glow")
 
 @Composable
 private fun EffectTile(frame: ImageBitmap?, name: String, percent: Int?, modifier: Modifier, onClick: () -> Unit) {

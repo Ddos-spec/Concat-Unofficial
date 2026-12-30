@@ -1325,6 +1325,12 @@ internal fun CapCutStudioEditorScreen(
                 onChanged = onChangeTransition,
                 onDone = { onSelectTab("Teks") },
             )
+            "Lirik" -> LyricsPanel(
+                audios = audios,
+                engine = engine,
+                onChanged = onChangeTransition,
+                onDone = { onSelectTab("Audio") },
+            )
             "SubtitleSrt" -> SubtitleFilePanel(
                 engine = engine,
                 onChanged = onChangeTransition,
@@ -1715,6 +1721,9 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Ekstrak", { CapCutIcons.EditorActionIcon("extract") }) { onExtractAudio() }
                                 EditorBarIconItem("Kurangi noise", { AudioDenoiseIcon() }) { onSelectTab("NoiseReduction") }
                                 EditorBarIconItem("SFX", { CapCutIcons.MagicStar() }) { onSelectTab("SfxPanel") }
+                                if (LocalWhisper.available) {
+                                    EditorBarIconItem("Lirik\notomatis", { CapCutIcons.CaptionsCc() }) { onSelectTab("Lirik") }
+                                }
                             }
                             else -> {
                                 TrackItem()

@@ -85,6 +85,16 @@ object EditOps {
 
     fun sourceSpan(clip: ClipView): Double = clip.duration * clip.playbackRate
 
+    /** Lines timed against the part of a file [audio] plays, as they fall on the timeline. */
+    internal fun onTimeline(lines: List<CaptionLine>, audio: AudioItem): List<CaptionLine> =
+        lines.mapNotNull { line ->
+            val from = (line.start / audio.playbackRate).coerceIn(0.0, audio.duration)
+            val to = (line.end / audio.playbackRate).coerceIn(from, audio.duration)
+            if (line.text.isBlank() || to - from < 0.1) null else {
+                CaptionLine(audio.start + from, audio.start + to, line.text, line.wordStarts.map { it / audio.playbackRate })
+            }
+        }
+
     fun trim(project: EditProject, clipId: String, sourceIn: Double, sourceOut: Double): EditProject {
         val clips = project.clips.map { it.copy() }.toMutableList()
         val idx = clips.indexOfFirst { it.id == clipId }

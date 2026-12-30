@@ -410,6 +410,25 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         adopt(edited)
     }
 
+    /** Lyrics heard in [audio]; the lines' times are seconds into the part of the file it plays. */
+    @Synchronized
+    internal fun addLyrics(audio: AudioItem, lines: List<CaptionLine>, karaoke: Boolean): Int {
+        check(audioList.any { it == audio }) { "Musik berubah selama pemrosesan. Buat lirik lagi." }
+        var edited = snapshot()
+        for (line in EditOps.onTimeline(lines, audio)) {
+            edited = EditOps.addText(edited, line.text, line.start, line.end - line.start, "Bold")
+            if (karaoke) {
+                val added = edited.texts.last().copy(animation = "KARAOKE", wordStarts = line.wordStarts)
+                edited = edited.copy(texts = edited.texts.dropLast(1) + added)
+            }
+        }
+        val count = edited.texts.size - textList.size
+        check(count > 0) { "Tidak ada kata yang terdengar di musik ini." }
+        pushUndo()
+        adopt(edited)
+        return count
+    }
+
     /** Captions read from a subtitle file, at their own timeline times. Returns how many were added. */
     @Synchronized
     internal fun addSubtitles(lines: List<CaptionLine>): Int {

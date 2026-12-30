@@ -147,9 +147,17 @@ internal object OpenLibrary {
 
     fun searchSounds(query: String): List<Track> {
         val url = soundSearchUrl(query)
-        return runCatching { parseSounds(answer(url)) }.getOrElse {
+        fun once(): List<Track> {
+            val body = answer(url)
+            val found = parseSounds(body)
+            // An empty answer is worth a trace: what the server sent decides the next move.
+            if (found.isEmpty()) android.util.Log.w("CipCitLibrary", "no sounds in ${body.length} chars: ${body.take(600)}")
+            return found
+        }
+        return runCatching { once() }.getOrElse {
+            android.util.Log.w("CipCitLibrary", "sound search failed, trying again", it)
             Thread.sleep(2_000)
-            parseSounds(answer(url))
+            once()
         }
     }
 

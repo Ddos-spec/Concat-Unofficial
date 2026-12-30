@@ -7,7 +7,10 @@
 
 use std::path::{Path, PathBuf};
 
+use concat_host::media::{self, MediaSummary};
 use concat_host::{package, projects};
+use concat_project::Command;
+use concat_project::model::MediaKind;
 
 use crate::i18n::{t, tf};
 use crate::platform;
@@ -64,6 +67,109 @@ pub enum StartMsg {
     /// Files or folders dropped on the launch screen: a project folder
     /// opens, and anything else starts a new project to go into.
     Dropped(Vec<PathBuf>),
+    /// One of the home screen's tools, by the name [`Tool::named`] knows.
+    Tool(String),
+    /// The files picked for a tool.
+    ToolPicked(Tool, Vec<PathBuf>),
+    /// What the probe made of them.
+    ToolProbed(Tool, Vec<Result<MediaSummary, String>>),
+}
+
+/// One of the home screen's one-tap tools: pick a file, and the project it
+/// makes opens with the tool already on that file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tool {
+    /// Captions from the speech.
+    Captions,
+    /// Edit by the words said.
+    Words,
+    /// Cut the silences out.
+    Pauses,
+    /// Remove the background.
+    Cutout,
+    /// Export the picture as a GIF.
+    Gif,
+    /// Export the sound alone.
+    Sound,
+    /// A still picture, to grade, crop, write on and save.
+    Photo,
+    /// Read typed words aloud; takes no file.
+    Speech,
+}
+
+const PICTURES: &[&str] = &["mp4", "mov", "mkv", "webm", "avi", "m4v"];
+const SOUNDING: &[&str] = &[
+    "mp4", "mov", "mkv", "webm", "avi", "m4v", "mp3", "wav", "aac", "m4a", "flac", "ogg",
+];
+const STILLS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"];
+
+impl Tool {
+    /// The tool the screen's tile sends.
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "captions" => Self::Captions,
+            "words" => Self::Words,
+            "pauses" => Self::Pauses,
+            "cutout" => Self::Cutout,
+            "gif" => Self::Gif,
+            "sound" => Self::Sound,
+            "photo" => Self::Photo,
+            "speech" => Self::Speech,
+            _ => return None,
+        })
+    }
+
+    /// The kinds of file the tool's picker offers.
+    fn extensions(self) -> &'static [&'static str] {
+        match self {
+            Self::Captions | Self::Words | Self::Pauses | Self::Sound => SOUNDING,
+            Self::Cutout => &[
+                "mp4", "mov", "mkv", "webm", "avi", "m4v", "png", "jpg", "jpeg", "webp",
+            ],
+            Self::Gif => PICTURES,
+            Self::Photo => STILLS,
+            Self::Speech => &[],
+        }
+    }
+
+    /// Why the tool cannot work on a file of `kind` with or without sound,
+    /// as a locale key; None when it can.
+    fn refuses(self, kind: MediaKind, has_sound: bool) -> Option<&'static str> {
+        match self {
+            Self::Captions | Self::Words | Self::Pauses | Self::Sound if !has_sound => {
+                Some("start.toolNeedsSound")
+            }
+            Self::Cutout if kind == MediaKind::Audio => Some("start.toolNeedsPicture"),
+            Self::Gif if kind != MediaKind::Video => Some("start.toolNeedsVideo"),
+            Self::Photo if kind != MediaKind::Image => Some("start.toolNeedsPhoto"),
+            _ => None,
+        }
+    }
+}
+
+/// The frame for a project made around a `width` by `height` picture: its
+/// own, held to 3840 on the longer side and even on both.
+fn fitted_frame(width: u32, height: u32) -> (u32, u32) {
+    let long = width.max(height).max(1);
+    let cap = long.min(3840);
+    let side = |side: u32| {
+        let scaled = (u64::from(side) * u64::from(cap) / u64::from(long)) as u32;
+        scaled.max(2) & !1
+    };
+    (side(width), side(height))
+}
+
+/// The rate for a project made around a clip that runs at `fraction`,
+/// "30000/1001"; 30 when it says nothing usable.
+fn fitted_rate(fraction: &str) -> (i64, i64) {
+    let mut parts = fraction.split('/').map(|part| part.trim().parse::<i64>());
+    let num = parts.next().and_then(Result::ok).unwrap_or(0);
+    let den = parts.next().map_or(Some(1), Result::ok).unwrap_or(0);
+    if num <= 0 || den <= 0 || num / den < 1 || num / den > 120 {
+        (30, 1)
+    } else {
+        (num, den)
+    }
 }
 
 /// The projects in the order they were last opened, newest first.
@@ -384,6 +490,34 @@ impl StartPane {
                 }
             }
             StartMsg::Dropped(paths) => self.dropped_on(paths, studio),
+            StartMsg::Tool(name) => match Tool::named(&name) {
+                Some(Tool::Speech) => self.start_tool(Tool::Speech, Vec::new(), studio),
+                Some(tool) if !self.busy => crate::host::pick_files_then(
+                    t("start.toolPick"),
+                    Some((t("start.toolFiles"), tool.extensions())),
+                    move |studio, _, _, paths| {
+                        if !paths.is_empty() {
+                            studio.handle(crate::panes::Msg::Start(StartMsg::ToolPicked(
+                                tool, paths,
+                            )));
+                        }
+                    },
+                ),
+                Some(_) => {}
+                None => log::warn!("start: no tool is called {name:?}"),
+            },
+            StartMsg::ToolPicked(tool, paths) => crate::host::spawn(
+                move || {
+                    paths
+                        .iter()
+                        .map(|path| media::probe(&path.to_string_lossy()))
+                        .collect::<Vec<_>>()
+                },
+                move |studio, _, _, results| {
+                    studio.handle(crate::panes::Msg::Start(StartMsg::ToolProbed(tool, results)));
+                },
+            ),
+            StartMsg::ToolProbed(tool, results) => self.start_tool(tool, results, studio),
         }
     }
 
@@ -452,6 +586,120 @@ impl StartPane {
                 }
             }
             Err(error) => self.error = error,
+        }
+    }
+
+    /// Makes a project around the picked files, lays them on its timeline
+    /// and starts `tool` on the first. A project is made rather than asked
+    /// about: its frame and rate are the file's own, its place the one the
+    /// last project went to.
+    fn start_tool(
+        &mut self,
+        tool: Tool,
+        results: Vec<Result<MediaSummary, String>>,
+        studio: &mut Studio,
+    ) {
+        let mut files = Vec::new();
+        let mut failure = None;
+        for result in results {
+            match result {
+                Ok(summary) => files.push(summary),
+                Err(error) => failure = failure.or(Some(error)),
+            }
+        }
+        if tool != Tool::Speech {
+            let Some(first) = files.first() else {
+                studio.notify(
+                    &failure.unwrap_or_else(|| t("start.dropNothingToOpen")),
+                    true,
+                );
+                return;
+            };
+            if let Some(key) = tool.refuses(first.kind, first.audio.is_some()) {
+                studio.notify(&t(key), true);
+                return;
+            }
+        }
+        let picture = files.first().and_then(|file| file.video.as_ref());
+        let (width, height) = picture.map_or_else(
+            || self.frame(),
+            |video| fitted_frame(video.width, video.height),
+        );
+        let (num, den) = match (files.first(), picture) {
+            (Some(file), Some(video)) if file.kind == MediaKind::Video => {
+                fitted_rate(&video.frame_rate_fraction)
+            }
+            (Some(_), _) => (30, 1),
+            (None, _) => self.rate(),
+        };
+        if self.location.trim().is_empty() {
+            self.location = default_location();
+        }
+        let name = self.free_untitled();
+        let opened = projects::create(&self.location, &name, width, height, num, den, self.canvas)
+            .and_then(|info| studio.open_project(info));
+        if let Err(error) = opened {
+            studio.notify(&error, true);
+            return;
+        }
+        self.composing = false;
+        studio.prefs.last_project_location = Some(self.location.clone());
+        studio.prefs.save(&studio.host.dirs);
+        if !files.is_empty() {
+            studio.apply(Command::Batch {
+                commands: files
+                    .iter()
+                    .map(|file| Command::AddMedia {
+                        item: file.to_new_media(),
+                    })
+                    .collect(),
+            });
+            let media_ids = studio
+                .project()
+                .media
+                .iter()
+                .map(|item| item.id.clone())
+                .collect();
+            studio.apply(Command::AddClipsInSequence {
+                media_ids,
+                track_id: None,
+                start: 0.0,
+                ripple: false,
+            });
+        }
+        let first = studio
+            .timeline()
+            .clips
+            .iter()
+            .min_by(|a, b| a.start.total_cmp(&b.start))
+            .map(|clip| clip.id.clone());
+        use crate::panes::Msg;
+        use crate::panes::captions::CaptionsMsg;
+        use crate::panes::export::ExportMsg;
+        use crate::panes::speech::SpeechMsg;
+        if tool == Tool::Speech {
+            studio.handle(Msg::Speech(SpeechMsg::Open));
+            return;
+        }
+        let Some(id) = first else {
+            return;
+        };
+        studio.select_clip(&id);
+        match tool {
+            Tool::Captions => studio.handle(Msg::Captions(CaptionsMsg::Open)),
+            Tool::Words => studio.clip_action(&id, "edit-words"),
+            Tool::Pauses => studio.clip_action(&id, "remove-pauses"),
+            Tool::Cutout => studio.cutout_mode(1),
+            Tool::Gif => {
+                studio.handle(Msg::Export(ExportMsg::Open));
+                studio.handle(Msg::Export(ExportMsg::GifChanged(true)));
+            }
+            Tool::Sound => {
+                studio.handle(Msg::Export(ExportMsg::Open));
+                studio.handle(Msg::Export(ExportMsg::SoundOnlyChanged(true)));
+            }
+            // The picture is selected, which is what puts its tools up.
+            Tool::Photo | Tool::Speech => {}
         }
     }
 
@@ -577,6 +825,33 @@ impl StartPane {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tool_makes_a_frame_and_rate_to_suit_its_file() {
+        assert_eq!(fitted_frame(1080, 1920), (1080, 1920));
+        assert_eq!(fitted_frame(6000, 4000), (3840, 2560));
+        assert_eq!(fitted_frame(641, 1), (640, 2));
+        assert_eq!(fitted_rate("30000/1001"), (30000, 1001));
+        assert_eq!(fitted_rate("25/1"), (25, 1));
+        assert_eq!(fitted_rate("90000/1"), (30, 1));
+        assert_eq!(fitted_rate(""), (30, 1));
+    }
+
+    #[test]
+    fn a_tool_refuses_a_file_it_cannot_work_on() {
+        assert_eq!(Tool::named("nonsense"), None);
+        let captions = Tool::named("captions").unwrap();
+        assert_eq!(captions.refuses(MediaKind::Audio, true), None);
+        assert_eq!(
+            captions.refuses(MediaKind::Video, false),
+            Some("start.toolNeedsSound")
+        );
+        assert_eq!(Tool::Photo.refuses(MediaKind::Image, false), None);
+        assert_eq!(
+            Tool::Gif.refuses(MediaKind::Image, false),
+            Some("start.toolNeedsVideo")
+        );
+    }
 
     /// An iPhone's projects go in its Documents, whatever a desktop would
     /// have said; a desktop's go on the desktop the system names.

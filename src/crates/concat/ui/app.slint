@@ -296,6 +296,7 @@ export component App inherits Window {
     callback start-sort-changed(sort: int);
     /// One of the launch screen's links, by name; see `start::link`.
     callback start-link(name: string);
+    callback start-tool(name: string);
     callback start-dismiss-error();
     /// How many projects the recents list holds, before the search: the
     /// grid's search and sort come up past a page of them.
@@ -789,6 +790,7 @@ export component App inherits Window {
                 search-edited(query) => { root.start-search-edited(query); }
                 sort-changed(sort) => { root.start-sort-changed(sort); }
                 link(name) => { root.start-link(name); }
+                tool(name) => { root.start-tool(name); }
             }
 
             // Everything the workspace shows now reads the Editor global, so

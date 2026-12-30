@@ -1594,6 +1594,80 @@ component LearnGrid inherits Rectangle {
 
 // ── the screen ───────────────────────────────────────────────────────────
 
+// One of the home screen's one-tap tools: its mark over its name.
+component ToolTile inherits Pressable {
+    in property <Glyph> glyph;
+    in property <string> title;
+
+    label: root.title;
+    background: root.lit ? Theme.launch-raised : Theme.launch-panel;
+    border-width: 1px;
+    border-color: root.lit ? Theme.line-strong : Theme.line;
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 7px;
+        padding: 6px;
+
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                glyph: root.glyph;
+                size: 20px;
+                tint: Theme.fg;
+            }
+        }
+
+        Text {
+            text: root.title;
+            color: Theme.fg;
+            font-size: Theme.fs-sm;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            max-height: 2 * Theme.fs-sm * 1.4;
+            overflow: elide;
+        }
+    }
+}
+
+// The tools, in as many columns as fit: pick a file and the job is up on
+// it, without making a project first.
+component ToolGrid inherits Rectangle {
+    in property <bool> busy;
+    callback tool(name: string);
+
+    property <[{ name: string, glyph: Glyph, label: string }]> tools: [
+        { name: "captions", glyph: Glyph.text-mark, label: I18n.t("start.tool.captions") },
+        { name: "words", glyph: Glyph.split, label: I18n.t("start.tool.words") },
+        { name: "pauses", glyph: Glyph.mic, label: I18n.t("start.tool.pauses") },
+        { name: "cutout", glyph: Glyph.wand, label: I18n.t("start.tool.cutout") },
+        { name: "photo", glyph: Glyph.image, label: I18n.t("start.tool.photo") },
+        { name: "gif", glyph: Glyph.film, label: I18n.t("start.tool.gif") },
+        { name: "sound", glyph: Glyph.music, label: I18n.t("start.tool.sound") },
+        { name: "speech", glyph: Glyph.sparkle, label: I18n.t("start.tool.speech") },
+    ];
+    property <length> gap: 10px;
+    // Eight across where each still reads, else two rows of four.
+    property <int> columns: root.width >= 880px ? 8 : 4;
+    property <int> rows: Math.ceil(8 / root.columns);
+    property <length> cell-w: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    property <length> cell-h: 74px;
+
+    height: root.rows * root.cell-h + (root.rows - 1) * root.gap;
+
+    for item[index] in root.tools: ToolTile {
+        x: Math.mod(index, root.columns) * (root.cell-w + root.gap);
+        y: Math.floor(index / root.columns) * (root.cell-h + root.gap);
+        width: root.cell-w;
+        height: root.cell-h;
+        glyph: item.glyph;
+        title: item.label;
+        enabled: !root.busy;
+        clicked => { root.tool(item.name); }
+    }
+}
+
 // The wide page: a desk's window, from 680px across to a 4K screen.
 //
 // One column, centred, no wider than reads well: a greeting, the create
@@ -1619,6 +1693,7 @@ component WideHome inherits Rectangle {
     callback search-edited(query: string);
     callback sort-changed(sort: int);
     callback link(name: string);
+    callback tool(name: string);
 
     /// The margin the page keeps from the window's edges.
     property <length> pad: Math.max(24px, Math.min(64px, root.width / 18));
@@ -1746,6 +1821,14 @@ component WideHome inherits Rectangle {
                         font-size: Theme.fs;
                         wrap: word-wrap;
                     }
+                }
+
+                Rectangle { height: 28px; }
+
+                // ── one-tap tools ────────────────────────────────────
+                ToolGrid {
+                    busy: root.busy;
+                    tool(name) => { root.tool(name); }
                 }
 
                 Rectangle { height: 44px; }
@@ -1911,6 +1994,7 @@ component NarrowHome inherits Rectangle {
     callback forget-recent(path: string);
     callback search-edited(query: string);
     callback link(name: string);
+    callback tool(name: string);
 
     property <length> pad: 16px;
     property <bool> searchable: root.recents-total > 8;
@@ -2003,6 +2087,13 @@ component NarrowHome inherits Rectangle {
                 note: I18n.t("start.importProjectNote");
                 enabled: !root.busy;
                 clicked => { root.import-project(); }
+            }
+
+            Rectangle { height: 16px; }
+
+            ToolGrid {
+                busy: root.busy;
+                tool(name) => { root.tool(name); }
             }
 
             Rectangle { height: 32px; }
@@ -2122,6 +2213,8 @@ export component StartScreen inherits Rectangle {
     callback sort-changed(sort: int);
     /// One of the page's links, by name; see `start::link` in Rust.
     callback link(name: string);
+    /// One of the one-tap tools, by name; see `start::Tool` in Rust.
+    callback tool(name: string);
 
     property <bool> narrow: root.phone || root.width < 680px;
 
@@ -2148,6 +2241,7 @@ export component StartScreen inherits Rectangle {
         search-edited(query) => { root.search-edited(query); }
         sort-changed(sort) => { root.sort-changed(sort); }
         link(name) => { root.link(name); }
+        tool(name) => { root.tool(name); }
     }
 
     if root.narrow: NarrowHome {
@@ -2167,6 +2261,7 @@ export component StartScreen inherits Rectangle {
         forget-recent(path) => { root.forget-recent(path); }
         search-edited(query) => { root.search-edited(query); }
         link(name) => { root.link(name); }
+        tool(name) => { root.tool(name); }
     }
 }
 

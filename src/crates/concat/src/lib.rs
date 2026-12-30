@@ -790,6 +790,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.on_start_sort_changed(on_window!(|state, sort: i32| {
         state.handle(Msg::Start(StartMsg::Sort(sort)));
     }));
+    app.on_start_tool(on_window!(|state, name: SharedString| {
+        state.handle(Msg::Start(StartMsg::Tool(name.to_string())));
+    }));
     app.on_start_link(on_window!(|state, name: SharedString| {
         state.handle(Msg::Start(StartMsg::Link(name.to_string())));
     }));

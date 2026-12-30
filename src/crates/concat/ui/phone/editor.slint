@@ -1947,6 +1947,45 @@ export component PhoneEditor inherits Rectangle {
             Fact { label: I18n.t("configPane.clips"); value: "\{Editor.count-clips}"; }
 
 
+            // The project's timelines, which the desk has as tabs over the
+            // lanes: tap one to edit it.
+            Rectangle { height: 8px; }
+            for timeline[index] in Editor.timeline-tabs: HorizontalLayout {
+                height: 40px;
+                spacing: 8px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    border-radius: Theme.r;
+                    background: index == Editor.timeline-current-tab ? Theme.field-active : Theme.field;
+                    accessible-role: tab;
+                    accessible-label: timeline.name;
+                    accessible-action-default => { Editor.tab-selected(index); }
+
+                    Text {
+                        x: 12px;
+                        width: parent.width - 24px;
+                        text: timeline.name;
+                        color: index == Editor.timeline-current-tab ? Theme.accent : Theme.fg;
+                        font-size: Theme.fs;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    TouchArea { clicked => { Editor.tab-selected(index); } }
+                }
+                if Editor.timeline-tabs.length > 1: LaneSwitch {
+                    glyph: Glyph.trash;
+                    label: I18n.t("common.delete");
+                    flipped => { Editor.tab-close-requested(index); }
+                }
+            }
+            Rectangle { height: 8px; }
+            SheetButton {
+                glyph: Glyph.plus;
+                label: I18n.t("phone.newTimeline");
+                clicked => { Editor.tab-added(); }
+            }
+
             Rectangle { height: 16px; }
 
             SheetButton {

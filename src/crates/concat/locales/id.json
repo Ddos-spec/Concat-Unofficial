@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Transisi dipasang di {0} potongan lain",
   "studio.undo": "Urungkan",
   "studio.upgradedEffects": "Beberapa efek di proyek ini dibuka sebagai efek penggantinya: {0}. Simpan untuk mempertahankan perubahan.",
+  "studio.velocityOnBeats": "Velocity mengikuti ketukan",
   "sysinfo.aiFeatures": "Fitur AI",
   "sysinfo.aiNeedsMacos": "Tidak tersedia: memerlukan macOS {0} atau lebih baru",
   "sysinfo.application": "Aplikasi",

@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Додати перехід ще на {0} склейок",
   "studio.undo": "Скасувати",
   "studio.upgradedEffects": "Деякі ефекти в цьому проєкті відкриваються як ті, що їх замінюють: {0}. Збережіть проєкт, щоб залишити зміну.",
+  "studio.velocityOnBeats": "Швидкість у такт",
   "sysinfo.aiFeatures": "Функції ШІ",
   "sysinfo.aiNeedsMacos": "Недоступні: потрібна macOS {0} або новіша",
   "sysinfo.application": "Програма",

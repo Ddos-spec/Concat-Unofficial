@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Đặt chuyển cảnh vào {0} điểm cắt khác",
   "studio.undo": "Hoàn tác",
   "studio.upgradedEffects": "Một số hiệu ứng trong dự án được mở bằng hiệu ứng thay thế: {0}. Hãy lưu để giữ thay đổi.",
+  "studio.velocityOnBeats": "Tốc độ theo nhịp",
   "sysinfo.aiFeatures": "Tính năng AI",
   "sysinfo.aiNeedsMacos": "Không khả dụng: cần macOS {0} trở lên",
   "sysinfo.application": "Ứng dụng",

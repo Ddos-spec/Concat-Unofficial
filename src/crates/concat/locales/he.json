@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "להוסיף את המעבר לעוד {0} חיתוכים",
   "studio.undo": "ביטול פעולה",
   "studio.upgradedEffects": "חלק מהאפקטים בפרויקט הזה נפתחים כאפקטים שמחליפים אותם: {0}. יש לשמור כדי לשמור על השינוי.",
+  "studio.velocityOnBeats": "מהירות לפי הקצב",
   "sysinfo.aiFeatures": "תכונות בינה מלאכותית",
   "sysinfo.aiNeedsMacos": "לא זמינות: נדרש macOS {0} ואילך",
   "sysinfo.application": "יישום",

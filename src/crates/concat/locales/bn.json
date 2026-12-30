@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "আরও {0}টি কাটে ট্রানজিশন বসান",
   "studio.undo": "আনডু",
   "studio.upgradedEffects": "এই প্রজেক্টের কিছু ইফেক্ট সেগুলোর বদলে আসা ইফেক্ট হিসেবে খোলে: {0}। পরিবর্তন রাখতে সংরক্ষণ করুন।",
+  "studio.velocityOnBeats": "বিটে ভেলোসিটি",
   "sysinfo.aiFeatures": "এআই বৈশিষ্ট্য",
   "sysinfo.aiNeedsMacos": "উপলভ্য নয়: macOS {0} বা পরবর্তী সংস্করণ প্রয়োজন",
   "sysinfo.application": "অ্যাপ্লিকেশন",

@@ -145,6 +145,43 @@ pub fn preset_of(points: &[SpeedPoint]) -> Option<&'static str> {
         .map(|preset| preset.id)
 }
 
+/// A velocity edit: a smooth curve that slows on each beat and rushes
+/// between them, averaging `rate`, so the clip keeps its length and every
+/// slow moment falls on its beat. `beats` are positions within the clip, 0
+/// to 1, in any order; ones at the very ends or crowding the one before are
+/// passed over. None when no beat is left to slow on.
+pub fn on_beats(beats: &[f64], rate: f64) -> Option<Vec<SpeedPoint>> {
+    const EDGE: f64 = 0.02;
+    const APART: f64 = 0.04;
+    let mut kept: Vec<f64> = beats
+        .iter()
+        .copied()
+        .filter(|at| *at > EDGE && *at < 1.0 - EDGE)
+        .collect();
+    kept.sort_by(f64::total_cmp);
+    kept.dedup_by(|later, earlier| *later - *earlier < APART);
+    if kept.is_empty() {
+        return None;
+    }
+    // Every stretch joins a slow point and a fast one, level at both, so it
+    // averages half way between them: `rate`, whatever its length.
+    let point = |at: f64, share: f64| SpeedPoint {
+        at,
+        speed: (rate * share).clamp(MIN_SPEED, MAX_SPEED),
+        slope: Some(0.0),
+    };
+    let (slow, fast) = (0.4, 1.6);
+    let mut points = vec![point(0.0, fast)];
+    for (index, &beat) in kept.iter().enumerate() {
+        if index > 0 {
+            points.push(point((kept[index - 1] + beat) / 2.0, fast));
+        }
+        points.push(point(beat, slow));
+    }
+    points.push(point(1.0, fast));
+    Some(points)
+}
+
 /// A clip's curve after its span changed, so each stretch of it plays the
 /// speed it played before - the curve's counterpart of
 /// [`Clip::rewindow_keys`], and called with the same arguments: `old` is
@@ -213,6 +250,19 @@ mod tests {
                 slope: None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_velocity_curve_slows_on_each_beat_and_keeps_the_length() {
+        // Out of order, one at the very start and one crowding another.
+        let curve = on_beats(&[0.7, 0.0, 0.2, 0.21, 0.45], 1.0).expect("a curve");
+        assert!((mean_of(&curve) - 1.0).abs() < 1e-3);
+        let engine = curve_of(&curve).expect("engine curve");
+        for beat in [0.2, 0.45, 0.7] {
+            assert!((engine.speed_at(beat) - 0.4).abs() < 1e-9, "{beat}");
+        }
+        assert!((engine.speed_at(0.0) - 1.6).abs() < 1e-9);
+        assert!(on_beats(&[0.0, 1.0], 1.0).is_none());
     }
 
     fn curved(raw: &[(f64, f64)], duration: f64) -> Clip {

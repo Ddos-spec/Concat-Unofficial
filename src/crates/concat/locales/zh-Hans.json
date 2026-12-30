@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "将转场添加到另外 {0} 个剪切点",
   "studio.undo": "撤销",
   "studio.upgradedEffects": "此项目中的部分效果会以取代它们的效果打开：{0}。保存即可保留此更改。",
+  "studio.velocityOnBeats": "卡点变速",
   "sysinfo.aiFeatures": "AI 功能",
   "sysinfo.aiNeedsMacos": "不可用：需要 macOS {0} 或更高版本",
   "sysinfo.application": "应用程序",

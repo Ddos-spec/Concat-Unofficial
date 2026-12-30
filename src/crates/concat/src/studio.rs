@@ -9006,6 +9006,67 @@ impl Studio {
         self.notify(&format!("Cut at {} beats", times.len()), false);
     }
 
+    /// Where the beats fall inside `clip`, as positions 0 to 1: the primary
+    /// beats of any other clip playing across it - the music it is cut to -
+    /// or else its own.
+    fn beats_within(&self, clip: &Clip) -> Vec<f64> {
+        let steady = |other: &Clip| {
+            other.speed_curve.is_none()
+                && other.extra.get("reverse").and_then(|v| v.as_bool()) != Some(true)
+        };
+        let of = |other: &Clip| -> Vec<f64> {
+            if !steady(other) {
+                return Vec::new();
+            }
+            let speed = other.speed.max(0.0625);
+            other
+                .beat_markers()
+                .into_iter()
+                .filter(|beat| beat.primary)
+                .map(|beat| {
+                    let time = other.start + (beat.source_seconds - other.source_start) / speed;
+                    // Only while that clip itself is playing.
+                    let heard = time >= other.start && time <= other.start + other.duration;
+                    (time - clip.start, heard)
+                })
+                .filter(|(into, heard)| *heard && *into >= 0.0 && *into <= clip.duration)
+                .map(|(into, _)| into / clip.duration)
+                .collect()
+        };
+        let music: Vec<f64> = self
+            .timeline()
+            .clips
+            .iter()
+            .filter(|other| other.id != clip.id && !other.disabled)
+            .flat_map(|other| of(other))
+            .collect();
+        if music.is_empty() { of(clip) } else { music }
+    }
+
+    /// Ramps clip `id` to the beat: slow on each, quick between, the same
+    /// length as before.
+    pub fn velocity_on_beats(&mut self, id: &str) {
+        self.flush_commit();
+        let Some(clip) = self.clip(id).cloned() else {
+            return;
+        };
+        if clip.kind != model::ClipKind::Video
+            || self.locked(&clip.track_id)
+            || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true)
+        {
+            return;
+        }
+        let Some(curve) = concat_project::speed::on_beats(&self.beats_within(&clip), clip.speed)
+        else {
+            return;
+        };
+        self.apply(Command::SetClipSpeedCurve {
+            clip_id: id.to_owned(),
+            curve: Some(curve),
+            ripple: false,
+        });
+    }
+
     /// "Replace clip": asks for a file and puts it behind clip `id`, keeping
     /// the cut and everything done to it. See [`Command::ReplaceClip`].
     pub fn replace_clip(&mut self, id: &str) {
@@ -14128,6 +14189,16 @@ impl Studio {
         // in the bin. For anything with sound in it; a clip whose track is
         // muted still renders, since the file is the clip's and not the
         // mix's.
+        // A velocity edit: slow on each beat, quick between them.
+        if clip.kind == model::ClipKind::Video {
+            rows.push(action(
+                "velocity-beats",
+                t("studio.velocityOnBeats"),
+                Glyph::Music,
+                "",
+                !locked && !self.beats_within(clip).is_empty(),
+            ));
+        }
         // Its colour: from its own picture, kept, or lent to the others.
         if grade::takes_grade(clip.kind) {
             let graded = clip.video_effects.iter().any(|link| {
@@ -14989,6 +15060,7 @@ impl Studio {
             "keep-accompaniment" => self.isolate_stems(id, false),
             "detect-beats" => self.detect_clip_beats(id),
             "cut-beats" => self.cut_clip_on_beats(id),
+            "velocity-beats" => self.velocity_on_beats(id),
             "sync-body-pose" => self.sync_body_pose(id),
             "group-compound" => self.group_into_compound_selected(),
             "open-compound" => self.open_compound_selected(id),

@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "ट्रांज़िशन को {0} और कट पर लगाएँ",
   "studio.undo": "पहले जैसा करें",
   "studio.upgradedEffects": "इस प्रोजेक्ट के कुछ इफ़ेक्ट उन इफ़ेक्ट के रूप में खुलते हैं जो उनकी जगह आए हैं: {0}। बदलाव रखने के लिए सेव करें।",
+  "studio.velocityOnBeats": "बीट पर वेलोसिटी",
   "sysinfo.aiFeatures": "एआई सुविधाएँ",
   "sysinfo.aiNeedsMacos": "उपलब्ध नहीं: macOS {0} या बाद का संस्करण चाहिए",
   "sysinfo.application": "ऐप्लिकेशन",

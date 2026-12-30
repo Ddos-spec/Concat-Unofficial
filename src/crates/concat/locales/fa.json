@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "قرار دادن گذار روی {0} برش دیگر",
   "studio.undo": "واگرد",
   "studio.upgradedEffects": "برخی افکت‌های این پروژه به‌صورت افکت‌های جایگزینشان باز می‌شوند: {0}. برای نگه‌داشتن این تغییر ذخیره کنید.",
+  "studio.velocityOnBeats": "سرعت متغیر روی ضرب",
   "sysinfo.aiFeatures": "قابلیت‌های هوش مصنوعی",
   "sysinfo.aiNeedsMacos": "در دسترس نیست: macOS {0} یا جدیدتر لازم است",
   "sysinfo.application": "برنامه",

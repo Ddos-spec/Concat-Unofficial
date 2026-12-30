@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Put the transition on {0} more cuts",
   "studio.undo": "Undo",
   "studio.upgradedEffects": "Some effects in this project open as the ones that replace them: {0}. Save to keep the change.",
+  "studio.velocityOnBeats": "Velocity on beats",
   "sysinfo.aiFeatures": "AI features",
   "sysinfo.aiNeedsMacos": "Unavailable: needs macOS {0} or later",
   "sysinfo.application": "Application",

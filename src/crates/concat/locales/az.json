@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Keçidi daha {0} kəsiyə qoy",
   "studio.undo": "Geri al",
   "studio.upgradedEffects": "Bu layihədəki bəzi effektlər onları əvəz edən effektlər kimi açılır: {0}. Dəyişikliyi saxlamaq üçün yadda saxlayın.",
+  "studio.velocityOnBeats": "Ritmə uyğun sürət",
   "sysinfo.aiFeatures": "Süni intellekt funksiyaları",
   "sysinfo.aiNeedsMacos": "Əlçatan deyil: macOS {0} və ya daha yenisi lazımdır",
   "sysinfo.application": "Proqram",

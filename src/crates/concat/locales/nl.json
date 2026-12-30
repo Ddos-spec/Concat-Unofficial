@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "De overgang op nog {0} sneden zetten",
   "studio.undo": "Ongedaan maken",
   "studio.upgradedEffects": "Sommige effecten in dit project openen als de effecten die ze vervangen: {0}. Sla op om de wijziging te behouden.",
+  "studio.velocityOnBeats": "Velocity op de beat",
   "sysinfo.aiFeatures": "AI-functies",
   "sysinfo.aiNeedsMacos": "Niet beschikbaar: vereist macOS {0} of nieuwer",
   "sysinfo.application": "Toepassing",

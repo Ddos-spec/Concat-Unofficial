@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Placer la transition sur {0} autres coupes",
   "studio.undo": "Annuler",
   "studio.upgradedEffects": "Certains effets de ce projet s'ouvrent sous la forme de ceux qui les remplacent : {0}. Enregistrez pour conserver le changement.",
+  "studio.velocityOnBeats": "Vélocité sur le rythme",
   "sysinfo.aiFeatures": "Fonctions d'IA",
   "sysinfo.aiNeedsMacos": "Indisponibles : macOS {0} ou ultérieur requis",
   "sysinfo.application": "Application",

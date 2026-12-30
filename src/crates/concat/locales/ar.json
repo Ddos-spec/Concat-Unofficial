@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "وضع الانتقال على {0} من مواضع القطع الأخرى",
   "studio.undo": "تراجع",
   "studio.upgradedEffects": "تُفتح بعض التأثيرات في هذا المشروع على أنها التأثيرات التي حلّت محلها: {0}. احفظ للإبقاء على التغيير.",
+  "studio.velocityOnBeats": "تسارع على الإيقاع",
   "sysinfo.aiFeatures": "ميزات الذكاء الاصطناعي",
   "sysinfo.aiNeedsMacos": "غير متاحة: تتطلب macOS {0} أو أحدث",
   "sysinfo.application": "التطبيق",

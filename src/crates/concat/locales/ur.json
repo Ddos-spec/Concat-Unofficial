@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "ٹرانزیشن مزید {0} کٹس پر لگائیں",
   "studio.undo": "واپس لیں",
   "studio.upgradedEffects": "اس پروجیکٹ کے کچھ ایفیکٹس اپنی جگہ لینے والے ایفیکٹس کے طور پر کھلتے ہیں: {0}۔ تبدیلی برقرار رکھنے کے لیے محفوظ کریں۔",
+  "studio.velocityOnBeats": "تال کے مطابق رفتار",
   "sysinfo.aiFeatures": "اے آئی خصوصیات",
   "sysinfo.aiNeedsMacos": "دستیاب نہیں: macOS {0} یا نیا درکار ہے",
   "sysinfo.application": "ایپلیکیشن",

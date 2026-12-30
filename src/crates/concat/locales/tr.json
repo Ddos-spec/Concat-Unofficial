@@ -868,6 +868,7 @@
   "studio.transitionOnCuts": "Geçişi {0} kesmeye daha ekle",
   "studio.undo": "Geri al",
   "studio.upgradedEffects": "Bu projedeki bazı efektler, yerlerini alan efektler olarak açılıyor: {0}. Değişikliği korumak için kaydedin.",
+  "studio.velocityOnBeats": "Ritme göre hız",
   "sysinfo.aiFeatures": "Yapay zekâ özellikleri",
   "sysinfo.aiNeedsMacos": "Kullanılamıyor: macOS {0} veya üstü gerekir",
   "sysinfo.application": "Uygulama",

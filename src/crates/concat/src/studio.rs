@@ -48,8 +48,8 @@ mod backdrop;
 mod behind;
 mod consolidate;
 use consolidate::MergeJob;
-mod masking;
 mod grade;
+mod masking;
 mod tighten;
 mod transfer;
 use masking::{MaskFrame, MaskGrip};
@@ -11691,7 +11691,10 @@ impl Studio {
         editor.set_playhead(self.playhead);
         sync(&models.key_marks, self.key_marks());
         let markers = self.timeline().markers();
-        sync(&models.markers, markers.iter().map(|&at| at as f32).collect());
+        sync(
+            &models.markers,
+            markers.iter().map(|&at| at as f32).collect(),
+        );
         editor.set_scroll_left(self.lanes.scroll_left);
         editor.set_seconds_per_pixel(self.lanes.seconds_per_pixel);
         editor.set_duration_seconds(self.duration());
@@ -14253,7 +14256,13 @@ impl Studio {
                 "",
                 !locked && !self.prefs.saved_grade.is_empty(),
             ));
-            rows.push(action("grade-all", t("studio.gradeAll"), Glyph::Plus, "", graded));
+            rows.push(action(
+                "grade-all",
+                t("studio.gradeAll"),
+                Glyph::Plus,
+                "",
+                graded,
+            ));
         }
         if clip.kind == model::ClipKind::Audio || clip.kind == model::ClipKind::Video {
             rows.push(action(

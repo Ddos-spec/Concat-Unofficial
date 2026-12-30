@@ -58,7 +58,8 @@ impl Studio {
             return;
         };
         let gesture = format!("behind:{id}");
-        let Some(track_id) = self.apply_within(&gesture, Command::AddTrack { bottom: false }) else {
+        let Some(track_id) = self.apply_within(&gesture, Command::AddTrack { bottom: false })
+        else {
             return;
         };
         let front = front_of(&subject);

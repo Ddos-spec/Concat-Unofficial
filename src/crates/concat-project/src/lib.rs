@@ -48,9 +48,7 @@ mod tests {
     fn a_marker_is_put_down_in_order_and_taken_off_again() {
         let (mut editor, _, _) = fixture();
         for time in [4.0, 1.0, 2.5] {
-            editor
-                .apply(Command::ToggleMarker { time })
-                .expect("marks");
+            editor.apply(Command::ToggleMarker { time }).expect("marks");
         }
         assert_eq!(editor.project().active().markers(), vec![1.0, 2.5, 4.0]);
         // The playhead brought back near a marker takes it off.

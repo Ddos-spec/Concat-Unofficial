@@ -1084,7 +1084,10 @@ mod tests {
                 "clip_cut_ranges",
                 json!({ "path": "/tmp/Cut", "clipId": "c1", "cuts": [{ "start": 1.0, "end": 1.5 }] }),
             ),
-            ("timeline_marker", json!({ "path": "/tmp/Cut", "time": 2.0 })),
+            (
+                "timeline_marker",
+                json!({ "path": "/tmp/Cut", "time": 2.0 }),
+            ),
             (
                 "clip_mask",
                 json!({ "path": "/tmp/Cut", "clipId": "c1", "mask": { "shape": "heart", "width": 0.5, "feather": 0.1, "invert": true } }),

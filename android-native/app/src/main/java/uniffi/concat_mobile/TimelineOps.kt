@@ -272,7 +272,12 @@ internal object TimelineOps {
         var next = 2
         var id = "${item.id}_$next"
         while (id in taken) id = "${item.id}_${++next}"
-        val head = item.copy(duration = local, fadeIn = min(item.fadeIn, local), fadeOut = 0.0)
+        val head = item.copy(
+            duration = local,
+            fadeIn = min(item.fadeIn, local),
+            fadeOut = 0.0,
+            volumeKeys = Ducking.slice(item.volumeKeys, 0.0, local),
+        )
         val tail = item.copy(
             id = id,
             start = atSec,
@@ -280,6 +285,7 @@ internal object TimelineOps {
             sourceOffset = item.sourceOffset + local * item.playbackRate,
             fadeIn = 0.0,
             fadeOut = min(item.fadeOut, item.duration - local),
+            volumeKeys = Ducking.slice(item.volumeKeys, local, item.duration),
         )
         return project.copy(audios = project.audios.flatMap { if (it.id == audioId) listOf(head, tail) else listOf(it) })
     }
@@ -497,10 +503,12 @@ internal object TimelineOps {
                     start = it.start + delta,
                     duration = it.duration - delta,
                     sourceOffset = (it.sourceOffset + delta * it.playbackRate).coerceAtLeast(0.0),
+                    volumeKeys = Ducking.slice(it.volumeKeys, delta, it.duration),
                 )
             } else {
                 // The source length is unknown here, so the right edge can only be restored by undo.
-                it.copy(duration = (it.duration + min(0.0, deltaSec)).coerceAtLeast(0.3))
+                val kept = (it.duration + min(0.0, deltaSec)).coerceAtLeast(0.3)
+                it.copy(duration = kept, volumeKeys = Ducking.slice(it.volumeKeys, 0.0, kept))
             }
         }
 

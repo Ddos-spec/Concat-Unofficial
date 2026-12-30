@@ -888,6 +888,7 @@ internal fun AudioTrackInspectorPanel(
     markerCount: Int = 0,
     onFindBeats: () -> Unit = {},
     onClearMarkers: () -> Unit = {},
+    onDuck: (Double?) -> Unit = {},
 ) {
     var undoRecorded by remember(audio.id) { mutableStateOf(false) }
     val maxAudioFade = (audio.duration * 0.5).toFloat().coerceIn(0.1f, 3.0f)
@@ -904,6 +905,11 @@ internal fun AudioTrackInspectorPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioActionPill("Cari ketukan", false) { onFindBeats() }
             if (markerCount > 0) StudioActionPill("Hapus penanda ($markerCount)", false) { onClearMarkers() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudioActionPill("Duck ringan", false) { onDuck(0.5) }
+            StudioActionPill("Duck kuat", false) { onDuck(0.2) }
+            if (audio.volumeKeys.isNotEmpty()) StudioActionPill("Hapus duck", true) { onDuck(null) }
         }
         EditorSliderRow(
             label = "Volume",

@@ -309,6 +309,7 @@ internal object ProjectDraftStore {
                                 .put("playbackRate", a.playbackRate)
                                 .put("pitchPreserve", a.pitchPreserve)
                                 .put("voice", a.voice)
+                                .put("volumeKeys", JSONArray(a.volumeKeys.map { JSONArray().put(it.first).put(it.second) }))
                         )
                     }
                 },
@@ -472,6 +473,11 @@ internal object ProjectDraftStore {
                     playbackRate = o.optDouble("playbackRate", 1.0).coerceIn(0.25, 4.0),
                     pitchPreserve = o.optBoolean("pitchPreserve", true),
                     voice = o.optString("voice", ""),
+                    volumeKeys = o.optJSONArray("volumeKeys")?.let { keys ->
+                        (0 until keys.length()).mapNotNull { k ->
+                            keys.optJSONArray(k)?.let { it.optDouble(0, 0.0) to it.optDouble(1, 1.0).coerceIn(0.0, 2.0) }
+                        }
+                    }.orEmpty(),
                 )
             }
 

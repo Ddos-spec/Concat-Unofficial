@@ -9,6 +9,7 @@ import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
 import uniffi.concat_mobile.ColorTools
+import uniffi.concat_mobile.Ducking
 import uniffi.concat_mobile.CanvasBackground
 import uniffi.concat_mobile.CropRect
 import uniffi.concat_mobile.EffectStrength
@@ -1271,6 +1272,21 @@ internal fun CapCutStudioEditorScreen(
                             }
                         },
                         onClearMarkers = { onEditProject(true) { it.copy(markers = emptyList()) } },
+                        onDuck = { level ->
+                            if (level == null) {
+                                onEditProject(true) { TimelineOps.updateAudio(it, targetAudio.id) { a -> a.copy(volumeKeys = emptyList()) } }
+                            } else {
+                                freezeScope.launch {
+                                    val spans = withContext(Dispatchers.Default) { speechUnder(project, targetAudio) }
+                                    val keys = Ducking.keys(spans, targetAudio.duration, targetAudio.volume, level)
+                                    if (keys.isEmpty()) {
+                                        Toast.makeText(freezeContext, "Tidak ada ucapan di bawah audio ini.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        onEditProject(true) { TimelineOps.updateAudio(it, targetAudio.id) { a -> a.copy(volumeKeys = keys) } }
+                                    }
+                                }
+                            }
+                        },
                     )
                 } else {
                     LaunchedEffect(inspectingAudioId, audios.size) { onSelectTab("Audio") }

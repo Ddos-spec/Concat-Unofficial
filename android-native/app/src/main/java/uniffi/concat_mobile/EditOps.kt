@@ -803,7 +803,17 @@ object EditOps {
 
     fun setAudioVolume(project: EditProject, audioId: String, volume: Double): EditProject {
         require(volume in 0.0..2.0) { "Volume di luar 0 sampai 2." }
-        return project.copy(audios = project.audios.map { if (it.id == audioId) it.copy(volume = volume) else it })
+        return project.copy(audios = project.audios.map { item ->
+            when {
+                item.id != audioId -> item
+                // Keys replace the plain volume, so they scale with it.
+                item.volume > 0.001 -> item.copy(
+                    volume = volume,
+                    volumeKeys = item.volumeKeys.map { it.first to (it.second * volume / item.volume).coerceIn(0.0, 2.0) },
+                )
+                else -> item.copy(volume = volume, volumeKeys = emptyList())
+            }
+        })
     }
 
     fun setAudioFade(project: EditProject, audioId: String, fadeIn: Double, fadeOut: Double): EditProject {
@@ -838,7 +848,7 @@ object EditOps {
         val intro = if (item.fadeIn <= 0.0) 1.0 else (local / item.fadeIn).coerceIn(0.0, 1.0)
         val untilEnd = item.duration - local
         val outro = if (item.fadeOut <= 0.0) 1.0 else (untilEnd / item.fadeOut).coerceIn(0.0, 1.0)
-        return item.volume * intro * outro
+        return keyed(item.volumeKeys, local, item.volume) * intro * outro
     }
 
     fun pictureWeight(clip: ClipView, localSec: Double): Double {

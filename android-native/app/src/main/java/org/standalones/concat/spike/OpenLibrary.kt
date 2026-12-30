@@ -49,6 +49,13 @@ internal object OpenLibrary {
             "&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata" +
             "&gsrsearch=${encode("${words(query).ifBlank { "applause" }} filetype:audio")}"
 
+    /** Titles starting with the words: a lighter lookup that stays up when the
+     * full search turns shared addresses away as too busy. */
+    fun soundPrefixUrl(query: String): String =
+        "$COMMONS?action=query&format=json&generator=prefixsearch&gpsnamespace=6&gpslimit=100" +
+            "&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata" +
+            "&gpssearch=${encode(words(query).ifBlank { "applause" })}"
+
     /** The licence's short name, or null when it bars commercial use or change. */
     fun archiveLicense(url: String): String? = when {
         "publicdomain/zero" in url -> "CC0"
@@ -146,18 +153,16 @@ internal object OpenLibrary {
     fun searchMusic(query: String): List<Track> = parseMusic(answer(musicSearchUrl(query)))
 
     fun searchSounds(query: String): List<Track> {
-        val url = soundSearchUrl(query)
-        fun once(): List<Track> {
+        fun once(url: String): List<Track> {
             val body = answer(url)
             val found = parseSounds(body)
             // An empty answer is worth a trace: what the server sent decides the next move.
             if (found.isEmpty()) android.util.Log.w("CipCitLibrary", "no sounds in ${body.length} chars: ${body.take(600)}")
             return found
         }
-        return runCatching { once() }.getOrElse {
-            android.util.Log.w("CipCitLibrary", "sound search failed, trying again", it)
-            Thread.sleep(2_000)
-            once()
+        return runCatching { once(soundSearchUrl(query)) }.getOrElse {
+            android.util.Log.w("CipCitLibrary", "sound search failed, matching titles instead", it)
+            once(soundPrefixUrl(query))
         }
     }
 

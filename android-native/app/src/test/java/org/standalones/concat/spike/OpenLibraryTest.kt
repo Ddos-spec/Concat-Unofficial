@@ -4,6 +4,7 @@ package org.standalones.concat.spike
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -58,6 +59,11 @@ class OpenLibraryTest {
     @Test fun anErrorAnswerIsNotAnEmptyResult() {
         val failed = runCatching { OpenLibrary.parseSounds("""{"error":{"info":"Search is busy"}}""") }
         assertEquals("Search is busy", failed.exceptionOrNull()?.message)
+    }
+
+    @Test fun theFallbackLookupAsksForTitlesStartingWithTheWords() {
+        val url = OpenLibrary.soundPrefixUrl("door bell!")
+        assertTrue(url, "generator=prefixsearch" in url && url.endsWith("gpssearch=door%20bell"))
     }
 
     @Test fun creditsComeFromTheNotesBesideTheFiles() {

@@ -49,8 +49,11 @@ internal class VideoPreviewPlayer(context: Context) {
     }
     private val drain=Runnable{
         val request=synchronized(lock){posted=false;val value=pending;pending=null;if(closed)null else value}
-        if(request!=null)try{apply(request)}catch(e:Exception){error="Media3 preview failed";ready=false;player?.release();player=null;path="";effectKey=null}
+        if(request!=null)try{apply(request)}catch(e:Exception){failed()}
     }
+    /** The replacement of a paused player that is waiting for edits to settle. */
+    private var rebuild:Runnable?=null
+    private fun failed(){error="Media3 preview failed";ready=false;player?.release();player=null;path="";effectKey=null}
     private fun onMain(action:()->Unit){if(Looper.myLooper()==main.looper)action()else main.post{action()}}
     fun bind(value:Surface?,width:Int=0,height:Int=0){onMain{
         if(!synchronized(lock){closed}){
@@ -83,20 +86,32 @@ internal class VideoPreviewPlayer(context: Context) {
         if(clip==null || !File(clip.sourcePath).isFile){
             player?.stop();player?.clearMediaItems();path="";ready=false;effectKey=null;return
         }
+        // Values only: a FloatArray in here would differ from itself on every seek.
+        val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,
+            clip.mask,clip.chroma,clip.opacity,request.effects,clip.exposure,clip.temperature,clip.tint,
+            clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade)
+        rebuild?.let(main::removeCallbacks);rebuild=null
+        // A player keeps the effects its pipeline started with when it is paused:
+        // setting others changes nothing on screen. So a paused player is replaced,
+        // once a slider has settled.
+        if(player!=null && effectKey!=null && key!=effectKey && !request.playing){
+            rebuild=Runnable{
+                rebuild=null
+                if(!synchronized(lock){closed}){
+                    player?.release();player=null;path="";effectKey=null
+                    try{apply(request)}catch(e:Exception){failed()}
+                }
+            }.also{main.postDelayed(it,250L)}
+            return
+        }
         val p=player()
         val changed=path!=clip.sourcePath
         if(changed){
             ready=false;error="";path=clip.sourcePath;effectKey=null
             p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))),request.milliseconds)
         }
-        val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,clip.mask,clip.chroma,clip.opacity,request.effects,ColorGrade.params(clip))
         if(key!=effectKey){
-            // New effects join with the next input stream. A paused player has none
-            // coming, and a seek's flush drops the change: prepare it again instead.
-            val again=!changed && !request.playing
-            if(again)p.stop()
             p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));sizeOutput(p);effectKey=key
-            if(again){p.seekTo(request.milliseconds);p.prepare()}
         }
         if(changed)p.prepare()
         p.volume=clip.volume.toFloat().coerceIn(0f,1f)
@@ -109,6 +124,6 @@ internal class VideoPreviewPlayer(context: Context) {
     }
     fun close(){
         synchronized(lock){if(closed)return;closed=true;pending=null;main.removeCallbacks(drain)}
-        onMain{player?.release();player=null;surface=null;ready=false}
+        onMain{rebuild?.let(main::removeCallbacks);rebuild=null;player?.release();player=null;surface=null;ready=false}
     }
 }

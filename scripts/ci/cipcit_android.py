@@ -331,6 +331,7 @@ def pack_art():
         back_to_root()
         tap(toolbar_item("Filter"), 3)
         tap(wait_for("Cinematic", seconds=20, lowest=0.5), 3)
+        dump()  # answers any system dialog before the pictures are compared
         before = screenshot("12b-pack-filter-off")
         tap(wait_for("Harbor Teal", seconds=20, lowest=0.6), 6)
         after = screenshot("12c-pack-filter-on")
@@ -430,6 +431,9 @@ def main():
     package = package_of(apk)
     report.check("the APK's application id is app.cipcit.editor", package == PACKAGE, package)
     adb("install", "-r", "-g", apk, timeout=600)
+    # A slow runner makes the launcher "not respond", and its dialog dims every
+    # screenshot. The app's own ANRs are still caught in logcat.
+    shell("settings put global hide_error_dialogs 1", check=False)
     adb("logcat", "-G", "16M", check=False)
     adb("logcat", "-c", check=False)
     log_path = os.path.join(out, "logcat.txt")

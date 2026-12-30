@@ -10,6 +10,7 @@ import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
 import uniffi.concat_mobile.CanvasBackground
 import uniffi.concat_mobile.CropRect
+import uniffi.concat_mobile.EffectStrength
 import uniffi.concat_mobile.Framing
 import uniffi.concat_mobile.ClipMotion
 import androidx.compose.ui.platform.testTag
@@ -209,6 +210,7 @@ internal fun CapCutStudioEditorScreen(
     var zoomDp by rememberSaveable { mutableStateOf(TimelineMath.DEFAULT_ZOOM) }
     val editorPrefs = LocalContext.current.getSharedPreferences("editor", Context.MODE_PRIVATE)
     var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
+    var selectedEffect by remember { mutableStateOf<String?>(null) }
     var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
     // The caption being written; an empty id means it is new, null means the editor is closed.
     var textDraft by remember { mutableStateOf<TextOverlayItem?>(null) }
@@ -522,7 +524,7 @@ internal fun CapCutStudioEditorScreen(
                 if (previewClip?.reversed == true) add("Mundur")
                 if (previewClip?.frozen == true) add("Beku")
                 if (!previewClip?.filterName.isNullOrBlank()) add(previewClip!!.filterName.let { PackArt.look(it)?.label ?: it })
-                addAll(activeEffects.take(2))
+                addAll(activeEffects.filter { EffectStrength.activeAt(it, position) }.map(EffectStrength::name).take(2))
             }
             if (!isFullscreenPreview && badges.isNotEmpty()) {
                 Row(
@@ -783,6 +785,41 @@ internal fun CapCutStudioEditorScreen(
                                 }
                                 Spacer(Modifier.height(6.dp))
                             }
+                            // Effects are layers too: one without its own times covers the whole video.
+                            for (name in effectNames) {
+                                if (TimelineOps.effectPercent(activeEffects, name) == null) continue
+                                val window = TimelineOps.effectWindow(activeEffects, name)
+                                val start = window?.start ?: 0.0
+                                val length = (window?.endInclusive ?: trackDur) - start
+                                val id = "efek:$name"
+                                Box(Modifier.fillMaxWidth().height(24.dp)) {
+                                    key(id) {
+                                        TimelineBar(
+                                            id = id,
+                                            startSec = start,
+                                            durationSec = length.coerceAtLeast(TimelineOps.MIN_EFFECT_SEC),
+                                            dpPerSec = dpPerSec,
+                                            color = Color(0xFF3F7D4E),
+                                            label = name,
+                                            description = "efek $name",
+                                            selected = selectedEffect == name,
+                                            snapTargets = barTargets(id),
+                                            onTap = {
+                                                if (selectedEffect == name) onSelectTab("EfekGrid") else selectedEffect = name
+                                            },
+                                            onMove = { to ->
+                                                onEditProject(true) { TimelineOps.setEffectWindow(it, name, to, to + length) }
+                                            },
+                                            onTrim = { left, delta ->
+                                                val from = if (left) start + delta else start
+                                                val to = if (left) start + length else start + length + delta
+                                                onEditProject(true) { TimelineOps.setEffectWindow(it, name, from, to) }
+                                            },
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
                             // Audio: tap selects, tap again opens the inspector.
                             if (audios.isNotEmpty()) {
                                 Box(Modifier.fillMaxWidth().height(26.dp)) {
@@ -1031,7 +1068,10 @@ internal fun CapCutStudioEditorScreen(
             "EfekGrid" -> EffectPanel(
                 frame = frames.firstOrNull(),
                 effects = activeEffects,
+                position = position,
+                duration = duration,
                 onToggle = onToggleEffect,
+                onWindow = { name, start, end -> onEditProject(true) { TimelineOps.setEffectWindow(it, name, start, end) } },
                 onIntensity = { name, percent -> onEditProject(true) { TimelineOps.setEffectIntensity(it, name, percent) } },
                 onDone = { onSelectTab("Root") },
             )

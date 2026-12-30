@@ -299,7 +299,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         currentSpeedPreset = project.speedPreset.ifBlank { "Normal" }
         coverImagePath = project.coverImagePath
         val smoothTag = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
-        faceSmoothness = smoothTag?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
+        faceSmoothness = smoothTag?.substringBefore('@')?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
     }
 
     @Synchronized
@@ -1196,9 +1196,12 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     fun setFaceRetouch(smoothing: Double, threshold: Double, recordUndo: Boolean = false) {
         if (recordUndo) pushUndo()
         faceSmoothness = smoothing.coerceIn(0.0, 100.0)
+        val window = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }?.let(EffectStrength::window)
         activeEffects.removeAll { it.startsWith("SkinSmooth:") || it == "Bilateral Skin Smooth" }
         if (faceSmoothness > 1.0) {
-            adopt(EditOps.setEffect(snapshot(), "SkinSmooth:${faceSmoothness.toInt()}"))
+            val tag = "SkinSmooth:${faceSmoothness.toInt()}"
+            val timed = if (window == null) tag else EffectStrength.windowed(tag, window.start, window.endInclusive)
+            adopt(EditOps.setEffect(snapshot(), timed))
         }
         syncPlayerToPosition(currentPos, forceSeek = false)
     }
@@ -1444,7 +1447,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         videoPreview?.update(clip, activeEffects.toList(), targetMs, speed,
             if (clip.pitchPreserve) 1f else speed, playingState, forceSeek,
             videoInfo.width.toFloat() / videoInfo.height.toFloat().coerceAtLeast(1f),
-            EditOps.motionAt(clip, "volume", local).toFloat())
+            EditOps.motionAt(clip, "volume", local).toFloat(), timelineSec)
     }
 
     private fun syncAudioPlayersToPosition(timelineSec: Double, forceSeek: Boolean) {

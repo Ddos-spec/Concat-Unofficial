@@ -37,11 +37,15 @@ internal class VideoPreviewPlayer(context: Context) {
         private set
     @Volatile var ready:Boolean=false
         private set
+    @Volatile private var timelineSec=0.0
+    private val clock:()->Double={timelineSec}
     private data class Request(val clip:ClipView?,val effects:List<String>,val milliseconds:Long,val speed:Float,
         val pitch:Float,val playing:Boolean,val forceSeek:Boolean,val canvasAspect:Float,val volume:Float?)
 
     fun update(clip:ClipView?,effects:List<String>,milliseconds:Long,speed:Float,pitch:Float,playing:Boolean,forceSeek:Boolean,
-        canvasAspect:Float=0f,volume:Float?=null){
+        canvasAspect:Float=0f,volume:Float?=null,timelineSec:Double=0.0){
+        // Read by timed and animated effects while they draw.
+        this.timelineSec=timelineSec
         synchronized(lock){
             if(closed)return
             pending=Request(clip?.copy(),effects.toList(),milliseconds,speed,pitch,playing,forceSeek || pending?.forceSeek==true,canvasAspect,volume)
@@ -133,7 +137,7 @@ internal class VideoPreviewPlayer(context: Context) {
             p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))),request.milliseconds)
         }
         if(key!=effectKey){
-            p.setVideoEffects(HardwareExporter.previewEffects(clip,request.effects,request.canvasAspect));sizeOutput(p);effectKey=key
+            p.setVideoEffects(HardwareExporter.previewEffects(clip,request.effects,request.canvasAspect,clock));sizeOutput(p);effectKey=key
         }
         if(changed)p.prepare()
         p.volume=(request.volume ?: clip.volume.toFloat()).coerceIn(0f,1f)

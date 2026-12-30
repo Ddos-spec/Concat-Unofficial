@@ -1,12 +1,103 @@
 package uniffi.concat_mobile
 
 import org.jcodec.common.model.Picture
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Spatial treatments for the software compositor's packed, signed RGB frames. */
 internal object SoftwareEffects {
+    /** [time] is the timeline second; effects limited to another part of it are left out. */
     fun apply(picture: Picture, effects: List<String>, time: Double) {
+        val active = effects.filter { EffectStrength.activeAt(it, time) }
+        glows(picture, active, time)
+        active.distinct().forEach { tag ->
+            look(picture, EffectStrength.name(tag).lowercase(), EffectStrength.of(tag).toDouble(), time % 60.0)
+        }
+    }
+
+    private fun random(a: Double, b: Double): Double {
+        val value = sin(a * 12.9898 + b * 78.233) * 43758.5453
+        return value - floor(value)
+    }
+
+    /** The CPU twin of the look modes in [GlShaderEffects]; other names are left alone. */
+    private fun look(picture: Picture, name: String, s: Double, time: Double) {
+        if (name !in looks || s <= 0.0) return
+        val width = picture.width
+        val height = picture.height
+        val data = picture.getPlaneData(0)
+        val source = data.copyOf()
+        fun get(x: Int, y: Int, c: Int): Int =
+            source[(y.coerceIn(0, height - 1) * width + x.coerceIn(0, width - 1)) * 3 + c] + 128
+        fun pick(u: Double, v: Double, c: Int): Int = get(floor(u * width).toInt(), floor(v * height).toInt(), c)
+        val block = max(1.0, floor(min(width, height) * s / 24.0))
+        val grainSize = max(1.0, floor(min(width, height) / 540.0))
+        val tick = floor(time * 12.0)
+        val flash = max(0.0, 1.0 - (time * 2.0 - floor(time * 2.0)) * 5.0) * s
+        val beat = 1.0 - (time * 1.6 - floor(time * 1.6))
+        val zoom = 1.0 + 0.15 * s * beat * beat * beat
+        val joltX = sin(time * 47.0) * 0.025 * s
+        val joltY = sin(time * 61.0 + 1.7) * 0.025 * s
+        for (y in 0 until height) {
+            val v = (y + 0.5) / height
+            val band = floor(v * 24.0)
+            val move = if (random(band, tick) >= 0.7) (random(tick, band) - 0.5) * 0.15 * s else 0.0
+            for (x in 0 until width) {
+                val u = (x + 0.5) / width
+                val r = get(x, y, 0).toDouble()
+                val g = get(x, y, 1).toDouble()
+                val b = get(x, y, 2).toDouble()
+                for (c in 0..2) {
+                    val own = if (c == 0) r else if (c == 1) g else b
+                    val value: Double = when (name) {
+                        "negatif" -> own + (255.0 - 2.0 * own) * s
+                        "piksel" -> pick(
+                            (floor(u * width / block) + 0.5) * block / width,
+                            (floor(v * height / block) + 0.5) * block / height, c,
+                        ).toDouble()
+                        "glitch" -> pick(u + move + (1 - c) * 0.012 * s, v, c).toDouble()
+                        "vinyet" -> {
+                            val distance = sqrt((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) * 1.414
+                            val edge = ((distance - 0.35) / 0.65).coerceIn(0.0, 1.0)
+                            own * (1.0 - s * edge * edge * (3.0 - 2.0 * edge))
+                        }
+                        "bintik" -> own + (random(floor(x / grainSize) + floor(time * 24.0), floor(y / grainSize)) - 0.5) * 89.25 * s
+                        "cermin ganda" -> own + (pick(min(u, 1.0 - u), v, c) - own) * s
+                        "kaleidoskop" -> own + (pick(min(u, 1.0 - u), min(v, 1.0 - v), c) - own) * s
+                        "kilat" -> own + (255.0 - own) * flash
+                        "zoom denyut" -> pick((u - 0.5) / zoom + 0.5, (v - 0.5) / zoom + 0.5, c).toDouble()
+                        "getar" -> pick(
+                            (u - 0.5) / (1.0 + 0.06 * s) + 0.5 + joltX, (v - 0.5) / (1.0 + 0.06 * s) + 0.5 + joltY, c,
+                        ).toDouble()
+                        "aberasi" -> if (c == 1) own else {
+                            val way = if (c == 0) 0.03 * s else -0.03 * s
+                            pick(u + (u - 0.5) * way, v + (v - 0.5) * way, c).toDouble()
+                        }
+                        else -> {
+                            val brown = when (c) {
+                                0 -> 0.393 * r + 0.769 * g + 0.189 * b
+                                1 -> 0.349 * r + 0.686 * g + 0.168 * b
+                                else -> 0.272 * r + 0.534 * g + 0.131 * b
+                            }
+                            own + (min(brown, 255.0) - own) * s
+                        }
+                    }
+                    data[(y * width + x) * 3 + c] = (value.roundToInt().coerceIn(0, 255) - 128).toByte()
+                }
+            }
+        }
+    }
+
+    private val looks = setOf(
+        "negatif", "piksel", "glitch", "vinyet", "bintik", "cermin ganda", "kaleidoskop", "kilat", "zoom denyut",
+        "getar", "aberasi", "sepia",
+    )
+
+    private fun glows(picture: Picture, effects: List<String>, time: Double) {
         fun strengthOf(name: String): Double =
             effects.firstOrNull { EffectStrength.name(it).equals(name, true) }?.let { EffectStrength.of(it).toDouble() } ?: 0.0
         val halo = strengthOf("Halo Blur")
@@ -15,7 +106,7 @@ internal object SoftwareEffects {
         val retro = strengthOf("Retro DV")
         val smooth = effects.firstOrNull {
             it.contains("Skin Smooth", true) || it.startsWith("SkinSmooth:", true)
-        }
+        }?.substringBefore('@')
         if (halo == 0.0 && bloom == 0.0 && neon == 0.0 && retro == 0.0 && smooth == null) return
         val width = picture.width
         val height = picture.height

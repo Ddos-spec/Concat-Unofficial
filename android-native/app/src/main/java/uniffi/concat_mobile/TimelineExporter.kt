@@ -416,8 +416,8 @@ internal object TimelineExporter {
         val kept = if (whole && (clip.mask.isNotEmpty() || clip.chroma.isNotEmpty())) keptPixels(shown, clip) else null
         val shaded = if (whole) clip.copy(opacity = 1.0, fadeIn = 0.0, fadeOut = 0.0, motionOpacity = emptyList()) else clip
         ColorGrade.apply(shown, clip)
-        shade(shown, shaded, local, effects)
-        SoftwareEffects.apply(shown, effects, local)
+        shade(shown, shaded, local, effects.filter { EffectStrength.activeAt(it, time) })
+        SoftwareEffects.apply(shown, effects, time)
         if (background != null) {
             val canvas = composeOnCanvas(
                 shown, width, height, background,

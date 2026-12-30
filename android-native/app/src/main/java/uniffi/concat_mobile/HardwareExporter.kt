@@ -245,10 +245,10 @@ internal object HardwareExporter {
         }
     }
 
-    private fun effectForName(raw: String): List<Effect> {
+    private fun effectForName(raw: String, clock: (() -> Double)? = null): List<Effect> {
         val name = raw.trim()
         if (name.isBlank()) return emptyList()
-        GlShaderEffects.named(name)?.let { return listOf(it) }
+        GlShaderEffects.named(name, clock)?.let { return listOf(it) }
         val strength = EffectStrength.of(name)
         if (name.startsWith("Hitam Putih", ignoreCase = true) && strength < 1f) {
             return listOf(GradeEffect(ColorGrade.Params(ColorGrade.matrix("Mono B&W", strength), 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)))
@@ -321,7 +321,7 @@ internal object HardwareExporter {
     /** Color-only effects common to a clip preview and the hardware pipeline.
      * Timeline overlays, masks and transitions require a composition renderer. */
     internal fun sharedColorEffects(clip: ClipView, effects: List<String>): List<Effect> =
-        clipColorEffects(clip) + GlShaderEffects.matte(clip) + effects.distinct().flatMap(::effectForName)
+        clipColorEffects(clip) + GlShaderEffects.matte(clip) + effects.distinct().flatMap { effectForName(it) }
 
     /** Colour, placement on the [w] x [h] canvas, matte and motion of one main-track clip. */
     internal fun canvasEffects(project: EditProject, c: ClipView, w: Int, h: Int): List<Effect> = buildList {
@@ -346,7 +346,12 @@ internal object HardwareExporter {
      * What the preview player runs on the main picture: the same steps, in the same order, as one
      * clip of the export. Pose, canvas background and overlays are drawn by the editor around it.
      */
-    internal fun previewEffects(clip: ClipView, effects: List<String>, canvasAspect: Float): List<Effect> = buildList {
+    internal fun previewEffects(
+        clip: ClipView,
+        effects: List<String>,
+        canvasAspect: Float,
+        clock: (() -> Double)? = null,
+    ): List<Effect> = buildList {
         val colors = clipColorEffects(clip)
         addAll(Framing.geometryEffects(clip))
         addAll(colors.filterNot { it is GradeEffect })
@@ -357,7 +362,7 @@ internal object HardwareExporter {
         }
         addAll(colors.filterIsInstance<GradeEffect>())
         addAll(GlShaderEffects.matte(if (whole) clip.copy(opacity = 1.0) else ClipMotion.withoutKeyedOpacity(clip)))
-        addAll(effects.distinct().flatMap(::effectForName))
+        addAll(effects.distinct().flatMap { effectForName(it, clock) })
     }
 
     suspend fun export(

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,11 @@ import org.jcodec.common.model.Picture
 import uniffi.concat_mobile.SoftwareEffects
 import uniffi.concat_mobile.TimelineOps
 
-private val effectNames = listOf("Halo Blur", "Bloom Pulse", "Retro DV", "Neon Glow", "Hitam Putih", "Skin Smooth")
+internal val effectNames = listOf(
+    "Halo Blur", "Bloom Pulse", "Retro DV", "Neon Glow", "Hitam Putih", "Skin Smooth",
+    "Glitch", "Getar", "Zoom Denyut", "Kilat", "Piksel", "Aberasi",
+    "Vinyet", "Bintik", "Sepia", "Negatif", "Cermin Ganda", "Kaleidoskop",
+)
 
 /** The project frame with one effect applied by the software renderer, at thumbnail size. */
 internal fun effectThumbnail(source: Bitmap, name: String, percent: Int): Bitmap {
@@ -79,7 +84,8 @@ internal fun effectThumbnail(source: Bitmap, name: String, percent: Int): Bitmap
             data[i * 3 + 1] = ((pixels[i] shr 8 and 255) - 128).toByte()
             data[i * 3 + 2] = ((pixels[i] and 255) - 128).toByte()
         }
-        SoftwareEffects.apply(picture, listOf(TimelineOps.effectTag(name, percent)), 0.0)
+        // Just after a beat, so that animated effects show in the still.
+        SoftwareEffects.apply(picture, listOf(TimelineOps.effectTag(name, percent)), 0.05)
         for (i in pixels.indices) {
             pixels[i] = rgb(data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128)
         }
@@ -122,13 +128,16 @@ private fun EffectTile(frame: ImageBitmap?, name: String, percent: Int?, modifie
     }
 }
 
-/** Project-wide effects: real thumbnails, and one intensity slider per active effect. */
+/** Effects with real thumbnails; each active one has an intensity slider and the time it covers. */
 @Composable
 internal fun EffectPanel(
     frame: ImageBitmap?,
     effects: List<String>,
+    position: Double,
+    duration: Double,
     onToggle: (String) -> Unit,
     onIntensity: (String, Int) -> Unit,
+    onWindow: (String, Double?, Double?) -> Unit,
     onDone: () -> Unit,
 ) {
     Column(
@@ -150,6 +159,28 @@ internal fun EffectPanel(
                         colors = SliderDefaults.colors(thumbColor = CapCutActionTeal, activeTrackColor = CapCutActionTeal),
                         modifier = Modifier.weight(1f).height(28.dp).semantics { contentDescription = "Intensitas $name" },
                     )
+                }
+                val window = TimelineOps.effectWindow(effects, name)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        if (window == null) {
+                            "Seluruh video"
+                        } else {
+                            "${"%.1f".format(window.start)}–${"%.1f".format(window.endInclusive)} dtk"
+                        },
+                        color = StudioMuted,
+                        fontSize = 11.sp,
+                    )
+                    StudioActionPill("Mulai di sini", false) {
+                        val end = window?.endInclusive ?: duration
+                        onWindow(name, position, if (end > position + TimelineOps.MIN_EFFECT_SEC) end else position + 3.0)
+                    }
+                    StudioActionPill("Akhiri di sini", false) { onWindow(name, window?.start ?: 0.0, position) }
+                    if (window != null) StudioActionPill("Semua", false) { onWindow(name, null, null) }
                 }
             }
             for (row in effectNames.chunked(3)) {

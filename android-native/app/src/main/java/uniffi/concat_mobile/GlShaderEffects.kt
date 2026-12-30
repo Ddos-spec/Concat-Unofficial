@@ -13,11 +13,31 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 
-/** Effect tags carry their intensity as "Name:NN" (percent); a bare name is 100%. */
+/**
+ * Effect tags carry their intensity as "Name:NN" (percent); a bare name is 100%. An effect that
+ * only covers part of the video ends in "@start-end", in timeline seconds.
+ */
 internal object EffectStrength {
-    fun name(tag: String): String = tag.substringBefore(':').trim()
+    fun name(tag: String): String = tag.substringBefore('@').substringBefore(':').trim()
+
+    fun window(tag: String): ClosedFloatingPointRange<Double>? {
+        val text = tag.substringAfter('@', "")
+        val start = text.substringBefore('-').toDoubleOrNull() ?: return null
+        val end = text.substringAfter('-', "").toDoubleOrNull() ?: return null
+        return if (end > start) start..end else null
+    }
+
+    fun activeAt(tag: String, seconds: Double): Boolean {
+        val window = window(tag) ?: return true
+        return seconds >= window.start && seconds < window.endInclusive
+    }
+
+    /** [tag] limited to [start]..[end]. */
+    fun windowed(tag: String, start: Double, end: Double): String =
+        "%s@%.2f-%.2f".format(java.util.Locale.US, tag.substringBefore('@'), start, end)
+
     fun of(tag: String): Float {
-        val percent = tag.substringAfter(':', "100").trim().toFloatOrNull() ?: return 1f
+        val percent = tag.substringBefore('@').substringAfter(':', "100").trim().toFloatOrNull() ?: return 1f
         return if (percent.isFinite()) (percent / 100f).coerceIn(0f, 1f) else 1f
     }
     fun tag(name: String, percent: Int): String =
@@ -29,11 +49,24 @@ internal object EffectStrength {
 @OptIn(UnstableApi::class)
 internal object GlShaderEffects {
     private enum class Mode(val code: Int) {
-        SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10)
+        SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
+        MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
+        FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23)
     }
 
-    /** Compile only named effects whose pixels this shader actually changes. */
-    fun named(name: String): Effect? {
+    /** Effects beyond the retouch and glow family, by the name the editor shows. */
+    private val looks = mapOf(
+        "negatif" to Mode.INVERT, "piksel" to Mode.PIXEL, "glitch" to Mode.GLITCH, "vinyet" to Mode.VIGNETTE,
+        "bintik" to Mode.GRAIN, "cermin ganda" to Mode.MIRROR, "kaleidoskop" to Mode.KALEIDOSCOPE,
+        "kilat" to Mode.FLASH, "zoom denyut" to Mode.ZOOM, "getar" to Mode.SHAKE, "aberasi" to Mode.ABERRATION,
+        "sepia" to Mode.SEPIA,
+    )
+
+    /**
+     * Compile only named effects whose pixels this shader actually changes. [clock] gives the
+     * timeline second when frame timestamps do not (the preview player).
+     */
+    fun named(name: String, clock: (() -> Double)? = null): Effect? {
         val full = name.trim()
         val key = EffectStrength.name(full)
         val mode = when {
@@ -42,10 +75,14 @@ internal object GlShaderEffects {
             key.equals("Bloom Pulse", true) -> Mode.BLOOM
             key.equals("Neon Glow", true) -> Mode.NEON
             key.equals("Retro DV", true) -> Mode.RETRO
-            else -> return null
+            // Black and white is a plain colour filter unless it has to switch on and off.
+            key.equals("Hitam Putih", true) && EffectStrength.window(full) != null -> Mode.MONO
+            else -> looks[key.lowercase()] ?: return null
         }
         val strength = if (mode == Mode.SKIN && !full.contains(':')) 0.65f else EffectStrength.of(full)
-        return ShaderEffect(mode, strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f)
+        return ShaderEffect(
+            mode, strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f, EffectStrength.window(full), clock,
+        )
     }
 
     /** Only the masks and key colors defined by EditOps are accepted. */
@@ -66,9 +103,14 @@ internal object GlShaderEffects {
         if (clip.opacity < 0.999) add(ShaderEffect(Mode.OPACITY, clip.opacity.toFloat().coerceIn(0f, 1f)))
     }
 
-    private data class ShaderEffect(val mode: Mode, val strength: Float) : GlEffect {
+    private data class ShaderEffect(
+        val mode: Mode,
+        val strength: Float,
+        val window: ClosedFloatingPointRange<Double>? = null,
+        val clock: (() -> Double)? = null,
+    ) : GlEffect {
         override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = try {
-            Program(mode, strength, useHdr)
+            Program(mode, strength, window, clock, useHdr)
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e)
         }
@@ -76,8 +118,13 @@ internal object GlShaderEffects {
             (mode == Mode.SKIN && strength == 0f) || (mode == Mode.OPACITY && strength == 1f)
     }
 
-    private class Program(private val mode: Mode, private val strength: Float, useHdr: Boolean) :
-        BaseGlShaderProgram(useHdr, 1) {
+    private class Program(
+        private val mode: Mode,
+        private val strength: Float,
+        private val window: ClosedFloatingPointRange<Double>?,
+        private val clock: (() -> Double)?,
+        useHdr: Boolean,
+    ) : BaseGlShaderProgram(useHdr, 1) {
         // Media3 1.5.1 uses ES2 for some SDR contexts and ES3 for HDR. Both
         // versions run the same algorithm; do not require a context upgrade.
         private val es3 = GLES20.glGetString(GLES20.GL_VERSION)?.contains("OpenGL ES 3") == true
@@ -100,8 +147,10 @@ internal object GlShaderEffects {
                 program.setBufferAttribute("aPosition", vertices, 2)
                 program.setSamplerTexIdUniform("uTexture", inputTexId, 0)
                 program.setIntUniform("uMode", mode.code)
-                program.setFloatUniform("uStrength", strength)
-                program.setFloatUniform("uTime", (presentationTimeUs % 60_000_000L).toFloat() / 1_000_000f)
+                val seconds = clock?.invoke() ?: (presentationTimeUs / 1_000_000.0)
+                val on = window == null || (seconds >= window.start && seconds < window.endInclusive)
+                program.setFloatUniform("uStrength", if (on) strength else 0f)
+                program.setFloatUniform("uTime", (seconds % 60.0).toFloat())
                 program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
                 program.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -145,6 +194,13 @@ internal object GlShaderEffects {
                 v=max(v,vec3(0.0));
                 return mix(v*12.92,1.055*pow(v,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),v));
             }
+            vec3 lin(vec3 v) {
+                v=clamp(v,vec3(0.0),vec3(1.0));
+                return mix(v/12.92,pow((v+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),v));
+            }
+            float rnd(float a, float b) { return fract(sin(a*12.9898+b*78.233)*43758.5453); }
+            // Picture coordinates with the origin at the top left, like the software renderer.
+            vec3 pick(vec2 p) { return sampleAt(vec2(p.x,1.0-p.y)).rgb; }
             void main() {
                 vec4 center=sampleAt(vUv);
                 vec3 rgb=center.rgb;
@@ -165,6 +221,40 @@ internal object GlShaderEffects {
                 } else if (uMode==5) {
                     float row=floor(vUv.y*uSize.y);
                     rgb*=mix(1.0-0.12*uStrength,1.0,step(1.0,mod(row,3.0)));
+                } else if (uMode>=11) {
+                    float s=uStrength;
+                    vec2 p=vec2(vUv.x,1.0-vUv.y);
+                    vec3 c=srgb(rgb);
+                    if(uMode==11) rgb=lin(mix(c,vec3(dot(c,vec3(0.299,0.587,0.114))),s));
+                    else if(uMode==12) rgb=lin(mix(c,1.0-c,s));
+                    else if(uMode==13) {
+                        float block=max(1.0,floor(min(uSize.x,uSize.y)*s/24.0));
+                        rgb=pick((floor(p*uSize/block)+0.5)*block/uSize);
+                    } else if(uMode==14) {
+                        float band=floor(p.y*24.0);
+                        float tick=floor(uTime*12.0);
+                        float move=step(0.7,rnd(band,tick))*(rnd(tick,band)-0.5)*0.15*s;
+                        rgb=vec3(pick(p+vec2(move+0.012*s,0.0)).r,pick(p+vec2(move,0.0)).g,pick(p+vec2(move-0.012*s,0.0)).b);
+                    } else if(uMode==15) rgb=lin(c*(1.0-s*smoothstep(0.35,1.0,length(p-0.5)*1.414)));
+                    else if(uMode==16) {
+                        vec2 grain=floor(p*uSize/max(1.0,floor(min(uSize.x,uSize.y)/540.0)));
+                        rgb=lin(c+(rnd(grain.x+floor(uTime*24.0),grain.y)-0.5)*0.35*s);
+                    } else if(uMode==17) rgb=mix(rgb,pick(vec2(min(p.x,1.0-p.x),p.y)),s);
+                    else if(uMode==18) rgb=mix(rgb,pick(vec2(min(p.x,1.0-p.x),min(p.y,1.0-p.y))),s);
+                    else if(uMode==19) rgb=lin(mix(c,vec3(1.0),max(0.0,1.0-fract(uTime*2.0)*5.0)*s));
+                    else if(uMode==20) {
+                        float beat=1.0-fract(uTime*1.6);
+                        rgb=pick((p-0.5)/(1.0+0.15*s*beat*beat*beat)+0.5);
+                    } else if(uMode==21) {
+                        vec2 jolt=vec2(sin(uTime*47.0),sin(uTime*61.0+1.7))*0.025*s;
+                        rgb=pick((p-0.5)/(1.0+0.06*s)+0.5+jolt);
+                    } else if(uMode==22) {
+                        vec2 away=(p-0.5)*0.03*s;
+                        rgb=vec3(pick(p+away).r,rgb.g,pick(p-away).b);
+                    } else if(uMode==23) {
+                        vec3 brown=vec3(dot(c,vec3(0.393,0.769,0.189)),dot(c,vec3(0.349,0.686,0.168)),dot(c,vec3(0.272,0.534,0.131)));
+                        rgb=lin(mix(c,brown,s));
+                    }
                 } else {
                     // A fixed 5x5 footprint gives bounded shader work per pixel.
                     vec2 stepUv=vec2(max(1.0,min(uSize.x,uSize.y)/360.0))/uSize;

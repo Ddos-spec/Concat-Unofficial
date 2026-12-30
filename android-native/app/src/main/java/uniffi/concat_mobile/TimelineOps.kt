@@ -50,6 +50,8 @@ internal object TimelineMath {
 
 /** Pure timeline edits on [EditProject] beyond what [EditOps] covers. */
 internal object TimelineOps {
+    const val MIN_EFFECT_SEC = 0.2
+
     private const val MIN_CLIP_SEC = 0.1
 
     /** The main track defines the movie length; overlays past its end are cut. */
@@ -181,9 +183,30 @@ internal object TimelineOps {
         if (effectPercent(project.effects, name) == null) project.copy(effects = project.effects + name)
         else project.copy(effects = project.effects.filterNot { effectKey(it) == effectKey(name) })
 
+    /** The part of the timeline an active effect covers, or null when it covers everything. */
+    fun effectWindow(effects: List<String>, name: String): ClosedFloatingPointRange<Double>? =
+        effects.lastOrNull { effectKey(it) == effectKey(name) }?.let(EffectStrength::window)
+
+    /** Limit an active effect to [start]..[end] seconds; null for either puts it on the whole video. */
+    fun setEffectWindow(project: EditProject, name: String, start: Double?, end: Double?): EditProject =
+        project.copy(
+            effects = project.effects.map {
+                when {
+                    effectKey(it) != effectKey(name) -> it
+                    start == null || end == null -> it.substringBefore('@')
+                    else -> {
+                        val from = start.coerceAtLeast(0.0)
+                        EffectStrength.windowed(it, from, end.coerceAtLeast(from + MIN_EFFECT_SEC))
+                    }
+                }
+            },
+        )
+
     fun setEffectIntensity(project: EditProject, name: String, percent: Int): EditProject {
         if (effectPercent(project.effects, name) == null) return project
-        val tag = effectTag(name, percent)
+        val window = effectWindow(project.effects, name)
+        val plain = effectTag(name, percent)
+        val tag = if (window == null) plain else EffectStrength.windowed(plain, window.start, window.endInclusive)
         return project.copy(effects = project.effects.map { if (effectKey(it) == effectKey(name)) tag else it })
     }
 

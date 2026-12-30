@@ -44,6 +44,14 @@ internal object OpenLibrary {
             "&fl%5B%5D=creator&fl%5B%5D=licenseurl&rows=25&sort%5B%5D=downloads+desc&output=json"
     }
 
+    /** The Archive's recordings whose title carries the words, for when Commons cannot answer. */
+    fun soundTitleUrl(query: String): String {
+        val q = "mediatype:audio AND (licenseurl:*licenses\\/by\\/* OR licenseurl:*publicdomain*) " +
+            "AND title:(${words(query).ifBlank { "applause" }})"
+        return "$ARCHIVE/advancedsearch.php?q=${encode(q)}&fl%5B%5D=identifier&fl%5B%5D=title" +
+            "&fl%5B%5D=creator&fl%5B%5D=licenseurl&rows=25&sort%5B%5D=downloads+desc&output=json"
+    }
+
     fun soundSearchUrl(query: String): String =
         "$COMMONS?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=30" +
             "&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata" +
@@ -160,9 +168,12 @@ internal object OpenLibrary {
             if (found.isEmpty()) android.util.Log.w("CipCitLibrary", "no sounds in ${body.length} chars: ${body.take(600)}")
             return found
         }
-        return runCatching { once(soundSearchUrl(query)) }.getOrElse {
-            android.util.Log.w("CipCitLibrary", "sound search failed, matching titles instead", it)
-            once(soundPrefixUrl(query))
+        return runCatching { once(soundSearchUrl(query)) }.getOrElse { refused ->
+            android.util.Log.w("CipCitLibrary", "sound search failed, matching titles instead", refused)
+            // Neither stand-in is the full search, so finding nothing still reports the refusal.
+            runCatching { once(soundPrefixUrl(query)) }.getOrDefault(emptyList())
+                .ifEmpty { parseMusic(answer(soundTitleUrl(query))) }
+                .ifEmpty { throw refused }
         }
     }
 

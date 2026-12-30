@@ -64,6 +64,7 @@ class OpenLibraryTest {
     @Test fun theFallbackLookupAsksForTitlesStartingWithTheWords() {
         val url = OpenLibrary.soundPrefixUrl("door bell!")
         assertTrue(url, "generator=prefixsearch" in url && url.endsWith("gpssearch=door%20bell"))
+        assertTrue("title%3A%28door%20bell%29" in OpenLibrary.soundTitleUrl("door bell"))
     }
 
     @Test fun creditsComeFromTheNotesBesideTheFiles() {

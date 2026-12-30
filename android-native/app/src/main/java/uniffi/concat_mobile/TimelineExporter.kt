@@ -246,6 +246,9 @@ internal object TimelineExporter {
         val rotationDeg: Int = readVideoRotationDeg(file)
         private val duration: Double
         private val frameCount: Int
+        /** The frame the decoder reads next, and the one it read last. */
+        private var next = -1
+        private var last: Picture? = null
 
         init {
             val meta = grab.videoTrack.meta
@@ -268,13 +271,35 @@ internal object TimelineExporter {
         fun position(second: Double): Double =
             (second.coerceIn(0.0, duration) * frameCount / duration).coerceIn(0.0, frameCount - 1.0)
 
+        /**
+         * A seek decodes everything from the keyframe before it, so a frame just ahead is reached by
+         * reading on; an export or a GIF then decodes each source frame once.
+         */
         fun frame(index: Int): Picture {
-            grab.seekToFramePrecise(index.coerceIn(0, frameCount - 1))
-            return grab.nativeFrame ?: throw IllegalArgumentException("Sumber bukan video.")
+            val wanted = index.coerceIn(0, frameCount - 1)
+            last?.let { if (wanted == next - 1) return it }
+            if (next < 0 || wanted < next || wanted - next > READ_ON) {
+                grab.seekToFramePrecise(wanted)
+                next = wanted
+            }
+            while (next < wanted) {
+                read()
+            }
+            return read().also { last = it }
+        }
+
+        private fun read(): Picture {
+            val picture = grab.nativeFrame ?: throw IllegalArgumentException("Sumber bukan video.")
+            next++
+            return picture
         }
 
         fun close() {
             channel.close()
+        }
+
+        private companion object {
+            const val READ_ON = 90
         }
     }
 

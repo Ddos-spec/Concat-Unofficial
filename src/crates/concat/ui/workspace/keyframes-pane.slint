@@ -283,7 +283,10 @@ export component KeyframesPane inherits Pane {
     property <KeyRowData> focus-row: root.any ? root.rows[root.shown] : root.rows[0];
     property <length> row-h: 34px;
     property <length> ruler-h: 22px;
-    property <length> column-w: 300px;
+    in property <length> column-w: 300px;
+    /// The phone's sheet: no header of its own, and Clear All as a mark,
+    /// where its words would not fit.
+    in property <bool> compact;
 
     /// The ease shown in the menu: into the key at the playhead, else the
     /// next key; Rust picks it, since a Slint function cannot loop.
@@ -297,7 +300,7 @@ export component KeyframesPane inherits Pane {
         // keys used to sit here too, and a row of seven things had a minimum
         // width most seats fall under - the pane clips, and the first thing
         // to go off the end was the switcher.
-        PaneHeader {
+        if !root.compact: PaneHeader {
             title: I18n.t("common.keyframes");
 
             VerticalLayout {
@@ -383,11 +386,20 @@ export component KeyframesPane inherits Pane {
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                VerticalLayout {
+                if !root.compact: VerticalLayout {
                     alignment: center;
                     Button {
                         label: I18n.t("keyframesPane.clearAllKeys");
                         ghost: true;
+                        enabled: root.any;
+                        clicked => { KeyEditor.clear-all(); }
+                    }
+                }
+                if root.compact: VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        glyph: Glyph.trash;
+                        label: I18n.t("keyframesPane.clearAllKeys");
                         enabled: root.any;
                         clicked => { KeyEditor.clear-all(); }
                     }

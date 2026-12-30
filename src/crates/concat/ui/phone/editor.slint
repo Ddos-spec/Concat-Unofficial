@@ -10,6 +10,7 @@ import { Lanes } from "../timeline/lanes.slint";
 import { ClipField, ClipKind, SelectedClipData } from "../timeline/model.slint";
 import { Param, ParamFormat, SwitchRow } from "../inspector/controls.slint";
 import { PreviewPane, SafeZones } from "../workspace/preview-pane.slint";
+import { KeyframesPane } from "../workspace/keyframes-pane.slint";
 import { ContextMenu } from "../primitives/context-menu.slint";
 import {
     CategoryPillBar, GroupPillBar, MediaCard, MediaItemData, PresetGrid, ShapeGrid, ShelfGrid,
@@ -501,6 +502,7 @@ export component PhoneEditor inherits Rectangle {
             : name == "clip-layer" ? I18n.t("configPane.filter")
             : name == "clip-mask" ? I18n.t("mask.title")
             : name == "clip-animation" ? I18n.t("configPane.animation")
+            : name == "clip-keys" ? I18n.t("common.keyframes")
             : "";
     }
 
@@ -1222,6 +1224,14 @@ export component PhoneEditor inherits Rectangle {
                 current: root.sheet == "transitions";
                 clicked => { root.show("transitions", true); }
             }
+            // Every key on the clip, and the ease into each: the desk's
+            // Keyframes panel.
+            if root.is-picture || root.is-text || root.is-audio: ToolItem {
+                glyph: Glyph.keyframe;
+                label: I18n.t("common.keyframes");
+                current: root.sheet == "clip-keys";
+                clicked => { root.show("clip-keys", true); }
+            }
             ToolItem {
                 glyph: Glyph.copy;
                 label: I18n.t("phone.duplicate");
@@ -1724,6 +1734,16 @@ export component PhoneEditor inherits Rectangle {
             selected: Editor.selected-clip;
             set(field, value) => { Editor.clip-set(field, value); }
             commit => { Editor.clip-commit(); }
+        }
+
+        if root.sheet == "clip-keys": KeyframesPane {
+            height: root.sheet-h - 52px;
+            compact: true;
+            column-w: 168px;
+            selected: Editor.selected-clip;
+            clip-set(field, value) => { Editor.clip-set(field, value); }
+            adjust-set(key, value) => { Editor.adjust-set(key, value); }
+            clip-commit => { Editor.clip-commit(); }
         }
 
         if root.sheet == "clip-video": VideoPanel {

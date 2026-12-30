@@ -1627,6 +1627,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
 
     fun previewReady(): Boolean = videoPreview?.ready == true
     fun previewError(): String = videoPreview?.error.orEmpty()
+    /** Rises when the preview needs a new surface to go on. */
+    fun previewSurface(): Int = videoPreview?.surfaceGeneration ?: 0
 
     private fun syncPlayerToPosition(timelineSec: Double, forceSeek: Boolean) {
         syncAudioPlayersToPosition(timelineSec, forceSeek)

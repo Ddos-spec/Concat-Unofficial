@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -58,24 +59,30 @@ internal class VideoPreviewPlayer(context: Context) {
     }
     /** The replacement of a paused player that is waiting for edits to settle. */
     private var rebuild:Runnable?=null
-    /** The newest request, so a player that failed can be started again with it. */
-    private var last:Request?=null
-    private var retries=0
-    /** A slow GPU can time out inside Media3 while the surface is being set; the
-     * player stays dead after that, so it is replaced, twice at most until a
-     * frame gets through. */
+    /** Rises when the editor has to hand over a new surface. */
+    @Volatile var surfaceGeneration:Int=0
+        private set
+    private var failures=0
+    private var lastFailure=0L
+    /** A player that reported an error stays dead, and the next one cannot draw on the
+     * same surface while the dead pipeline still holds it. So the player is dropped and a
+     * fresh surface asked for; binding it starts a new player. Three failures within half
+     * a minute of each other end the attempts. */
     private fun recover(){
-        if(retries>=2)return
-        retries++
-        main.postDelayed({
-            val again=last
-            if(again!=null && !synchronized(lock){closed}){
-                player?.release();player=null;path="";effectKey=null
-                try{apply(again)}catch(e:Exception){failed()}
-            }
-        },300L)
+        val now=SystemClock.elapsedRealtime()
+        if(now-lastFailure>30_000L)failures=0
+        lastFailure=now
+        rebuild?.let(main::removeCallbacks);rebuild=null
+        release()
+        if(failures<3){failures++;surface=null;surfaceGeneration++}
     }
-    private fun failed(){error="Media3 preview failed";ready=false;player?.release();player=null;path="";effectKey=null}
+    private fun release(){
+        val old=player ?: return
+        // Forgotten first: a release that times out reports an error, which is no longer ours.
+        player=null;path="";effectKey=null
+        old.release()
+    }
+    private fun failed(){error="Media3 preview failed";ready=false;release()}
     private fun onMain(action:()->Unit){if(Looper.myLooper()==main.looper)action()else main.post{action()}}
     fun bind(value:Surface?,width:Int=0,height:Int=0){onMain{
         if(!synchronized(lock){closed}){
@@ -95,18 +102,23 @@ internal class VideoPreviewPlayer(context: Context) {
                 .setType(Renderer.MSG_SET_VIDEO_OUTPUT_RESOLUTION).setPayload(size).send()
         }
     }
-    private fun player():ExoPlayer=player ?: ExoPlayer.Builder(app).build().also{p->
+    // The old pipeline has to let go of the surface before the next player takes it, which a
+    // slow GPU does not manage in the half second Media3 waits by default.
+    private fun player():ExoPlayer=player ?: ExoPlayer.Builder(app).setReleaseTimeoutMs(3_000L).build().also{p->
         p.repeatMode=Player.REPEAT_MODE_OFF
         p.addListener(object:Player.Listener{
-            override fun onRenderedFirstFrame(){ready=true;error="";retries=0}
-            override fun onPlayerError(error:PlaybackException){this@VideoPreviewPlayer.error="Media3 preview error ${error.errorCode}";ready=false;recover()}
+            override fun onRenderedFirstFrame(){if(player===p){ready=true;error=""}}
+            override fun onPlayerError(error:PlaybackException){
+                if(player!==p)return
+                this@VideoPreviewPlayer.error="Media3 preview error ${error.errorCode}";ready=false
+                main.post{if(player===p)recover()}
+            }
         })
         p.setVideoSurface(surface);sizeOutput(p);player=p
     }
     private fun apply(request:Request){
         // Whatever was waiting to be rebuilt is for an older request.
         rebuild?.let(main::removeCallbacks);rebuild=null
-        last=request
         val clip=request.clip
         if(clip==null || !File(clip.sourcePath).isFile){
             player?.stop();player?.clearMediaItems();path="";ready=false;effectKey=null;return
@@ -126,7 +138,7 @@ internal class VideoPreviewPlayer(context: Context) {
             rebuild=Runnable{
                 rebuild=null
                 if(!synchronized(lock){closed}){
-                    player?.release();player=null;path="";effectKey=null
+                    release()
                     try{apply(request)}catch(e:Exception){failed()}
                 }
             }.also{main.postDelayed(it,250L)}
@@ -152,6 +164,6 @@ internal class VideoPreviewPlayer(context: Context) {
     }
     fun close(){
         synchronized(lock){if(closed)return;closed=true;pending=null;main.removeCallbacks(drain)}
-        onMain{rebuild?.let(main::removeCallbacks);rebuild=null;player?.release();player=null;surface=null;ready=false}
+        onMain{rebuild?.let(main::removeCallbacks);rebuild=null;release();surface=null;ready=false}
     }
 }

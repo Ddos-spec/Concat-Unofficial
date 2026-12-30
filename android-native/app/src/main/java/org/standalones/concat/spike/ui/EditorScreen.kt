@@ -382,10 +382,12 @@ internal fun CapCutStudioEditorScreen(
     val previewProject = remember(project) { EditOps.rendered(project) }
     var previewReady by remember { mutableStateOf(false) }
     var previewError by remember { mutableStateOf("") }
+    var previewSurface by remember { mutableStateOf(engine.previewSurface()) }
     LaunchedEffect(engine) {
         while (true) {
             previewReady = engine.previewReady()
             previewError = engine.previewError()
+            previewSurface = engine.previewSurface()
             delay(250)
         }
     }
@@ -642,7 +644,8 @@ internal fun CapCutStudioEditorScreen(
                 ) {
                     val shaped = pictureAspect?.let { Modifier.aspectRatio(it, matchHeightConstraintsFirst = it < aspect) }
                         ?: Modifier.fillMaxSize()
-                    key(aspect) {
+                    // A new view when the player asks for a new surface.
+                    key(aspect, previewSurface) {
                         AndroidView(
                             modifier = shaped,
                             factory = { context ->

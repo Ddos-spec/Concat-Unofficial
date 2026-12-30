@@ -3,6 +3,7 @@ package org.standalones.concat.spike
 import uniffi.concat_mobile.TimelineMath
 import uniffi.concat_mobile.TimelineOps
 import uniffi.concat_mobile.EditProject
+import uniffi.concat_mobile.SoundSync
 import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
@@ -1595,6 +1596,43 @@ internal fun CapCutStudioEditorScreen(
                                     activeClip?.let { clip ->
                                         onSelectClip(clip.id)
                                         onEditProject(true) { TimelineOps.setOverlay(it, clip.id, !layered, clip.start) }
+                                    }
+                                }
+                                activeClip?.takeIf { layered && SoundSync.canSync(it) }?.let { clip ->
+                                    EditorBarIconItem("Sinkronkan\nsuara", { CapCutIcons.AudioNote() }) {
+                                        val reference = SoundSync.reference(clips, clip)
+                                        if (reference == null) {
+                                            Toast.makeText(freezeContext, "Butuh klip utama dengan suara sebagai acuan.", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            Toast.makeText(freezeContext, "Mendengarkan kedua rekaman...", Toast.LENGTH_SHORT).show()
+                                            freezeScope.launch {
+                                                val heard = withContext(Dispatchers.IO) { runCatching { soundLag(reference, clip) } }
+                                                val lag = heard.getOrNull()
+                                                val message = when {
+                                                    heard.isFailure -> "Suara salah satu klip tidak bisa dibaca."
+                                                    lag == null -> "Suara keduanya tidak cukup mirip untuk disejajarkan."
+                                                    else -> {
+                                                        var moved = false
+                                                        onEditProject(true) { project ->
+                                                            runCatching { SoundSync.place(project, reference.id, clip.id, lag.seconds) }
+                                                                .onSuccess { moved = true }.getOrDefault(project)
+                                                        }
+                                                        if (moved) "Disejajarkan. Suara kamera kedua dimatikan." else "Rekaman kedua tidak bisa dipindahkan ke sana."
+                                                    }
+                                                }
+                                                Toast.makeText(freezeContext, message, Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }
+                                }
+                                activeClip?.takeIf { layered }?.let { clip ->
+                                    EditorBarIconItem("Ganti\nkamera", { CapCutIcons.EditorActionIcon("extract") }) {
+                                        onEditProject(true) { project ->
+                                            runCatching { SoundSync.switchAt(project, clip.id, position) }.getOrElse {
+                                                Toast.makeText(freezeContext, it.message ?: "Tidak bisa ganti kamera di sini.", Toast.LENGTH_LONG).show()
+                                                project
+                                            }
+                                        }
                                     }
                                 }
                                 EditorBarIconItem("Bingkai\nbeku", { CapCutIcons.EditorActionIcon("freeze") }) {

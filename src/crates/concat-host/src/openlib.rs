@@ -581,10 +581,12 @@ mod tests {
         let fetch = |url: &str| -> Result<Vec<u8>, String> {
             asked.borrow_mut().push(url.to_owned());
             if url.contains("generator=prefixsearch") {
-                Ok(br#"{"query":{"pages":{"1":{"index":1,"title":"File:Door bell.ogg",
+                Ok(
+                    br#"{"query":{"pages":{"1":{"index":1,"title":"File:Door bell.ogg",
                     "imageinfo":[{"size":5,"url":"https://upload.wikimedia.org/d.ogg",
                     "extmetadata":{"LicenseShortName":{"value":"CC0"}}}]}}}}"#
-                    .to_vec())
+                        .to_vec(),
+                )
             } else {
                 Ok(BUSY.to_vec())
             }

@@ -3147,7 +3147,7 @@ mod tests {
 
         let output = dir.join("mix.wav");
         export(vec![sound.clone()], &output).expect("the mix is written");
-        let written = concat_media::probe(&output.to_string_lossy()).expect("a readable file");
+        let written = concat_media::probe(&output).expect("a readable file");
         assert!(written.audio.is_some() && written.video.is_none());
 
         sound.muted = true;

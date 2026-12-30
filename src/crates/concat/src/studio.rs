@@ -50,6 +50,7 @@ mod consolidate;
 use consolidate::MergeJob;
 mod grade;
 mod masking;
+mod sync;
 mod tighten;
 mod transcript;
 mod transfer;
@@ -14360,6 +14361,14 @@ impl Studio {
                 "",
                 steady && !installed(&self.settings.transcribers).is_empty(),
             ));
+            // Another angle of the same moment, lined up by what both heard.
+            rows.push(action(
+                "sync-sound",
+                t("sync.menu"),
+                Glyph::Waveform,
+                "",
+                steady && (clip.speed - 1.0).abs() < 1e-9,
+            ));
             // What it says, written out, to cut by the words.
             rows.push(action(
                 "edit-words",
@@ -15041,6 +15050,11 @@ impl Studio {
                     self.open_transcript(&id);
                 }
             }
+            "sync-sound" => {
+                if let Some(id) = self.selection.first().cloned() {
+                    self.sync_by_sound(&id);
+                }
+            }
             // After the selected clip, on its lane, as the menu does; with
             // nothing selected, at the playhead on the rows copied from.
             "paste" => {
@@ -15165,6 +15179,7 @@ impl Studio {
             "remove-pauses" => self.tighten_clip(id, tighten::Tighten::Pauses),
             "remove-fillers" => self.tighten_clip(id, tighten::Tighten::Fillers),
             "edit-words" => self.open_transcript(id),
+            "sync-sound" => self.sync_by_sound(id),
             "toggle-disabled" => {
                 let ids = if self.selection.iter().any(|held| held == id) {
                     self.selection.clone()

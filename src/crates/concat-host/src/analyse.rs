@@ -90,6 +90,38 @@ pub struct BeatSets {
     pub secondary: Vec<concat_media::beat_sync::BeatMarker>,
 }
 
+/// The sample rate [`mono_window`] decodes at: enough to tell when sounds
+/// start, which is all that lining recordings up needs.
+pub const SYNC_RATE: u32 = 8_000;
+
+/// The sound of one window of a file's source seconds, mono at
+/// [`SYNC_RATE`]. Blocks while decoding.
+pub fn mono_window(
+    path: &str,
+    from: f64,
+    to: f64,
+    stream: Option<u32>,
+) -> Result<Vec<f32>, String> {
+    use concat_media::{AudioDecoder, AudioOptions, SampleFormat};
+    if !from.is_finite() || !to.is_finite() || from < 0.0 || to <= from {
+        return Err("Invalid sound window".to_owned());
+    }
+    let mut decoder = AudioDecoder::open(
+        path,
+        &AudioOptions {
+            start: Some(from),
+            duration: Some(to - from),
+            filters: Vec::new(),
+            rate: SYNC_RATE,
+            channels: 1,
+            format: SampleFormat::F32,
+            stream: stream.map(|index| index as usize),
+        },
+    )
+    .map_err(|error| error.to_string())?;
+    decoder.collect_f32().map_err(|error| error.to_string())
+}
+
 /// Read only the requested source window as mono PCM and analyse it off the UI thread.
 /// The returned times are source positions, so clips can be moved or trimmed.
 pub fn beats_between(

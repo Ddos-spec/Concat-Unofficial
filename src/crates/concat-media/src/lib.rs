@@ -28,6 +28,7 @@ pub mod probe;
 pub mod retime;
 pub mod samples;
 pub mod svg;
+pub mod sync;
 pub mod treat;
 
 pub use decode::{ColorRange, ColorSignal, DecodeOptions, Decoder, FrameSource, SeekableSource};

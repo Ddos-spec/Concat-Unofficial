@@ -61,6 +61,7 @@ pub use platform::{MicrophoneAccess, install_microphone_access};
 mod panes;
 mod prefs;
 mod presets;
+mod scopes;
 mod source;
 mod speed_ramp;
 mod studio;
@@ -1537,6 +1538,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.global::<ui::PackStickers>()
         .on_searched(on_window!(|state, query: SharedString| {
             state.stickers.search(query.as_str());
+        }));
+
+    // ── the colour scopes over the preview ──
+    app.global::<ui::Scopes>()
+        .on_toggled(on_window!(|state, shown: bool| {
+            state.handle(Msg::Monitor(panes::monitor::MonitorMsg::ScopesShown(shown)));
         }));
 
     // ── editing by words ──

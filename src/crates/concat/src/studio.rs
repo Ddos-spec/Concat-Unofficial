@@ -11487,6 +11487,11 @@ impl Studio {
     pub fn publish_frame(&self, app: &App) {
         app.global::<Editor>()
             .set_preview_frame(self.monitor.image.clone());
+        let [histogram, waveform, vectorscope] = self.monitor.scopes.clone();
+        let scopes = app.global::<crate::ui::Scopes>();
+        scopes.set_histogram(histogram);
+        scopes.set_waveform(waveform);
+        scopes.set_vectorscope(vectorscope);
     }
 
     /// The timeline and the readouts that follow it: what runs on every

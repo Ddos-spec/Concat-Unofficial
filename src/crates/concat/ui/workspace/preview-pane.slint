@@ -49,6 +49,16 @@ export global SafeZones {
     in-out property <bool> rulers;
 }
 
+/// The colour scopes of the frame shown. Like the guides, how to look and
+/// not part of the project.
+export global Scopes {
+    in-out property <bool> shown;
+    in property <image> histogram;
+    in property <image> waveform;
+    in property <image> vectorscope;
+    callback toggled(shown: bool);
+}
+
 // Ticks every twentieth of the frame, a longer one with its pixel number at
 // each quarter. Drawn inside the picture, since the stage clips at its edge.
 component FrameRulers inherits Rectangle {
@@ -974,6 +984,19 @@ export component PreviewPane inherits Rectangle {
 
             VerticalLayout {
                 alignment: center;
+                IconButton {
+                    glyph: Glyph.waveform;
+                    label: I18n.t("previewPane.scopes");
+                    checked: Scopes.shown;
+                    clicked => {
+                        Scopes.shown = !Scopes.shown;
+                        Scopes.toggled(Scopes.shown);
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
                 PaneSwitcher {
                     kind: PaneKind.preview;
                     seat: root.pane-seat;
@@ -1288,6 +1311,48 @@ export component PreviewPane inherits Rectangle {
                             }
                         }
                     }
+                }
+            }
+
+            // The histogram, the waveform and the vectorscope, along the
+            // bottom of the monitor, narrower where the pane is.
+            if Scopes.shown: Rectangle {
+                property <length> unit: Math.min(92px, (parent.width - 32px) / 5);
+                x: 8px;
+                y: parent.height - self.height - 8px;
+                width: self.unit * 5 + 16px;
+                height: self.unit + 8px;
+                border-radius: Theme.r;
+                background: Theme.scrim;
+
+                Image {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.unit * 2;
+                    height: parent.unit;
+                    source: Scopes.histogram;
+                    image-fit: fill;
+                    accessible-role: image;
+                    accessible-label: I18n.t("previewPane.histogram");
+                }
+                Image {
+                    x: 8px + parent.unit * 2;
+                    y: 4px;
+                    width: parent.unit * 2;
+                    height: parent.unit;
+                    source: Scopes.waveform;
+                    image-fit: fill;
+                    accessible-role: image;
+                    accessible-label: I18n.t("previewPane.waveform");
+                }
+                Image {
+                    x: 12px + parent.unit * 4;
+                    y: 4px;
+                    width: parent.unit;
+                    height: parent.unit;
+                    source: Scopes.vectorscope;
+                    accessible-role: image;
+                    accessible-label: I18n.t("previewPane.vectorscope");
                 }
             }
 

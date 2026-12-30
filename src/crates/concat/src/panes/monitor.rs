@@ -22,9 +22,10 @@ use std::sync::Arc;
 use concat_host::preview::FrameSpec;
 use concat_project::model::Project;
 
-use crate::host::{spawn_detached, spawn_frame};
+use crate::host::{spawn, spawn_detached, spawn_frame};
 use crate::i18n::tf;
 use crate::panes::Msg;
+use crate::scopes::{self, Scopes};
 use crate::studio::Studio;
 
 /// Everything that can happen to the monitor.
@@ -39,6 +40,10 @@ pub enum MonitorMsg {
     Opened,
     /// The project closed: nothing to show.
     Closed,
+    /// The colour scopes were opened or closed.
+    ScopesShown(bool),
+    /// The worker is done reading the scopes of the frame shown.
+    Scoped(Result<Scopes, String>),
 }
 
 impl std::fmt::Debug for MonitorMsg {
@@ -57,6 +62,8 @@ impl std::fmt::Debug for MonitorMsg {
             Self::QualityChanged(index) => write!(f, "QualityChanged({index})"),
             Self::Opened => write!(f, "Opened"),
             Self::Closed => write!(f, "Closed"),
+            Self::ScopesShown(shown) => write!(f, "ScopesShown({shown})"),
+            Self::Scoped(result) => write!(f, "Scoped(ok: {})", result.is_ok()),
         }
     }
 }
@@ -91,6 +98,23 @@ pub struct MonitorPane {
     asked: Option<std::time::Instant>,
     /// How the frames of the current playback arrived.
     cadence: Cadence,
+    /// The histogram, waveform and vectorscope of the frame shown, while
+    /// they are open.
+    pub scopes: [slint::Image; 3],
+    scopes_shown: bool,
+    /// Scopes are being read now, and another reading is wanted after.
+    scoping: bool,
+    rescope: bool,
+}
+
+/// The width of the frame the scopes are read from.
+const SCOPE_WIDTH: u32 = 320;
+
+/// The frame the scopes read: the output's shape at [`SCOPE_WIDTH`].
+fn scope_size((width, height): (u32, u32)) -> (u32, u32) {
+    let scaled = u64::from(height) * u64::from(SCOPE_WIDTH) / u64::from(width.max(1));
+    let scaled = u32::try_from(scaled).unwrap_or(SCOPE_WIDTH);
+    (SCOPE_WIDTH, scaled.clamp(2, 4 * SCOPE_WIDTH) & !1)
 }
 
 /// How smoothly a playback's frames reached the monitor: one line in the
@@ -196,7 +220,43 @@ impl MonitorPane {
                 self.request(studio);
             }
             MonitorMsg::Opened => self.failed = false,
-            MonitorMsg::Closed => self.image = slint::Image::default(),
+            MonitorMsg::Closed => {
+                self.image = slint::Image::default();
+                self.scopes = Default::default();
+            }
+            MonitorMsg::ScopesShown(shown) => {
+                self.scopes_shown = shown;
+                if shown {
+                    self.request(studio);
+                } else {
+                    self.scopes = Default::default();
+                }
+            }
+            MonitorMsg::Scoped(result) => {
+                self.scoping = false;
+                match result {
+                    Ok(read) if self.scopes_shown => {
+                        let picture = |bytes: &[u8], (width, height): (u32, u32)| {
+                            slint::Image::from_rgba8(slint::SharedPixelBuffer::<
+                                slint::Rgba8Pixel,
+                            >::clone_from_slice(
+                                bytes, width, height
+                            ))
+                        };
+                        self.scopes = [
+                            picture(&read.histogram, scopes::HISTOGRAM),
+                            picture(&read.waveform, scopes::WAVEFORM),
+                            picture(&read.vectorscope, scopes::VECTORSCOPE),
+                        ];
+                    }
+                    Ok(_) => {}
+                    Err(error) => log::warn!("scopes: {error}"),
+                }
+                // The frame moved on while the last one was being read.
+                if std::mem::take(&mut self.rescope) {
+                    self.request(studio);
+                }
+            }
         }
     }
 
@@ -256,6 +316,34 @@ impl MonitorPane {
             self.cadence.report(studio.project().active().video.rate());
         }
         let monitor = studio.host.monitor.clone();
+        // The scopes follow a still frame; a playback would outrun them.
+        if self.scopes_shown && !spec.moving {
+            if self.scoping {
+                self.rescope = true;
+            } else {
+                self.scoping = true;
+                let (width, height) = scope_size(studio.output_size());
+                let small = FrameSpec {
+                    width,
+                    height,
+                    proxy: false,
+                    ..spec
+                };
+                let monitor = monitor.clone();
+                let clips = Arc::clone(&clips);
+                let settings = settings.clone();
+                spawn(
+                    move || {
+                        monitor
+                            .frame(clips, &settings, small)
+                            .map(|rgba| scopes::read(&rgba, width))
+                    },
+                    |studio, _, _, result| {
+                        studio.handle(Msg::Monitor(MonitorMsg::Scoped(result)));
+                    },
+                );
+            }
+        }
         self.busy = true;
         self.wanted = false;
         self.asked = Some(std::time::Instant::now());
@@ -315,6 +403,13 @@ mod tests {
         assert_eq!(MonitorPane::frame_size(2, (0, 0)), (2, 2));
         // A tier past the picker's three is the smallest one.
         assert_eq!(MonitorPane::frame_size(9, (400, 400)), (100, 100));
+    }
+
+    #[test]
+    fn the_scopes_read_a_small_frame_of_the_output_shape() {
+        assert_eq!(scope_size((1920, 1080)), (320, 180));
+        assert_eq!(scope_size((1080, 1920)), (320, 568));
+        assert_eq!(scope_size((1920, 0)), (320, 2));
     }
 
     #[test]

@@ -32,7 +32,7 @@ internal class VideoPreviewPlayer(context: Context) {
     private var path=""
     private var surface:Surface?=null
     private var outputSize:Size?=null
-    private var effectKey:List<Any>?=null
+    private var effectKey:List<Any?>?=null
     @Volatile var error:String=""
         private set
     @Volatile var ready:Boolean=false

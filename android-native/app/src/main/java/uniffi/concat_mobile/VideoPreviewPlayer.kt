@@ -53,6 +53,23 @@ internal class VideoPreviewPlayer(context: Context) {
     }
     /** The replacement of a paused player that is waiting for edits to settle. */
     private var rebuild:Runnable?=null
+    /** The newest request, so a player that failed can be started again with it. */
+    private var last:Request?=null
+    private var retries=0
+    /** A slow GPU can time out inside Media3 while the surface is being set; the
+     * player stays dead after that, so it is replaced, twice at most until a
+     * frame gets through. */
+    private fun recover(){
+        if(retries>=2)return
+        retries++
+        main.postDelayed({
+            val again=last
+            if(again!=null && !synchronized(lock){closed}){
+                player?.release();player=null;path="";effectKey=null
+                try{apply(again)}catch(e:Exception){failed()}
+            }
+        },300L)
+    }
     private fun failed(){error="Media3 preview failed";ready=false;player?.release();player=null;path="";effectKey=null}
     private fun onMain(action:()->Unit){if(Looper.myLooper()==main.looper)action()else main.post{action()}}
     fun bind(value:Surface?,width:Int=0,height:Int=0){onMain{
@@ -76,14 +93,15 @@ internal class VideoPreviewPlayer(context: Context) {
     private fun player():ExoPlayer=player ?: ExoPlayer.Builder(app).build().also{p->
         p.repeatMode=Player.REPEAT_MODE_OFF
         p.addListener(object:Player.Listener{
-            override fun onRenderedFirstFrame(){ready=true;error=""}
-            override fun onPlayerError(error:PlaybackException){this@VideoPreviewPlayer.error="Media3 preview error ${error.errorCode}";ready=false}
+            override fun onRenderedFirstFrame(){ready=true;error="";retries=0}
+            override fun onPlayerError(error:PlaybackException){this@VideoPreviewPlayer.error="Media3 preview error ${error.errorCode}";ready=false;recover()}
         })
         p.setVideoSurface(surface);sizeOutput(p);player=p
     }
     private fun apply(request:Request){
         // Whatever was waiting to be rebuilt is for an older request.
         rebuild?.let(main::removeCallbacks);rebuild=null
+        last=request
         val clip=request.clip
         if(clip==null || !File(clip.sourcePath).isFile){
             player?.stop();player?.clearMediaItems();path="";ready=false;effectKey=null;return

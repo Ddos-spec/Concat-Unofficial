@@ -63,7 +63,8 @@ class ScreenshotTest {
             CapCutCleanHomeScreen(
                 projects = listOf(
                     ProjectSummary("a", "Liburan", 0L, 65.0, 3, null, ""),
-                    ProjectSummary("b", "Ulang tahun", 0L, 8.0, 1, null, ""),
+                    // Not a template name: the home screen lists those too.
+                    ProjectSummary("b", "Arisan keluarga", 0L, 8.0, 1, null, ""),
                 ),
                 onVideoBaru = {},
                 onEditFoto = {},
@@ -74,7 +75,7 @@ class ScreenshotTest {
             )
         }
         compose.onNodeWithText("3 klip  |  01:05").assertExists()
-        compose.onNodeWithText("Ulang tahun").performScrollTo().performClick()
+        compose.onNodeWithText("Arisan keluarga").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Menu Liburan").performScrollTo().performClick()
         compose.onNodeWithText("Ganti nama").assertExists()
         compose.onNodeWithText("Gandakan").performClick()

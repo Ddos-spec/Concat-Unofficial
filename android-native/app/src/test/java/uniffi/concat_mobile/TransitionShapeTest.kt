@@ -17,7 +17,8 @@ import org.robolectric.annotation.GraphicsMode
 class TransitionShapeTest {
     private val shaped = TransitionStyle.entries.filter { it.shaped }
     private val width = 64
-    private val height = 36
+    // Five rows to a bar: at 36 the pixel centres sat on the bar edges, where either answer is right.
+    private val height = 40
     private val aspect = width.toFloat() / height
 
     private fun revealed(style: TransitionStyle, mix: Float): Int =

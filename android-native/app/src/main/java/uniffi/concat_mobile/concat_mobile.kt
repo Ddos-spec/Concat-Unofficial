@@ -373,6 +373,18 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         adopt(edited)
     }
 
+    /** Captions read from a subtitle file, at their own timeline times. Returns how many were added. */
+    @Synchronized
+    internal fun addSubtitles(lines: List<CaptionLine>): Int {
+        require(lines.isNotEmpty()) { "Tidak ada subtitle di berkas itu." }
+        require(lines.size <= 2000) { "Subtitle terlalu banyak (maksimal 2000 baris)." }
+        var edited = snapshot()
+        for (line in lines) edited = EditOps.addText(edited, line.text, line.start, line.end - line.start, "Bold")
+        pushUndo()
+        adopt(edited)
+        return lines.size
+    }
+
     /** Captions that light up word by word as they are spoken. */
     @Synchronized
     internal fun addKaraokeCaptions(clip: ClipView, lines: List<CaptionLine>) {

@@ -1071,6 +1071,11 @@ internal fun CapCutStudioEditorScreen(
                 onChanged = onChangeTransition,
                 onDone = { onSelectTab("Teks") },
             )
+            "SubtitleSrt" -> SubtitleFilePanel(
+                engine = engine,
+                onChanged = onChangeTransition,
+                onDone = { onSelectTab("Teks") },
+            )
             "EfekGrid" -> EffectPanel(
                 frame = frames.firstOrNull(),
                 effects = activeEffects,
@@ -1267,6 +1272,7 @@ internal fun CapCutStudioEditorScreen(
                                         onSelectTab("SubtitleLokal")
                                     }
                                 }
+                                EditorBarIconItem("Subtitle\nSRT", { CapCutIcons.CaptionsCc() }) { onSelectTab("SubtitleSrt") }
                                 Text(
                                     if (texts.isEmpty()) "Ketuk Tambahkan teks untuk menulis" else "${texts.size} teks aktif (ketuk di timeline untuk edit)",
                                     color = StudioMuted,

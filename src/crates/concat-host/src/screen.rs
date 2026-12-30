@@ -27,7 +27,11 @@ pub fn unavailable() -> Option<&'static str> {
 
 /// The extension a recording is written with here.
 pub const fn extension() -> &'static str {
-    if cfg!(target_os = "macos") { "mov" } else { "mp4" }
+    if cfg!(target_os = "macos") {
+        "mov"
+    } else {
+        "mp4"
+    }
 }
 
 /// Starts recording the main display into `path`.
@@ -278,14 +282,8 @@ mod platform {
                 info.bmiHeader.biBitCount = 32;
                 info.bmiHeader.biCompression = BI_RGB;
                 let mut bits = null_mut();
-                held.bitmap = CreateDIBSection(
-                    held.screen,
-                    &info,
-                    DIB_RGB_COLORS,
-                    &mut bits,
-                    null_mut(),
-                    0,
-                );
+                held.bitmap =
+                    CreateDIBSection(held.screen, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
                 if held.memory.is_null() || held.bitmap.is_null() || bits.is_null() {
                     return Err("Windows would not make a bitmap of the screen".to_owned());
                 }
@@ -509,7 +507,11 @@ mod platform {
                 // SAFETY: the id is our own child's, not yet waited for.
                 unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGINT) };
                 for _ in 0..30 {
-                    if child.try_wait().map_err(|error| error.to_string())?.is_some() {
+                    if child
+                        .try_wait()
+                        .map_err(|error| error.to_string())?
+                        .is_some()
+                    {
                         return Ok(());
                     }
                     std::thread::sleep(Duration::from_millis(100));
@@ -562,7 +564,11 @@ mod tests {
     fn a_recording_has_the_container_its_recorder_writes() {
         assert_eq!(
             extension(),
-            if cfg!(target_os = "macos") { "mov" } else { "mp4" }
+            if cfg!(target_os = "macos") {
+                "mov"
+            } else {
+                "mp4"
+            }
         );
     }
 }

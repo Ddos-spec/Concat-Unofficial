@@ -1014,7 +1014,11 @@ fn lyric_lines(segments: &[Segment]) -> Vec<Segment> {
     for segment in segments {
         if segment.words.is_empty() {
             flush(&mut held, &mut lines);
-            let text: Vec<String> = segment.text.split_whitespace().filter_map(&mut sung).collect();
+            let text: Vec<String> = segment
+                .text
+                .split_whitespace()
+                .filter_map(&mut sung)
+                .collect();
             if !text.is_empty() {
                 lines.push(Segment {
                     text: text.join(" "),
@@ -1389,10 +1393,7 @@ mod tests {
         let text: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
         assert_eq!(text, ["we are here", "again"]);
         assert!((lines[0].start - 1.1).abs() < 1e-9 && lines[0].words.len() == 3);
-        assert_eq!(
-            lyric_look(None).word_animation.as_deref(),
-            Some("karaoke")
-        );
+        assert_eq!(lyric_look(None).word_animation.as_deref(), Some("karaoke"));
     }
 
     #[test]

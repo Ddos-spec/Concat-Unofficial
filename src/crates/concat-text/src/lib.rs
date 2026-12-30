@@ -2881,9 +2881,8 @@ mod tests {
         title.bubble = "speech".to_owned();
         let spoken = render_frame(&fonts, &title, 640, 360).expect("renders");
         // The tail hangs below the box, which the box alone leaves clear.
-        let painted = |frame: &RenderedFrame| {
-            frame.rgba.chunks_exact(4).filter(|p| p[3] > 0).count()
-        };
+        let painted =
+            |frame: &RenderedFrame| frame.rgba.chunks_exact(4).filter(|p| p[3] > 0).count();
         assert!(painted(&spoken) > painted(&boxed));
         assert_eq!(spoken.block_width, boxed.block_width);
     }

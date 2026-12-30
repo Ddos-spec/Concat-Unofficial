@@ -285,8 +285,12 @@ mod tests {
         // and lively again with a question.
         let mut segments = Vec::new();
         let mut loudness = vec![0.1f32; 80];
-        for (at, words, last) in [(0, 8, "so."), (20, 60, "yes."), (40, 8, "so."), (60, 50, "why?")]
-        {
+        for (at, words, last) in [
+            (0, 8, "so."),
+            (20, 60, "yes."),
+            (40, 8, "so."),
+            (60, 50, "why?"),
+        ] {
             let start = f64::from(at);
             segments.push(line(start, start + 10.0, &"word ".repeat(words / 2)));
             segments.push(line(

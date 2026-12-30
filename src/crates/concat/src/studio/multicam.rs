@@ -63,8 +63,7 @@ impl Studio {
     /// and so does another angle.
     pub(crate) fn can_cut_to(&self, id: &str) -> bool {
         let angles = self.angles_at(f64::from(self.playhead));
-        angles.iter().any(|angle| angle.id == id)
-            && angles.iter().any(|angle| angle.id != id)
+        angles.iter().any(|angle| angle.id == id) && angles.iter().any(|angle| angle.id != id)
     }
 
     /// Shows the angle clip `id` is, from the playhead on, as one step.

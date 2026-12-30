@@ -136,9 +136,7 @@ fn steadying(lumas: &[f32], reach: usize) -> Vec<f32> {
 fn mean_luma(pixels: &[u8]) -> f32 {
     let sum: f64 = pixels
         .chunks_exact(4)
-        .map(|p| {
-            0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])
-        })
+        .map(|p| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]))
         .sum();
     (sum / (pixels.len() / 4).max(1) as f64 / 255.0) as f32
 }
@@ -616,7 +614,9 @@ mod tests {
 
     #[test]
     fn flicker_is_evened_out_and_a_cut_is_left_alone() {
-        let flickering: Vec<f32> = (0..20).map(|n| if n % 2 == 0 { 0.5 } else { 0.4 }).collect();
+        let flickering: Vec<f32> = (0..20)
+            .map(|n| if n % 2 == 0 { 0.5 } else { 0.4 })
+            .collect();
         let evened: Vec<f32> = steadying(&flickering, 5)
             .iter()
             .zip(&flickering)
@@ -626,7 +626,11 @@ mod tests {
             assert!((level - 0.45).abs() < 0.01, "{level}");
         }
         let cut: Vec<f32> = [[0.2; 10], [0.8; 10]].concat();
-        assert!(steadying(&cut, 5).iter().all(|gain| (gain - 1.0).abs() < 1e-5));
+        assert!(
+            steadying(&cut, 5)
+                .iter()
+                .all(|gain| (gain - 1.0).abs() < 1e-5)
+        );
     }
 
     #[test]

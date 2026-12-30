@@ -219,10 +219,11 @@ internal object TimelineExporter {
         height: Int,
         sourceRotDeg: Int = 0,
         clip: ClipView? = null,
+        inside: Boolean = false,
     ): Picture {
         val rawRgb = Picture.create(src.width, src.height, ColorSpace.RGB)
         ColorUtil.getTransform(src.color, ColorSpace.RGB).transform(src, rawRgb)
-        return fitRgb(rawRgb, width, height, sourceRotDeg, clip)
+        return fitRgb(rawRgb, width, height, sourceRotDeg, clip, inside)
     }
 
     private fun photoRgb(bitmap: android.graphics.Bitmap): Picture {
@@ -242,12 +243,25 @@ internal object TimelineExporter {
         return picture
     }
 
-    private fun fitRgb(rawRgb: Picture, width: Int, height: Int, sourceRotDeg: Int, clip: ClipView?): Picture {
+    /** Crops to fill [canvasW] x [canvasH], or with [inside] keeps the whole picture, sized to fit. */
+    private fun fitRgb(
+        rawRgb: Picture,
+        canvasW: Int,
+        canvasH: Int,
+        sourceRotDeg: Int,
+        clip: ClipView?,
+        inside: Boolean = false,
+    ): Picture {
         var oriented = rotateRgb(rawRgb, sourceRotDeg)
         if (clip != null) {
             Framing.sourceCrop(clip)?.let { oriented = cropRgb(oriented, it) }
             transformRgb(oriented, clip)
             oriented = rotateRgb(oriented, clip.rotationDeg)
+        }
+        val (width, height) = if (inside) {
+            CanvasBackground.fitted(oriented.width.toFloat() / oriented.height, canvasW, canvasH)
+        } else {
+            canvasW to canvasH
         }
         if (oriented.width == width && oriented.height == height) return oriented
         val out = Picture.create(width, height, ColorSpace.RGB)
@@ -388,20 +402,142 @@ internal object TimelineExporter {
         transition: ActiveTransition?,
     ): Picture {
         val local = (time - clip.start).coerceAtLeast(0.0)
+        val background = CanvasBackground.parse(clip.background)
+        val whole = background != null
         val shown = if (source == null) {
             val bitmap = requireNotNull(frames.frame(clip.sourcePath, 0.0, (max(width, height) * 2).coerceAtMost(2560))) {
                 "Foto tidak terbaca: ${clip.name}"
             }
-            fitRgb(photoRgb(bitmap), width, height, 0, clip)
+            fitRgb(photoRgb(bitmap), width, height, 0, clip, whole)
         } else {
-            toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip)
+            toRgb(source.frameAt(EditOps.sampleSourceTime(clip, local)), width, height, source.rotationDeg, clip, whole)
         }
+        // Over a background the mask and key leave holes instead of black, and opacity blends.
+        val kept = if (whole && (clip.mask.isNotEmpty() || clip.chroma.isNotEmpty())) keptPixels(shown, clip) else null
+        val shaded = if (whole) clip.copy(opacity = 1.0, fadeIn = 0.0, fadeOut = 0.0, motionOpacity = emptyList()) else clip
         ColorGrade.apply(shown, clip)
-        shade(shown, clip, local, effects)
+        shade(shown, shaded, local, effects)
         SoftwareEffects.apply(shown, effects, local)
+        if (background != null) {
+            val canvas = composeOnCanvas(
+                shown, width, height, background,
+                ClipMotion.sample(clip, local, fades = false),
+                EditOps.pictureWeight(clip, local).toFloat(),
+                kept,
+            )
+            val moved = transition?.let { ClipMotion.transitionPose(it, clip.id) } ?: Pose.IDENTITY
+            return ClipAnimation.render(canvas, moved)
+        }
         var pose = ClipMotion.sample(clip, local, fades = false)
         if (transition != null) pose += ClipMotion.transitionPose(transition, clip.id)
         return ClipAnimation.render(shown, pose)
+    }
+
+    private fun keptPixels(pic: Picture, clip: ClipView): BooleanArray {
+        val data = pic.getPlaneData(0)
+        return BooleanArray(pic.width * pic.height) { i ->
+            EditOps.keepPixel(
+                clip, i % pic.width, i / pic.width, pic.width, pic.height,
+                data[i * 3] + 128, data[i * 3 + 1] + 128, data[i * 3 + 2] + 128,
+            )
+        }
+    }
+
+    /** The software twin of [CanvasFillEffect]: [picture] is already fitted to the canvas. */
+    internal fun composeOnCanvas(
+        picture: Picture,
+        width: Int,
+        height: Int,
+        background: CanvasBackground,
+        pose: Pose,
+        opacity: Float,
+        kept: BooleanArray? = null,
+    ): Picture {
+        val out = Picture.create(width, height, ColorSpace.RGB)
+        val data = out.getPlaneData(0)
+        val from = picture.getPlaneData(0)
+        if (background.blur > 0) {
+            blurredCover(picture, out, background.blur)
+        } else {
+            for (i in 0 until width * height) {
+                data[i * 3] = ((background.rgb shr 16 and 255) - 128).toByte()
+                data[i * 3 + 1] = ((background.rgb shr 8 and 255) - 128).toByte()
+                data[i * 3 + 2] = ((background.rgb and 255) - 128).toByte()
+            }
+        }
+        val alpha = (pose.alpha * opacity).coerceIn(0f, 1f)
+        if (alpha <= 0f) return out
+        val white = pose.white.coerceIn(0f, 1f)
+        val inverse = 1f / pose.scale.coerceAtLeast(0.001f)
+        val radians = Math.toRadians(pose.angle.toDouble())
+        val cosine = kotlin.math.cos(radians).toFloat()
+        val sine = kotlin.math.sin(radians).toFloat()
+        for (y in 0 until height) {
+            val dy = y + 0.5f - height * (0.5f + pose.ty)
+            for (x in 0 until width) {
+                val dx = x + 0.5f - width * (0.5f + pose.tx)
+                val sx = kotlin.math.floor((cosine * dx + sine * dy) * inverse + picture.width / 2f).toInt()
+                val sy = kotlin.math.floor((-sine * dx + cosine * dy) * inverse + picture.height / 2f).toInt()
+                if (sx < 0 || sy < 0 || sx >= picture.width || sy >= picture.height) continue
+                val source = sy * picture.width + sx
+                if (kept != null && !kept[source]) continue
+                val target = (y * width + x) * 3
+                for (channel in 0..2) {
+                    var value = from[source * 3 + channel].toFloat()
+                    value += (127f - value) * white
+                    val behind = data[target + channel].toFloat()
+                    data[target + channel] = (behind + (value - behind) * alpha).roundToInt().coerceIn(-128, 127).toByte()
+                }
+            }
+        }
+        return out
+    }
+
+    /** Fills [out] with [picture] scaled to cover it, averaged down first so that it is soft. */
+    private fun blurredCover(picture: Picture, out: Picture, level: Int) {
+        val long = 64 shr (level - 1)
+        val wide = out.width >= out.height
+        val smallW = (if (wide) long else long * out.width / out.height).coerceAtLeast(2)
+        val smallH = (if (wide) long * out.height / out.width else long).coerceAtLeast(2)
+        val scale = max(out.width.toFloat() / picture.width, out.height.toFloat() / picture.height)
+        val cropW = out.width / scale
+        val cropH = out.height / scale
+        val left = (picture.width - cropW) / 2f
+        val top = (picture.height - cropH) / 2f
+        val from = picture.getPlaneData(0)
+        val small = FloatArray(smallW * smallH * 3)
+        for (y in 0 until smallH) {
+            for (x in 0 until smallW) {
+                // Sixteen samples per cell stand in for the average of all its pixels.
+                for (j in 0..3) {
+                    for (i in 0..3) {
+                        val sx = (left + (x + (i + 0.5f) / 4f) * cropW / smallW).toInt().coerceIn(0, picture.width - 1)
+                        val sy = (top + (y + (j + 0.5f) / 4f) * cropH / smallH).toInt().coerceIn(0, picture.height - 1)
+                        val at = (sy * picture.width + sx) * 3
+                        for (c in 0..2) small[(y * smallW + x) * 3 + c] += from[at + c] / 16f
+                    }
+                }
+            }
+        }
+        val data = out.getPlaneData(0)
+        for (y in 0 until out.height) {
+            val v = ((y + 0.5f) * smallH / out.height - 0.5f).coerceIn(0f, smallH - 1f)
+            val y0 = v.toInt()
+            val y1 = min(y0 + 1, smallH - 1)
+            val fy = v - y0
+            for (x in 0 until out.width) {
+                val u = ((x + 0.5f) * smallW / out.width - 0.5f).coerceIn(0f, smallW - 1f)
+                val x0 = u.toInt()
+                val x1 = min(x0 + 1, smallW - 1)
+                val fx = u - x0
+                for (c in 0..2) {
+                    val above = small[(y0 * smallW + x0) * 3 + c] * (1f - fx) + small[(y0 * smallW + x1) * 3 + c] * fx
+                    val below = small[(y1 * smallW + x0) * 3 + c] * (1f - fx) + small[(y1 * smallW + x1) * 3 + c] * fx
+                    data[(y * out.width + x) * 3 + c] =
+                        (above * (1f - fy) + below * fy).roundToInt().coerceIn(-128, 127).toByte()
+                }
+            }
+        }
     }
 
     private fun transformRgb(pic: Picture, clip: ClipView) {

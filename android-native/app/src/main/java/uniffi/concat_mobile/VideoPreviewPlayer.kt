@@ -111,7 +111,7 @@ internal class VideoPreviewPlayer(context: Context) {
         val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,
             clip.mask,clip.chroma,clip.opacity,request.effects,clip.exposure,clip.temperature,clip.tint,
             clip.highlights,clip.shadows,clip.sharpen,clip.vignette,clip.fade,
-            clip.crop,clip.mirror,clip.rotationDeg,request.canvasAspect)
+            clip.crop,clip.mirror,clip.rotationDeg,clip.background,request.canvasAspect)
         // A player keeps the effects its pipeline started with when it is paused:
         // setting others changes nothing on screen. So a paused player is replaced,
         // once a slider has settled.

@@ -6,6 +6,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Crop
 import androidx.media3.effect.ScaleAndRotateTransformation
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** The part of a picture that is kept, as fractions of it from the top left corner. */
 internal data class CropRect(val left: Float, val top: Float, val width: Float, val height: Float) {
@@ -38,6 +39,34 @@ internal data class CropRect(val left: Float, val top: Float, val width: Float, 
             val height = if (pictureAspect > aspect) 1f else pictureAspect / aspect
             return of((1f - width) / 2f, (1f - height) / 2f, width, height)
         }
+    }
+}
+
+/**
+ * What surrounds a main-track picture that is shown whole instead of being cropped to fill the
+ * canvas: one colour, or a blurred copy of the picture itself ([blur] 1 to 3).
+ */
+internal data class CanvasBackground(val rgb: Int, val blur: Int) {
+    fun encode(): String = if (blur > 0) "blur:$blur" else "#%06X".format(Locale.US, rgb and 0xFFFFFF)
+
+    companion object {
+        fun parse(text: String): CanvasBackground? {
+            if (text.startsWith("blur:")) {
+                val level = text.removePrefix("blur:").toIntOrNull() ?: return null
+                return CanvasBackground(0, level.coerceIn(1, 3))
+            }
+            if (text.length != 7 || text[0] != '#') return null
+            val rgb = text.substring(1).toIntOrNull(16) ?: return null
+            return CanvasBackground(rgb, 0)
+        }
+
+        /** The largest size of shape [aspect] that fits the canvas. */
+        fun fitted(aspect: Float, width: Int, height: Int): Pair<Int, Int> =
+            if (aspect > width.toFloat() / height) {
+                width to (width / aspect).roundToInt().coerceIn(1, height)
+            } else {
+                (height * aspect).roundToInt().coerceIn(1, width) to height
+            }
     }
 }
 

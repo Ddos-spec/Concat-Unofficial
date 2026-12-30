@@ -25,6 +25,8 @@ import kotlin.math.sin
 private class FrameShader(
     useHdr: Boolean,
     fragment: String,
+    /** Size of the frame written when it differs from the frame read. */
+    private val output: Size? = null,
     private val uniforms: (GlProgram, Int, Int, Long) -> Unit,
 ) : BaseGlShaderProgram(useHdr, 1) {
     private val program = GlProgram(VERTEX, fragment)
@@ -37,7 +39,7 @@ private class FrameShader(
         require(inputWidth > 0 && inputHeight > 0)
         width = inputWidth
         height = inputHeight
-        return Size(width, height)
+        return output ?: Size(width, height)
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
@@ -145,13 +147,23 @@ internal data class GradeEffect(val params: ColorGrade.Params) : GlEffect {
  * sequence adds to presentation timestamps.
  */
 @UnstableApi
-internal class MotionEffect(private val clip: ClipView, private val project: EditProject) : GlEffect {
+internal class MotionEffect(
+    private val clip: ClipView,
+    private val project: EditProject,
+    /** Set when [CanvasFillEffect] already placed the picture: only the transition moves the frame. */
+    private val transitionOnly: Boolean = false,
+) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = shader {
         var originUs = Long.MIN_VALUE
         FrameShader(useHdr, FRAGMENT) { program, width, height, presentationTimeUs ->
             if (originUs == Long.MIN_VALUE || presentationTimeUs < originUs) originUs = presentationTimeUs
             val time = clip.start + (presentationTimeUs - originUs) / 1_000_000.0
-            val pose = ClipMotion.at(clip, time, ClipMotion.activeTransition(project, time))
+            val transition = ClipMotion.activeTransition(project, time)
+            val pose = if (!transitionOnly) {
+                ClipMotion.at(clip, time, transition)
+            } else {
+                transition?.let { ClipMotion.transitionPose(it, clip.id) } ?: Pose.IDENTITY
+            }
             val radians = Math.toRadians(pose.angle.toDouble())
             program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
             program.setFloatsUniform("uOffset", floatArrayOf(pose.tx * width, pose.ty * height))
@@ -181,6 +193,97 @@ internal class MotionEffect(private val clip: ClipView, private val project: Edi
                 vec3 rgb = vec3(0.0);
                 if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
                     rgb = mix(texture2D(uTexture, uv).rgb, vec3(1.0), uWhite) * uAlpha;
+                }
+                gl_FragColor = vec4(rgb, 1.0);
+            }
+        """
+    }
+}
+
+/**
+ * Shows a clip's whole picture on a [width] x [height] canvas over its [background]. The clip's
+ * placement, animation, fades and opacity move only the picture; the background stays put.
+ */
+@UnstableApi
+internal class CanvasFillEffect(
+    private val width: Int,
+    private val height: Int,
+    private val background: CanvasBackground,
+    private val clip: ClipView,
+) : GlEffect {
+    override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = shader {
+        var originUs = Long.MIN_VALUE
+        FrameShader(useHdr, FRAGMENT, Size(width, height)) { program, inputWidth, inputHeight, presentationTimeUs ->
+            if (originUs == Long.MIN_VALUE || presentationTimeUs < originUs) originUs = presentationTimeUs
+            val local = (presentationTimeUs - originUs) / 1_000_000.0
+            val pose = ClipMotion.sample(clip, local)
+            val radians = Math.toRadians(pose.angle.toDouble())
+            val aspect = inputWidth.toFloat() / inputHeight
+            val canvas = width.toFloat() / height
+            val (pictureW, pictureH) = CanvasBackground.fitted(aspect, width, height)
+            program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
+            program.setFloatsUniform("uPicture", floatArrayOf(pictureW.toFloat(), pictureH.toFloat()))
+            program.setFloatsUniform("uCover", floatArrayOf(minOf(1f, canvas / aspect), minOf(1f, aspect / canvas)))
+            val reach = background.blur * 0.008f * minOf(inputWidth, inputHeight)
+            program.setFloatsUniform("uStep", floatArrayOf(reach / inputWidth, reach / inputHeight))
+            program.setFloatsUniform(
+                "uColor",
+                floatArrayOf(
+                    (background.rgb shr 16 and 255) / 255f,
+                    (background.rgb shr 8 and 255) / 255f,
+                    (background.rgb and 255) / 255f,
+                    if (background.blur > 0) 1f else 0f,
+                ),
+            )
+            program.setFloatsUniform("uOffset", floatArrayOf(pose.tx * width, pose.ty * height))
+            program.setFloatsUniform("uTurn", floatArrayOf(cos(radians).toFloat(), sin(radians).toFloat()))
+            program.setFloatUniform("uScale", pose.scale.coerceAtLeast(0.001f))
+            program.setFloatUniform("uAlpha", (pose.alpha * clip.opacity.toFloat()).coerceIn(0f, 1f))
+            program.setFloatUniform("uWhite", pose.white.coerceIn(0f, 1f))
+        }
+    }
+
+    private companion object {
+        const val FRAGMENT = """
+            precision highp float;
+            varying vec2 vUv;
+            uniform sampler2D uTexture;
+            uniform vec2 uSize;
+            uniform vec2 uPicture;
+            uniform vec2 uCover;
+            uniform vec2 uStep;
+            uniform vec4 uColor;
+            uniform vec2 uOffset;
+            uniform vec2 uTurn;
+            uniform float uScale;
+            uniform float uAlpha;
+            uniform float uWhite;
+            void main() {
+                vec3 back = uColor.rgb;
+                if (uColor.a > 0.0) {
+                    vec2 q = (vUv - 0.5) * uCover + 0.5;
+                    vec3 sum = vec3(0.0);
+                    float total = 0.0;
+                    for (int x = -3; x <= 3; x++) {
+                        for (int y = -3; y <= 3; y++) {
+                            vec2 at = vec2(float(x), float(y));
+                            float w = exp(-dot(at, at) / 8.0);
+                            sum += texture2D(uTexture, clamp(q + at * uStep, 0.0, 1.0)).rgb * w;
+                            total += w;
+                        }
+                    }
+                    back = sum / total;
+                }
+                vec2 pixel = vec2(vUv.x, 1.0 - vUv.y) * uSize;
+                vec2 d = pixel - uSize * 0.5 - uOffset;
+                vec2 s = vec2(uTurn.x * d.x + uTurn.y * d.y, -uTurn.y * d.x + uTurn.x * d.y) / uScale;
+                vec2 p = s / uPicture + 0.5;
+                vec3 rgb = back;
+                if (p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0) {
+                    // Keyed and masked pixels arrive black and transparent, so the background shows.
+                    vec4 picture = texture2D(uTexture, vec2(p.x, 1.0 - p.y));
+                    vec3 front = mix(picture.rgb, vec3(picture.a), uWhite) + back * (1.0 - picture.a);
+                    rgb = mix(back, front, uAlpha);
                 }
                 gl_FragColor = vec4(rgb, 1.0);
             }

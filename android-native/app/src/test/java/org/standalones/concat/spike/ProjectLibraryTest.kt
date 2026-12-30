@@ -91,6 +91,16 @@ class ProjectLibraryTest {
     }
 
     @Test
+    fun framingAndBackgroundSurviveARestart() {
+        val dir = folder("framing")
+        val saved = project(dir, "potong.mp4")
+        ProjectDraftStore.save(dir, saved.copy(clips = listOf(saved.clips.single().copy(crop = "0.1,0,0.5,1", background = "blur:2"))), "a")
+        val loaded = ProjectDraftStore.load(dir, "a")!!.clips.single()
+        assertEquals("0.1,0,0.5,1", loaded.crop)
+        assertEquals("blur:2", loaded.background)
+    }
+
+    @Test
     fun aProjectWithoutClipsIsRemoved() {
         val dir = folder("empty")
         val saved = project(dir, "x.mp4")

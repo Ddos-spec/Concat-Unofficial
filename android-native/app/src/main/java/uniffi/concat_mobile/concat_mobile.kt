@@ -39,6 +39,8 @@ data class ClipView(
     var opacity: Double = 1.0,
     var mirror: String = "",
     var crop: String = "",
+    /** Empty fills the canvas with the picture; see [CanvasBackground] for the other values. */
+    var background: String = "",
     var mask: String = "",
     var blend: String = "",
     var fadeIn: Double = 0.0,

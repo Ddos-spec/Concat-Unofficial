@@ -198,11 +198,14 @@ internal object ClipMotion {
     }
 
     /** True when this clip's picture ever moves, fades, or changes because of a transition. */
+    fun hasTransition(clip: ClipView, project: EditProject): Boolean =
+        EditOps.transitionBoundaries(project.clips).any {
+            (it.outgoing.id == clip.id || it.incoming.id == clip.id) && EditOps.transitionAt(project, it) != null
+        }
+
     fun animates(clip: ClipView, project: EditProject): Boolean =
         clip.posX != 0.0 || clip.posY != 0.0 || clip.zoom != 1.0 || clip.angle != 0.0 ||
             clip.animation.isNotEmpty() || clip.animIn.isNotEmpty() || clip.animOut.isNotEmpty() ||
             clip.animCombo.isNotEmpty() || clip.fadeIn > 0.0 || clip.fadeOut > 0.0 ||
-            EditOps.transitionBoundaries(project.clips).any {
-                (it.outgoing.id == clip.id || it.incoming.id == clip.id) && EditOps.transitionAt(project, it) != null
-            }
+            hasTransition(clip, project)
 }

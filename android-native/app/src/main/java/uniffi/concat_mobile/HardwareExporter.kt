@@ -272,17 +272,40 @@ internal object HardwareExporter {
     internal fun sharedColorEffects(clip: ClipView, effects: List<String>): List<Effect> =
         clipColorEffects(clip) + GlShaderEffects.matte(clip) + effects.distinct().flatMap(::effectForName)
 
+    /** Colour, placement on the [w] x [h] canvas, matte and motion of one main-track clip. */
+    internal fun canvasEffects(project: EditProject, c: ClipView, w: Int, h: Int): List<Effect> = buildList {
+        val colors = clipColorEffects(c)
+        val background = CanvasBackground.parse(c.background)
+        addAll(colors.filterNot { it is GradeEffect })
+        if (background == null) {
+            add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+            addAll(colors.filterIsInstance<GradeEffect>())
+            addAll(GlShaderEffects.matte(c))
+            if (ClipMotion.animates(c, project)) add(MotionEffect(c, project))
+        } else {
+            // Grade and matte the picture alone; the canvas step blends its opacity over the background.
+            addAll(colors.filterIsInstance<GradeEffect>())
+            addAll(GlShaderEffects.matte(c.copy(opacity = 1.0)))
+            add(CanvasFillEffect(w, h, background, c))
+            if (ClipMotion.hasTransition(c, project)) add(MotionEffect(c, project, transitionOnly = true))
+        }
+    }
+
     /**
      * What the preview player runs on the main picture: the same steps, in the same order, as one
-     * clip of the export. Pose and overlays are drawn by the editor on top.
+     * clip of the export. Pose, canvas background and overlays are drawn by the editor around it.
      */
     internal fun previewEffects(clip: ClipView, effects: List<String>, canvasAspect: Float): List<Effect> = buildList {
         val colors = clipColorEffects(clip)
         addAll(Framing.geometryEffects(clip))
         addAll(colors.filterNot { it is GradeEffect })
-        if (canvasAspect > 0f) add(Presentation.createForAspectRatio(canvasAspect, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+        // With a background the picture keeps its shape and the editor draws what surrounds it.
+        val whole = CanvasBackground.parse(clip.background) != null
+        if (canvasAspect > 0f && !whole) {
+            add(Presentation.createForAspectRatio(canvasAspect, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+        }
         addAll(colors.filterIsInstance<GradeEffect>())
-        addAll(GlShaderEffects.matte(clip))
+        addAll(GlShaderEffects.matte(if (whole) clip.copy(opacity = 1.0) else clip))
         addAll(effects.distinct().flatMap(::effectForName))
     }
 
@@ -333,12 +356,7 @@ internal object HardwareExporter {
                     audio.addAll(audioGainProcessors(c.volume))
                 }
                 video.addAll(Framing.geometryEffects(c))
-                val colors = clipColorEffects(c)
-                video.addAll(colors.filterNot { it is GradeEffect })
-                video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-                video.addAll(colors.filterIsInstance<GradeEffect>())
-                video.addAll(GlShaderEffects.matte(c))
-                if (ClipMotion.animates(c, project)) video.add(MotionEffect(c, project))
+                video.addAll(canvasEffects(project, c, w, h))
                 EditedMediaItem.Builder(media)
                     .setRemoveAudio(!clipHasAudio)
                     .setEffects(Effects(audio, video))
@@ -393,12 +411,7 @@ internal object HardwareExporter {
             .build()
         val video = ArrayList<Effect>()
         video.addAll(Framing.geometryEffects(c))
-        val colors = clipColorEffects(c)
-        video.addAll(colors.filterNot { it is GradeEffect })
-        video.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-        video.addAll(colors.filterIsInstance<GradeEffect>())
-        video.addAll(GlShaderEffects.matte(c))
-        if (ClipMotion.animates(c, project)) video.add(MotionEffect(c, project))
+        video.addAll(canvasEffects(project, c, w, h))
         return EditedMediaItem.Builder(media)
             .setDurationUs(durationMs * 1000L)
             .setFrameRate(fps.coerceIn(1, 60))

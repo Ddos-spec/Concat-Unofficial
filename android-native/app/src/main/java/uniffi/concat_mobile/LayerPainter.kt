@@ -3,6 +3,7 @@ package uniffi.concat_mobile
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -43,6 +44,7 @@ internal data class TextFont(val key: String, val label: String, val family: Str
 internal class LayerPainter(private val frames: FrameSource) {
     private val graded = HashMap<String, Triple<Bitmap, String, Bitmap>>()
     private val cuts = HashMap<String, Triple<Bitmap, CropRect, Bitmap>>()
+    private val backdrops = HashMap<String, Triple<Bitmap, String, Bitmap>>()
 
     /** [includeTransition] is off when the caller composites the transition itself. */
     fun draw(
@@ -75,8 +77,73 @@ internal class LayerPainter(private val frames: FrameSource) {
         }
         val save = canvas.save()
         if (clipRect != null) canvas.clipRect(clipRect)
-        drawPicture(canvas, width, height, clip, local, pose, fill = true)
+        if (CanvasBackground.parse(clip.background) == null) {
+            drawPicture(canvas, width, height, clip, local, pose, fill = true)
+        } else {
+            // The transition moves the whole frame; the clip's own pose moves only the picture.
+            val moved = ClipMotion.transitionPose(transition, clip.id)
+            val shown = moved.alpha * transition.partnerAlpha
+            canvas.translate(width * (0.5f + moved.tx), height * (0.5f + moved.ty))
+            canvas.rotate(moved.angle)
+            canvas.scale(moved.scale, moved.scale)
+            canvas.translate(-width / 2f, -height / 2f)
+            val frame = frames.frame(clip.sourcePath, EditOps.sampleSourceTime(clip, local), max(width, height).coerceAtMost(1920))
+            drawBackdrop(canvas, width, height, clip, frame, shown)
+            val own = ClipMotion.sample(clip, local)
+            val picture = own.copy(alpha = own.alpha * shown * clip.opacity.toFloat(), white = moved.white)
+            drawPicture(canvas, width, height, clip, local, picture, fill = false)
+        }
         canvas.restoreToCount(save)
+    }
+
+    /**
+     * The canvas background of [clip]: its colour, or a soft copy of [frame] scaled to cover the
+     * canvas. Draws nothing for a clip that fills the canvas itself.
+     */
+    fun drawBackdrop(canvas: Canvas, width: Int, height: Int, clip: ClipView, frame: Bitmap?, alpha: Float = 1f) {
+        val background = CanvasBackground.parse(clip.background) ?: return
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val whole = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        if (background.blur == 0 || frame == null) {
+            paint.color = background.rgb or 0xFF000000.toInt()
+            paint.alpha = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
+            canvas.drawRect(whole, paint)
+            return
+        }
+        paint.alpha = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
+        canvas.drawBitmap(softened(clip, frame, width, height, background.blur), null, whole, paint)
+    }
+
+    /** [frame] cut, turned and cropped to the canvas shape, then averaged down to a few pixels. */
+    private fun softened(clip: ClipView, frame: Bitmap, width: Int, height: Int, level: Int): Bitmap {
+        val key = "${frame.hashCode()}:$width:$height:$level:${clip.crop}:${clip.mirror}:${clip.rotationDeg}"
+        backdrops[clip.id]?.let { (from, cached, result) -> if (from === frame && cached == key) return result }
+        val kept = cut(clip, frame)
+        val turn = Matrix().apply {
+            postScale(if (Framing.mirrorX(clip)) -1f else 1f, if (Framing.mirrorY(clip)) -1f else 1f)
+            postRotate(Framing.degrees(clip).toFloat())
+        }
+        val upright = Bitmap.createBitmap(kept, 0, 0, kept.width, kept.height, turn, true)
+        val scale = max(width.toFloat() / upright.width, height.toFloat() / upright.height)
+        val cropW = (width / scale).roundToInt().coerceIn(1, upright.width)
+        val cropH = (height / scale).roundToInt().coerceIn(1, upright.height)
+        var small = Bitmap.createBitmap(upright, (upright.width - cropW) / 2, (upright.height - cropH) / 2, cropW, cropH)
+        val long = 64 shr (level - 1)
+        // Halving keeps every pixel in the average; one big step would only pick a few.
+        while (max(small.width, small.height) > long * 2) {
+            small = Bitmap.createScaledBitmap(small, (small.width / 2).coerceAtLeast(1), (small.height / 2).coerceAtLeast(1), true)
+        }
+        val down = long.toFloat() / max(small.width, small.height)
+        if (down < 1f) {
+            small = Bitmap.createScaledBitmap(
+                small,
+                (small.width * down).roundToInt().coerceAtLeast(1),
+                (small.height * down).roundToInt().coerceAtLeast(1),
+                true,
+            )
+        }
+        backdrops[clip.id] = Triple(frame, key, small)
+        return small
     }
 
     fun drawOverlay(canvas: Canvas, width: Int, height: Int, clip: ClipView, time: Double) {

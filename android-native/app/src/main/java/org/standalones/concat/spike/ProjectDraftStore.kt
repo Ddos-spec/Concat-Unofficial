@@ -191,6 +191,7 @@ internal object ProjectDraftStore {
                                 .put("opacity", c.opacity)
                                 .put("mirror", c.mirror)
                                 .put("crop", c.crop)
+                                .put("background", c.background)
                                 .put("mask", c.mask)
                                 .put("blend", c.blend)
                                 .put("fadeIn", c.fadeIn)
@@ -341,6 +342,7 @@ internal object ProjectDraftStore {
                         opacity = o.optDouble("opacity", 1.0).coerceIn(0.05, 1.0),
                         mirror = o.optString("mirror", ""),
                         crop = o.optString("crop", ""),
+                        background = o.optString("background", ""),
                         mask = o.optString("mask", ""),
                         blend = o.optString("blend", ""),
                         fadeIn = o.optDouble("fadeIn", 0.0).coerceAtLeast(0.0),

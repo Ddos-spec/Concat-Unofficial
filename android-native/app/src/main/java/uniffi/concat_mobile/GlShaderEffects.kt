@@ -151,11 +151,15 @@ internal object GlShaderEffects {
                 if (uMode==6 || uMode==7) {
                     vec2 d=(vUv-0.5)*uSize;
                     float edge=uMode==6 ? min(uSize.x,uSize.y)*0.25-length(d) : -d.x;
-                    rgb*=smoothstep(-0.75,0.75,edge);
+                    float kept=smoothstep(-0.75,0.75,edge);
+                    rgb*=kept;
+                    center.a*=kept;
                 } else if (uMode==8 || uMode==9) {
                     vec3 c=srgb(rgb);
                     float delta=uMode==8 ? c.g-max(c.r,c.b) : c.b-max(c.r,c.g);
-                    rgb*=1.0-smoothstep(0.10,0.15,delta);
+                    float kept=1.0-smoothstep(0.10,0.15,delta);
+                    rgb*=kept;
+                    center.a*=kept;
                 } else if (uMode==10) {
                     rgb*=uStrength;
                 } else if (uMode==5) {

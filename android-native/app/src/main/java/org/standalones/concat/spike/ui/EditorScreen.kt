@@ -8,6 +8,7 @@ import uniffi.concat_mobile.MediaKind
 import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
+import uniffi.concat_mobile.CanvasBackground
 import uniffi.concat_mobile.CropRect
 import uniffi.concat_mobile.Framing
 import uniffi.concat_mobile.ClipMotion
@@ -362,10 +363,22 @@ internal fun CapCutStudioEditorScreen(
         ) {
             // Same pose the exporters render: placement, In/Out/Combo motion, fades and transition.
             val transition = ClipMotion.activeTransition(project, position)
-            val pose = previewClip?.let { ClipMotion.at(it, position, transition) } ?: Pose.IDENTITY
+            // Over a canvas background the clip moves only its picture, and a transition the whole frame.
+            val onBackdrop = previewClip?.takeIf { CanvasBackground.parse(it.background) != null }
+            val pose = if (onBackdrop != null) {
+                ClipMotion.sample(onBackdrop, position - onBackdrop.start)
+            } else {
+                previewClip?.let { ClipMotion.at(it, position, transition) } ?: Pose.IDENTITY
+            }
+            val frameMove = if (onBackdrop != null && transition != null) {
+                ClipMotion.transitionPose(transition, onBackdrop.id)
+            } else {
+                Pose.IDENTITY
+            }
+            val pictureAspect = rememberPictureAspect(onBackdrop)
             val photo = previewClip?.takeIf { MediaKind.isPhoto(it.sourcePath) }
             // Video opacity is part of the Media3 effect chain; stills need it applied here.
-            val previewAlpha = pose.alpha * (photo?.opacity?.toFloat() ?: 1f)
+            val previewAlpha = pose.alpha * ((photo ?: onBackdrop)?.opacity?.toFloat() ?: 1f)
             // Crop, mirror and rotation are part of the player's effects; a still gets them here.
             val photoBitmap by produceState<ImageBitmap?>(null, photo?.sourcePath, photo?.let { listOf(it.brightness, it.contrast, it.saturation, it.crop, it.mirror, it.rotationDeg) }, photo?.let { ColorGrade.params(it) }) {
                 val still = photo
@@ -381,6 +394,19 @@ internal fun CapCutStudioEditorScreen(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
+                            scaleX = frameMove.scale
+                            scaleY = frameMove.scale
+                            translationX = size.width * frameMove.tx
+                            translationY = size.height * frameMove.ty
+                            rotationZ = frameMove.angle
+                            alpha = frameMove.alpha
+                        },
+                ) {
+                onBackdrop?.let { CanvasBackdrop(it, position, Modifier.fillMaxSize()) }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
                             scaleX = pose.scale
                             scaleY = pose.scale
                             translationX = size.width * pose.tx
@@ -388,12 +414,17 @@ internal fun CapCutStudioEditorScreen(
                             rotationZ = pose.angle
                             alpha = previewAlpha
                         },
+                    contentAlignment = Alignment.Center,
                 ) {
+                    val shaped = pictureAspect?.let { Modifier.aspectRatio(it, matchHeightConstraintsFirst = it < aspect) }
+                        ?: Modifier.fillMaxSize()
                     key(aspect) {
                         AndroidView(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = shaped,
                             factory = { context ->
                                 TextureView(context).apply {
+                                    // Keyed and masked pixels let the canvas background through.
+                                    isOpaque = false
                                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                         private var boundSurface: AndroidSurface? = null
                                         override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
@@ -418,7 +449,7 @@ internal fun CapCutStudioEditorScreen(
                         )
                     }
                     if (photo != null) {
-                        Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        Box(if (onBackdrop != null) shaped else Modifier.fillMaxSize().background(Color.Black)) {
                             photoBitmap?.let { bitmap ->
                                 Image(
                                     bitmap = bitmap,
@@ -430,12 +461,13 @@ internal fun CapCutStudioEditorScreen(
                         }
                     }
                 }
+                }
 
                 PreviewCanvas(
                     project = project,
                     time = position,
                     baseClip = previewClip,
-                    baseFlash = pose.white,
+                    baseFlash = maxOf(pose.white, frameMove.white),
                     selectedElementId = selectedElementId,
                     selectedClipId = selectedClipId,
                     onSelectElement = { selectedElementId = it },
@@ -562,7 +594,7 @@ internal fun CapCutStudioEditorScreen(
         }
 
         // 4. Multi-track timeline
-        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
+        val isLargeHalfSheet = activeTab in listOf("EfekGrid", "Latar", "Crop", "Trim", "OpacityFade", "Sesuaikan", "RekamAudio", "AudioInspector", "Transisi")
         if (!isLargeHalfSheet) {
             val dpPerSec = zoomDp.dp
             val density = LocalDensity.current
@@ -888,6 +920,7 @@ internal fun CapCutStudioEditorScreen(
                 onUpdate = onOpacityFadeClip,
                 onDone = { onSelectTab("ClipEdit") },
             )
+            "Latar" -> BackgroundPanel(clip = previewClip, onEdit = onEditProject, onDone = { onSelectTab("Root") })
             "Crop" -> CropPanel(
                 clip = activeClip,
                 position = position,
@@ -1185,6 +1218,7 @@ internal fun CapCutStudioEditorScreen(
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }
                                 EditorBarIconItem("Rasio aspek", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Rasio") }
+                                EditorBarIconItem("Latar", { CapCutIcons.AspectRatioBoxIcon() }) { onSelectTab("Latar") }
                             }
                         }
                     }

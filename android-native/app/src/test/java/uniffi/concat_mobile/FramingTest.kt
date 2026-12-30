@@ -1,5 +1,7 @@
 package uniffi.concat_mobile
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.media3.effect.Crop
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -12,9 +14,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FramingTest {
     private fun clip(crop: String = "", mirror: String = "", rotation: Int = 0) = ClipView(
         id = "c", name = "c.mp4", lane = 0u, start = 0.0, duration = 2.0, crop = crop, mirror = mirror, rotationDeg = rotation,
@@ -99,5 +103,47 @@ class FramingTest {
         val box = LayerPainter.overlayBox(clip("0,0,0.5,1"), 2f, 100, 100)
         assertEquals(50f, box.halfW, 1e-4f)
         assertEquals(50f, box.halfH, 1e-4f)
+    }
+
+    @Test
+    fun backgroundTextRoundTripsAndFitsTheWholePicture() {
+        assertEquals("#FF8800", CanvasBackground.parse("#FF8800")!!.encode())
+        assertEquals(2, CanvasBackground.parse("blur:2")!!.blur)
+        assertNull(CanvasBackground.parse(""))
+        assertNull(CanvasBackground.parse("#12"))
+        assertEquals(1080 to 608, CanvasBackground.fitted(16f / 9f, 1080, 1920))
+        assertEquals(1080 to 1920, CanvasBackground.fitted(9f / 16f, 1080, 1920))
+    }
+
+    @Test
+    fun exportPlacesTheWholePictureOverItsBackground() {
+        val project = EditProject(listOf(clip()), emptyList(), emptyList(), VideoInfo(1080u, 1920u, 30.0))
+        val filled = HardwareExporter.canvasEffects(project, clip(), 1080, 1920)
+        assertTrue(filled.single() is Presentation)
+        val coloured = HardwareExporter.canvasEffects(project, clip().copy(background = "#FFFFFF"), 1080, 1920)
+        assertTrue(coloured.single() is CanvasFillEffect)
+    }
+
+    @Test
+    fun softwareExportDrawsTheColourAroundTheFittedPicture() {
+        val picture = Picture.create(4, 2, ColorSpace.RGB)
+        picture.getPlaneData(0).fill(127)
+        val out = TimelineExporter.composeOnCanvas(picture, 4, 4, CanvasBackground(0x000000, 0), Pose.IDENTITY, 1f)
+        val red = (0 until 16).map { out.getPlaneData(0)[it * 3].toInt() }
+        assertEquals(List(4) { -128 } + List(8) { 127 } + List(4) { -128 }, red)
+        val half = TimelineExporter.composeOnCanvas(picture, 4, 4, CanvasBackground(0x000000, 0), Pose.IDENTITY, 0.5f)
+        assertEquals(0, half.getPlaneData(0)[4 * 3].toInt())
+        val blurred = TimelineExporter.composeOnCanvas(picture, 4, 4, CanvasBackground(0, 2), Pose(scale = 0.5f), 1f)
+        assertEquals(127, blurred.getPlaneData(0)[0].toInt())
+    }
+
+    @Test
+    fun previewBackdropPaintsTheChosenColour() {
+        val target = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val painter = LayerPainter(object : FrameSource {
+            override fun frame(path: String, sourceSec: Double, maxSide: Int): Bitmap? = null
+        })
+        painter.drawBackdrop(Canvas(target), 8, 8, clip().copy(background = "#FF0000"), null)
+        assertEquals(0xFFFF0000.toInt(), target.getPixel(1, 1))
     }
 }

@@ -12,6 +12,7 @@ ffprobe and Pillow, and one booted device.
 """
 import functools
 import glob
+import itertools
 import json
 import os
 import re
@@ -26,8 +27,15 @@ from cipcit_common import Report, colours, run
 PACKAGE = "app.cipcit.editor"
 CLIP = "cipcit-clip.mp4"
 CLIP_SECONDS = 8
+# The bottom toolbar lies below this share of the screen; the timeline's bars, some of which
+# carry the same words ("Gambar", a title's text), lie above it.
+BAR = 0.88
+# Items only the root toolbar has: seeing one without the root's first items means it is slid.
+ROOT_ONLY = ("Penanda", "Overlay", "Rasio aspek", "Latar", "Rekam video", "Gambar", "Bin media",
+             "Panduan", "Panduan aktif", "Panduan penggaris", "Skop warna", "Tutup skop", "Lapisan warna")
 
 report = Report("CipCit on an Android emulator")
+STUCK = itertools.count(1)
 apk, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 
@@ -250,11 +258,91 @@ def open_project(component, package):
         raise RuntimeError("the editor did not open through the import extra either")
 
 
+def slide_to(label, y, lowest=None):
+    """Slides the sideways row at height y, to its end and back, until `label` is whole enough
+    on screen to tap; None if the row has no such item."""
+    width, height = screen_size()
+
+    def look(nodes):
+        node = find(nodes, label, lowest=lowest)
+        # A label half off the edge takes the tap badly.
+        return node if node and width * 0.04 < node.x < width * 0.96 else None
+
+    node = look(dump())
+    if node:
+        return node
+    for start, end in ((0.75, 0.35), (0.35, 0.75)):
+        seen = None
+        for _ in range(25):
+            shell(f"input swipe {int(width * start)} {y} {int(width * end)} {y} 500")
+            time.sleep(1)
+            nodes = dump()
+            node = look(nodes)
+            if node:
+                return node
+            now = sorted((n.text, n.x) for n in nodes if n.text and abs(n.y - y) < height * 0.04)
+            if now == seen:  # the row stopped moving: this is its end
+                break
+            seen = now
+    return None
+
+
+def toolbar_item(label, anchor="Teks"):
+    """Finds a bottom toolbar item, sliding the toolbar for it. `anchor` is an item that toolbar
+    shows before it is slid, and gives the height to slide at."""
+    height = screen_size()[1]
+    known = find(dump(), anchor, lowest=BAR)
+    node = slide_to(label, known.y if known else int(height * 0.93), lowest=BAR)
+    if not node:
+        raise RuntimeError(f"no {label!r} in the bottom toolbar")
+    return node
+
+
+def in_row(label, anchor):
+    """A pill of a panel's sideways row; `anchor` is a pill of that row already on screen."""
+    node = slide_to(label, wait_for(anchor, seconds=20).y)
+    if not node:
+        raise RuntimeError(f"no {label!r} in the row of {anchor!r}")
+    return node
+
+
+def rewind_toolbar(nodes):
+    """The root toolbar left slid to its far end hides what editor_is_up looks for."""
+    width, _ = screen_size()
+    item = next((n for label in ROOT_ONLY for n in [find(nodes, label, lowest=BAR)] if n), None)
+    # A panel's title can carry the same word ("Latar", "Overlay"); a panel has a ✓ or a ‹.
+    if not item or not find(nodes, "Ekspor") or find(nodes, "✓") or find(nodes, "‹"):
+        return False
+    for _ in range(15):
+        shell(f"input swipe {int(width * 0.3)} {item.y} {int(width * 0.8)} {item.y} 300")
+        time.sleep(1)
+        if editor_is_up(dump()):
+            return True
+    return False
+
+
+def reopen():
+    """The way out when no panel's close leads back: the app is restarted and the project opened
+    from the home screen, so that one stuck step does not take the following ones with it."""
+    name = draft().get("name")
+    if not name:
+        raise RuntimeError("could not get back to the editor's root toolbar, and no draft to reopen")
+    screenshot(f"stuck-{next(STUCK):02d}")
+    shell(f"am force-stop {PACKAGE}")
+    shell(f"am start -W -n {launcher(PACKAGE)}", timeout=180)
+    tap(wait_for(name, seconds=60, contains=True), 3)
+    if not wait_for_editor(90):
+        raise RuntimeError("could not get back to the editor's root toolbar, even after a restart")
+    report.note("the app was restarted to get back to the editor (see stuck-*.png)")
+
+
 def back_to_root():
     for _ in range(8):
         nodes = dump()
-        if editor_is_up(nodes):
+        if editor_is_up(nodes) or rewind_toolbar(nodes):
             return
+        if find(nodes, "Video baru"):
+            break
         # "✕" in the top bar closes the editor itself, so only a panel's counts.
         close = find(nodes, "Batal") or find(nodes, "‹", lowest=0.5) \
             or find(nodes, "✓", lowest=0.4) or find(nodes, "✕", lowest=0.4)
@@ -263,27 +351,7 @@ def back_to_root():
         else:
             shell("input keyevent 4")
             time.sleep(2)
-    raise RuntimeError("could not get back to the editor's root toolbar")
-
-
-def toolbar_item(label, anchor="Teks"):
-    """Finds a bottom toolbar item, sliding the toolbar both ways for it. `anchor` is an item
-    that toolbar shows before it is slid."""
-    width, _ = screen_size()
-    nodes = dump()
-    bar_y = find(nodes, anchor, lowest=0.7)
-    bar_y = bar_y.y if bar_y else None
-    for direction in (None,) + (-1,) * 4 + (1,) * 8:
-        if direction is not None and bar_y:
-            start, end = (0.8, 0.3) if direction < 0 else (0.3, 0.8)
-            shell(f"input swipe {int(width * start)} {bar_y} {int(width * end)} {bar_y} 300")
-            time.sleep(1)
-            nodes = dump()
-        node = find(nodes, label, lowest=0.7)
-        # A label half off the edge takes the tap badly.
-        if node and width * 0.04 < node.x < width * 0.96:
-            return node
-    raise RuntimeError(f"no {label!r} in the bottom toolbar")
+    reopen()
 
 
 PANELS = [
@@ -538,6 +606,15 @@ def export_other(label, suffix, kind):
     report.check(f"ffprobe: {label} holds a {kind} stream", stream is not None, json.dumps(stream))
 
 
+def restore(key, undo):
+    """Takes off what a step that failed halfway left on the clip, so later steps see the picture."""
+    try:
+        if main_clip(draft()).get(key):
+            undo()
+    except Exception as error:  # noqa: BLE001 - the step's own failure is what gets reported
+        report.note(f"could not undo {key!r}: {error}")
+
+
 def features(package, component):
     """Editing tools beyond the first round, each proven by what the autosave holds or by the pixels.
     Every step starts from the root toolbar and undoes what would disturb the next."""
@@ -545,11 +622,14 @@ def features(package, component):
         saved("the draft holds the clip", lambda d: len(d["clips"]) >= 1)
 
     with report.step("a clip can be deactivated and brought back"):
-        clip_tool("Nonaktifkan")
-        saved("the deactivated clip is saved as off", lambda d: main_clip(d)["off"])
-        screenshot("20-deactivated")
-        tap(toolbar_item("Aktifkan", anchor="Bagi"), 2)
-        saved("the clip is active again", lambda d: not main_clip(d)["off"])
+        try:
+            clip_tool("Nonaktifkan")
+            saved("the deactivated clip is saved as off", lambda d: main_clip(d)["off"])
+            screenshot("20-deactivated")
+            tap(toolbar_item("Aktifkan", anchor="Bagi"), 2)
+            saved("the clip is active again", lambda d: not main_clip(d)["off"])
+        finally:
+            restore("off", lambda: clip_tool("Aktifkan"))
 
     with report.step("colour curves"):
         clip_tool("Kurva & HSL")
@@ -566,7 +646,7 @@ def features(package, component):
         keys = ("motionX", "motionY", "motionScale", "motionRotation", "motionOpacity", "motionVolume")
         saved("the keyframe is saved", lambda d: any(main_clip(d)[k] for k in keys))
         screenshot("22-keyframe")
-        tap(wait_for("Hapus semua", seconds=15), 2)
+        tap(in_row("Hapus semua", "Hapus keyframe"), 2)
         saved("keyframes are removed", lambda d: not any(main_clip(d)[k] for k in keys))
 
     with report.step("cropping the picture"):
@@ -616,16 +696,20 @@ def features(package, component):
         back_to_root()
         time.sleep(3)
         before = preview_red()
-        clip_tool("Buang latar")
-        saved("the cutout is saved", lambda d: main_clip(d)["cutout"] == "person")
-        back_to_root()
-        time.sleep(12)
-        after = preview_red()
-        # A test card has no people in it, so the model takes its bars away.
-        report.check("the segmentation model changes the preview", before > 0.02 and after < before * 0.5,
-                     f"share {before:.3f} to {after:.3f}")
-        clip_tool("Kembalikan latar")
-        saved("the background is back", lambda d: main_clip(d)["cutout"] == "")
+        try:
+            clip_tool("Buang latar")
+            saved("the cutout is saved", lambda d: main_clip(d)["cutout"] == "person")
+            back_to_root()
+            time.sleep(12)
+            after = preview_red()
+            screenshot("26a-cutout")
+            # A test card has no people in it, so the model takes its bars away.
+            report.check("the segmentation model changes the preview", before > 0.02 and after < before * 0.5,
+                         f"share {before:.3f} to {after:.3f}")
+            clip_tool("Kembalikan latar")
+            saved("the background is back", lambda d: main_clip(d)["cutout"] == "")
+        finally:
+            restore("cutout", lambda: clip_tool("Kembalikan latar"))
 
     with report.step("auto reframe"):
         root_tool("Rasio aspek")
@@ -635,6 +719,8 @@ def features(package, component):
         screenshot("26-reframe")
         tap(toolbar_item("Lepas bingkai", anchor="Bagi"), 2)
         saved("the window is released", lambda d: not main_clip(d)["focusX"])
+        root_tool("Rasio aspek")
+        tap(wait_for("Asli", seconds=15, lowest=0.5), 3)
 
     with report.step("guides over the preview"):
         root_tool("Panduan")
@@ -655,16 +741,23 @@ def features(package, component):
         back_to_root()
         time.sleep(2)
         before = preview_dark()
-        clip_tool("Topeng")
-        tap(wait_for("Bintang", seconds=20), 6)
-        saved("the star mask is kept on the clip", lambda d: main_clip(d)["mask"].startswith("bentuk:star"))
-        back_to_root()
-        time.sleep(3)
-        after = preview_dark()
-        screenshot("26c-mask")
-        report.check("the preview is cut to the shape", after > before + 0.03, f"black {before:.2f} -> {after:.2f}")
-        clip_tool("Topeng")
-        tap(wait_for("Tidak Ada", seconds=20), 3)
+        def unmask():
+            clip_tool("Topeng")
+            tap(wait_for("Tidak Ada", seconds=20), 3)
+
+        try:
+            clip_tool("Topeng")
+            tap(in_row("Bintang", "Tidak Ada"), 6)
+            saved("the star mask is kept on the clip", lambda d: main_clip(d)["mask"].startswith("bentuk:star"))
+            back_to_root()
+            time.sleep(3)
+            after = preview_dark()
+            screenshot("26c-mask")
+            report.check("the preview is cut to the shape", after > before + 0.03,
+                         f"black {before:.2f} -> {after:.2f}")
+            unmask()
+        finally:
+            restore("mask", unmask)
 
     with report.step("drawing over the picture"):
         root_tool("Gambar")
@@ -697,6 +790,9 @@ def features(package, component):
         tap(wait_for("Isi teks", seconds=15), 1)
         shell("input text Selamat%spagi")
         time.sleep(1)
+        if "mInputShown=true" in shell("dumpsys input_method", check=False):
+            shell("input keyevent 4")  # closes the keyboard, not the dialog
+            time.sleep(1.5)
         tap(wait_for("Simpan", seconds=15), 2)
         saved("the title is saved", lambda d: any(t["text"] == "Selamat pagi" for t in d["texts"]))
         back_to_root()
@@ -725,7 +821,7 @@ def features(package, component):
         clip_tool("Bagi")
         saved("the clip splits in two", lambda d: len([c for c in d["clips"] if c["lane"] == 0]) == 2)
         root_tool("Transisi")
-        tap(wait_for("Larut silang", seconds=15), 3)
+        tap(wait_for("Larut", seconds=15), 3)
         saved("the transition is saved", lambda d: len(d["transitions"]) == 1)
         screenshot("31-transition")
 

@@ -231,6 +231,38 @@ def android_subset(assets: Path, per_category: int, workers: int) -> int:
     return len(sounds)
 
 
+def android_filters(assets: Path) -> int:
+    """Every colour look an APK carries, under `<assets>/pack-filters`: the
+    same table the desktop's `.cube` holds, as one byte per channel."""
+    folder = assets / "pack-filters"
+    folder.mkdir(parents=True, exist_ok=True)
+    made = []
+    for spec in gen_luts.specs():
+        table = gen_luts.table(spec["look"]).reshape(-1)  # red changes fastest
+        (folder / f"{spec['id']}.lut").write_bytes(bytes(int(value * 255 + 0.5) for value in table))
+        made.append({"id": spec["id"], "name": spec["name"], "category": spec["category"],
+                     "file": f"{spec['id']}.lut"})
+    write_json(folder / "manifest.json", {"version": 1, "filters": made})
+    return len(made)
+
+
+def android_stickers(assets: Path, cache: Path) -> int:
+    """The emoji an APK carries as stickers, under `<assets>/pack-stickers`:
+    the PNG set only, since Android draws no SVG of its own."""
+    folder = assets / "pack-stickers"
+    folder.mkdir(parents=True, exist_ok=True)
+    made = []
+    for entry in read_fetch()["files"]:
+        if entry["kind"] == "emoji" and entry["path"].endswith(".png"):
+            name = PurePosixPath(entry["path"]).name
+            shutil.copyfile(fetch(entry, cache), folder / name)
+            made.append({"id": slug(PurePosixPath(name).stem), "name": entry["name"], "file": name})
+        elif entry["path"] == "emoji/fluent/LICENSE.txt":
+            shutil.copyfile(fetch(entry, cache), folder / "LICENSE.txt")
+    write_json(folder / "manifest.json", {"version": 1, "stickers": made})
+    return len(made)
+
+
 def zip_pack(out: Path, archive: Path) -> None:
     """The pack as one file with fixed times and order, so a rebuild of the
     same sources is the same bytes."""
@@ -248,7 +280,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="the pack folder to write")
     parser.add_argument("--only", default=",".join(PARTS), help=f"some of {','.join(PARTS)}")
     parser.add_argument("--zip", type=Path, help="also pack --out into this archive")
-    parser.add_argument("--android", type=Path, help="write the APK's sounds into this assets folder")
+    parser.add_argument("--android", type=Path,
+                        help="write the APK's sounds, filters and stickers into this assets folder")
     parser.add_argument("--android-per-category", type=int, default=8)
     parser.add_argument("--cache", type=Path, help="downloads kept between builds (default <out>.cache)")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
@@ -270,6 +303,10 @@ def main() -> int:
             zip_pack(args.out, args.zip)
     if args.android:
         print(f"android sounds: {android_subset(args.android, args.android_per_category, args.jobs)}")
+        print(f"android filters: {android_filters(args.android)}")
+        if not args.offline:
+            cache = args.cache or args.android.with_name(args.android.name + ".cache")
+            print(f"android stickers: {android_stickers(args.android, cache)}")
     return 0
 
 

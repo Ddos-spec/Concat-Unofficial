@@ -397,6 +397,11 @@ jobs:
           sudo apt-get install -y ffmpeg
           python3 -m pip install --disable-pip-version-check 'Pillow==12.2.0'
           python3 generate_cipcit_icons.py --android-only
+      # As android-native.yml does: without this the APK carries no pack art.
+      - name: Build the asset pack into the APK's assets
+        run: |
+          python3 -m pip install --disable-pip-version-check 'numpy==2.4.4'
+          python3 scripts/assets/build_pack.py --android android-native/app/build/cipcit-pack-assets
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -23,6 +23,7 @@ import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.SingleColorLut
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextureOverlay
@@ -255,7 +256,14 @@ internal object HardwareExporter {
         if (abs(clip.saturation) > 0.5f) add(HslAdjustment.Builder().adjustSaturation(clip.saturation.coerceIn(-100f, 100f)).build())
         if (clip.adjust.isNotBlank()) addAll(effectForName(clip.adjust))
         // Library filters run in the grade shader (with intensity); unknown names keep the old mapping.
-        if (clip.filterName.isNotBlank() && !ColorGrade.hasFilter(clip.filterName)) addAll(effectForName(clip.filterName))
+        if (clip.filterName.startsWith(PackArt.LOOK_PREFIX)) {
+            // A look this APK does not carry draws nothing rather than a guess by its name.
+            PackArt.table(clip.filterName)?.let {
+                if (clip.filterIntensity > 0f) add(SingleColorLut.createFromCube(PackArt.cube(it, clip.filterIntensity)))
+            }
+        } else if (clip.filterName.isNotBlank() && !ColorGrade.hasFilter(clip.filterName)) {
+            addAll(effectForName(clip.filterName))
+        }
         val grade = ColorGrade.params(clip)
         if (!grade.isIdentity) add(GradeEffect(grade))
     }

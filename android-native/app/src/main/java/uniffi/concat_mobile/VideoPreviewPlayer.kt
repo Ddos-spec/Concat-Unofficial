@@ -89,7 +89,7 @@ internal class VideoPreviewPlayer(context: Context) {
             ready=false;error="";path=clip.sourcePath;effectKey=null
             p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))),request.milliseconds)
         }
-        val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.mask,clip.chroma,clip.opacity,request.effects,ColorGrade.params(clip))
+        val key=listOf(clip.brightness,clip.contrast,clip.saturation,clip.adjust,clip.filterName,clip.filterIntensity,clip.mask,clip.chroma,clip.opacity,request.effects,ColorGrade.params(clip))
         if(key!=effectKey){
             p.setVideoEffects(HardwareExporter.sharedColorEffects(clip,request.effects));sizeOutput(p);effectKey=key
             if(!changed && !request.playing)p.seekTo(request.milliseconds)

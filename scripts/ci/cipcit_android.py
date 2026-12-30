@@ -20,7 +20,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-from cipcit_common import Report, colours, run
+from cipcit_common import Report, changed, colours, run
 
 PACKAGE = "app.cipcit.editor"
 CLIP = "cipcit-clip.mp4"
@@ -312,6 +312,36 @@ def panels():
                 raise RuntimeError("the adjust panel did not replace the toolbar")
 
 
+def pack_art():
+    """The asset pack's looks and stickers are in the APK and reach the picture."""
+    width, height = screen_size()
+    preview = (0, int(height * 0.12), width, int(height * 0.54))
+    with report.step("a filter from the asset pack changes the preview"):
+        back_to_root()
+        tap(toolbar_item("Filter"), 3)
+        tap(wait_for("Cinematic", seconds=20, lowest=0.5), 3)
+        before = screenshot("12b-pack-filter-off")
+        tap(wait_for("Harbor Teal", seconds=20, lowest=0.6), 6)
+        after = screenshot("12c-pack-filter-on")
+        share = changed(before, after, preview)
+        report.check("the preview's pixels changed", share > 0.2, f"{share:.0%} of the preview")
+        kinds = colours(after)
+        report.check("the graded preview is not blank", kinds > 100, f"{kinds} colours")
+    with report.step("a sticker from the asset pack"):
+        with open(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "cipcit-pack", "fetch.json"),
+                  encoding="utf-8") as handle:
+            first = next(e["name"] for e in json.load(handle)["files"]
+                         if e["kind"] == "emoji" and e["path"].endswith(".png"))
+        back_to_root()
+        tap(toolbar_item("Stiker"), 3)
+        tap(wait_for(first, seconds=30), 2)
+        screenshot("12d-pack-sticker-picked")
+        tap(wait_for("Tambahkan", seconds=15), 4)
+        screenshot("12e-pack-sticker-added")
+        if not wait_for_editor(30):
+            raise RuntimeError("the editor did not come back after adding the sticker")
+
+
 def exported_files(package):
     listing = shell(f"find /sdcard/Movies /sdcard/Android/data/{package}/files -name '*.mp4' "
                     f"-exec stat -c '%s %n' {{}} + 2>/dev/null", check=False)
@@ -409,6 +439,7 @@ def main():
                 opened = True
             if opened:
                 panels()
+                pack_art()
                 with report.step("export"):
                     export(package)
             report.check("the app's process is alive at the end", bool(shell(f"pidof {package}", check=False).strip()))

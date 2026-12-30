@@ -156,7 +156,10 @@ data class TextOverlayItem(
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {
     init {
-        context?.assets?.let(ConcatCatalog::usePackSounds)
+        context?.assets?.let {
+            ConcatCatalog.usePackSounds(it)
+            PackArt.use(it)
+        }
     }
 
     private val clipList = mutableListOf<ClipView>()
@@ -446,10 +449,10 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         val preset = placement.encode()
         require(StickerPlacement.decode(preset) != null) { "Posisi atau ukuran stiker tidak valid." }
         val after = if (existing == null) {
-            EditOps.addText(before, placement.asset.title, start, length, preset)
+            EditOps.addText(before, placement.title, start, length, preset)
         } else {
             before.copy(texts = before.texts.map {
-                if (it.id == existing.id) it.copy(text = placement.asset.title, stylePreset = preset, durationSec = length) else it
+                if (it.id == existing.id) it.copy(text = placement.title, stylePreset = preset, durationSec = length) else it
             })
         }
         if (before.texts == after.texts) return texts()

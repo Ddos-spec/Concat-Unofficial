@@ -204,6 +204,21 @@ class Android(unittest.TestCase):
         self.assertIn('assets / "pack-audio"',
                       (REPO / "scripts" / "assets" / "build_pack.py").read_text(encoding="utf-8"))
 
+    def test_the_apk_gets_every_look_in_the_byte_order_it_reads(self):
+        loader = (REPO / "android-native" / "app" / "src" / "main" / "java" / "uniffi" / "concat_mobile"
+                  / "PackArt.kt").read_text(encoding="utf-8")
+        self.assertIn('FILTERS = "pack-filters"', loader)
+        self.assertIn('STICKERS = "pack-stickers"', loader)
+        self.assertIn(f"SIZE = {gen_luts.SIZE}", loader)
+        with tempfile.TemporaryDirectory() as temporary:
+            count = build_pack.android_filters(Path(temporary))
+            folder = Path(temporary) / "pack-filters"
+            listed = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["filters"]
+            self.assertEqual(count, len(gen_luts.specs()))
+            self.assertEqual(len(listed), count)
+            for entry in listed:
+                self.assertEqual((folder / entry["file"]).stat().st_size, gen_luts.SIZE ** 3 * 3)
+
 
 if __name__ == "__main__":
     unittest.main()

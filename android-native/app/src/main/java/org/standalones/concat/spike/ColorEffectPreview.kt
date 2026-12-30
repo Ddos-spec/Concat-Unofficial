@@ -67,7 +67,7 @@ internal fun ColorEffectPreview(
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(clip.sourcePath))))
         player.prepare()
     }
-    LaunchedEffect(clip.brightness, clip.contrast, clip.saturation, clip.adjust, clip.filterName) {
+    LaunchedEffect(clip.brightness, clip.contrast, clip.saturation, clip.adjust, clip.filterName, clip.filterIntensity) {
         runCatching { player.setVideoEffects(HardwareExporter.clipColorEffects(clip)) }
             .onFailure { failed = true; ready = false }
         if (!failed && !playing) player.seekTo(player.currentPosition)

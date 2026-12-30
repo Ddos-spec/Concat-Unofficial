@@ -1,5 +1,10 @@
 package org.standalones.concat.spike
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.asAndroidBitmap
+import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.FrameCache
 import uniffi.concat_mobile.ColorGrade
 import kotlinx.coroutines.withContext
@@ -187,12 +192,20 @@ internal fun ClipFilterPanel(
             }
         }
     }
-    val tiles = listOf("" to "Asli") + ColorGrade.filters.map { it.key to it.label }
+    // The built-in looks, then one shelf for each category of the asset pack's.
+    val basics = "Dasar"
+    val shelves = listOf(basics) + PackArt.looks.map { it.category }.distinct()
+    var shelf by remember(active.id) { mutableStateOf(PackArt.look(active.filterName)?.category ?: basics) }
+    val tiles = listOf("" to "Asli") + if (shelf == basics) {
+        ColorGrade.filters.map { it.key to it.label }
+    } else {
+        PackArt.looks.filter { it.category == shelf }.map { it.key to it.label }
+    }
     Column(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (ColorGrade.hasFilter(active.filterName)) {
+        if (ColorGrade.hasFilter(active.filterName) || PackArt.look(active.filterName) != null) {
             EditorSliderRow(
                 label = "Intensitas",
                 valueText = "${(active.filterIntensity * 100f).roundToInt()}",
@@ -205,11 +218,27 @@ internal fun ClipFilterPanel(
                 onChangeFinished = { undoRecorded = false },
             )
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        if (shelves.size > 1) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                for (name in shelves) {
+                    Text(
+                        name,
+                        Modifier.clickable { shelf = name }.padding(vertical = 4.dp),
+                        color = if (name == shelf) Color.White else StudioMuted,
+                        fontWeight = if (name == shelf) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        }
+        LazyRow(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            for ((key, label) in tiles) {
+            items(tiles, key = { it.first }) { (key, label) ->
                 val chosen = active.filterName == key
                 Column(
                     Modifier.clickable { onEdit(active.id, true) { it.copy(filterName = key, filterIntensity = 1f) } },
@@ -224,11 +253,22 @@ internal fun ClipFilterPanel(
                             .border(if (chosen) 2.dp else 0.dp, if (chosen) CapCutActionTeal else Color.Transparent, RoundedCornerShape(6.dp)),
                     ) {
                         sample?.let { bitmap ->
+                            // A pack look is a table, not a matrix: its tile is graded pixel by pixel.
+                            val graded by produceState<ImageBitmap?>(null, key, bitmap) {
+                                value = withContext(Dispatchers.Default) {
+                                    PackArt.table(key)?.let { gradedTile(bitmap, it) }
+                                }
+                            }
+                            val isPack = key.startsWith(PackArt.LOOK_PREFIX)
                             Image(
-                                bitmap = bitmap,
+                                bitmap = graded ?: bitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                colorFilter = if (key.isEmpty()) null else ColorFilter.colorMatrix(ColorMatrix(ColorGrade.matrix(key, 1f))),
+                                colorFilter = if (key.isEmpty() || isPack) {
+                                    null
+                                } else {
+                                    ColorFilter.colorMatrix(ColorMatrix(ColorGrade.matrix(key, 1f)))
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -239,6 +279,24 @@ internal fun ClipFilterPanel(
         }
         EditorPanelHeader("Filter Video", onDone)
     }
+}
+
+/** A small copy of [frame] graded by a pack look's [table], for its tile. */
+private fun gradedTile(frame: ImageBitmap, table: ByteArray): ImageBitmap {
+    val small = Bitmap.createScaledBitmap(frame.asAndroidBitmap(), 64, 64, true)
+    val pixels = IntArray(64 * 64)
+    small.getPixels(pixels, 0, 64, 0, 0, 64, 64)
+    val rgb = FloatArray(3)
+    for (i in pixels.indices) {
+        val color = pixels[i]
+        rgb[0] = ((color shr 16) and 0xFF) / 255f
+        rgb[1] = ((color shr 8) and 0xFF) / 255f
+        rgb[2] = (color and 0xFF) / 255f
+        PackArt.apply(table, 1f, rgb)
+        pixels[i] = (color and 0xFF000000.toInt()) or ((rgb[0] * 255f).roundToInt() shl 16) or
+            ((rgb[1] * 255f).roundToInt() shl 8) or (rgb[2] * 255f).roundToInt()
+    }
+    return Bitmap.createBitmap(pixels, 64, 64, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 private class AdjustControl(

@@ -1,6 +1,7 @@
 package org.standalones.concat.spike
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,9 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,18 +29,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import uniffi.concat_mobile.EditOps
+import uniffi.concat_mobile.PackArt
 import uniffi.concat_mobile.StickerAsset
 import uniffi.concat_mobile.StickerAssets
 import uniffi.concat_mobile.StickerPlacement
@@ -145,12 +159,12 @@ internal fun StickerEditorDialog(
                 for (row in StickerAsset.entries.chunked(3)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (asset in row) {
-                            val selected = asset == placement.asset
+                            val selected = placement.pack == null && asset == placement.asset
                             val shape = RoundedCornerShape(10.dp)
                             Column(
                                 modifier = Modifier.weight(1f)
                                     .border(1.dp, if (selected) CapCutActionTeal else Color(0xFF536171), shape)
-                                    .clickable(role = Role.Button) { placement = placement.copy(asset = asset) }
+                                    .clickable(role = Role.Button) { placement = placement.copy(asset = asset, pack = null) }
                                     .padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -160,12 +174,37 @@ internal fun StickerEditorDialog(
                         }
                     }
                 }
+                if (PackArt.stickers.isNotEmpty()) {
+                    Text("Emoji 3D (${PackArt.stickers.size})", fontSize = 12.sp)
+                    LazyHorizontalGrid(
+                        rows = GridCells.Fixed(3),
+                        modifier = Modifier.fillMaxWidth().height(150.dp).testTag("pack-stickers"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(PackArt.stickers, key = { it.key }) { sticker ->
+                            val picture by produceState<ImageBitmap?>(null, sticker.key) {
+                                value = withContext(Dispatchers.IO) { PackArt.picture(sticker.key)?.asImageBitmap() }
+                            }
+                            Box(
+                                Modifier.size(46.dp)
+                                    .border(1.dp, if (placement.pack == sticker.key) CapCutActionTeal else Color.Transparent,
+                                        RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { placement = placement.copy(pack = sticker.key) }
+                                    .semantics { contentDescription = sticker.label }
+                                    .padding(4.dp),
+                            ) {
+                                picture?.let { Image(it, contentDescription = null, Modifier.fillMaxSize()) }
+                            }
+                        }
+                    }
+                }
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(canvasAspect.coerceIn(0.85f, 2.2f))
                         .background(Color(0xFF182533), RoundedCornerShape(10.dp)),
                 ) {
                     Canvas(Modifier.matchParentSize().clipToBounds().testTag("sticker-position-preview")) {
-                        StickerAssets.draw(drawContext.canvas.nativeCanvas, placement.asset,
+                        StickerAssets.draw(drawContext.canvas.nativeCanvas, placement,
                             size.width * placement.x, size.height * placement.y, size.minDimension * placement.scale, 1f)
                     }
                 }

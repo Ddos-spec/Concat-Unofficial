@@ -139,10 +139,11 @@ internal class LayerPainter(private val frames: FrameSource) {
     /** Adjust sliders, filter, mask and chroma key for a layer frame, cached per clip. */
     private fun grade(clip: ClipView, source: Bitmap): Bitmap {
         val params = ColorGrade.params(clip)
-        val plain = params.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f &&
+        val look = PackArt.table(clip.filterName)
+        val plain = look == null && params.isIdentity && clip.brightness == 0f && clip.contrast == 0f && clip.saturation == 0f &&
             clip.mask.isEmpty() && clip.chroma.isEmpty()
         if (plain) return source
-        val key = "${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}"
+        val key = "${clip.filterName}:${clip.filterIntensity}:${params.hashCode()}:${clip.brightness}:${clip.contrast}:${clip.saturation}:${clip.mask}:${clip.chroma}"
         graded[clip.id]?.let { (from, cachedKey, result) -> if (from === source && cachedKey == key) return result }
         val w = source.width
         val h = source.height
@@ -172,6 +173,7 @@ internal class LayerPainter(private val frames: FrameSource) {
                 rgb[0] = ((r - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
                 rgb[1] = ((g - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
                 rgb[2] = ((b - 0.5f) * contrast + 0.5f + clip.brightness).coerceIn(0f, 1f)
+                if (look != null) PackArt.apply(look, clip.filterIntensity, rgb)
                 if (!params.isIdentity) ColorGrade.pixel(rgb, params, (x + 0.5f) / w, (y + 0.5f) / h)
                 pixels[i] = Color.argb(
                     Color.alpha(color),
@@ -201,7 +203,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         val cx = width * placement.x
         val save = canvas.save()
         canvas.rotate(item.rotation.toFloat(), cx, cy)
-        StickerAssets.draw(canvas, placement.asset, cx, cy, edge, opacity)
+        StickerAssets.draw(canvas, placement, cx, cy, edge, opacity)
         canvas.restoreToCount(save)
     }
 

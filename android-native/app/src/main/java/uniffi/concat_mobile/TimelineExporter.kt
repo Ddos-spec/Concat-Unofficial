@@ -431,7 +431,10 @@ internal object TimelineExporter {
         val weight = EditOps.pictureWeight(clip, local)
         val width = pic.width
         val height = pic.height
-        val named = clip.filterName.takeUnless { ColorGrade.hasFilter(it) }.orEmpty()
+        val named = clip.filterName
+            .takeUnless { ColorGrade.hasFilter(it) || it.startsWith(PackArt.LOOK_PREFIX) }.orEmpty()
+        val look = PackArt.table(clip.filterName)
+        val graded = FloatArray(3)
         val joined = "$named ${clip.adjust} ${effects.joinToString(" ")}"
         val hasGrade = clip.brightness != 0f || clip.contrast != 0f || clip.saturation != 0f || joined.isNotBlank()
         val bw = joined.contains("Mono", true) || joined.contains("B&W", true) || joined.contains("Hitam", true)
@@ -454,6 +457,15 @@ internal object TimelineExporter {
                     data[i + 1] = (-128).toByte()
                     data[i + 2] = (-128).toByte()
                     continue
+                }
+                if (look != null) {
+                    graded[0] = red / 255f
+                    graded[1] = green / 255f
+                    graded[2] = blue / 255f
+                    PackArt.apply(look, clip.filterIntensity, graded)
+                    red = (graded[0] * 255f).roundToInt().coerceIn(0, 255)
+                    green = (graded[1] * 255f).roundToInt().coerceIn(0, 255)
+                    blue = (graded[2] * 255f).roundToInt().coerceIn(0, 255)
                 }
                 if (hasGrade) {
                     if (bw) {
@@ -486,7 +498,7 @@ internal object TimelineExporter {
                     data[i] = ((red * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
                     data[i + 1] = ((green * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
                     data[i + 2] = ((blue * weight).roundToInt().coerceIn(0, 255) - 128).toByte()
-                } else if (hasGrade) {
+                } else if (hasGrade || look != null) {
                     data[i] = (red - 128).toByte()
                     data[i + 1] = (green - 128).toByte()
                     data[i + 2] = (blue - 128).toByte()

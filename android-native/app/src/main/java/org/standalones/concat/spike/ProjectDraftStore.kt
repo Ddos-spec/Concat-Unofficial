@@ -297,6 +297,7 @@ internal object ProjectDraftStore {
                                 .put("glow", t.glow.toDouble())
                                 .put("glowColor", t.glowColor)
                                 .put("behind", t.behind)
+                                .put("original", t.original)
                                 .put("trackX", keyArray(t.trackX))
                                 .put("trackY", keyArray(t.trackY))
                                 .put("wordStarts", JSONArray().apply { t.wordStarts.forEach { put(it) } })
@@ -472,6 +473,7 @@ internal object ProjectDraftStore {
                     glow = o.optDouble("glow", 0.0).toFloat(),
                     glowColor = o.optInt("glowColor", 0),
                     behind = o.optBoolean("behind", false),
+                    original = o.optString("original", ""),
                     trackX = keyList(o.optJSONArray("trackX")),
                     trackY = keyList(o.optJSONArray("trackY")),
                     wordStarts = o.optJSONArray("wordStarts")

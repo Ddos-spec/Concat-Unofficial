@@ -184,6 +184,8 @@ data class TextOverlayItem(
     /** Where a tracked text stands, as (seconds from [startSec], share of the canvas). */
     var trackX: List<Pair<Double, Double>> = emptyList(),
     var trackY: List<Pair<Double, Double>> = emptyList(),
+    /** What the text said before a translation was added under it; see [Bilingual]. */
+    var original: String = "",
 )
 
 class Engine(private val storageDir: String, context: android.content.Context? = null) {

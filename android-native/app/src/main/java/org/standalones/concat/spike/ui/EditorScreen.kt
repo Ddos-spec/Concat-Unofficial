@@ -1197,6 +1197,7 @@ internal fun CapCutStudioEditorScreen(
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Latar" -> BackgroundPanel(clip = previewClip, onEdit = onEditProject, onDone = { onSelectTab("Root") })
+            "Terjemah" -> TranslatePanel(project = project, onEdit = onEditProject, onDone = { onSelectTab("Teks") })
             "LapisanWarna" -> AdjustLayerPanel(
                 item = adjustments.firstOrNull { it.id == selectedElementId },
                 onEdit = onEditProject,
@@ -1644,6 +1645,7 @@ internal fun CapCutStudioEditorScreen(
                                     }
                                 }
                                 EditorBarIconItem("Subtitle\nSRT", { CapCutIcons.CaptionsCc() }) { onSelectTab("SubtitleSrt") }
+                                EditorBarIconItem("Terjemah\nsubtitle", { CapCutIcons.CaptionsCc() }) { onSelectTab("Terjemah") }
                                 Text(
                                     if (texts.isEmpty()) "Ketuk Tambahkan teks untuk menulis" else "${captions.size + stickers.size} teks aktif (ketuk di timeline untuk edit)",
                                     color = StudioMuted,

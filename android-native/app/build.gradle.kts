@@ -94,6 +94,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // On-device person segmentation; the model ships inside the APK.
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    // On-device translation for two-language captions; models are fetched on first use.
+    implementation("com.google.mlkit:translate:17.0.3")
     testImplementation("junit:junit:4.13.2")
     // JVM screenshot harness (no device): Robolectric native graphics + Roborazzi
     testImplementation("org.robolectric:robolectric:4.14.1")

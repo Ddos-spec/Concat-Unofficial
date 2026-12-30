@@ -144,11 +144,11 @@ pub fn ducking_keys(
     // Bridge gaps shorter than a full release and attack. This prevents pumping.
     let mut merged: Vec<(f64, f64)> = Vec::new();
     for (a, b) in intervals {
-        if let Some(last) = merged.last_mut() {
-            if a - last.1 <= attack + release {
-                last.1 = last.1.max(b);
-                continue;
-            }
+        if let Some(last) = merged.last_mut()
+            && a - last.1 <= attack + release
+        {
+            last.1 = last.1.max(b);
+            continue;
         }
         merged.push((a, b));
     }
@@ -156,11 +156,11 @@ pub fn ducking_keys(
     let mut keys: Vec<GainKey> = Vec::new();
     let mut push = |seconds: f64, gain: f64| {
         let at = (seconds / duration).clamp(0.0, 1.0);
-        if let Some(last) = keys.last_mut() {
-            if last.at == at {
-                last.gain = gain;
-                return;
-            }
+        if let Some(last) = keys.last_mut()
+            && last.at == at
+        {
+            last.gain = gain;
+            return;
         }
         keys.push(GainKey {
             at,

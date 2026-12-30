@@ -166,17 +166,19 @@ jobs:
       # public item without documentation fails here, not in review. Lints
       # before tests: they finish in a fraction of the time and catch the
       # most.
-      # Every lint at once: a denied one stops cargo at its crate, so the
-      # gate below would show one crate's at a time.
-      - name: List every lint
-        continue-on-error: true
-        timeout-minutes: 25
+      # Warnings are left as warnings so every crate is reached, then any
+      # finding in ours fails the job. Two jobs: at the runner's full width
+      # the app's own crate takes more memory than the machine has.
+      - name: Clippy
+        timeout-minutes: 40
         working-directory: src
-        run: cargo clippy --workspace --all-targets
-
-      - run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
-        timeout-minutes: 25
-        working-directory: src
+        run: |
+          set -o pipefail
+          cargo clippy --workspace --all-targets -j 2 2>&1 | tee ../clippy.log
+          if grep -qE '^ *--> crates/' ../clippy.log; then
+            echo "::error::clippy has findings"
+            exit 1
+          fi
 
       # The tests are compiled in a step of their own, so a slow compile
       # and a slow test are told apart by which step ran out of time. One

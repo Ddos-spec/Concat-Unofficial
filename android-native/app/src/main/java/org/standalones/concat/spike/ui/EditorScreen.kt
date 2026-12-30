@@ -256,6 +256,13 @@ internal fun CapCutStudioEditorScreen(
             }
         }
     }
+    val screenRecorder = rememberScreenRecorder { path ->
+        cameraScope.launch {
+            withContext(Dispatchers.IO) { runCatching { engine.importVideo(path) } }
+                .onSuccess { onChangeTransition() }
+                .onFailure { Toast.makeText(cameraContext, it.message ?: "Rekaman tidak bisa dipakai.", Toast.LENGTH_LONG).show() }
+        }
+    }
     var selectedEffect by remember { mutableStateOf<String?>(null) }
     var copiedClip by remember { mutableStateOf<ClipView?>(null) }
     // Ids of the clips picked together; null while one clip is edited at a time.
@@ -1884,6 +1891,10 @@ internal fun CapCutStudioEditorScreen(
                                     runCatching {
                                         camera.launch(FileProvider.getUriForFile(freezeContext, "${freezeContext.packageName}.files", file))
                                     }.onFailure { Toast.makeText(freezeContext, "Tidak ada aplikasi kamera.", Toast.LENGTH_LONG).show() }
+                                }
+                                EditorBarIconItem(if (ScreenRecording.running) "Stop\nrekam" else "Rekam\nlayar", { CapCutIcons.EditorActionIcon("record") }) {
+                                    engine.pause()
+                                    screenRecorder()
                                 }
                                 EditorBarIconItem("Gambar", { CapCutIcons.EditorActionIcon("mask") }) {
                                     engine.pause()

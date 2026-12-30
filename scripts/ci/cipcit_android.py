@@ -31,7 +31,7 @@ CLIP_SECONDS = 8
 # carry the same words ("Gambar", a title's text), lie above it.
 BAR = 0.88
 # Items only the root toolbar has: seeing one without the root's first items means it is slid.
-ROOT_ONLY = ("Penanda", "Overlay", "Rasio aspek", "Latar", "Rekam video", "Gambar", "Bin media",
+ROOT_ONLY = ("Penanda", "Overlay", "Rasio aspek", "Latar", "Rekam video", "Rekam layar", "Gambar", "Bin media",
              "Panduan", "Panduan aktif", "Panduan penggaris", "Skop warna", "Tutup skop", "Lapisan warna")
 
 report = Report("CipCit on an Android emulator")
@@ -872,6 +872,7 @@ def features(package, component):
     track_heads()
     relight()
     short_clips()
+    screen_recording()
 
 
 def relight():
@@ -905,6 +906,33 @@ def short_clips():
             wait_for("terlalu pendek", seconds=30, contains=True)
             screenshot("39-short-clips")
             report.check("no timeline is made from a clip too short", len(draft().get("timelines", [])) == kept, "")
+        finally:
+            back_to_root()
+
+
+def screen_recording():
+    """A few seconds of the screen, agreed to in the system's own dialog, become a clip."""
+    with report.step("recording the screen"):
+        count = len(draft()["clips"])
+        root_tool("Rekam layar")
+        try:
+            tap(wait_for("Tanpa suara", seconds=15), 3)
+            deadline = time.time() + 30
+            while True:
+                nodes = dump()
+                agree = find(nodes, "Start now") or find(nodes, "Start")
+                if agree:
+                    break
+                if time.time() > deadline:
+                    screenshot("40-screen-consent")
+                    raise RuntimeError("the system did not ask to record the screen")
+                time.sleep(2)
+            tap(agree, 8)
+            screenshot("40-screen-recording")
+            tap(toolbar_item("Stop rekam"), 4)
+            saved("the recording becomes a clip",
+                  lambda d: len(d["clips"]) == count + 1 and any("_Layar" in c["sourcePath"] for c in d["clips"]),
+                  seconds=90)
         finally:
             back_to_root()
 

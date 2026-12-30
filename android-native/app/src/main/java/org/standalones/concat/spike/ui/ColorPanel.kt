@@ -73,16 +73,22 @@ internal fun ColorPanel(
         if (clip == null) {
             Text("Pilih klip di timeline untuk mengatur warna.", color = StudioMuted, fontSize = 12.sp)
         } else {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Kurva", "Roda warna", "HSL", "Samakan").forEach { name ->
-                    StudioActionPill(name, page == name) { page = name }
-                }
-                StudioActionPill("Perjelas otomatis", false) {
-                    enhanceScope.launch {
-                        val pixels = withContext(Dispatchers.Default) { middlePixels(clip) } ?: return@launch
-                        onEdit(clip.id, true) { AutoEnhance.apply(it, pixels) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("Kurva", "Roda warna", "HSL", "Samakan").forEach { name ->
+                        StudioActionPill(name, page == name) { page = name }
+                    }
+                    StudioActionPill("Perjelas otomatis", false) {
+                        enhanceScope.launch {
+                            val pixels = withContext(Dispatchers.Default) { middlePixels(clip) } ?: return@launch
+                            onEdit(clip.id, true) { AutoEnhance.apply(it, pixels) }
+                        }
                     }
                 }
+                // The way back stays in view however far the tabs are slid.
                 StudioActionPill("Reset warna", false) { onEdit(clip.id, true) { it.copy(curves = "", hsl = "") } }
             }
             when (page) {

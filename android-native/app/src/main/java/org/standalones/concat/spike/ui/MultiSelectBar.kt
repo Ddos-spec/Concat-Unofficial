@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,7 +31,16 @@ internal fun MultiSelectBar(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("${chosen.size} klip dipilih. Ketuk klip di timeline.", color = StudioMuted, fontSize = 12.sp)
+        // Closing stays in view: the actions below scroll further than a phone is wide.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${chosen.size} klip dipilih. Ketuk klip di timeline.",
+                color = StudioMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            StudioActionPill("Tutup pilihan", false, onClick = onDone)
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioActionPill("Pilih semua", false) { onPick(project.clips.mapTo(HashSet()) { it.id }) }
             StudioActionPill("Hapus terpilih", false) {
@@ -59,7 +69,6 @@ internal fun MultiSelectBar(
             StudioActionPill("Samakan warna terpilih", false) {
                 if (chosen.size > 1) onEdit(true) { TimelineOps.copyGrade(it, chosen.first().id, picked) }
             }
-            StudioActionPill("Tutup pilihan", false, onClick = onDone)
         }
     }
 }

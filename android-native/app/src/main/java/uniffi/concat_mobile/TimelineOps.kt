@@ -24,6 +24,12 @@ internal object TimelineMath {
         return best
     }
 
+    /** Every start and end on the timeline except those of the item being dragged. */
+    fun snapEdges(project: EditProject, exceptId: String = ""): List<Double> =
+        project.clips.filter { it.id != exceptId }.flatMap { listOf(it.start, it.start + it.duration) } +
+            project.texts.filter { it.id != exceptId }.flatMap { listOf(it.startSec, it.startSec + it.durationSec) } +
+            project.audios.filter { it.id != exceptId }.flatMap { listOf(it.start, it.start + it.duration) }
+
     /** Seconds between ruler labels so they stay readable at this zoom. */
     fun rulerStep(dpPerSec: Float): Int =
         listOf(1, 2, 5, 10, 15, 30, 60).firstOrNull { it * dpPerSec >= 44f } ?: 120

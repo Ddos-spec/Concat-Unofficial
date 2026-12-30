@@ -98,6 +98,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -205,6 +207,8 @@ internal fun CapCutStudioEditorScreen(
 ) {
     val aspect = canvasAspect.coerceIn(0.1f, 10f)
     var zoomDp by rememberSaveable { mutableStateOf(TimelineMath.DEFAULT_ZOOM) }
+    val editorPrefs = LocalContext.current.getSharedPreferences("editor", Context.MODE_PRIVATE)
+    var snapping by remember { mutableStateOf(editorPrefs.getBoolean("snapping", true)) }
     var ratioChoiceLabel by remember(selectedRatioOption) { mutableStateOf(selectedRatioOption) }
     // The caption being written; an empty id means it is new, null means the editor is closed.
     var textDraft by remember { mutableStateOf<TextOverlayItem?>(null) }
@@ -573,6 +577,19 @@ internal fun CapCutStudioEditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (!isFullscreenPreview) {
+                    Text(
+                        "Magnet",
+                        color = if (snapping) CapCutActionTeal else StudioMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .semantics { contentDescription = if (snapping) "Magnet aktif" else "Magnet mati" }
+                            .clickable {
+                                snapping = !snapping
+                                editorPrefs.edit().putBoolean("snapping", snapping).apply()
+                            }
+                            .padding(4.dp),
+                    )
                     Box(Modifier.clickable(enabled = canUndo) { onUndo() }.padding(4.dp)) {
                         CapCutIcons.UndoArrow(size = 19.dp, color = if (canUndo) Color.White else StudioMuted)
                     }
@@ -673,9 +690,12 @@ internal fun CapCutStudioEditorScreen(
                             }
                             // Main video track
                             Box(Modifier.fillMaxWidth().height(54.dp)) {
-                                val snapTargets = listOf(position, 0.0) +
-                                    texts.flatMap { listOf(it.startSec, it.startSec + it.durationSec) } +
-                                    audios.flatMap { listOf(it.start, it.start + it.duration) }
+                                // Main clips ripple together, so their own track is not a target.
+                                val snapTargets = if (!snapping) {
+                                    emptyList()
+                                } else {
+                                    listOf(position, 0.0) + TimelineMath.snapEdges(project.copy(clips = overlayTrack))
+                                }
                                 for (clip in mainTrack) {
                                     key(clip.id) {
                                         TimelineClipStrip(
@@ -700,7 +720,8 @@ internal fun CapCutStudioEditorScreen(
                             }
                             Spacer(Modifier.height(6.dp))
                             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            val barTargets = listOf(position, 0.0) + mainTrack.flatMap { listOf(it.start, it.start + it.duration) }
+                            fun barTargets(id: String) =
+                                if (snapping) listOf(position, 0.0) + TimelineMath.snapEdges(project, id) else emptyList()
                             for ((_, layers) in overlayTrack.groupBy { it.lane }) {
                                 Box(Modifier.fillMaxWidth().height(30.dp)) {
                                     for (layer in layers) {
@@ -714,7 +735,7 @@ internal fun CapCutStudioEditorScreen(
                                                 label = layer.name,
                                                 description = "overlay ${layer.name}",
                                                 selected = selectedClipId == layer.id,
-                                                snapTargets = barTargets,
+                                                snapTargets = barTargets(layer.id),
                                                 onTap = {
                                                     selectedElementId = null
                                                     onSelectClip(layer.id)
@@ -743,7 +764,7 @@ internal fun CapCutStudioEditorScreen(
                                                 label = t.text,
                                                 description = "${if (isSticker) "stiker" else "teks"} ${t.text}",
                                                 selected = selectedElementId == t.id,
-                                                snapTargets = barTargets,
+                                                snapTargets = barTargets(t.id),
                                                 onTap = {
                                                     if (selectedElementId == t.id) {
                                                         if (isSticker) openSticker(t) else openText(t)
@@ -777,7 +798,7 @@ internal fun CapCutStudioEditorScreen(
                                                 label = audioTitle,
                                                 description = "audio $audioTitle",
                                                 selected = inspectingAudioId == a.id,
-                                                snapTargets = barTargets,
+                                                snapTargets = barTargets(a.id),
                                                 onTap = {
                                                     if (inspectingAudioId == a.id) onSelectTab("AudioInspector")
                                                     else inspectingAudioId = a.id

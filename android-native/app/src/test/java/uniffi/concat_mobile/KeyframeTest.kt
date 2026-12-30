@@ -71,6 +71,13 @@ class KeyframeTest {
     }
 
     @Test
+    fun snapTargetsLeaveOutTheDraggedItem() {
+        val two = project.copy(clips = listOf(clip, clip.copy(id = "o", lane = 1u, start = 6.0, duration = 1.0)))
+        assertEquals(listOf(0.0, 4.0, 6.0, 7.0), TimelineMath.snapEdges(two))
+        assertEquals(listOf(0.0, 4.0), TimelineMath.snapEdges(two, "o"))
+    }
+
+    @Test
     fun volumeKeyframesShapeTheSound() {
         val processor = HardwareExporter.volumeProcessors(1.0, listOf(0.0 to 0.0, 1.0 to 1.0)).single()
         processor.configure(AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT))

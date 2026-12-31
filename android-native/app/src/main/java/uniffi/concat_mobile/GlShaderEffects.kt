@@ -411,7 +411,7 @@ internal object GlShaderEffects {
                     for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) {
                         vec3 other=srgb(pick(p+vec2(float(x),float(y))*reach));
                         vec3 diff=other-c;
-                        float w=exp(-float(x*x+y*y)*0.2-dot(diff,diff)*80.0);
+                        float w=exp(-float(x*x+y*y)*0.2-dot(diff,diff)*40.0);
                         sum+=other*w;
                         total+=w;
                     }

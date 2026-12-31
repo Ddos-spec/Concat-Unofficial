@@ -104,7 +104,7 @@ internal object SoftwareEffects {
                         val ng = get(x + dx * reach, y + dy * reach, 1)
                         val nb = get(x + dx * reach, y + dy * reach, 2)
                         val apart = ((nr - r) * (nr - r) + (ng - g) * (ng - g) + (nb - b) * (nb - b)) / 65025.0
-                        val weight = exp(-(dx * dx + dy * dy) * 0.2 - apart * 80.0)
+                        val weight = exp(-(dx * dx + dy * dy) * 0.2 - apart * 40.0)
                         clean[0] += nr * weight
                         clean[1] += ng * weight
                         clean[2] += nb * weight

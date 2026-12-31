@@ -70,8 +70,8 @@ internal object HardwareExporter {
         for (c in main) {
             if (abs(c.start - cursor) > 0.03) return false // gaps/overlaps need a compositor
             cursor = c.start + c.duration
-            val plain = c.speedCurve.size < 2 && !c.reversed && !c.frozen && GlShaderEffects.supportsMatte(c) &&
-                c.playbackRate in 0.25..4.0 && c.duration > 0.0 && File(c.sourcePath).isFile
+            val plain = !c.reversed && GlShaderEffects.supportsMatte(c) && retimes(c) &&
+                c.duration > 0.0 && File(c.sourcePath).isFile
             // Removing the background reads every frame's pixels, which the software path does.
             // So does a crop window that moves (auto reframe).
             if (!plain || c.cutout.isNotEmpty() || c.bodyFx.isNotEmpty() || c.focusX.isNotEmpty()) return false
@@ -87,6 +87,47 @@ internal object HardwareExporter {
         // The layer bitmap is laid over the video, so it cannot mix with it; the software path can.
         if (TimelineOps.overlayClips(p.clips).any { Blend.of(it) != null }) return false
         return p.audios.all { a -> a.duration > 0.0 && File(a.sourcePath).isFile }
+    }
+
+    /** Whether the hardware path can play [c] at its own speed: a held frame, a curve whose pitch
+     * is kept, or a constant rate. */
+    private fun retimes(c: ClipView): Boolean = when {
+        c.frozen -> true
+        c.speedCurve.size >= 2 -> c.pitchPreserve && runCatching { EditOps.audioSpeedSegments(c) }.isSuccess
+        else -> c.playbackRate in 0.25..4.0
+    }
+
+    /** A speed curve as Media3 reads it: one speed for each stretch of source time. */
+    internal fun speedProvider(segments: List<AudioSpeedSegment>): SpeedProvider = object : SpeedProvider {
+        private fun segmentIndex(timeUs: Long): Int {
+            var low = 0
+            var high = segments.lastIndex
+            while (low < high) {
+                val mid = (low + high + 1) ushr 1
+                if (segments[mid].sourceStartUs <= timeUs) low = mid else high = mid - 1
+            }
+            return low
+        }
+        override fun getSpeed(timeUs: Long): Float = segments[segmentIndex(timeUs)].speed
+        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long =
+            segments.getOrNull(segmentIndex(timeUs) + 1)?.sourceStartUs ?: C.TIME_UNSET
+    }
+
+    /** The frame a frozen clip holds, as a picture file. */
+    private fun freezeStill(context: Context, c: ClipView): File {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(c.sourcePath)
+            val at = (EditOps.sampleSourceTime(c, 0.0) * 1_000_000.0).roundToLong().coerceAtLeast(0L)
+            val frame = retriever.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST)
+                ?: error("Bingkai beku tidak bisa dibaca dari ${File(c.sourcePath).name}.")
+            val file = File.createTempFile("concat-freeze-", ".png", context.cacheDir)
+            file.outputStream().use { frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            frame.recycle()
+            return file
+        } finally {
+            retriever.release()
+        }
     }
 
     /** Sound of overlay clips, mixed like added audio tracks. */
@@ -415,11 +456,19 @@ internal object HardwareExporter {
         val videoTotalSec = TimelineOps.duration(project.clips)
 
         var hasAnyAudio = false
+        val stills = ArrayList<File>()
         val items = withContext(Dispatchers.IO) {
             ordered.map { c ->
                 if (MediaKind.isPhoto(c.sourcePath)) return@map photoItem(project, c, w, h, fps)
+                // A frozen clip is one picture held: taken from the video once, then like a photo.
+                if (c.frozen) {
+                    val still = freezeStill(context, c).also { stills.add(it) }
+                    return@map photoItem(project, c.copy(sourcePath = still.absolutePath), w, h, fps)
+                }
+                val segments = if (c.speedCurve.size >= 2) EditOps.audioSpeedSegments(c) else emptyList()
+                val span = segments.lastOrNull()?.let { it.sourceEndUs / 1_000_000.0 } ?: (c.duration * c.playbackRate)
                 val startMs = (c.sourceOffset * 1000).toLong().coerceAtLeast(0L)
-                val endMs = ((c.sourceOffset + c.duration * c.playbackRate) * 1000).toLong().coerceAtLeast(startMs + 50L)
+                val endMs = ((c.sourceOffset + span) * 1000).toLong().coerceAtLeast(startMs + 50L)
                 val media = MediaItem.Builder()
                     .setUri(Uri.fromFile(File(c.sourcePath)))
                     .setClippingConfiguration(
@@ -433,7 +482,14 @@ internal object HardwareExporter {
                 val video = ArrayList<Effect>()
                 val audio = ArrayList<AudioProcessor>()
                 val voicePitch = VoiceStyle.pitch(c.voice)
-                if (abs(c.playbackRate - 1.0) > 0.001) {
+                if (segments.isNotEmpty()) {
+                    val provider = speedProvider(segments)
+                    video.add(SpeedChangeEffect(provider))
+                    if (clipHasAudio) {
+                        audio.add(SpeedChangingAudioProcessor(provider))
+                        if (voicePitch != 1f) audio.add(SonicAudioProcessor().apply { setPitch(voicePitch) })
+                    }
+                } else if (abs(c.playbackRate - 1.0) > 0.001) {
                     val rate = c.playbackRate.toFloat()
                     video.add(SpeedChangeEffect(rate))
                     if (clipHasAudio) {
@@ -499,6 +555,7 @@ internal object HardwareExporter {
             throw error
         } finally {
             frames.close()
+            stills.forEach { runCatching { it.delete() } }
         }
     }
 
@@ -572,7 +629,8 @@ internal object HardwareExporter {
             var clipCursorUs = 0L
             var hasClipAudio = false
             for (c in ordered) {
-                if (EditOps.peakVolume(c) <= 0.001 || !hasAudioTrack(c.sourcePath)) continue
+                // A held frame is silent, as it is in the preview.
+                if (c.frozen || EditOps.peakVolume(c) <= 0.001 || !hasAudioTrack(c.sourcePath)) continue
                 val startUs = (c.start * 1_000_000.0).roundToLong().coerceAtLeast(clipCursorUs)
                 val durUs = (c.duration * 1_000_000.0).roundToLong().coerceAtLeast(50_000L)
                 if (startUs > clipCursorUs + 10_000L) clipAudioSeq.addGap(startUs - clipCursorUs)
@@ -598,21 +656,7 @@ internal object HardwareExporter {
                     .build()
                 val processors = ArrayList<AudioProcessor>()
                 if (speedSegments.isNotEmpty()) {
-                    val provider = object : SpeedProvider {
-                        private fun segmentIndex(timeUs: Long): Int {
-                            var low = 0
-                            var high = speedSegments.lastIndex
-                            while (low < high) {
-                                val mid = (low + high + 1) ushr 1
-                                if (speedSegments[mid].sourceStartUs <= timeUs) low = mid else high = mid - 1
-                            }
-                            return low
-                        }
-                        override fun getSpeed(timeUs: Long): Float = speedSegments[segmentIndex(timeUs)].speed
-                        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long =
-                            speedSegments.getOrNull(segmentIndex(timeUs) + 1)?.sourceStartUs ?: C.TIME_UNSET
-                    }
-                    processors.add(SpeedChangingAudioProcessor(provider))
+                    processors.add(SpeedChangingAudioProcessor(speedProvider(speedSegments)))
                     if (VoiceStyle.pitch(c.voice) != 1f) {
                         processors.add(SonicAudioProcessor().apply { setPitch(VoiceStyle.pitch(c.voice)) })
                     }

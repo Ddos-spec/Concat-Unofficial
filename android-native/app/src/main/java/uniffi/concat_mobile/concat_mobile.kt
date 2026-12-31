@@ -1531,12 +1531,25 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         }
         // Hardware (MediaCodec) path when the timeline is plain cuts; otherwise the software exporter,
         // always off the main thread so the UI never stalls (ANR).
-        return if (HardwareExporter.supports(project)) {
-            HardwareExporter.export(context, project, maxHeight, fps, onProgress)
-        } else {
+        return hardwareFirst(project, { HardwareExporter.export(context, project, maxHeight, fps, onProgress) }) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 TimelineExporter.export(context, project, maxHeight, fps, onProgress)
             }
+        }
+    }
+
+    /** Runs [hardware] when the timeline allows it. A device whose encoder cannot retime a clip
+     * still gets its video, from [software]. */
+    private suspend fun <T> hardwareFirst(project: EditProject, hardware: suspend () -> T, software: suspend () -> T): T {
+        if (!HardwareExporter.supports(project)) return software()
+        return try {
+            hardware()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            if (project.clips.none { it.frozen || it.speedCurve.size >= 2 }) throw failed
+            android.util.Log.w("CipCitExport", "hardware export fell back to software", failed)
+            software()
         }
     }
 
@@ -1554,9 +1567,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         require(EditOps.exportKind(project) == EditOps.ExportKind.TRANSCODE) { "Sumber klip tidak ditemukan." }
         HardwareExporter.videoMime = androidx.media3.common.MimeTypes.VIDEO_H264
         val height = project.video.height.toInt().coerceIn(2, 2160)
-        val rendered = if (HardwareExporter.supports(project)) {
-            HardwareExporter.render(context, project, height, 30, onProgress)
-        } else {
+        val rendered = hardwareFirst(project, { HardwareExporter.render(context, project, height, 30, onProgress) }) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 TimelineExporter.render(context, project, height, 30, onProgress)
             }

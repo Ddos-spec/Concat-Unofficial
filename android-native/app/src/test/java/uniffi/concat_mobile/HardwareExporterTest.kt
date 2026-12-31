@@ -54,6 +54,17 @@ class HardwareExporterTest {
     }
 
     @Test
+    fun aSpeedCurveHandsMedia3OneSpeedForEachStretch() {
+        val clip = plainProject(tempMediaFile(".mp4")).clips.single().copy(speedCurve = listOf(0.0 to 1.0, 2.0 to 3.0))
+        val segments = EditOps.audioSpeedSegments(clip)
+        val provider = HardwareExporter.speedProvider(segments)
+        assertEquals(segments.first().speed, provider.getSpeed(0L), 0f)
+        assertEquals(segments[1].sourceStartUs, provider.getNextSpeedChangeTimeUs(0L))
+        assertEquals(segments.last().speed, provider.getSpeed(segments.last().sourceStartUs + 1L), 0f)
+        assertEquals(androidx.media3.common.C.TIME_UNSET, provider.getNextSpeedChangeTimeUs(segments.last().sourceStartUs))
+    }
+
+    @Test
     fun rejectsUnsupportedTemporalSpatialAndMissingSourceCases() {
         val videoFile = tempMediaFile(".mp4")
         val base = plainProject(videoFile)
@@ -66,8 +77,13 @@ class HardwareExporterTest {
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(lane = 1u)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(start = 0.1)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(reversed = true)))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(frozen = true)))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = listOf(0.0 to 1.0, 2.0 to 2.0))))))
+        // A held frame and a speed curve render on the hardware path; a curve that changes the
+        // pitch, or runs past what Media3 takes, does not.
+        val curve = listOf(0.0 to 1.0, 2.0 to 2.0)
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(frozen = true)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = curve)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = curve, pitchPreserve = false)))))
+        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(speedCurve = listOf(0.0 to 20.0, 2.0 to 20.0))))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(mask = "Kotak")))))
         assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animation = ClipAnimationPreset.FADE_IN.key)))))
         assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(motionOpacity = listOf(0.0 to 1.0, 1.0 to 0.5))))))

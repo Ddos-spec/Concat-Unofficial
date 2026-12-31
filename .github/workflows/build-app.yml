@@ -198,7 +198,9 @@ jobs:
     # in v0.2.7-rc.1. The steps that can hang have timeouts of their own,
     # at most 155 minutes between them on any one target, so a stuck step
     # is named by its own timeout; this is for a job stuck anywhere else.
-    timeout-minutes: 190
+    # Intel macOS has no Homebrew bottles for FFmpeg's libraries and builds
+    # them from source, close to two hours on its own.
+    timeout-minutes: ${{ matrix.platform == 'macos' && matrix.arch == 'x86_64' && 300 || 190 }}
     env:
       # What whisper's CPU kernels are built for on x86_64, by the matrix's
       # `ggml` row. ggml's own switches default to AVX2 with FMA, F16C and

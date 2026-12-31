@@ -233,11 +233,20 @@ internal object TimelineOps {
 
     fun setEffectIntensity(project: EditProject, name: String, percent: Int): EditProject {
         if (effectPercent(project.effects, name) == null) return project
+        val old = project.effects.last { effectKey(it) == effectKey(name) }
         val window = effectWindow(project.effects, name)
-        val plain = effectTag(name, percent)
+        val plain = EffectStrength.carry(old, effectTag(name, percent))
         val tag = if (window == null) plain else EffectStrength.windowed(plain, window.start, window.endInclusive)
         return project.copy(effects = project.effects.map { if (effectKey(it) == effectKey(name)) tag else it })
     }
+
+    /** Move one of an active effect's other sliders. */
+    fun setEffectParam(project: EditProject, name: String, param: EffectStrength.Param, value: Int): EditProject =
+        project.copy(
+            effects = project.effects.map {
+                if (effectKey(it) == effectKey(name)) EffectStrength.with(it, param, value) else it
+            },
+        )
 
     /** Swap a clip's media, keeping its timing and look. A shorter source shortens the clip. */
     fun replace(project: EditProject, clipId: String, path: String, name: String, sourceDurationSec: Double): EditProject {

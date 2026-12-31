@@ -15,10 +15,79 @@ import androidx.media3.effect.GlShaderProgram
 
 /**
  * Effect tags carry their intensity as "Name:NN" (percent); a bare name is 100%. An effect that
- * only covers part of the video ends in "@start-end", in timeline seconds.
+ * only covers part of the video ends in "@start-end", in timeline seconds. Sliders moved off their
+ * default follow the intensity, as in "Salju:80;v=150;u=200".
  */
 internal object EffectStrength {
-    fun name(tag: String): String = tag.substringBefore('@').substringBefore(':').trim()
+    fun name(tag: String): String = tag.substringBefore('@').substringBefore(';').substringBefore(':').trim()
+
+    /** A slider an effect has besides its intensity. */
+    enum class Param(val key: String, val label: String, val min: Int, val max: Int, val default: Int) {
+        SPEED("v", "Kecepatan", 25, 300, 100),
+        SIZE("u", "Ukuran", 25, 300, 100),
+        HUE("w", "Warna", 0, 359, 0),
+    }
+
+    private val moving = setOf(
+        "glitch", "getar", "zoom denyut", "kilat", "bintik", "bloom pulse", "gelombang", "hujan", "salju",
+        "bocor cahaya",
+    )
+    private val sized = setOf(
+        "halo blur", "bloom pulse", "neon glow", "vinyet", "bintik", "gelombang", "hujan", "salju", "sketsa",
+        "bocor cahaya",
+    )
+    private val tinted = setOf("neon glow", "bocor cahaya", "dua warna")
+
+    /** The sliders [name] has, in the order the panel shows them. */
+    fun params(name: String): List<Param> {
+        val key = name(name).lowercase()
+        return listOfNotNull(
+            Param.SPEED.takeIf { key in moving },
+            Param.SIZE.takeIf { key in sized },
+            Param.HUE.takeIf { key in tinted },
+        )
+    }
+
+    fun value(tag: String, param: Param): Int {
+        val stored = tag.substringBefore('@').split(';').drop(1)
+            .firstOrNull { it.substringBefore('=') == param.key }
+        return stored?.substringAfter('=', "")?.toIntOrNull()?.coerceIn(param.min, param.max) ?: param.default
+    }
+
+    /** [tag] with one slider moved; a slider back at its default leaves no trace. */
+    fun with(tag: String, param: Param, value: Int): String {
+        val plain = tag.substringBefore('@')
+        val window = tag.substring(plain.length)
+        val parts = plain.split(';')
+        val others = parts.drop(1).filterNot { it.substringBefore('=') == param.key }
+        val kept = value.coerceIn(param.min, param.max)
+        val added = if (kept == param.default) emptyList() else listOf("${param.key}=$kept")
+        return (listOf(parts.first()) + others + added).joinToString(";") + window
+    }
+
+    /** Every slider of [from] that was moved, applied to [to]. */
+    fun carry(from: String, to: String): String =
+        Param.entries.fold(to) { tag, param -> with(tag, param, value(from, param)) }
+
+    fun speed(tag: String): Float = value(tag, Param.SPEED) / 100f
+
+    fun size(tag: String): Float = value(tag, Param.SIZE) / 100f
+
+    /** [color] turned around the grey axis by [degrees], the same sum as the shader's. */
+    fun turn(color: DoubleArray, degrees: Int): DoubleArray {
+        if (degrees % 360 == 0) return color
+        val angle = Math.toRadians(degrees.toDouble())
+        val co = kotlin.math.cos(angle)
+        val si = kotlin.math.sin(angle)
+        val axis = 0.57735
+        val dot = axis * (color[0] + color[1] + color[2])
+        val cross = doubleArrayOf(
+            axis * color[2] - axis * color[1],
+            axis * color[0] - axis * color[2],
+            axis * color[1] - axis * color[0],
+        )
+        return DoubleArray(3) { (color[it] * co + cross[it] * si + axis * dot * (1.0 - co)).coerceIn(0.0, 1.0) }
+    }
 
     fun window(tag: String): ClosedFloatingPointRange<Double>? {
         val text = tag.substringAfter('@', "")
@@ -37,7 +106,8 @@ internal object EffectStrength {
         "%s@%.2f-%.2f".format(java.util.Locale.US, tag.substringBefore('@'), start, end)
 
     fun of(tag: String): Float {
-        val percent = tag.substringBefore('@').substringAfter(':', "100").trim().toFloatOrNull() ?: return 1f
+        val percent = tag.substringBefore('@').substringBefore(';').substringAfter(':', "100").trim().toFloatOrNull()
+            ?: return 1f
         return if (percent.isFinite()) (percent / 100f).coerceIn(0f, 1f) else 1f
     }
     fun tag(name: String, percent: Int): String =
@@ -85,6 +155,8 @@ internal object GlShaderEffects {
         val strength = if (mode == Mode.SKIN && !full.contains(':')) 0.65f else EffectStrength.of(full)
         return ShaderEffect(
             mode, strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f, EffectStrength.window(full), clock,
+            speed = EffectStrength.speed(full), size = EffectStrength.size(full),
+            hue = EffectStrength.value(full, EffectStrength.Param.HUE),
         )
     }
 
@@ -117,9 +189,12 @@ internal object GlShaderEffects {
         val clock: (() -> Double)? = null,
         val key: Int = 0,
         val shape: MaskShape? = null,
+        val speed: Float = 1f,
+        val size: Float = 1f,
+        val hue: Int = 0,
     ) : GlEffect {
         override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = try {
-            Program(mode, strength, window, clock, key, shape, useHdr)
+            Program(this, useHdr)
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e)
         }
@@ -127,15 +202,13 @@ internal object GlShaderEffects {
             (mode == Mode.SKIN && strength == 0f) || (mode == Mode.OPACITY && strength == 1f)
     }
 
-    private class Program(
-        private val mode: Mode,
-        private val strength: Float,
-        private val window: ClosedFloatingPointRange<Double>?,
-        private val clock: (() -> Double)?,
-        private val key: Int,
-        private val shape: MaskShape?,
-        useHdr: Boolean,
-    ) : BaseGlShaderProgram(useHdr, 1) {
+    private class Program(private val effect: ShaderEffect, useHdr: Boolean) : BaseGlShaderProgram(useHdr, 1) {
+        private val mode = effect.mode
+        private val strength = effect.strength
+        private val window = effect.window
+        private val clock = effect.clock
+        private val key = effect.key
+        private val shape = effect.shape
         // Media3 1.5.1 uses ES2 for some SDR contexts and ES3 for HDR. Both
         // versions run the same algorithm; do not require a context upgrade.
         private val es3 = GLES20.glGetString(GLES20.GL_VERSION)?.contains("OpenGL ES 3") == true
@@ -161,7 +234,9 @@ internal object GlShaderEffects {
                 val seconds = clock?.invoke() ?: (presentationTimeUs / 1_000_000.0)
                 val on = window == null || (seconds >= window.start && seconds < window.endInclusive)
                 program.setFloatUniform("uStrength", if (on) strength else 0f)
-                program.setFloatUniform("uTime", (seconds % 60.0).toFloat())
+                program.setFloatUniform("uTime", ((seconds * effect.speed) % 60.0).toFloat())
+                program.setFloatUniform("uScale", effect.size)
+                program.setFloatUniform("uHue", Math.toRadians(effect.hue.toDouble()).toFloat())
                 program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
                 program.setFloatsUniform(
                     "uKey",
@@ -214,6 +289,8 @@ internal object GlShaderEffects {
             uniform int uShape;
             uniform vec4 uMask;
             uniform vec2 uSoft;
+            uniform float uScale;
+            uniform float uHue;
             vec4 sampleAt(vec2 uv) { return texture2D(uTexture,clamp(uv,vec2(0.0),vec2(1.0))); }
             vec3 srgb(vec3 v) {
                 v=max(v,vec3(0.0));
@@ -227,6 +304,11 @@ internal object GlShaderEffects {
             // Picture coordinates with the origin at the top left, like the software renderer.
             vec3 pick(vec2 p) { return sampleAt(vec2(p.x,1.0-p.y)).rgb; }
             float luma(vec3 c) { return dot(c,vec3(0.299,0.587,0.114)); }
+            // A colour turned around the grey axis, as EffectStrength.turn does.
+            vec3 turn(vec3 c) {
+                vec3 k=vec3(0.57735);
+                return clamp(c*cos(uHue)+cross(k,c)*sin(uHue)+k*dot(k,c)*(1.0-cos(uHue)),0.0,1.0);
+            }
             // Every look returns by itself. As one chain of "else if", some compilers run out of
             // memory on it, and then no effect, mask or hidden track shows at all.
             vec3 look(vec3 rgb, vec2 p) {
@@ -244,9 +326,9 @@ internal object GlShaderEffects {
                     float move=step(0.7,rnd(band,tick))*(rnd(tick,band)-0.5)*0.15*s;
                     return vec3(pick(p+vec2(move+0.012*s,0.0)).r,pick(p+vec2(move,0.0)).g,pick(p+vec2(move-0.012*s,0.0)).b);
                 }
-                if(uMode==15) return lin(c*(1.0-s*smoothstep(0.35,1.0,length(p-0.5)*1.414)));
+                if(uMode==15) return lin(c*(1.0-s*smoothstep(0.35,1.0,length(p-0.5)*1.414/uScale)));
                 if(uMode==16) {
-                    vec2 grain=floor(p*uSize/max(1.0,floor(min(uSize.x,uSize.y)/540.0)));
+                    vec2 grain=floor(p*uSize/max(1.0,floor(max(1.0,floor(min(uSize.x,uSize.y)/540.0))*uScale)));
                     return lin(c+(rnd(grain.x+floor(uTime*24.0),grain.y)-0.5)*0.35*s);
                 }
                 if(uMode==17) return mix(rgb,pick(vec2(min(p.x,1.0-p.x),p.y)),s);
@@ -280,21 +362,22 @@ internal object GlShaderEffects {
                     return lin(mix(c,heat,s));
                 }
                 if(uMode==28) {
-                    vec2 px=vec2(max(1.0,floor(min(uSize.x,uSize.y)/540.0)))/uSize;
+                    vec2 px=vec2(max(1.0,floor(max(1.0,floor(min(uSize.x,uSize.y)/540.0))*uScale)))/uSize;
                     float gx=luma(srgb(pick(p+vec2(px.x,0.0))))-luma(srgb(pick(p-vec2(px.x,0.0))));
                     float gy=luma(srgb(pick(p+vec2(0.0,px.y))))-luma(srgb(pick(p-vec2(0.0,px.y))));
                     float paper=1.0-clamp(sqrt(gx*gx+gy*gy)*3.0,0.0,1.0);
                     return lin(mix(c,vec3(paper),s));
                 }
-                if(uMode==29) return pick(p+vec2(sin(p.y*22.0+uTime*4.0)*0.02*s,0.0));
+                if(uMode==29) return pick(p+vec2(sin(p.y*22.0/uScale+uTime*4.0)*0.02*s,0.0));
                 if(uMode==30) {
-                    float col=floor(p.x*60.0);
-                    float fall=fract(p.y*1.5-uTime*(1.5+rnd(col,1.0))+rnd(col,2.0));
-                    float drop=step(0.85,fall)*step(fract(p.x*60.0),0.25);
+                    float col=floor(p.x*60.0/uScale);
+                    float fall=fract(p.y*1.5/uScale-uTime*(1.5+rnd(col,1.0))+rnd(col,2.0));
+                    float drop=step(0.85,fall)*step(fract(p.x*60.0/uScale),0.25);
                     return lin(mix(c*(1.0-0.15*s),vec3(0.8,0.85,1.0),0.6*s*drop));
                 }
                 if(uMode==31) {
-                    vec2 q=vec2(p.x*14.0+sin(uTime+p.y*6.0)*0.3,p.y*14.0*uSize.y/uSize.x-uTime*1.5);
+                    float n=14.0/uScale;
+                    vec2 q=vec2(p.x*n+sin(uTime+p.y*6.0)*0.3,p.y*n*uSize.y/uSize.x-uTime*1.5);
                     vec2 cell=floor(q);
                     vec2 offset=vec2(rnd(cell.x,cell.y)-0.5,rnd(cell.y,cell.x)-0.5)*0.6;
                     float d=length(fract(q)-0.5-offset);
@@ -304,10 +387,10 @@ internal object GlShaderEffects {
                 if(uMode==32) {
                     vec2 at=vec2(0.2+0.6*(0.5+0.5*sin(uTime*0.7)),0.1);
                     float d=length((p-at)*vec2(1.0,uSize.y/uSize.x));
-                    float glow=max(0.0,1.0-d/0.9);
-                    return lin(1.0-(1.0-c)*(1.0-vec3(1.0,0.55,0.2)*glow*glow*s));
+                    float glow=max(0.0,1.0-d/(0.9*uScale));
+                    return lin(1.0-(1.0-c)*(1.0-turn(vec3(1.0,0.55,0.2))*glow*glow*s));
                 }
-                if(uMode==33) return lin(mix(c,mix(vec3(0.16,0.05,0.36),vec3(0.55,1.0,0.9),luma(c)),s));
+                if(uMode==33) return lin(mix(c,mix(turn(vec3(0.16,0.05,0.36)),turn(vec3(0.55,1.0,0.9)),luma(c)),s));
                 return rgb;
             }
             void main() {
@@ -372,7 +455,7 @@ internal object GlShaderEffects {
                     rgb=look(rgb,vec2(vUv.x,1.0-vUv.y));
                 } else {
                     // A fixed 5x5 footprint gives bounded shader work per pixel.
-                    vec2 stepUv=vec2(max(1.0,min(uSize.x,uSize.y)/360.0))/uSize;
+                    vec2 stepUv=vec2(max(1.0,min(uSize.x,uSize.y)/360.0)*uScale)/uSize;
                     vec3 sum=vec3(0.0);
                     float weightSum=0.0;
                     for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) {
@@ -392,7 +475,10 @@ internal object GlShaderEffects {
                         rgb=mix(rgb,blur,skin*uStrength*0.65);
                     } else if(uMode==2) rgb=mix(rgb,blur,0.5*uStrength);
                     else if(uMode==3) rgb+=blur*(0.25+0.075*(1.0+sin(uTime*3.0)))*smoothstep(0.2,0.75,light)*uStrength;
-                    else if(uMode==4) rgb+=(abs(rgb-blur)*vec3(0.85,0.35,1.0)*0.65+blur*vec3(0.85,0.35,1.0)*light*0.12)*uStrength;
+                    else if(uMode==4) {
+                        vec3 tint=turn(vec3(0.85,0.35,1.0));
+                        rgb+=(abs(rgb-blur)*tint*0.65+blur*tint*light*0.12)*uStrength;
+                    }
                 }
                 gl_FragColor=vec4(max(rgb,vec3(0.0)),center.a);
             }

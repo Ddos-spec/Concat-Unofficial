@@ -1,0 +1,67 @@
+package uniffi.concat_mobile
+
+import org.jcodec.common.model.ColorSpace
+import org.jcodec.common.model.Picture
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class EffectParamTest {
+    private val speed = EffectStrength.Param.SPEED
+    private val size = EffectStrength.Param.SIZE
+    private val hue = EffectStrength.Param.HUE
+
+    private fun project(vararg effects: String) =
+        EditProject(emptyList(), emptyList(), effects.toList(), VideoInfo(1080u, 1920u, 30.0))
+
+    @Test
+    fun aMovedSliderIsStoredBesideTheIntensityAndTheTime() {
+        var edited = TimelineOps.setEffectWindow(project("Salju"), "Salju", 1.0, 3.0)
+        edited = TimelineOps.setEffectParam(edited, "Salju", speed, 150)
+        edited = TimelineOps.setEffectIntensity(edited, "Salju", 80)
+        val tag = edited.effects.single()
+        assertEquals("Salju:80;v=150@1.00-3.00", tag)
+        assertEquals("Salju", EffectStrength.name(tag))
+        assertEquals(0.8f, EffectStrength.of(tag), 0.001f)
+        assertEquals(150, EffectStrength.value(tag, speed))
+        assertEquals(100, EffectStrength.value(tag, size))
+        // Full intensity keeps the sliders, and a slider back at its default leaves no trace.
+        edited = TimelineOps.setEffectIntensity(edited, "Salju", 100)
+        assertEquals("Salju;v=150@1.00-3.00", edited.effects.single())
+        assertEquals(1f, EffectStrength.of(edited.effects.single()), 0.001f)
+        edited = TimelineOps.setEffectParam(edited, "Salju", speed, 100)
+        assertEquals("Salju@1.00-3.00", edited.effects.single())
+    }
+
+    @Test
+    fun onlySlidersThatDoSomethingAreOffered() {
+        assertEquals(listOf(speed, size), EffectStrength.params("Salju"))
+        assertEquals(listOf(size, hue), EffectStrength.params("Neon Glow"))
+        assertEquals(emptyList<EffectStrength.Param>(), EffectStrength.params("Sepia"))
+    }
+
+    @Test
+    fun turningAColourByAThirdSwapsTheChannels() {
+        assertArrayEquals(doubleArrayOf(0.0, 1.0, 0.0), EffectStrength.turn(doubleArrayOf(1.0, 0.0, 0.0), 120), 0.001)
+        assertArrayEquals(doubleArrayOf(0.2, 0.4, 0.6), EffectStrength.turn(doubleArrayOf(0.2, 0.4, 0.6), 0), 0.0)
+    }
+
+    @Test
+    fun theSoftwarePictureFollowsEachSlider() {
+        fun drawn(tag: String): ByteArray {
+            val picture = Picture.create(64, 96, ColorSpace.RGB)
+            val data = picture.getPlaneData(0)
+            for (i in data.indices) data[i] = ((i * 37 % 256) - 128).toByte()
+            SoftwareEffects.apply(picture, listOf(tag), 0.7)
+            return data
+        }
+        for ((plain, moved) in listOf(
+            "Salju" to "Salju;v=200", "Salju" to "Salju;u=250", "Vinyet" to "Vinyet;u=200",
+            "Gelombang" to "Gelombang;u=200", "Dua Warna" to "Dua Warna;w=120",
+            "Neon Glow" to "Neon Glow;w=120", "Halo Blur" to "Halo Blur;u=300",
+        )) {
+            assertFalse(moved, drawn(plain).contentEquals(drawn(moved)))
+        }
+    }
+}

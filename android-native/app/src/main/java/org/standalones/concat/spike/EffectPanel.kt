@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -154,8 +155,11 @@ internal fun EffectPanel(
     onToggle: (String) -> Unit,
     onIntensity: (String, Int) -> Unit,
     onWindow: (String, Double?, Double?) -> Unit,
+    onParam: (String, EffectStrength.Param, Int) -> Unit,
     onDone: () -> Unit,
 ) {
+    // The effect whose other sliders are showing.
+    var tuning by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier.fillMaxWidth().height(290.dp).background(StudioSurface).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,12 +195,34 @@ internal fun EffectPanel(
                         color = StudioMuted,
                         fontSize = 11.sp,
                     )
+                    if (EffectStrength.params(name).isNotEmpty()) {
+                        StudioActionPill("Atur", tuning == name) { tuning = if (tuning == name) null else name }
+                    }
                     StudioActionPill("Mulai di sini", false) {
                         val end = window?.endInclusive ?: duration
                         onWindow(name, position, if (end > position + TimelineOps.MIN_EFFECT_SEC) end else position + 3.0)
                     }
                     StudioActionPill("Akhiri di sini", false) { onWindow(name, window?.start ?: 0.0, position) }
                     if (window != null) StudioActionPill("Semua", false) { onWindow(name, null, null) }
+                }
+                if (tuning == name) {
+                    val tag = effects.last { EffectStrength.name(it).replace(" ", "").equals(name.replace(" ", ""), true) }
+                    for (param in EffectStrength.params(name)) {
+                        val stored = EffectStrength.value(tag, param)
+                        var moved by remember(name, param, stored) { mutableFloatStateOf(stored.toFloat()) }
+                        val unit = if (param == EffectStrength.Param.HUE) "°" else "%"
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${param.label} ${moved.roundToInt()}$unit", color = Color.White, fontSize = 11.sp, maxLines = 1)
+                            Slider(
+                                value = moved,
+                                valueRange = param.min.toFloat()..param.max.toFloat(),
+                                onValueChange = { moved = it },
+                                onValueChangeFinished = { onParam(name, param, moved.roundToInt()) },
+                                colors = SliderDefaults.colors(thumbColor = CapCutActionTeal, activeTrackColor = CapCutActionTeal),
+                                modifier = Modifier.weight(1f).height(28.dp).semantics { contentDescription = "${param.label} $name" },
+                            )
+                        }
+                    }
                 }
             }
             for (row in effectNames.chunked(3)) {

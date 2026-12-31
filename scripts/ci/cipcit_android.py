@@ -975,8 +975,19 @@ def new_effect():
             screenshot("42-new-effect")
             report.check("the shader draws it", before > 0.02 and after < before * 0.3 and darker < dark + 0.3,
                          f"red {before:.3f} to {after:.3f}, black {dark:.3f} to {darker:.3f}")
+            # Back to the top of the list, where the sliders of the effects that are on are.
+            width, height = screen_size()
+            for _ in range(8):
+                if find(dump(), "Atur"):
+                    break
+                shell(f"input swipe {width // 2} {int(height * 0.74)} {width // 2} {int(height * 0.92)} 300")
+                time.sleep(1)
+            tap(wait_for("Atur", seconds=10), 2)
+            tap(wait_for("Warna Dua Warna", seconds=10), 3)
+            saved("its colour slider is saved", lambda d: any(e.startswith("Dua Warna;w=") for e in d["effects"]))
             tap(tile(), 3)
-            saved("the two-colour effect comes off", lambda d: "Dua Warna" not in d["effects"])
+            saved("the two-colour effect comes off",
+                  lambda d: not any(e.startswith("Dua Warna") for e in d["effects"]))
         finally:
             back_to_root()
 

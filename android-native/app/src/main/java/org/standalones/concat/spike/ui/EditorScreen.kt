@@ -1467,6 +1467,7 @@ internal fun CapCutStudioEditorScreen(
                 onToggle = onToggleEffect,
                 onWindow = { name, start, end -> onEditProject(true) { TimelineOps.setEffectWindow(it, name, start, end) } },
                 onIntensity = { name, percent -> onEditProject(true) { TimelineOps.setEffectIntensity(it, name, percent) } },
+                onParam = { name, param, value -> onEditProject(true) { TimelineOps.setEffectParam(it, name, param, value) } },
                 onDone = { onSelectTab("Root") },
             )
             "RetouchWajah" -> HonestRetouchPanel(

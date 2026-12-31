@@ -15,7 +15,11 @@ internal object SoftwareEffects {
         val active = effects.filter { EffectStrength.activeAt(it, time) }
         glows(picture, active, time)
         active.distinct().forEach { tag ->
-            look(picture, EffectStrength.name(tag).lowercase(), EffectStrength.of(tag).toDouble(), time % 60.0)
+            look(
+                picture, EffectStrength.name(tag).lowercase(), EffectStrength.of(tag).toDouble(),
+                (time * EffectStrength.speed(tag)) % 60.0,
+                EffectStrength.size(tag).toDouble(), EffectStrength.value(tag, EffectStrength.Param.HUE),
+            )
         }
     }
 
@@ -25,7 +29,10 @@ internal object SoftwareEffects {
     }
 
     /** The CPU twin of the look modes in [GlShaderEffects]; other names are left alone. */
-    private fun look(picture: Picture, name: String, s: Double, time: Double) {
+    private fun look(picture: Picture, name: String, s: Double, time: Double, size: Double, hue: Int) {
+        val leak = EffectStrength.turn(LEAK, hue)
+        val dark = EffectStrength.turn(DARK, hue)
+        val pale = EffectStrength.turn(PALE, hue)
         if (name !in looks || s <= 0.0) return
         val width = picture.width
         val height = picture.height
@@ -35,7 +42,7 @@ internal object SoftwareEffects {
             source[(y.coerceIn(0, height - 1) * width + x.coerceIn(0, width - 1)) * 3 + c] + 128
         fun pick(u: Double, v: Double, c: Int): Int = get(floor(u * width).toInt(), floor(v * height).toInt(), c)
         val block = max(1.0, floor(min(width, height) * s / 24.0))
-        val grainSize = max(1.0, floor(min(width, height) / 540.0))
+        val grainSize = max(1.0, floor(max(1.0, floor(min(width, height) / 540.0)) * size))
         val tick = floor(time * 12.0)
         val flash = max(0.0, 1.0 - (time * 2.0 - floor(time * 2.0)) * 5.0) * s
         val beat = 1.0 - (time * 1.6 - floor(time * 1.6))
@@ -55,7 +62,7 @@ internal object SoftwareEffects {
                 // What the effect works out once for the whole pixel.
                 val mark: Double = when (name) {
                     "sketsa" -> {
-                        val near = max(1, floor(min(width, height) / 540.0).toInt())
+                        val near = max(1, floor(max(1.0, floor(min(width, height) / 540.0)) * size).toInt())
                         fun light(px: Int, py: Int) =
                             (get(px, py, 0) * 0.299 + get(px, py, 1) * 0.587 + get(px, py, 2) * 0.114) / 255.0
                         val gx = light(x + near, y) - light(x - near, y)
@@ -63,13 +70,14 @@ internal object SoftwareEffects {
                         1.0 - (sqrt(gx * gx + gy * gy) * 3.0).coerceIn(0.0, 1.0)
                     }
                     "hujan" -> {
-                        val column = floor(u * 60.0)
-                        val drift = v * 1.5 - time * (1.5 + random(column, 1.0)) + random(column, 2.0)
-                        if (drift - floor(drift) >= 0.85 && u * 60.0 - column <= 0.25) 1.0 else 0.0
+                        val column = floor(u * 60.0 / size)
+                        val drift = v * 1.5 / size - time * (1.5 + random(column, 1.0)) + random(column, 2.0)
+                        if (drift - floor(drift) >= 0.85 && u * 60.0 / size - column <= 0.25) 1.0 else 0.0
                     }
                     "salju" -> {
-                        val qx = u * 14.0 + sin(time + v * 6.0) * 0.3
-                        val qy = v * 14.0 * height / width - time * 1.5
+                        val cells = 14.0 / size
+                        val qx = u * cells + sin(time + v * 6.0) * 0.3
+                        val qy = v * cells * height / width - time * 1.5
                         val cellX = floor(qx)
                         val cellY = floor(qy)
                         val dx = qx - cellX - 0.5 - (random(cellX, cellY) - 0.5) * 0.6
@@ -80,7 +88,7 @@ internal object SoftwareEffects {
                     "bocor cahaya" -> {
                         val dx = u - (0.2 + 0.6 * (0.5 + 0.5 * sin(time * 0.7)))
                         val dy = (v - 0.1) * height / width
-                        val glow = max(0.0, 1.0 - sqrt(dx * dx + dy * dy) / 0.9)
+                        val glow = max(0.0, 1.0 - sqrt(dx * dx + dy * dy) / (0.9 * size))
                         glow * glow * s
                     }
                     else -> 0.0
@@ -95,7 +103,7 @@ internal object SoftwareEffects {
                         ).toDouble()
                         "glitch" -> pick(u + move + (1 - c) * 0.012 * s, v, c).toDouble()
                         "vinyet" -> {
-                            val distance = sqrt((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) * 1.414
+                            val distance = sqrt((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) * 1.414 / size
                             val edge = ((distance - 0.35) / 0.65).coerceIn(0.0, 1.0)
                             own * (1.0 - s * edge * edge * (3.0 - 2.0 * edge))
                         }
@@ -126,7 +134,7 @@ internal object SoftwareEffects {
                             own + ((from + (HEAT[band + 1][c] - from) * stop) * 255.0 - own) * s
                         }
                         "sketsa" -> own + (mark * 255.0 - own) * s
-                        "gelombang" -> pick(u + sin(v * 22.0 + time * 4.0) * 0.02 * s, v, c).toDouble()
+                        "gelombang" -> pick(u + sin(v * 22.0 / size + time * 4.0) * 0.02 * s, v, c).toDouble()
                         "hujan" -> {
                             val dim = own * (1.0 - 0.15 * s)
                             dim + (RAIN[c] * 255.0 - dim) * 0.6 * s * mark
@@ -135,8 +143,8 @@ internal object SoftwareEffects {
                             val cold = own + (SNOW[c] * 255.0 - own) * 0.08 * s
                             cold + (255.0 - cold) * mark * s
                         }
-                        "bocor cahaya" -> 255.0 - (255.0 - own) * (1.0 - LEAK[c] * mark)
-                        "dua warna" -> own + ((DARK[c] + (PALE[c] - DARK[c]) * lum) * 255.0 - own) * s
+                        "bocor cahaya" -> 255.0 - (255.0 - own) * (1.0 - leak[c] * mark)
+                        "dua warna" -> own + ((dark[c] + (pale[c] - dark[c]) * lum) * 255.0 - own) * s
                         else -> {
                             val brown = when (c) {
                                 0 -> 0.393 * r + 0.769 * g + 0.189 * b
@@ -170,8 +178,8 @@ internal object SoftwareEffects {
     )
 
     private fun glows(picture: Picture, effects: List<String>, time: Double) {
-        fun strengthOf(name: String): Double =
-            effects.firstOrNull { EffectStrength.name(it).equals(name, true) }?.let { EffectStrength.of(it).toDouble() } ?: 0.0
+        fun tagOf(name: String): String? = effects.firstOrNull { EffectStrength.name(it).equals(name, true) }
+        fun strengthOf(name: String): Double = tagOf(name)?.let { EffectStrength.of(it).toDouble() } ?: 0.0
         val halo = strengthOf("Halo Blur")
         val bloom = strengthOf("Bloom Pulse")
         val neon = strengthOf("Neon Glow")
@@ -185,10 +193,50 @@ internal object SoftwareEffects {
         if (width < 2 || height < 2) return
         val pixels = picture.getPlaneData(0)
         val source = IntArray(width * height * 3) { pixels[it].toInt() + 128 }
+        // Each glow has its own size; glows of the same size share one blur.
+        val base = (minOf(width, height) / 180).coerceIn(1, 8)
+        val blurs = HashMap<Int, IntArray>()
+        fun blurred(name: String?): IntArray {
+            val size = name?.let(::tagOf)?.let(EffectStrength::size) ?: 1f
+            val radius = (base * size).roundToInt().coerceIn(1, 24)
+            return blurs.getOrPut(radius) { boxBlur(source, width, height, radius) }
+        }
+        val soft = blurred(null)
+        val haloBlur = blurred("Halo Blur")
+        val bloomBlur = blurred("Bloom Pulse")
+        val neonBlur = blurred("Neon Glow")
+        val skinStrength = if (smooth == null) 0.0 else
+            (smooth.substringAfter(':', "65").toDoubleOrNull() ?: 65.0).coerceIn(0.0, 100.0) / 100.0
+        val beat = time * (tagOf("Bloom Pulse")?.let(EffectStrength::speed) ?: 1f)
+        val pulse = 0.25 + 0.15 * (0.5 + 0.5 * sin(beat * 3.0))
+        val tint = EffectStrength.turn(
+            doubleArrayOf(0.85, 0.35, 1.0),
+            tagOf("Neon Glow")?.let { EffectStrength.value(it, EffectStrength.Param.HUE) } ?: 0,
+        )
+        for (i in 0 until width * height) {
+            val p = i * 3
+            val r = source[p]; val g = source[p + 1]; val b = source[p + 2]
+            val skin = r > 60 && r > g && g > b && r - b > 12 && r - g > 4
+            val light = (r * 0.299 + g * 0.587 + b * 0.114) / 255.0
+            for (c in 0..2) {
+                var value = source[p + c].toDouble()
+                if (skin && skinStrength > 0) value += (soft[p + c] - value) * skinStrength * 0.65
+                if (halo > 0) value += (haloBlur[p + c] - value) * 0.5 * halo
+                if (bloom > 0) value += bloomBlur[p + c] * pulse * ((light - 0.45) / 0.55).coerceIn(0.0, 1.0) * bloom
+                if (neon > 0) {
+                    val edge = kotlin.math.abs(source[p + c] - neonBlur[p + c]).toDouble()
+                    value += (edge * tint[c] * 0.65 + neonBlur[p + c] * tint[c] * light * 0.12) * neon
+                }
+                if (retro > 0 && (i / width) % 3 == 0) value *= 1.0 - 0.12 * retro
+                pixels[p + c] = (value.roundToInt().coerceIn(0, 255) - 128).toByte()
+            }
+        }
+    }
+
+    /** A separable box blur has constant work per pixel, independent of radius. */
+    private fun boxBlur(source: IntArray, width: Int, height: Int, radius: Int): IntArray {
         val temp = IntArray(source.size)
         val blurred = IntArray(source.size)
-        // A separable box blur has constant work per pixel, independent of radius.
-        val radius = (minOf(width, height) / 180).coerceIn(1, 8)
         for (y in 0 until height) for (c in 0..2) {
             var sum = 0
             for (dx in -radius..radius) sum += source[(y * width + dx.coerceIn(0, width - 1)) * 3 + c]
@@ -207,27 +255,6 @@ internal object SoftwareEffects {
                 sum += temp[((y + radius + 1).coerceIn(0, height - 1) * width + x) * 3 + c]
             }
         }
-        val skinStrength = if (smooth == null) 0.0 else
-            (smooth.substringAfter(':', "65").toDoubleOrNull() ?: 65.0).coerceIn(0.0, 100.0) / 100.0
-        val pulse = 0.25 + 0.15 * (0.5 + 0.5 * sin(time * 3.0))
-        for (i in 0 until width * height) {
-            val p = i * 3
-            val r = source[p]; val g = source[p + 1]; val b = source[p + 2]
-            val skin = r > 60 && r > g && g > b && r - b > 12 && r - g > 4
-            val light = (r * 0.299 + g * 0.587 + b * 0.114) / 255.0
-            for (c in 0..2) {
-                var value = source[p + c].toDouble()
-                if (skin && skinStrength > 0) value += (blurred[p + c] - value) * skinStrength * 0.65
-                if (halo > 0) value += (blurred[p + c] - value) * 0.5 * halo
-                if (bloom > 0) value += blurred[p + c] * pulse * ((light - 0.45) / 0.55).coerceIn(0.0, 1.0) * bloom
-                if (neon > 0) {
-                    val edge = kotlin.math.abs(source[p + c] - blurred[p + c]).toDouble()
-                    val color = when (c) { 0 -> 0.85; 1 -> 0.35; else -> 1.0 }
-                    value += (edge * color * 0.65 + blurred[p + c] * color * light * 0.12) * neon
-                }
-                if (retro > 0 && (i / width) % 3 == 0) value *= 1.0 - 0.12 * retro
-                pixels[p + c] = (value.roundToInt().coerceIn(0, 255) - 128).toByte()
-            }
-        }
+        return blurred
     }
 }

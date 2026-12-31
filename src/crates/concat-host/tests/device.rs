@@ -22,7 +22,8 @@ use concat_host::session::Session;
 use concat_host::titles::Titles;
 use concat_host::{media, pack, projects};
 use concat_media::{
-    AudioDecoder, AudioOptions, DecodeOptions, Decoder, EncodeOptions, Encoder, RateMode,
+    AudioDecoder, AudioOptions, DecodeOptions, Decoder, EncodeOptions, Encoder, FrameSink,
+    FrameSource, RateMode,
     SampleFormat, VideoCodec,
 };
 use concat_project::commands::{ClipMove, ClipPatch, Command, TrimEdge};

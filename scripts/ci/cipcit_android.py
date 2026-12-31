@@ -894,6 +894,7 @@ def features(package, component):
     template_gallery(package, component)
     hardware_retime(package, component)
     retouch_sliders()
+    photo_preview(package, component)
 
 
 def relight():
@@ -1120,6 +1121,40 @@ def retouch_sliders():
         tap(wait_for("Reset", seconds=10, contains=True), 3)
         saved("reset takes it off", lambda d: not any(e.startswith("SkinSmooth") for e in d["effects"]))
         back_to_root()
+
+
+def photo_preview(package, component):
+    """A still has its own preview path: an effect and a shaped mask are looked for on screen."""
+    with report.step("a photo opens as its own project"):
+        photo = os.path.join(out, "cipcit-photo.png")
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720", "-frames:v", "1", photo])
+        adb("push", photo, "/data/local/tmp/cipcit-photo.png")
+        shell("chmod 644 /data/local/tmp/cipcit-photo.png")
+        shell(f"run-as {package} cp /data/local/tmp/cipcit-photo.png files/cipcit-photo.png")
+        shell(f"am force-stop {package}")
+        shell(f"am start -W -n {component} --es import /data/user/0/{package}/files/cipcit-photo.png", timeout=180)
+        if not wait_for_editor(120):
+            raise RuntimeError("the editor did not open on the photo")
+        saved("the photo is the project's clip", lambda d: main_clip(d)["sourcePath"].endswith(".png"))
+
+    with report.step("an effect and a mask show on the photo"):
+        time.sleep(3)
+        red = preview_red()
+        root_tool("Efek")
+        tap(wait_for("Efek Hitam Putih", seconds=15), 3)
+        saved("the effect is on the photo project", lambda d: any(e.startswith("Hitam Putih") for e in d["effects"]))
+        back_to_root()
+        grey = settled(preview_red, lambda now: now < red * 0.3)
+        screenshot("47-photo-effect")
+        report.check("the photo preview shows the effect", red > 0.02 and grey < red * 0.3, f"red {red:.3f} to {grey:.3f}")
+        before = preview_dark()
+        clip_tool("Topeng")
+        tap(in_row("Bintang", "Tidak Ada"), 6)
+        saved("the star mask is kept on the photo", lambda d: main_clip(d)["mask"].startswith("bentuk:star"))
+        back_to_root()
+        after = settled(preview_dark, lambda now: now > before + 0.03)
+        screenshot("48-photo-mask")
+        report.check("the photo preview is cut to the shape", after > before + 0.03, f"black {before:.2f} -> {after:.2f}")
 
 
 def hardware_retime(package, component):

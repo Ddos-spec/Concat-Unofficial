@@ -1168,7 +1168,7 @@ def camera_angles():
         tap(wait_for("Utama", seconds=15), 3)
         saved("cutting to the main camera hides the second", lambda d: any(c["lane"] > 0 and c["off"] for c in d["clips"]))
         screenshot("49-camera-angles")
-        tap(wait_for("Kamera 2", seconds=10, contains=True), 3)
+        tap(wait_for("Kamera 2", seconds=10), 3)
         saved("cutting back shows it again", lambda d: not any(c["lane"] > 0 and c["off"] for c in d["clips"]))
         back_to_root()
 

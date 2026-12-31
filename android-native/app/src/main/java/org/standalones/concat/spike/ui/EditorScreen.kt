@@ -1470,6 +1470,19 @@ internal fun CapCutStudioEditorScreen(
                 onParam = { name, param, value -> onEditProject(true) { TimelineOps.setEffectParam(it, name, param, value) } },
                 onDone = { onSelectTab("Root") },
             )
+            "SudutKamera" -> CameraAnglePanel(
+                cameras = SoundSync.cameraLanes(clips),
+                live = SoundSync.liveCamera(clips, position),
+                onPick = { lane ->
+                    onEditProject(true) { project ->
+                        runCatching { SoundSync.switchTo(project, lane, position) }.getOrElse {
+                            Toast.makeText(freezeContext, it.message ?: "Tidak bisa ganti kamera di sini.", Toast.LENGTH_LONG).show()
+                            project
+                        }
+                    }
+                },
+                onDone = { onSelectTab("ClipEdit") },
+            )
             "RetouchWajah" -> HonestRetouchPanel(
                 faceRetouchStrength = faceRetouchStrength,
                 onChangeFaceSmooth = onChangeFaceSmooth,
@@ -1763,6 +1776,11 @@ internal fun CapCutStudioEditorScreen(
                                                 Toast.makeText(freezeContext, message, Toast.LENGTH_LONG).show()
                                             }
                                         }
+                                    }
+                                }
+                                if (SoundSync.cameraLanes(clips).isNotEmpty()) {
+                                    EditorBarIconItem("Sudut\nkamera", { CapCutIcons.EditorActionIcon("extract") }) {
+                                        onSelectTab("SudutKamera")
                                     }
                                 }
                                 activeClip?.takeIf { layered }?.let { clip ->

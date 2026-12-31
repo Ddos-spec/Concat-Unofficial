@@ -894,6 +894,7 @@ def features(package, component):
     template_gallery(package, component)
     hardware_retime(package, component)
     retouch_sliders()
+    camera_angles()
     photo_preview(package, component)
 
 
@@ -1155,6 +1156,21 @@ def photo_preview(package, component):
         after = settled(preview_dark, lambda now: now > before + 0.03)
         screenshot("48-photo-mask")
         report.check("the photo preview is cut to the shape", after > before + 0.03, f"black {before:.2f} -> {after:.2f}")
+
+
+def camera_angles():
+    with report.step("cutting between two camera angles"):
+        back_to_root()
+        scrub(-1.0)
+        clip_tool("Jadikan overlay")
+        saved("one clip becomes a second angle", lambda d: any(c["lane"] > 0 and c["name"] != "Gambar" for c in d["clips"]))
+        clip_tool("Sudut kamera")
+        tap(wait_for("Utama", seconds=15), 3)
+        saved("cutting to the main camera hides the second", lambda d: any(c["lane"] > 0 and c["off"] for c in d["clips"]))
+        screenshot("49-camera-angles")
+        tap(wait_for("Kamera 2", seconds=10, contains=True), 3)
+        saved("cutting back shows it again", lambda d: not any(c["lane"] > 0 and c["off"] for c in d["clips"]))
+        back_to_root()
 
 
 def hardware_retime(package, component):

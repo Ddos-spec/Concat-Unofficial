@@ -60,6 +60,18 @@ class SoundSyncTest {
         assertEquals(1.5, placed.sourceOffset, 1e-9)
     }
 
+    @Test fun cuttingToAnAngleShowsItAloneFromThePlayheadOn() {
+        val start = project(main, side, side.copy(id = "c", lane = 2u))
+        assertEquals(listOf(1u, 2u), SoundSync.cameraLanes(start.clips))
+        assertEquals(2u, SoundSync.liveCamera(start.clips, 3.0))
+        val cut = SoundSync.switchTo(start, 1u, 3.0)
+        assertEquals(1u, SoundSync.liveCamera(cut.clips, 4.0))
+        assertEquals(2u, SoundSync.liveCamera(cut.clips, 2.0))
+        val back = SoundSync.switchTo(cut, 0u, 5.0)
+        assertEquals(0u, SoundSync.liveCamera(back.clips, 6.0))
+        assertEquals(1u, SoundSync.liveCamera(back.clips, 4.0))
+    }
+
     @Test fun switchingCamerasHidesOrShowsTheSecondFromThePlayheadOn() {
         val once = SoundSync.switchAt(project(main, side), "b", 3.0)
         val parts = once.clips.filter { it.lane == 1u }.sortedBy { it.start }

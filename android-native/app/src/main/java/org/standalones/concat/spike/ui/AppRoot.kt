@@ -758,6 +758,7 @@ internal fun CapCutAppRoot(
                 activeEditorTab in listOf(
                     "KecepatanMenu", "Volume", "Filter", "Sesuaikan",
                     "Transform", "Crop", "Trim", "OpacityFade", "Topeng", "Kroma", "PengubahSuara", "RetouchWajah", "Animasi", "Warna", "Campur", "Cahaya", "Pendek", "Tubuh",
+                    "SudutKamera",
                 ) -> activeEditorTab = "ClipEdit"
                 activeEditorTab in listOf("RekamAudio", "SfxPanel", "AudioInspector", "NoiseReduction", "TeksSuara", "Lirik") -> activeEditorTab = "Audio"
                 activeEditorTab in listOf(

@@ -736,6 +736,34 @@ internal fun ClipSpeedNormalPanel(
     }
 }
 
+/** Cuts between angles: each tap shows that camera from the playhead on. */
+@Composable
+internal fun CameraAnglePanel(
+    cameras: List<UInt>,
+    live: UInt,
+    onPick: (UInt) -> Unit,
+    onDone: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        EditorPanelHeader("Sudut kamera", onDone)
+        Text("Geser atau putar, lalu ketuk kamera yang tampil mulai titik itu.", color = StudioMuted, fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudioActionPill("Utama", live == 0u) { onPick(0u) }
+            cameras.forEachIndexed { index, lane ->
+                StudioActionPill("Kamera ${index + 2}", live == lane) { onPick(lane) }
+            }
+        }
+        Text(
+            "Tampil sekarang: " + if (live == 0u) "Utama" else "Kamera ${cameras.indexOf(live) + 2}",
+            color = Color.White,
+            fontSize = 12.sp,
+        )
+    }
+}
+
 @Composable
 internal fun HonestRetouchPanel(
     faceRetouchStrength: Float,

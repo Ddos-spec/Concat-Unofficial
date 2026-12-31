@@ -124,6 +124,44 @@ object SoundSync {
         return project.copy(clips = project.clips.map { if (it.id == movingId) placed else it.copy() })
     }
 
+    private fun isCamera(clip: ClipView): Boolean = clip.lane != 0u && !MediaKind.isPhoto(clip.sourcePath)
+
+    private fun covers(clip: ClipView, atSec: Double): Boolean =
+        atSec > clip.start - 0.05 && atSec < clip.start + clip.duration - 0.05
+
+    /** The overlay rows that hold video, each one a further camera beside the main track. */
+    fun cameraLanes(clips: List<ClipView>): List<UInt> = clips.filter(::isCamera).map { it.lane }.distinct().sorted()
+
+    /** The camera on screen at [atSec]: the highest overlay that is showing, else the main track (0). */
+    fun liveCamera(clips: List<ClipView>, atSec: Double): UInt =
+        clips.filter { isCamera(it) && !it.off && covers(it, atSec) }.maxOfOrNull { it.lane } ?: 0u
+
+    /**
+     * Cuts to the camera on row [lane] (0 for the main track) from [atSec] on: that camera shows and
+     * every other one is hidden, until the next cut already made.
+     */
+    fun switchTo(project: EditProject, lane: UInt, atSec: Double): EditProject {
+        val here = project.clips.filter { isCamera(it) && covers(it, atSec) }
+        require(lane == 0u || here.any { it.lane == lane }) { "Kamera itu tidak punya rekaman di titik ini." }
+        var edited = project
+        for (clip in here) {
+            val hidden = clip.lane != lane
+            if (clip.off != hidden) edited = setOffFrom(edited, clip.id, atSec, hidden)
+        }
+        return edited
+    }
+
+    private fun setOffFrom(project: EditProject, clipId: String, atSec: Double, off: Boolean): EditProject {
+        val clip = project.clips.first { it.id == clipId }
+        if (atSec - clip.start <= 0.05) {
+            return project.copy(clips = project.clips.map { if (it.id == clipId) it.copy(off = off) else it.copy() })
+        }
+        val cut = EditOps.split(project, clipId, atSec)
+        val before = project.clips.mapTo(HashSet()) { it.id }
+        val tail = cut.clips.first { it.id !in before && it.start > clip.start + 0.025 }
+        return cut.copy(clips = cut.clips.map { if (it.id == tail.id) it.copy(off = off) else it })
+    }
+
     /**
      * Switches cameras at [atSec]: from there on the overlay [clipId] is hidden if it was showing,
      * and showing if it was hidden.

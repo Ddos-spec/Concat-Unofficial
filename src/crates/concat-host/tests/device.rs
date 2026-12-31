@@ -23,8 +23,7 @@ use concat_host::titles::Titles;
 use concat_host::{media, pack, projects};
 use concat_media::{
     AudioDecoder, AudioOptions, DecodeOptions, Decoder, EncodeOptions, Encoder, FrameSink,
-    FrameSource, RateMode,
-    SampleFormat, VideoCodec,
+    FrameSource, RateMode, SampleFormat, VideoCodec,
 };
 use concat_project::commands::{ClipMove, ClipPatch, Command, TrimEdge};
 use concat_project::model::{TextStyle, Transition};
@@ -72,13 +71,8 @@ fn every_picture_package_draws_here() {
         }
         if let Some(cut) = catalogue.transition_pass(package.id(), &Default::default(), 0.5) {
             drawn += 1;
-            let got = gpu.probe_transition(
-                &cut,
-                [0.5, 0.2, 0.1, 1.0],
-                [0.1, 0.2, 0.5, 1.0],
-                16,
-                0.0,
-            );
+            let got =
+                gpu.probe_transition(&cut, [0.5, 0.2, 0.1, 1.0], [0.1, 0.2, 0.5, 1.0], 16, 0.0);
             if got.is_none() {
                 failures.push(format!("{}: the transition drew nothing", package.id()));
             }
@@ -237,7 +231,9 @@ fn at(frame: &Frame, x: f64, y: f64) -> [u8; 3] {
 }
 
 fn close(got: [u8; 3], want: [u8; 3]) -> bool {
-    got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 32)
+    got.iter()
+        .zip(want)
+        .all(|(got, want)| got.abs_diff(want) <= 32)
 }
 
 /// Two clips overlapped by a wipe, a title over the first and a tone under
@@ -248,7 +244,9 @@ fn a_timeline_exports_and_reads_back_here() {
     let scratch = tempfile::tempdir().expect("a scratch folder");
     let root = scratch.path();
     let (red_file, blue_file) = (root.join("red.mp4"), root.join("blue.mp4"));
-    footage(&red_file, 90, |_, frame| frame.fill([RED[0], RED[1], RED[2], 255]));
+    footage(&red_file, 90, |_, frame| {
+        frame.fill([RED[0], RED[1], RED[2], 255])
+    });
     footage(&blue_file, 90, |_, frame| {
         frame.fill([BLUE[0], BLUE[1], BLUE[2], 255]);
     });
@@ -338,7 +336,8 @@ fn a_timeline_exports_and_reads_back_here() {
     let last = at(&frames[105], 0.5, 0.5);
     assert!(close(last, BLUE), "the second clip reads {last:?}");
 
-    let loudness = sound.iter().map(|sample| sample * sample).sum::<f32>() / sound.len().max(1) as f32;
+    let loudness =
+        sound.iter().map(|sample| sample * sample).sum::<f32>() / sound.len().max(1) as f32;
     assert!(loudness > 0.01, "the export is silent: {loudness}");
 }
 

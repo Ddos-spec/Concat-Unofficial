@@ -590,10 +590,7 @@ mod tests {
             vec![shot("long", 20.0), shot("short", 2.0)],
         )
         .expect("makes the project");
-        assert_eq!(
-            (info.width, info.height),
-            template.aspect.dimensions()
-        );
+        assert_eq!((info.width, info.height), template.aspect.dimensions());
         let session = crate::session::Session::open_info(&info).expect("opens");
         let clips = &session.project().active().clips;
         assert_eq!(clips.len(), 2);
@@ -602,7 +599,10 @@ mod tests {
         assert!(first.start.abs() < 1e-6);
         assert!((second.start - (first.start + first.duration)).abs() < 1e-3);
         for id in &template.effect_ids {
-            assert!(first.video_effects.iter().any(|effect| effect.id == *id), "{id}");
+            assert!(
+                first.video_effects.iter().any(|effect| effect.id == *id),
+                "{id}"
+            );
         }
 
         let refused = instantiate_builtin(

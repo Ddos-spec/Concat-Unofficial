@@ -747,11 +747,9 @@ impl ExportPane {
             // Where the file ends up: on a phone, the folder its gallery
             // shows, not the app's own that the export writes into.
             // The name as it will be written: trimmed, as `begin` trims it.
-            path: match platform::published_folder()
-                .filter(|_| {
-                    !self.sound_only && (cfg!(target_os = "ios") || !(self.gif || self.still))
-                })
-            {
+            path: match platform::published_folder().filter(|_| {
+                !self.sound_only && (cfg!(target_os = "ios") || !(self.gif || self.still))
+            }) {
                 Some(folder) => std::path::PathBuf::from(folder)
                     .join(format!("{}.{container}", self.name.trim()))
                     .to_string_lossy()
@@ -925,8 +923,7 @@ fn write_still(
 ) -> Result<(), String> {
     let image = image::RgbaImage::from_raw(width, height, pixels)
         .ok_or_else(|| "the frame came back the wrong size".to_owned())?;
-    let failed =
-        |error: image::ImageError| format!("could not write {}: {error}", path.display());
+    let failed = |error: image::ImageError| format!("could not write {}: {error}", path.display());
     if path.extension().is_some_and(|ext| ext == "png") {
         image.save(path).map_err(failed)
     } else {

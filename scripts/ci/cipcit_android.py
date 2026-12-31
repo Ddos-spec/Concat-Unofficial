@@ -1077,7 +1077,7 @@ def template_gallery(package, component):
         shell(f"am force-stop {package}")
         shell(f"am start -W -n {component}", timeout=180)
         wait_for("Video baru", seconds=120)
-        tap(wait_for("Template", seconds=20), 3)
+        tap(wait_for("Template", seconds=20, lowest=BAR), 3)
         wait_for("Cari templat", seconds=20)
         screenshot("43-template-gallery")
         tap(wait_for("Lihat templat Vlog harian", seconds=20), 3)

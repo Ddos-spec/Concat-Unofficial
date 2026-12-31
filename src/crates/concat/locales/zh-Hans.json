@@ -281,6 +281,8 @@
   "export.nothingToExport": "没有可导出的内容",
   "export.output": "输出",
   "export.photosNotAllowed": "CipCit 无权添加到“照片”；请在“设置 › CipCit › 照片”中允许",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "随处可播",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "正在用较慢的编码器重新渲染",

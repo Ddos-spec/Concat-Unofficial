@@ -281,6 +281,8 @@
   "export.nothingToExport": "Tidak ada yang bisa diekspor",
   "export.output": "Keluaran",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Gambar",
+  "export.pictureNote": "Menyimpan bingkai di bawah playhead sebagai gambar.",
   "export.playsEverywhere": "Dapat diputar di mana saja",
   "export.renderingGif": "Menggambar GIF",
   "export.renderingInSoftware": "Merender ulang dengan encoder yang lebih lambat",

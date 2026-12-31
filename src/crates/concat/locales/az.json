@@ -281,6 +281,8 @@
   "export.nothingToExport": "İxrac ediləcək heç nə yoxdur",
   "export.output": "Çıxış",
   "export.photosNotAllowed": "CipCit-in Şəkillər tətbiqinə fayl əlavə etməyə icazəsi yoxdur; icazəni Parametrlər › CipCit › Şəkillər bölməsindən verin",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "Hər yerdə oynayır",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "Daha yavaş kodlayıcı ilə yenidən render olunur",

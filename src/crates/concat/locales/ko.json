@@ -281,6 +281,8 @@
   "export.nothingToExport": "내보낼 것이 없습니다",
   "export.output": "출력",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "어디서나 재생",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "더 느린 인코더로 다시 렌더링 중",

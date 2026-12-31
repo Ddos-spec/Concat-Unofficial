@@ -281,6 +281,8 @@
   "export.nothingToExport": "এক্সপোর্ট করার মতো কিছু নেই",
   "export.output": "আউটপুট",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "সব জায়গায় চলে",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "ধীরগতির এনকোডারে আবার রেন্ডার হচ্ছে",

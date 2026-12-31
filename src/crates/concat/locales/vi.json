@@ -281,6 +281,8 @@
   "export.nothingToExport": "Không có gì để xuất",
   "export.output": "Đầu ra",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "Phát được trên mọi thiết bị",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "Đang kết xuất lại bằng bộ mã hóa chậm hơn",

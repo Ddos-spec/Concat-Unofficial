@@ -281,6 +281,8 @@
   "export.nothingToExport": "沒有可匯出的內容",
   "export.output": "輸出",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "隨處可播",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "正在以較慢的編碼器重新渲染",

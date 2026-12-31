@@ -281,6 +281,8 @@
   "export.nothingToExport": "Dışa aktarılacak bir şey yok",
   "export.output": "Çıktı",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "Her yerde oynatılır",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "Daha yavaş kodlayıcıyla yeniden işleniyor",

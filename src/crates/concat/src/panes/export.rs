@@ -40,6 +40,8 @@ pub enum ExportMsg {
     SoundOnlyChanged(bool),
     /// The picture as a GIF.
     GifChanged(bool),
+    /// The frame under the playhead as a picture file.
+    StillChanged(bool),
     /// For an HDR timeline: written HDR (true), or tone-mapped to SDR.
     HdrChanged(bool),
     /// The target bitrate field, in Mbps: the bitrate becomes a custom one.
@@ -90,6 +92,8 @@ pub struct ExportPane {
     pub sound_only: bool,
     /// The picture as a GIF: small, silent, no longer than [`GIF_MAX_SECONDS`].
     pub gif: bool,
+    /// One frame, written as a picture: what a photo is exported as.
+    pub still: bool,
     /// An HDR timeline written tone-mapped to SDR rather than as it is.
     pub sdr: bool,
     /// The typed bitrate in kbps, the one written when `custom`.
@@ -145,6 +149,7 @@ impl Default for ExportPane {
             ten_bit: false,
             sound_only: false,
             gif: false,
+            still: false,
             sdr: false,
             bitrate: 8000,
             phase: ExportPhase::Idle,
@@ -174,6 +179,9 @@ impl ExportPane {
                 self.resolution = Self::own_rung(studio);
                 self.rate = 0;
                 self.follow_canvas(studio);
+                // A photo leaves as a picture unless the person says
+                // otherwise.
+                self.still = is_photo(studio.timeline().clips.iter().map(|clip| clip.kind));
             }
             ExportMsg::Close => self.open = false,
             ExportMsg::NameEdited(name) => self.name = name,
@@ -192,9 +200,16 @@ impl ExportPane {
             ExportMsg::SoundOnlyChanged(on) => {
                 self.sound_only = on;
                 self.gif &= !on;
+                self.still &= !on;
             }
             ExportMsg::GifChanged(on) => {
                 self.gif = on;
+                self.sound_only &= !on;
+                self.still &= !on;
+            }
+            ExportMsg::StillChanged(on) => {
+                self.still = on;
+                self.gif &= !on;
                 self.sound_only &= !on;
             }
             ExportMsg::HdrChanged(on) => self.sdr = !on,
@@ -275,7 +290,10 @@ impl ExportPane {
                 // A GIF goes to an iPhone's Photos as a picture; the other
                 // phone's gallery of videos does not take one.
                 let handed = !written.ends_with(".m4a")
-                    && (cfg!(target_os = "ios") || !written.ends_with(".gif"))
+                    && (cfg!(target_os = "ios")
+                        || !(written.ends_with(".gif")
+                            || written.ends_with(".jpg")
+                            || written.ends_with(".png")))
                     && platform::publish_export(written.into(), |result| {
                         on_ui(move |studio, _, _| {
                             studio.handle(Msg::Export(ExportMsg::Published(result)));
@@ -505,6 +523,13 @@ impl ExportPane {
             "m4a"
         } else if self.gif {
             "gif"
+        } else if self.still {
+            // JPEG has no alpha; a canvas that shows through stays a PNG.
+            if studio.timeline().video.canvas[3] < 255 {
+                "png"
+            } else {
+                "jpg"
+            }
         } else {
             self.codec(studio).container()
         }
@@ -620,6 +645,24 @@ impl ExportPane {
                 output: output.clone().into(),
             }
         });
+        let still = self.still.then(|| {
+            let video = session.project().active().video;
+            let rate = num as f64 / den.max(1) as f64;
+            Still {
+                monitor: studio.host.monitor.clone(),
+                clips: std::sync::Arc::new(request.clips.clone()),
+                settings: session.settings(),
+                width: request.width,
+                height: request.height,
+                // The last frame, when the playhead stands past it.
+                time: f64::from(studio.playhead)
+                    .min(f64::from(studio.duration()) - 1.0 / rate.max(1.0))
+                    .max(0.0),
+                color_space: video.color_space,
+                canvas: video.canvas,
+                output: output.clone().into(),
+            }
+        });
         studio.pause();
         // The monitor's readers that sit idle are closed now rather than
         // ten seconds on by the sweep: on a phone up to three of them hold
@@ -658,6 +701,9 @@ impl ExportPane {
                             studio.handle(Msg::Export(ExportMsg::Progress { fraction, stage }));
                         });
                     });
+                }
+                if let Some(still) = still {
+                    return still.write();
                 }
                 export::run_on(&request, compositor, job.cancel_flag(), |progress| {
                     let fraction = if progress.total > 0 {
@@ -702,7 +748,9 @@ impl ExportPane {
             // shows, not the app's own that the export writes into.
             // The name as it will be written: trimmed, as `begin` trims it.
             path: match platform::published_folder()
-                .filter(|_| !self.sound_only && (cfg!(target_os = "ios") || !self.gif))
+                .filter(|_| {
+                    !self.sound_only && (cfg!(target_os = "ios") || !(self.gif || self.still))
+                })
             {
                 Some(folder) => std::path::PathBuf::from(folder)
                     .join(format!("{}.{container}", self.name.trim()))
@@ -765,6 +813,7 @@ impl ExportPane {
             ten_bit: self.ten_bit,
             sound_only: self.sound_only,
             gif: self.gif,
+            still: self.still,
             hdr_timeline: studio.timeline().video.color_space.is_hdr(),
             hdr: self.hdr(studio),
             deep_available: concat_media::VideoCodec::ALL
@@ -799,6 +848,8 @@ impl ExportPane {
                 }
                 if self.gif {
                     "GIF".to_owned()
+                } else if self.still {
+                    self.extension(studio).to_ascii_uppercase()
                 } else if self.sound_only {
                     "AAC · M4A".to_owned()
                 } else {
@@ -807,7 +858,7 @@ impl ExportPane {
             }
             .into(),
             // A GIF's size follows its picture; nothing says it beforehand.
-            size_chosen: if self.gif {
+            size_chosen: if self.gif || self.still {
                 "—".into()
             } else {
                 bytes(self.size_bytes(studio)).into()
@@ -830,7 +881,7 @@ impl ExportPane {
             can_upload: !platform::phone()
                 && (self.written.ends_with(".mp4") || self.written.ends_with(".mov")),
             done_size: match std::fs::metadata(&self.written) {
-                Ok(file) if self.gif => bytes(file.len() as f32),
+                Ok(file) if self.gif || self.still => bytes(file.len() as f32),
                 _ => bytes(self.size_bytes(studio)),
             }
             .into(),
@@ -848,6 +899,82 @@ fn upload_page(site: &str) -> Option<&'static str> {
         "instagram" => "https://www.instagram.com/",
         _ => return None,
     })
+}
+
+/// Whether a timeline is a photo: one still picture, with or without words
+/// over it.
+fn is_photo(kinds: impl Iterator<Item = concat_project::model::ClipKind>) -> bool {
+    use concat_project::model::ClipKind;
+    let mut pictures = 0;
+    for kind in kinds {
+        match kind {
+            ClipKind::Image => pictures += 1,
+            ClipKind::Text => {}
+            _ => return false,
+        }
+    }
+    pictures == 1
+}
+
+/// Writes one frame's raw RGBA as a JPEG or a PNG, by the path's name.
+fn write_still(
+    path: &std::path::Path,
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+) -> Result<(), String> {
+    let image = image::RgbaImage::from_raw(width, height, pixels)
+        .ok_or_else(|| "the frame came back the wrong size".to_owned())?;
+    let failed =
+        |error: image::ImageError| format!("could not write {}: {error}", path.display());
+    if path.extension().is_some_and(|ext| ext == "png") {
+        image.save(path).map_err(failed)
+    } else {
+        let mut file = std::io::BufWriter::new(
+            std::fs::File::create(path)
+                .map_err(|error| format!("could not write {}: {error}", path.display()))?,
+        );
+        let rgb = image::DynamicImage::ImageRgba8(image).to_rgb8();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92)
+            .encode_image(&rgb)
+            .map_err(failed)?;
+        std::io::Write::flush(&mut file)
+            .map_err(|error| format!("could not write {}: {error}", path.display()))
+    }
+}
+
+/// Everything a worker needs to write one frame as a picture.
+struct Still {
+    monitor: concat_host::preview::Monitor,
+    clips: std::sync::Arc<Vec<concat_export::ExportClip>>,
+    settings: concat_project::DocumentSettings,
+    width: u32,
+    height: u32,
+    time: f64,
+    color_space: concat_project::model::ColorSpace,
+    canvas: [u8; 4],
+    output: std::path::PathBuf,
+}
+
+impl Still {
+    fn write(self) -> Result<String, String> {
+        if let Some(folder) = self.output.parent() {
+            std::fs::create_dir_all(folder)
+                .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
+        }
+        let spec = concat_host::preview::FrameSpec {
+            time: self.time,
+            width: self.width,
+            height: self.height,
+            moving: false,
+            proxy: false,
+            color_space: self.color_space,
+            canvas: self.canvas,
+        };
+        let pixels = self.monitor.frame(self.clips, &self.settings, spec)?;
+        write_still(&self.output, self.width, self.height, pixels)?;
+        Ok(self.output.to_string_lossy().into_owned())
+    }
 }
 
 /// The longest timeline written as a GIF; past it the file runs to hundreds
@@ -980,6 +1107,35 @@ fn file_name(typed: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_photo_is_one_picture_with_or_without_words() {
+        use concat_project::model::ClipKind;
+        let photo = |kinds: &[ClipKind]| is_photo(kinds.iter().copied());
+        assert!(photo(&[ClipKind::Image]));
+        assert!(photo(&[ClipKind::Image, ClipKind::Text]));
+        assert!(!photo(&[]));
+        assert!(!photo(&[ClipKind::Text]));
+        assert!(!photo(&[ClipKind::Image, ClipKind::Image]));
+        assert!(!photo(&[ClipKind::Image, ClipKind::Audio]));
+    }
+
+    #[test]
+    fn a_still_is_written_as_the_picture_its_name_says() {
+        let folder = std::env::temp_dir().join(format!("concat-still-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let red = [255u8, 0, 0, 255].repeat(16 * 8);
+        for name in ["photo.jpg", "photo.png"] {
+            let path = folder.join(name);
+            write_still(&path, 16, 8, red.clone()).expect("writes");
+            let read = image::open(&path).expect("reads").to_rgb8();
+            assert_eq!(read.dimensions(), (16, 8), "{name}");
+            let pixel = read.get_pixel(8, 4);
+            assert!(pixel[0] > 240 && pixel[1] < 16, "{name}: {pixel:?}");
+        }
+        assert!(write_still(&folder.join("short.png"), 16, 8, vec![0; 4]).is_err());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     /// A name is a file's or the export does not start: trimmed, never
     /// empty, never a path, and none of the characters Windows refuses.

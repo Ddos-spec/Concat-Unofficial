@@ -281,6 +281,8 @@
   "export.nothingToExport": "ایکسپورٹ کے لیے کچھ نہیں",
   "export.output": "آؤٹ پٹ",
   "export.photosNotAllowed": "CipCit کو Photos میں شامل کرنے کی اجازت نہیں؛ ترتیبات › CipCit › Photos میں اسے اجازت دیں",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "ہر جگہ چلتا ہے",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "سست انکوڈر پر دوبارہ رینڈر ہو رہی ہے",

@@ -281,6 +281,8 @@
   "export.nothingToExport": "Nothing to export",
   "export.output": "Output",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "Plays everywhere",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "Rendering again on the slower encoder",

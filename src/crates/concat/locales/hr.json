@@ -281,6 +281,8 @@
   "export.nothingToExport": "Ništa za izvoz",
   "export.output": "Izlaz",
   "export.photosNotAllowed": "CipCit may not add to Photos; allow it under Settings, CipCit, Photos",
+  "export.picture": "Picture",
+  "export.pictureNote": "Saves the frame under the playhead as a picture.",
   "export.playsEverywhere": "Radi svugdje",
   "export.renderingGif": "Drawing the GIF",
   "export.renderingInSoftware": "Ponovno renderiranje sporijim koderom",

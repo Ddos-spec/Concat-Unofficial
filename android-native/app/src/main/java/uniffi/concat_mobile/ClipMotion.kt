@@ -75,7 +75,12 @@ internal enum class TransitionStyle(
     RINGS("rings", "Riak", true, shaped = true),
     FAN("fan", "Baling-baling", true, shaped = true),
     DOTS("dots", "Titik mekar", true, shaped = true),
-    SLIDE_CORNER("slide_corner", "Geser serong", true);
+    SLIDE_CORNER("slide_corner", "Geser serong", true),
+    SPLIT_UP("split_up", "Belah datar", true, shaped = true),
+    SLATS("slats", "Tirai datar", true, shaped = true),
+    ZIGZAG("zigzag", "Gergaji", true, shaped = true),
+    CORNER_CIRCLE("corner_circle", "Bulat sudut", true, shaped = true),
+    DIAMONDS("diamonds", "Wajik banyak", true, shaped = true);
 
     /**
      * Whether the incoming picture shows at ([x], [y]), both 0..1 across the canvas, when the
@@ -95,6 +100,12 @@ internal enum class TransitionStyle(
             CIRCLE_CLOSE -> dx * dx + dy * dy > (1f - mix) * (1f - mix) * corner
             DIAMOND -> abs(x - 0.5f) + abs(y - 0.5f) < mix
             SPLIT -> abs(x - 0.5f) < mix / 2f
+            SPLIT_UP -> abs(y - 0.5f) < mix / 2f
+            SLATS -> (y * BLIND_COUNT) % 1f < mix
+            // Teeth along the leading edge, between nothing and ZIGZAG_DEPTH behind it.
+            ZIGZAG -> x < mix * (1f + ZIGZAG_DEPTH) - ZIGZAG_DEPTH * abs((y * ZIGZAG_TEETH) % 1f * 2f - 1f)
+            CORNER_CIRCLE -> x * x * aspect * aspect + y * y < mix * mix * (aspect * aspect + 1f)
+            DIAMONDS -> abs((x * CHECKER_COUNT) % 1f - 0.5f) + abs((y * CHECKER_COUNT) % 1f - 0.5f) < mix
             BLINDS -> (x * BLIND_COUNT) % 1f < mix
             DIAGONAL -> (x + y) / 2f < mix
             CLOCK -> ((atan2(dx, -dy) / (2f * PI.toFloat()) + 1f) % 1f) < mix
@@ -137,6 +148,8 @@ internal enum class TransitionStyle(
         const val CHECKER_COUNT = 6
         const val RING_COUNT = 5
         const val FAN_COUNT = 4
+        const val ZIGZAG_TEETH = 6
+        const val ZIGZAG_DEPTH = 0.15f
 
         /** Every other square opens in the first half, the rest in the second. */
         fun checkerProgress(cell: Int, mix: Float): Float =

@@ -690,6 +690,38 @@ internal fun transitionShape(style: TransitionStyle, mix: Float, width: Float, h
             path.close()
         }
         TransitionStyle.SPLIT -> rect(width * (0.5f - mix / 2f), 0f, width * (0.5f + mix / 2f), height)
+        TransitionStyle.SPLIT_UP -> rect(0f, height * (0.5f - mix / 2f), width, height * (0.5f + mix / 2f))
+        TransitionStyle.SLATS -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
+            val slat = height / TransitionStyle.BLIND_COUNT
+            rect(0f, i * slat, width, (i + mix) * slat)
+        }
+        TransitionStyle.ZIGZAG -> if (mix > 0f) {
+            // Twice as many points as teeth: the edge is farthest back where a tooth begins.
+            val points = TransitionStyle.ZIGZAG_TEETH * 2
+            path.moveTo(-width, 0f)
+            for (i in 0..points) {
+                val back = if (i % 2 == 0) TransitionStyle.ZIGZAG_DEPTH else 0f
+                path.lineTo((mix * (1f + TransitionStyle.ZIGZAG_DEPTH) - back) * width, height * i / points)
+            }
+            path.lineTo(-width, height)
+            path.close()
+        }
+        TransitionStyle.CORNER_CIRCLE -> if (mix > 0f) path.addCircle(0f, 0f, reach * 2f * mix, Path.Direction.CW)
+        TransitionStyle.DIAMONDS -> if (mix > 0f) {
+            val across = width / TransitionStyle.CHECKER_COUNT
+            val down = height / TransitionStyle.CHECKER_COUNT
+            for (row in 0 until TransitionStyle.CHECKER_COUNT) {
+                for (column in 0 until TransitionStyle.CHECKER_COUNT) {
+                    val x = (column + 0.5f) * across
+                    val y = (row + 0.5f) * down
+                    path.moveTo(x - mix * across, y)
+                    path.lineTo(x, y - mix * down)
+                    path.lineTo(x + mix * across, y)
+                    path.lineTo(x, y + mix * down)
+                    path.close()
+                }
+            }
+        }
         TransitionStyle.BLINDS -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
             val slat = width / TransitionStyle.BLIND_COUNT
             rect(i * slat, 0f, (i + mix) * slat, height)

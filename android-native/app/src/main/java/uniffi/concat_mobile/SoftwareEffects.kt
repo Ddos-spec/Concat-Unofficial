@@ -1,6 +1,7 @@
 package uniffi.concat_mobile
 
 import org.jcodec.common.model.Picture
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -49,6 +50,8 @@ internal object SoftwareEffects {
         val zoom = 1.0 + 0.15 * s * beat * beat * beat
         val joltX = sin(time * 47.0) * 0.025 * s
         val joltY = sin(time * 61.0 + 1.7) * 0.025 * s
+        val reach = max(1, (max(1.0, min(width, height) / 720.0) * size).roundToInt())
+        val clean = DoubleArray(3)
         for (y in 0 until height) {
             val v = (y + 0.5) / height
             val band = floor(v * 24.0)
@@ -93,9 +96,26 @@ internal object SoftwareEffects {
                     }
                     else -> 0.0
                 }
+                if (name == "kurangi noise") {
+                    var total = 0.0
+                    clean.fill(0.0)
+                    for (dy in -2..2) for (dx in -2..2) {
+                        val nr = get(x + dx * reach, y + dy * reach, 0)
+                        val ng = get(x + dx * reach, y + dy * reach, 1)
+                        val nb = get(x + dx * reach, y + dy * reach, 2)
+                        val apart = ((nr - r) * (nr - r) + (ng - g) * (ng - g) + (nb - b) * (nb - b)) / 65025.0
+                        val weight = exp(-(dx * dx + dy * dy) * 0.2 - apart * 80.0)
+                        clean[0] += nr * weight
+                        clean[1] += ng * weight
+                        clean[2] += nb * weight
+                        total += weight
+                    }
+                    for (channel in 0..2) clean[channel] /= total
+                }
                 for (c in 0..2) {
                     val own = if (c == 0) r else if (c == 1) g else b
                     val value: Double = when (name) {
+                        "kurangi noise" -> own + (clean[c] - own) * s
                         "negatif" -> own + (255.0 - 2.0 * own) * s
                         "piksel" -> pick(
                             (floor(u * width / block) + 0.5) * block / width,
@@ -174,7 +194,7 @@ internal object SoftwareEffects {
     private val looks = setOf(
         "negatif", "piksel", "glitch", "vinyet", "bintik", "cermin ganda", "kaleidoskop", "kilat", "zoom denyut",
         "getar", "aberasi", "sepia", "posterisasi", "termal", "sketsa", "gelombang", "hujan", "salju",
-        "bocor cahaya", "dua warna",
+        "bocor cahaya", "dua warna", "kurangi noise",
     )
 
     private fun glows(picture: Picture, effects: List<String>, time: Double) {

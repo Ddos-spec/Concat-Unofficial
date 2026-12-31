@@ -38,7 +38,7 @@ internal object EffectStrength {
     )
     private val sized = setOf(
         "halo blur", "bloom pulse", "neon glow", "vinyet", "bintik", "gelombang", "hujan", "salju", "sketsa",
-        "bocor cahaya",
+        "bocor cahaya", "kurangi noise",
     )
     private val tinted = setOf("neon glow", "bocor cahaya", "dua warna")
 
@@ -128,7 +128,7 @@ internal object GlShaderEffects {
         SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
         FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25), POSTER(26), THERMAL(27),
-        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33)
+        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33), DENOISE(34)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -138,7 +138,7 @@ internal object GlShaderEffects {
         "kilat" to Mode.FLASH, "zoom denyut" to Mode.ZOOM, "getar" to Mode.SHAKE, "aberasi" to Mode.ABERRATION,
         "sepia" to Mode.SEPIA, "posterisasi" to Mode.POSTER, "termal" to Mode.THERMAL, "sketsa" to Mode.SKETCH,
         "gelombang" to Mode.WAVE, "hujan" to Mode.RAIN, "salju" to Mode.SNOW, "bocor cahaya" to Mode.LEAK,
-        "dua warna" to Mode.DUOTONE,
+        "dua warna" to Mode.DUOTONE, "kurangi noise" to Mode.DENOISE,
     )
 
     /**
@@ -403,6 +403,20 @@ internal object GlShaderEffects {
                     return lin(1.0-(1.0-c)*(1.0-turn(vec3(1.0,0.55,0.2))*glow*glow*s));
                 }
                 if(uMode==33) return lin(mix(c,mix(turn(vec3(0.16,0.05,0.36)),turn(vec3(0.55,1.0,0.9)),luma(c)),s));
+                if(uMode==34) {
+                    // Averages only neighbours of a like colour, so that edges stay sharp.
+                    vec2 reach=vec2(max(1.0,min(uSize.x,uSize.y)/720.0)*uScale)/uSize;
+                    vec3 sum=vec3(0.0);
+                    float total=0.0;
+                    for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) {
+                        vec3 near=srgb(pick(p+vec2(float(x),float(y))*reach));
+                        vec3 diff=near-c;
+                        float w=exp(-float(x*x+y*y)*0.2-dot(diff,diff)*80.0);
+                        sum+=near*w;
+                        total+=w;
+                    }
+                    return lin(mix(c,sum/total,s));
+                }
                 return rgb;
             }
             void main() {

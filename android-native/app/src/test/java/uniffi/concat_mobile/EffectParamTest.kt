@@ -5,6 +5,7 @@ import org.jcodec.common.model.Picture
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EffectParamTest {
@@ -66,6 +67,22 @@ class EffectParamTest {
         assertEquals(listOf(194, 153, 128), lit)
         assertEquals(listOf(40, 90, 200), drawn("SkinSmooth:0;b=100", 40, 90, 200))
         assertEquals(listOf(195, 130, 85), drawn("SkinSmooth:0;t=100", 180, 130, 100))
+    }
+
+    @Test
+    fun noiseReductionSmoothsGrainAndKeepsAnEdge() {
+        val picture = Picture.create(32, 32, ColorSpace.RGB)
+        val data = picture.getPlaneData(0)
+        // Grain of plus or minus eight around a dark left half and a light right half.
+        for (y in 0 until 32) for (x in 0 until 32) {
+            val value = (if (x < 16) 60 else 200) + (if ((x + y) % 2 == 0) 8 else -8)
+            for (c in 0..2) data[(y * 32 + x) * 3 + c] = (value - 128).toByte()
+        }
+        SoftwareEffects.apply(picture, listOf("Kurangi Noise"), 0.0)
+        fun at(x: Int, y: Int) = data[(y * 32 + x) * 3] + 128
+        assertTrue(kotlin.math.abs(at(5, 8) - at(6, 8)) < 8)
+        assertTrue(at(15, 8) < 80)
+        assertTrue(at(16, 8) > 180)
     }
 
     @Test

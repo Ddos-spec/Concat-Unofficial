@@ -371,7 +371,7 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         otherTimelines = project.timelines
         laneFlags = project.laneFlags
         val smoothTag = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
-        faceSmoothness = smoothTag?.substringBefore('@')?.substringAfter(":")?.toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0
+        faceSmoothness = smoothTag?.let { EffectStrength.of(it) * 100.0 } ?: 0.0
     }
 
     /** True once after a change was refused because its row is locked. */
@@ -1354,10 +1354,13 @@ class Engine(private val storageDir: String, context: android.content.Context? =
     fun setFaceRetouch(smoothing: Double, threshold: Double, recordUndo: Boolean = false) {
         if (recordUndo) pushUndo()
         faceSmoothness = smoothing.coerceIn(0.0, 100.0)
-        val window = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }?.let(EffectStrength::window)
+        val old = activeEffects.firstOrNull { it.startsWith("SkinSmooth:") }
+        val window = old?.let(EffectStrength::window)
         activeEffects.removeAll { it.startsWith("SkinSmooth:") || it == "Bilateral Skin Smooth" }
-        if (faceSmoothness > 1.0) {
-            val tag = "SkinSmooth:${faceSmoothness.toInt()}"
+        val percent = if (faceSmoothness > 1.0) faceSmoothness.toInt() else 0
+        // The other retouch sliders stay as they are while the smoothing moves.
+        val tag = "SkinSmooth:$percent".let { if (old == null) it else EffectStrength.carry(old, it) }
+        if (percent > 0 || tag != "SkinSmooth:0") {
             val timed = if (window == null) tag else EffectStrength.windowed(tag, window.start, window.endInclusive)
             adopt(EditOps.setEffect(snapshot(), timed))
         }

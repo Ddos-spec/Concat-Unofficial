@@ -206,7 +206,10 @@ internal object SoftwareEffects {
         val bloomBlur = blurred("Bloom Pulse")
         val neonBlur = blurred("Neon Glow")
         val skinStrength = if (smooth == null) 0.0 else
-            (smooth.substringAfter(':', "65").toDoubleOrNull() ?: 65.0).coerceIn(0.0, 100.0) / 100.0
+            if (':' in smooth) EffectStrength.of(smooth).toDouble() else 0.65
+        val retouch = effects.firstOrNull { it.startsWith("Skin") }.orEmpty()
+        val bright = EffectStrength.value(retouch, EffectStrength.Param.BRIGHT) / 100.0
+        val tone = EffectStrength.value(retouch, EffectStrength.Param.TONE) / 100.0
         val beat = time * (tagOf("Bloom Pulse")?.let(EffectStrength::speed) ?: 1f)
         val pulse = 0.25 + 0.15 * (0.5 + 0.5 * sin(beat * 3.0))
         val tint = EffectStrength.turn(
@@ -221,6 +224,10 @@ internal object SoftwareEffects {
             for (c in 0..2) {
                 var value = source[p + c].toDouble()
                 if (skin && skinStrength > 0) value += (soft[p + c] - value) * skinStrength * 0.65
+                if (skin) {
+                    value += bright * 0.18 * (255.0 - value)
+                    value += tone * 0.06 * 255.0 * (1 - c)
+                }
                 if (halo > 0) value += (haloBlur[p + c] - value) * 0.5 * halo
                 if (bloom > 0) value += bloomBlur[p + c] * pulse * ((light - 0.45) / 0.55).coerceIn(0.0, 1.0) * bloom
                 if (neon > 0) {

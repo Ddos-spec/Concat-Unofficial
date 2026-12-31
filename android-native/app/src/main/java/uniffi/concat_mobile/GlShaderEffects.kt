@@ -26,7 +26,11 @@ internal object EffectStrength {
         SPEED("v", "Kecepatan", 25, 300, 100),
         SIZE("u", "Ukuran", 25, 300, 100),
         HUE("w", "Warna", 0, 359, 0),
+        BRIGHT("b", "Cerahkan Kulit", 0, 100, 0),
+        TONE("t", "Rona Kulit", -100, 100, 0),
     }
+
+    private val retouched = setOf("skinsmooth", "skin smooth")
 
     private val moving = setOf(
         "glitch", "getar", "zoom denyut", "kilat", "bintik", "bloom pulse", "gelombang", "hujan", "salju",
@@ -45,6 +49,8 @@ internal object EffectStrength {
             Param.SPEED.takeIf { key in moving },
             Param.SIZE.takeIf { key in sized },
             Param.HUE.takeIf { key in tinted },
+            Param.BRIGHT.takeIf { key in retouched },
+            Param.TONE.takeIf { key in retouched },
         )
     }
 
@@ -157,6 +163,8 @@ internal object GlShaderEffects {
             mode, strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.65f, EffectStrength.window(full), clock,
             speed = EffectStrength.speed(full), size = EffectStrength.size(full),
             hue = EffectStrength.value(full, EffectStrength.Param.HUE),
+            bright = EffectStrength.value(full, EffectStrength.Param.BRIGHT) / 100f,
+            tone = EffectStrength.value(full, EffectStrength.Param.TONE) / 100f,
         )
     }
 
@@ -192,6 +200,8 @@ internal object GlShaderEffects {
         val speed: Float = 1f,
         val size: Float = 1f,
         val hue: Int = 0,
+        val bright: Float = 0f,
+        val tone: Float = 0f,
     ) : GlEffect {
         override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = try {
             Program(this, useHdr)
@@ -199,7 +209,7 @@ internal object GlShaderEffects {
             throw VideoFrameProcessingException(e)
         }
         override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
-            (mode == Mode.SKIN && strength == 0f) || (mode == Mode.OPACITY && strength == 1f)
+            (mode == Mode.SKIN && strength == 0f && bright == 0f && tone == 0f) || (mode == Mode.OPACITY && strength == 1f)
     }
 
     private class Program(private val effect: ShaderEffect, useHdr: Boolean) : BaseGlShaderProgram(useHdr, 1) {
@@ -237,6 +247,7 @@ internal object GlShaderEffects {
                 program.setFloatUniform("uTime", ((seconds * effect.speed) % 60.0).toFloat())
                 program.setFloatUniform("uScale", effect.size)
                 program.setFloatUniform("uHue", Math.toRadians(effect.hue.toDouble()).toFloat())
+                program.setFloatsUniform("uSkin", if (on) floatArrayOf(effect.bright, effect.tone) else floatArrayOf(0f, 0f))
                 program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
                 program.setFloatsUniform(
                     "uKey",
@@ -291,6 +302,7 @@ internal object GlShaderEffects {
             uniform vec2 uSoft;
             uniform float uScale;
             uniform float uHue;
+            uniform vec2 uSkin;
             vec4 sampleAt(vec2 uv) { return texture2D(uTexture,clamp(uv,vec2(0.0),vec2(1.0))); }
             vec3 srgb(vec3 v) {
                 v=max(v,vec3(0.0));
@@ -473,6 +485,12 @@ internal object GlShaderEffects {
                         vec3 c=srgb(center.rgb);
                         float skin=smoothstep(0.015,0.065,c.r-c.g)*smoothstep(0.025,0.10,c.r-c.b)*step(c.b,c.g);
                         rgb=mix(rgb,blur,skin*uStrength*0.65);
+                        if(uSkin.x>0.0 || uSkin.y!=0.0) {
+                            vec3 lit=srgb(rgb);
+                            lit+=skin*uSkin.x*0.18*(1.0-lit);
+                            lit+=skin*uSkin.y*0.06*vec3(1.0,0.0,-1.0);
+                            rgb=lin(lit);
+                        }
                     } else if(uMode==2) rgb=mix(rgb,blur,0.5*uStrength);
                     else if(uMode==3) rgb+=blur*(0.25+0.075*(1.0+sin(uTime*3.0)))*smoothstep(0.2,0.75,light)*uStrength;
                     else if(uMode==4) {

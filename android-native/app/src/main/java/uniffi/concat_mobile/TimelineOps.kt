@@ -240,6 +240,20 @@ internal object TimelineOps {
         return project.copy(effects = project.effects.map { if (effectKey(it) == effectKey(name)) tag else it })
     }
 
+    /** The skin retouch's tag, whichever panel switched it on. */
+    fun retouchTag(effects: List<String>): String? =
+        effects.lastOrNull { effectKey(it) == "skinsmooth" }
+
+    /** Move a retouch slider; the retouch is added with no smoothing when it is off, and leaves
+     * again when nothing on it is left. */
+    fun setRetouch(project: EditProject, param: EffectStrength.Param, value: Int): EditProject {
+        val old = retouchTag(project.effects)
+        val tag = EffectStrength.with(old ?: "SkinSmooth:0", param, value)
+        val idle = tag.substringBefore('@') == "SkinSmooth:0"
+        val others = project.effects.filterNot { effectKey(it) == "skinsmooth" }
+        return project.copy(effects = if (idle) others else others + tag)
+    }
+
     /** Move one of an active effect's other sliders. */
     fun setEffectParam(project: EditProject, name: String, param: EffectStrength.Param, value: Int): EditProject =
         project.copy(

@@ -893,6 +893,7 @@ def features(package, component):
     screen_recording()
     template_gallery(package, component)
     hardware_retime(package, component)
+    retouch_sliders()
 
 
 def relight():
@@ -1107,6 +1108,18 @@ def template_gallery(package, component):
         tap(wait_for(name, seconds=30, contains=True), 3)
         if not wait_for_editor(90):
             raise RuntimeError("the project did not reopen from the home screen")
+
+
+def retouch_sliders():
+    with report.step("the retouch sliders"):
+        clip_tool("Retouch")
+        tap(wait_for("Cerahkan Kulit", seconds=15), 3)
+        saved("brightening is saved on the skin retouch",
+              lambda d: any(e.startswith("SkinSmooth:0;b=") for e in d["effects"]))
+        screenshot("46-retouch")
+        tap(wait_for("Reset", seconds=10, contains=True), 3)
+        saved("reset takes it off", lambda d: not any(e.startswith("SkinSmooth") for e in d["effects"]))
+        back_to_root()
 
 
 def hardware_retime(package, component):

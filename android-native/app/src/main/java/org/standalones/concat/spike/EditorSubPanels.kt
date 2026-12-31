@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,6 +84,7 @@ import uniffi.concat_mobile.AudioItem
 import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.ConcatCatalog
 import uniffi.concat_mobile.EditOps
+import uniffi.concat_mobile.EffectStrength
 import uniffi.concat_mobile.TextOverlayItem
 
 @Composable
@@ -736,6 +740,8 @@ internal fun ClipSpeedNormalPanel(
 internal fun HonestRetouchPanel(
     faceRetouchStrength: Float,
     onChangeFaceSmooth: (Float, Boolean) -> Unit,
+    retouch: String?,
+    onRetouch: (EffectStrength.Param, Int) -> Unit,
     onDone: () -> Unit,
 ) {
     var undoRecorded by remember { mutableStateOf(false) }
@@ -764,6 +770,23 @@ internal fun HonestRetouchPanel(
             ),
             modifier = Modifier.height(24.dp),
         )
+        for (param in listOf(EffectStrength.Param.BRIGHT, EffectStrength.Param.TONE)) {
+            val stored = EffectStrength.value(retouch.orEmpty(), param)
+            var moved by remember(param, stored) { mutableFloatStateOf(stored.toFloat()) }
+            Text("${param.label}: ${moved.roundToInt()}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Slider(
+                value = moved,
+                valueRange = param.min.toFloat()..param.max.toFloat(),
+                onValueChange = { moved = it },
+                onValueChangeFinished = { onRetouch(param, moved.roundToInt()) },
+                colors = SliderDefaults.colors(
+                    thumbColor = CapCutActionTeal,
+                    activeTrackColor = CapCutActionTeal,
+                    inactiveTrackColor = StudioElevated,
+                ),
+                modifier = Modifier.height(24.dp).semantics { contentDescription = param.label },
+            )
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -773,7 +796,11 @@ internal fun HonestRetouchPanel(
                 "↺  Reset",
                 color = Color(0xFFD0D2D8),
                 fontSize = 12.sp,
-                modifier = Modifier.clickable { onChangeFaceSmooth(0f, true) }.padding(4.dp),
+                modifier = Modifier.clickable {
+                    onChangeFaceSmooth(0f, true)
+                    onRetouch(EffectStrength.Param.BRIGHT, 0)
+                    onRetouch(EffectStrength.Param.TONE, 0)
+                }.padding(4.dp),
             )
             Text("Retouch Halus", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text("✓", color = Color.White, fontSize = 20.sp, modifier = Modifier.clickable { onDone() }.padding(4.dp))

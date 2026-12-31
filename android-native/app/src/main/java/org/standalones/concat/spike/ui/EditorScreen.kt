@@ -1473,6 +1473,8 @@ internal fun CapCutStudioEditorScreen(
             "RetouchWajah" -> HonestRetouchPanel(
                 faceRetouchStrength = faceRetouchStrength,
                 onChangeFaceSmooth = onChangeFaceSmooth,
+                retouch = TimelineOps.retouchTag(activeEffects),
+                onRetouch = { param, value -> onEditProject(true) { TimelineOps.setRetouch(it, param, value) } },
                 onDone = { onSelectTab("ClipEdit") },
             )
             "RekamAudio" -> RecordAudioPanel(

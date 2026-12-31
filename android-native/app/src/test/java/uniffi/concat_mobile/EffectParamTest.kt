@@ -42,6 +42,33 @@ class EffectParamTest {
     }
 
     @Test
+    fun theRetouchSlidersLiveOnTheSkinTagAndLeaveWithIt() {
+        val bright = EffectStrength.Param.BRIGHT
+        var edited = TimelineOps.setRetouch(project(), bright, 40)
+        assertEquals("SkinSmooth:0;b=40", edited.effects.single())
+        edited = TimelineOps.setRetouch(edited, EffectStrength.Param.TONE, -30)
+        assertEquals(40, EffectStrength.value(TimelineOps.retouchTag(edited.effects)!!, bright))
+        edited = TimelineOps.setRetouch(edited, bright, 0)
+        edited = TimelineOps.setRetouch(edited, EffectStrength.Param.TONE, 0)
+        assertEquals(emptyList<String>(), edited.effects)
+    }
+
+    @Test
+    fun brighteningChangesSkinAndLeavesOtherColoursAlone() {
+        fun drawn(tag: String, red: Int, green: Int, blue: Int): List<Int> {
+            val picture = Picture.create(16, 16, ColorSpace.RGB)
+            val data = picture.getPlaneData(0)
+            for (i in data.indices) data[i] = (listOf(red, green, blue)[i % 3] - 128).toByte()
+            SoftwareEffects.apply(picture, listOf(tag), 0.0)
+            return (0..2).map { data[it] + 128 }
+        }
+        val lit = drawn("SkinSmooth:0;b=100", 180, 130, 100)
+        assertEquals(listOf(194, 153, 128), lit)
+        assertEquals(listOf(40, 90, 200), drawn("SkinSmooth:0;b=100", 40, 90, 200))
+        assertEquals(listOf(195, 130, 85), drawn("SkinSmooth:0;t=100", 180, 130, 100))
+    }
+
+    @Test
     fun turningAColourByAThirdSwapsTheChannels() {
         assertArrayEquals(doubleArrayOf(0.0, 1.0, 0.0), EffectStrength.turn(doubleArrayOf(1.0, 0.0, 0.0), 120), 0.001)
         assertArrayEquals(doubleArrayOf(0.2, 0.4, 0.6), EffectStrength.turn(doubleArrayOf(0.2, 0.4, 0.6), 0), 0.0)

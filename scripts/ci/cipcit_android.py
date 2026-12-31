@@ -581,14 +581,20 @@ def settled(read, done, seconds=40):
         time.sleep(2)
 
 
-def scrub(share):
-    """Slides the timeline: a positive share of the width moves the playhead later."""
-    width, height = screen_size()
+def video_row():
+    """The height of the main track on screen."""
+    _, height = screen_size()
     nodes = dump()
     handle = find(nodes, "Pangkas awal klip")
     # With no clip selected, the video row sits a little under the transport row and its "Magnet".
     transport = find(nodes, "Magnet")
-    y = handle.y if handle else transport.y + int(height * 0.08) if transport else int(height * 0.75)
+    return handle.y if handle else transport.y + int(height * 0.08) if transport else int(height * 0.75)
+
+
+def scrub(share):
+    """Slides the timeline: a positive share of the width moves the playhead later."""
+    width, _ = screen_size()
+    y = video_row()
     start = 0.85 if share > 0 else 0.15
     shell(f"input swipe {int(width * start)} {y} {int(width * (start - share))} {y} 600")
     time.sleep(2)
@@ -896,6 +902,7 @@ def features(package, component):
     retouch_sliders()
     camera_angles()
     photo_preview(package, component)
+    gif_export(package, component)
 
 
 def relight():
@@ -1090,6 +1097,34 @@ def compound_and_timelines():
         back_to_root()
 
 
+def open_file(package, component, path):
+    """Starts a project of its own from a file of ours, through the app's `import` extra: the
+    system picker would offer whatever the earlier steps left in the gallery."""
+    name = os.path.basename(path)
+    adb("push", path, f"/data/local/tmp/{name}")
+    shell(f"chmod 644 /data/local/tmp/{name}")
+    shell(f"run-as {package} cp /data/local/tmp/{name} files/{name}")
+    shell(f"am force-stop {package}")
+    shell(f"am start -W -n {component} --es import /data/user/0/{package}/files/{name}", timeout=180)
+    if not wait_for_editor(120):
+        raise RuntimeError(f"the editor did not open on {name}")
+    time.sleep(3)
+
+
+def hardware_export(package, picture):
+    """Exports the open project and says which files appeared and what the encoder warned of."""
+    back_to_root()
+    tap(wait_for("Ekspor", highest=0.2), 2)
+    for choice in ("720P", "maks 30fps"):
+        tap(wait_for(choice, seconds=15), 1)
+    shell("logcat -c", check=False)  # only this export's warnings are of interest
+    new = gallery_export(package)
+    screenshot(picture)
+    if find(dump(), "Lanjut di CapCut"):
+        tap(wait_for("Selesai", seconds=10), 2)
+    return new, shell("logcat -d -s CipCitExport:W", check=False)
+
+
 def template_gallery(package, component):
     """The template tab draws the app's own templates and plays the one opened."""
     with report.step("the template gallery"):
@@ -1099,13 +1134,22 @@ def template_gallery(package, component):
         shell(f"am start -W -n {component}", timeout=180)
         wait_for("Video baru", seconds=120)
         tap(wait_for("Template", seconds=20, lowest=BAR), 3)
-        # The tab opens on the CapCut search, which needs the network to go further than this.
-        wait_for("Cari CapCut", seconds=20)
-        wait_for("Dari videoku", seconds=10)
+        # The tab opens on the CapCut search. Its catalogue needs the network and a connect tap;
+        # the search and link field is there before that.
+        wait_for("Hubungkan dengan CapCut", seconds=20)
+        beside = wait_for("Dari videoku", seconds=10)
+        # The placeholder lies under the field, so the field is proven by typing into it.
+        shell(f"input tap {screen_size()[0] // 4} {beside.y}")
+        time.sleep(2)
+        shell("input text slowmo")
+        wait_for("slowmo", seconds=15, contains=True)
         screenshot("43-template-capcut")
         report.ok("the template tab keeps the CapCut search, link field and Dari videoku")
+        if "mInputShown=true" in shell("dumpsys input_method", check=False):
+            shell("input keyevent 4")
+            time.sleep(2)
         tap(wait_for("Templat CipCit", seconds=10), 3)
-        wait_for("Cari templat", seconds=20)
+        wait_for("Semua", seconds=20)
         screenshot("43-template-gallery")
         tap(wait_for("Lihat templat Vlog harian", seconds=20), 3)
         wait_for("Pakai templat", seconds=20)
@@ -1135,13 +1179,7 @@ def photo_preview(package, component):
     with report.step("a photo opens as its own project"):
         photo = os.path.join(out, "cipcit-photo.png")
         run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720", "-frames:v", "1", photo])
-        adb("push", photo, "/data/local/tmp/cipcit-photo.png")
-        shell("chmod 644 /data/local/tmp/cipcit-photo.png")
-        shell(f"run-as {package} cp /data/local/tmp/cipcit-photo.png files/cipcit-photo.png")
-        shell(f"am force-stop {package}")
-        shell(f"am start -W -n {component} --es import /data/user/0/{package}/files/cipcit-photo.png", timeout=180)
-        if not wait_for_editor(120):
-            raise RuntimeError("the editor did not open on the photo")
+        open_file(package, component, photo)
         saved("the photo is the project's clip", lambda d: main_clip(d)["sourcePath"].endswith(".png"))
 
     with report.step("an effect and a mask show on the photo"):
@@ -1168,8 +1206,11 @@ def camera_angles():
     with report.step("cutting between two camera angles"):
         back_to_root()
         scrub(-1.0)
+        shell(f"input tap {int(screen_size()[0] * 0.6)} {video_row()}")
+        time.sleep(2)
         clip_tool("Jadikan overlay")
-        saved("one clip becomes a second angle", lambda d: any(c["lane"] > 0 and c["name"] != "Gambar" for c in d["clips"]))
+        saved("one clip becomes a second angle", lambda d: any(
+            c["lane"] > 0 and c["start"] < 0.05 and c["name"] != "Gambar" for c in d["clips"]))
         clip_tool("Sudut kamera")
         tap(wait_for("Utama", seconds=15), 3)
         saved("cutting to the main camera hides the second", lambda d: any(c["lane"] > 0 and c["off"] for c in d["clips"]))
@@ -1182,11 +1223,8 @@ def camera_angles():
 def hardware_retime(package, component):
     """A speed curve and a held frame leave through the hardware encoder."""
     with report.step("a new project for the retimed export"):
-        shell(f"am force-stop {package}")
-        shell(f"am start -W -n {component}", timeout=180)
-        wait_for("Video baru", seconds=120)
-        open_project(component, package)
-        time.sleep(3)
+        open_file(package, component, os.path.join(out, CLIP))
+        saved("it holds the test video", lambda d: main_clip(d)["duration"] > CLIP_SECONDS - 0.5)
 
     with report.step("a speed curve and a held frame export in hardware"):
         clip_tool("Kecepatan")
@@ -1194,21 +1232,14 @@ def hardware_retime(package, component):
         tap(wait_for("Montase", seconds=15), 3)
         saved("the curve is on the clip", lambda d: len(main_clip(d)["speedCurve"]) >= 3)
         back_to_root()
-        scrub(0.5)
+        # Short of the end of the curved clip, even with the swipe's fling.
+        scrub(0.35)
         clip_tool("Bagi")
         saved("the curved clip splits", lambda d: len([c for c in d["clips"] if c["lane"] == 0]) == 2)
         clip_tool("Bekukan")
         saved("one half holds a frame", lambda d: any(c["frozen"] for c in d["clips"]))
         length = sum(c["duration"] for c in draft()["clips"] if c["lane"] == 0)
-        back_to_root()
-        tap(wait_for("Ekspor", highest=0.2), 2)
-        for choice in ("720P", "maks 30fps"):
-            tap(wait_for(choice, seconds=15), 1)
-        shell("logcat -c", check=False)  # only this export's warnings are of interest
-        new = gallery_export(package)
-        screenshot("45-retimed-export")
-        if find(dump(), "Lanjut di CapCut"):
-            tap(wait_for("Selesai", seconds=10), 2)
+        new, fell_back = hardware_export(package, "45-retimed-export")
         local = os.path.join(out, "cipcit-retimed.mp4")
         adb("pull", max(new, key=new.get), local, timeout=600)
         facts = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", local],
@@ -1216,8 +1247,18 @@ def hardware_retime(package, component):
         duration = float(facts["format"]["duration"])
         report.check("the retimed video is as long as the timeline", abs(duration - length) < 0.6,
                      f"{duration:.2f} s for {length:.2f} s")
-        fell_back = shell("logcat -d -s CipCitExport:W", check=False)
-        report.check("it was encoded in hardware", "fell back" not in fell_back, fell_back[-300:])
+        report.check("it was encoded in hardware", "fell back" not in fell_back, fell_back[:600])
+
+
+def gif_export(package, component):
+    """Media3 loads no GIF as a picture, so the encoder is handed the clip's first frame."""
+    with report.step("a GIF clip is encoded in hardware"):
+        gif = os.path.join(out, "cipcit-still.gif")
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=5:d=1", gif])
+        open_file(package, component, gif)
+        new, fell_back = hardware_export(package, "50-gif-export")
+        report.check("the GIF clip is exported", bool(new), ", ".join(new))
+        report.check("the GIF clip did not fall back to software", "fell back" not in fell_back, fell_back[:600])
 
 
 def check_logcat(path, package):

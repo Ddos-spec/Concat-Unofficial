@@ -427,13 +427,6 @@ fn alpha_pixel_format(encoder_name: &str) -> Option<Pixel> {
     }
 }
 
-/// VideoToolbox's quality, 1 to 100 with 100 the best, for an x264 CRF:
-/// 16 lands at 65 and 26 at 43, which is where the files come out about
-/// the size x264 makes them.
-fn videotoolbox_quality(crf: u8) -> u8 {
-    (100.0 - f32::from(crf) * 2.2).round().clamp(1.0, 100.0) as u8
-}
-
 /// Which kind of encoder an FFmpeg encoder is: what it takes its pictures
 /// in, and what it is steered by.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -488,9 +481,15 @@ impl Family {
     }
 
     /// Whether the family's encoders are told a bitrate rather than a
-    /// quality, in VBR as in CBR.
+    /// quality, in VBR as in CBR. VideoToolbox is one: iOS offers it no
+    /// constant quality, and the quality flag it takes on a Mac is a
+    /// context flag, not the "q:v" a command line has - so a bitrate is
+    /// what reaches it everywhere.
     fn steered_by_bitrate(self) -> bool {
-        matches!(self, Family::MediaCodec | Family::MediaFoundation)
+        matches!(
+            self,
+            Family::MediaCodec | Family::MediaFoundation | Family::VideoToolbox
+        )
     }
 
     /// Whether this is the platform's hardware rather than the CPU.
@@ -1001,18 +1000,8 @@ fn open_video(
             "crf" => &options.crf.saturating_add(12).min(63).to_string(),
             "b" => "0",
         },
-        // VideoToolbox steers by the context's bitrate when it is given no
-        // quality.
-        "hevc_videotoolbox" | "h264_videotoolbox" if average => ffmpeg::dict! {
-            "profile" => match (encoder_name, options.ten_bit) {
-                ("h264_videotoolbox", _) => "high",
-                (_, true) => "main10",
-                (_, false) => "main",
-            },
-            "allow_sw" => "1",
-        },
+        // VideoToolbox is told its bitrate on the context, above.
         "hevc_videotoolbox" | "h264_videotoolbox" => ffmpeg::dict! {
-            "q:v" => &videotoolbox_quality(options.crf).to_string(),
             "profile" => match (encoder_name, options.ten_bit) {
                 ("h264_videotoolbox", _) => "high",
                 (_, true) => "main10",
@@ -2320,8 +2309,6 @@ mod tests {
         assert_eq!(svt_preset("medium"), 6);
         assert_eq!(svt_preset("veryfast"), 10);
         assert_eq!(svt_preset("nonsense"), 6);
-        assert_eq!(videotoolbox_quality(16), 65);
-        assert_eq!(videotoolbox_quality(26), 43);
         assert_eq!(fourcc(*b"hvc1"), 0x3163_7668);
     }
 
@@ -2518,6 +2505,8 @@ mod tests {
             Pixel::NV12
         );
         assert!(Family::of("h264_mediacodec").steered_by_bitrate());
+        assert!(Family::of("h264_videotoolbox").steered_by_bitrate());
+        assert!(Family::of("hevc_videotoolbox").steered_by_bitrate());
         assert!(!Family::of("libx264").steered_by_bitrate());
         assert!(takes_ten_bits("libx265") && takes_ten_bits("hevc_videotoolbox"));
         for eight in [

@@ -357,7 +357,10 @@ fn the_export_quality_reaches_the_encoder_here() {
             state ^= state >> 17;
             state ^= state << 5;
             let [r, g, b, _] = state.to_le_bytes();
-            pixel.copy_from_slice(&[r, g, b, 255]);
+            // Fine grain around grey: a coarse encode can throw it away
+            // and a fine one has to pay for it. Full-range noise does
+            // neither, a hardware encoder's quantiser stops too soon.
+            pixel.copy_from_slice(&[112 + (r >> 3), 112 + (g >> 3), 112 + (b >> 3), 255]);
         }
     });
     let mut session = project(root, "Quality");

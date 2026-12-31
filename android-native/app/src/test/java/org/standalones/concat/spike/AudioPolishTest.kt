@@ -39,6 +39,15 @@ class AudioPolishTest {
         assertTrue(loud / soft < 8.0)
     }
 
+    @Test fun aCentredVoiceStaysAndASoundOnlyInTheSidesGoes() {
+        val voice = tone(1000.0, 0.5)
+        val silent = ShortArray(rate)
+        assertTrue(peak(AudioPolish.centreVoice(voice, silent, rate)) > 0.3)
+        // Left and right in opposite phase: nothing in the middle.
+        assertEquals(0.0, peak(AudioPolish.centreVoice(silent, voice, rate)), 0.001)
+        assertTrue(peak(AudioPolish.centreVoice(tone(40.0, 0.5), silent, rate)) < 0.15)
+    }
+
     @Test fun theSideMixRemovesWhatBothChannelsShare() {
         // Two stereo frames: a centred sound, then one only on the left.
         val input = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)

@@ -19,6 +19,7 @@ internal enum class CleanMode(val label: String, val needsDenoiser: Boolean) {
     CLARIFY("Perjelas suara", false),
     LEVEL("Normalkan volume", false),
     VOCALS("Vokal saja", true),
+    CENTRE("Vokal lagu", false),
     BACKING("Iringan saja", false),
 }
 
@@ -34,6 +35,28 @@ internal object AudioPolish {
 
     private fun sample(value: Double): Short =
         value.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+
+    /**
+     * The voice of a song: what both stereo channels share ([mid]) between 240 and 4200 Hz, turned
+     * down where the channels differ ([side]). The desktop's method (concat-speech's stems.rs).
+     */
+    fun centreVoice(mid: ShortArray, side: ShortArray, rate: Int): ShortArray {
+        val high = 1.0 / (1.0 + 2.0 * PI * 240.0 / rate)
+        val x = 2.0 * PI * 4200.0 / rate
+        val low = x / (1.0 + x)
+        var before = 0.0
+        var passedHigh = 0.0
+        var passedLow = 0.0
+        return ShortArray(mid.size) { i ->
+            val centre = mid[i].toDouble()
+            val apart = side.getOrElse(i) { 0 }.toDouble()
+            passedHigh = high * (passedHigh + centre - before)
+            before = centre
+            passedLow += low * (passedHigh - passedLow)
+            val total = abs(centre) + abs(apart)
+            sample(passedLow * if (total > 0.0) abs(centre) / total else 0.5)
+        }
+    }
 
     /** Removes rumble below [cutoff] Hz. */
     fun highPass(input: ShortArray, rate: Int, cutoff: Double = 90.0): ShortArray {

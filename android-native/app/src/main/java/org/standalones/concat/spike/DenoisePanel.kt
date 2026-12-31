@@ -88,6 +88,7 @@ internal fun DenoisePanel(
                 CleanMode.CLARIFY -> "Buang dengung, ratakan naik turun suara, dan samakan kenyaringannya."
                 CleanMode.LEVEL -> "Samakan kenyaringan tanpa mengubah karakter suara."
                 CleanMode.VOCALS -> "Pertahankan suara orang dan tekan musik latar. Paling cocok untuk ucapan, bukan nyanyian."
+                CleanMode.CENTRE -> "Ambil suara di tengah campuran stereo, seperti vokal pada lagu. Instrumen di tengah bisa ikut."
                 CleanMode.BACKING -> "Hapus suara di tengah campuran stereo. Instrumen yang juga di tengah ikut hilang."
             },
             color = Color.LightGray, fontSize = 13.sp,

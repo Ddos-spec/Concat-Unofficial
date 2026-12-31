@@ -55,6 +55,10 @@ internal object DenoiseAudioFile {
                     AudioPolish.highPass(RnnoiseDenoiser.process(resampled, checkCancelled), rate, 120.0), rate,
                 )
                 CleanMode.BACKING -> resampled
+                CleanMode.CENTRE -> {
+                    val apart = decodeMono(source, spec, checkCancelled, side = true)
+                    AudioPolish.centreVoice(resampled, resample(apart.first, apart.second, count, checkCancelled), rate)
+                }
             }
             val temporary = File.createTempFile("noise-", ".part", folder)
             try {

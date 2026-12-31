@@ -50,7 +50,8 @@ class TransitionShapeTest {
             var different = 0
             for (y in 0 until height) {
                 for (x in 0 until width) {
-                    val painted = bitmap.getPixel(x, y) == Color.WHITE
+                    // The clip is smoothed at its edge, so half covered counts as inside.
+                    val painted = Color.alpha(bitmap.getPixel(x, y)) >= 128
                     val expected = style.reveals((x + 0.5f) / width, (y + 0.5f) / height, 0.4f, aspect)
                     if (painted != expected) different++
                 }

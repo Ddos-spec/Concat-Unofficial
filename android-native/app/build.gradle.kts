@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -74,6 +76,14 @@ android {
             useLegacyPackaging = true
             keepDebugSymbols += "**/*.so"
         }
+    }
+}
+
+// A failed assertion says what differed in the build log, not only that it did.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = TestExceptionFormat.FULL
     }
 }
 

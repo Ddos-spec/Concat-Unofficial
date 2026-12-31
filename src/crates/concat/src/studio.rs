@@ -11345,6 +11345,16 @@ impl Studio {
             return;
         }
         if let Some(preset) = path.strip_prefix("builtin:") {
+            // With a clip selected it is dressed; with none, the template
+            // asks for videos and makes a project of them.
+            let mut nothing_selected = false;
+            crate::host::Shell::with(|shell, _| {
+                nothing_selected = shell.studio.borrow().selection.is_empty();
+            });
+            if nothing_selected {
+                Self::fill_builtin_template(preset.to_owned());
+                return;
+            }
             crate::host::Shell::with(|shell, _| {
                 let mut studio = shell.studio.borrow_mut();
                 let Some(id) = studio.sole_selection() else {
@@ -11449,6 +11459,58 @@ impl Studio {
                             }
                         }
                         Err(err) => studio.notify(&err, true),
+                    },
+                );
+            },
+        );
+    }
+
+    /// Asks for videos and opens a new project of them in the built-in
+    /// template `preset`.
+    fn fill_builtin_template(preset: String) {
+        let Some(template) = concat_effects::templates_capcut::find_template(&preset) else {
+            return;
+        };
+        let mut location = None;
+        crate::host::Shell::with(|shell, _| {
+            let studio = shell.studio.borrow();
+            location = Some(
+                studio
+                    .prefs
+                    .project_location()
+                    .map(str::to_owned)
+                    .unwrap_or_else(crate::panes::start::default_location),
+            );
+        });
+        let Some(location) = location else {
+            return;
+        };
+        let name = Self::unique_template_project_name(&location, &template.name);
+        crate::host::pick_files_then(
+            format!("Pick the videos for \"{}\"", template.name),
+            None,
+            move |_, _, _, picked| {
+                if picked.is_empty() {
+                    return;
+                }
+                crate::host::spawn(
+                    move || {
+                        let shots = picked
+                            .iter()
+                            .map(|path| {
+                                media::probe(&path.to_string_lossy())
+                                    .map(|probed| probed.to_new_media())
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        templates::instantiate_builtin(&preset, &location, &name, shots)
+                    },
+                    |studio, _, _, result| match result {
+                        Ok(project) => {
+                            if let Err(error) = studio.open_project(project) {
+                                studio.notify(&error, true);
+                            }
+                        }
+                        Err(error) => studio.notify(&error, true),
                     },
                 );
             },

@@ -160,6 +160,75 @@ pub fn viral_preset_plan_for_project(
     })
 }
 
+/// The longest one shot of a built-in template runs before its speed ramp,
+/// in seconds.
+const SHOT_SECONDS: f64 = 4.0;
+
+/// Makes a project from a built-in template: `shots` one after another on a
+/// lane, each held to [`SHOT_SECONDS`] of its file, under the template's
+/// frame, speed ramp and effects. A built-in has no slots of its own, so it
+/// takes as many clips as are picked for it.
+pub fn instantiate_builtin(
+    template_id: &str,
+    location: &str,
+    name: &str,
+    shots: Vec<concat_project::commands::NewMedia>,
+) -> Result<projects::ProjectInfo, String> {
+    let template = concat_effects::templates_capcut::find_template(template_id)
+        .ok_or_else(|| format!("unknown template: {template_id}"))?;
+    if shots.is_empty() {
+        return Err("pick at least one video for the template".to_owned());
+    }
+    // Before a project folder is made for them.
+    if let Some(other) = shots
+        .iter()
+        .find(|shot| shot.kind != concat_project::model::MediaKind::Video)
+    {
+        return Err(format!("{}: a template takes videos", other.name));
+    }
+    let (width, height) = template.aspect.dimensions();
+    let info = projects::create(location, name, width, height, 30, 1, [0, 0, 0, 255])?;
+    let mut session = crate::session::Session::open_info(&info)?;
+    let mut at = 0.0;
+    for item in shots {
+        let media_id = session
+            .apply(Command::AddMedia { item })?
+            .created_id
+            .ok_or("the video was not added")?;
+        let clip_id = session
+            .apply(Command::AddClipAtFirstFree {
+                media_id,
+                start: at,
+            })?
+            .created_id
+            .ok_or("the video was not placed")?;
+        let length = session
+            .project()
+            .active()
+            .clip(&clip_id)
+            .map_or(0.0, |clip| clip.duration);
+        if length > SHOT_SECONDS {
+            session.apply(Command::TrimClip {
+                clip_id: clip_id.clone(),
+                edge: concat_project::commands::TrimEdge::End,
+                delta: SHOT_SECONDS - length,
+                ripple: false,
+            })?;
+        }
+        let plan = viral_preset_plan_for_project(session.project(), template_id, &clip_id)?;
+        session.apply(plan.command)?;
+        // The ramp changes how long the shot runs; the next starts where it
+        // ends.
+        at = session
+            .project()
+            .active()
+            .clip(&clip_id)
+            .map_or(at, |clip| clip.start + clip.duration);
+    }
+    session.save(None)?;
+    Ok(info)
+}
+
 /// The user's media for one slot, straight from a probe.
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -502,6 +571,48 @@ mod tests {
     use super::*;
     use concat_project::model::MediaKind;
     use serde_json::json;
+
+    #[test]
+    fn a_built_in_template_lays_the_picked_videos_end_to_end() {
+        let location = tempfile::tempdir().expect("a folder");
+        let shot = |name: &str, seconds: f64| {
+            serde_json::from_value::<concat_project::commands::NewMedia>(json!({
+                "path": format!("/nowhere/{name}.mp4"), "name": name, "duration": seconds,
+                "kind": "video", "width": 1280, "height": 720, "hasAudio": false
+            }))
+            .expect("a probe")
+        };
+        let template = &concat_effects::templates_capcut::builtin_templates()[0];
+        let info = instantiate_builtin(
+            &template.id,
+            location.path().to_str().expect("utf-8"),
+            "Picked",
+            vec![shot("long", 20.0), shot("short", 2.0)],
+        )
+        .expect("makes the project");
+        assert_eq!(
+            (info.width, info.height),
+            template.aspect.dimensions()
+        );
+        let session = crate::session::Session::open_info(&info).expect("opens");
+        let clips = &session.project().active().clips;
+        assert_eq!(clips.len(), 2);
+        let (first, second) = (&clips[0], &clips[1]);
+        assert_eq!(first.track_id, second.track_id);
+        assert!(first.start.abs() < 1e-6);
+        assert!((second.start - (first.start + first.duration)).abs() < 1e-3);
+        for id in &template.effect_ids {
+            assert!(first.video_effects.iter().any(|effect| effect.id == *id), "{id}");
+        }
+
+        let refused = instantiate_builtin(
+            &template.id,
+            location.path().to_str().expect("utf-8"),
+            "Nothing",
+            Vec::new(),
+        );
+        assert!(refused.is_err());
+    }
 
     fn template_document() -> Value {
         json!({

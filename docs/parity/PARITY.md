@@ -2,17 +2,17 @@
 
 Audited at `cipcit` / commit `65938a25`. Another session was editing the working tree (a CipCit rename) while this ran; those uncommitted changes are not scored. Data: [inventory.json](inventory.json). Scores: `python docs/parity/score.py --areas`.
 
-## Rescored 2026-12-30
+## Rescored 2026-12-31
 
 Statuses below the baseline tables were updated in [inventory.json](inventory.json) from the code and the cipcit-verify runs; the tables and gap list further down still describe the `65938a25` audit.
 
 | Platform | All 140 | Priority 1 | Proven by a run (verified) |
 |---|---|---|---|
-| Desktop | 76.9% | 86.4% | 46.7% |
-| Android | 64.6% | 73.2% | 15.3% |
-| iOS | 61.0% | 66.7% | 0.7% |
+| Desktop | 79.7% | 87.0% | 46.7% |
+| Android | 74.7% | 77.7% | 38.7% |
+| iOS | 64.6% | 68.6% | 0.7% |
 
-"Blocked" features (server-side or licensed) are left out of these percentages: 75.2% / 63.2% / 59.7% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified".
+"Blocked" features (server-side or licensed) are left out of these percentages: 78.0% / 73.1% / 63.2% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". Android items driven by the emulator walk of run 52860421506 (127 of 127 checks passed) count as verified. iOS has not built for the latest code: GitHub gave the job no macOS runner.
 
 ## Baseline scores (65938a25)
 

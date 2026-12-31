@@ -437,3 +437,9 @@ internal fun CapCutCleanSlotPickerScreen(
     }
 }
 
+/** 1823550 -> "1.8M", 164300 -> "164.3K", 908 -> "908". */
+private fun formatCount(n: Long): String = when {
+    n >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", n / 1_000_000.0).replace(".0M", "M")
+    n >= 1_000 -> String.format(java.util.Locale.US, "%.1fK", n / 1_000.0).replace(".0K", "K")
+    else -> n.toString()
+}

@@ -15,6 +15,7 @@ internal object OwnTemplates {
 
     private class Plan(
         val name: String,
+        val category: String,
         val slots: List<Double>,
         /** A key of TransitionStyle, "" for hard cuts. */
         val transition: String = "",
@@ -30,10 +31,10 @@ internal object OwnTemplates {
 
     private val plans: Map<String, Plan> = linkedMapOf(
         "${PREFIX}vlog" to Plan(
-            "Vlog harian", List(5) { 2.0 }, "dissolve", 0.4, mapOf(0 to "Hari ini"),
+            "Vlog harian", "Cerita", List(5) { 2.0 }, "dissolve", 0.4, mapOf(0 to "Hari ini"),
         ) { _, clip -> clip.copy(filterName = "Cerah", filterIntensity = 0.8f) },
         "${PREFIX}sinema" to Plan(
-            "Sinematik", List(4) { 3.0 }, "fade_black", 0.8, mapOf(0 to "Sebuah cerita"),
+            "Sinematik", "Cerita", List(4) { 3.0 }, "fade_black", 0.8, mapOf(0 to "Sebuah cerita"),
         ) { index, clip ->
             clip.copy(
                 filterName = "Sinematik",
@@ -43,51 +44,51 @@ internal object OwnTemplates {
             )
         },
         "${PREFIX}ketukan" to Plan(
-            "Potongan cepat", List(10) { 0.6 },
+            "Potongan cepat", "Aksi", List(10) { 0.6 },
         ) { _, clip -> clip.copy(animIn = "zoom_in", animInSec = 0.2) },
         "${PREFIX}promo" to Plan(
-            "Promo produk", listOf(2.0, 2.0, 2.0, 2.5), "slide_left", 0.3,
+            "Promo produk", "Jualan", listOf(2.0, 2.0, 2.0, 2.5), "slide_left", 0.3,
             mapOf(0 to "Nama produk", 1 to "Keunggulan utama", 2 to "Harga spesial", 3 to "Pesan sekarang"),
         ) { _, clip -> clip.copy(animIn = "slide_up", animInSec = 0.3) },
         "${PREFIX}kenangan" to Plan(
-            "Album kenangan", List(6) { 3.0 }, "wipe", 0.6, mapOf(0 to "Kenangan"),
+            "Album kenangan", "Momen", List(6) { 3.0 }, "wipe", 0.6, mapOf(0 to "Kenangan"),
         ) { index, clip ->
             clip.copy(filterName = "Hangat", filterIntensity = 0.7f, animCombo = if (index % 2 == 0) "ken_burns_in" else "ken_burns_out")
         },
         "${PREFIX}kuliner" to Plan(
-            "Kuliner", List(5) { 1.6 }, "hexagon", 0.4, mapOf(0 to "Menu hari ini", 4 to "Yuk mampir"),
+            "Kuliner", "Jualan", List(5) { 1.6 }, "hexagon", 0.4, mapOf(0 to "Menu hari ini", 4 to "Yuk mampir"),
             titleMotion = "POP",
         ) { index, clip ->
             clip.copy(filterName = "Hangat", animCombo = if (index % 2 == 0) "ken_burns_in" else "pulse")
         },
         "${PREFIX}wisata" to Plan(
-            "Jalan-jalan", List(6) { 2.0 }, "rings", 0.5, mapOf(0 to "Liburan", 5 to "Sampai jumpa"),
+            "Jalan-jalan", "Cerita", List(6) { 2.0 }, "rings", 0.5, mapOf(0 to "Liburan", 5 to "Sampai jumpa"),
             effects = listOf("Bocor Cahaya:50"), titleMotion = "SLIDE",
         ) { _, clip -> clip.copy(filterName = "Cerah", animCombo = "ken_burns_out") },
         "${PREFIX}ulangtahun" to Plan(
-            "Ulang tahun", List(5) { 2.0 }, "heart", 0.6, mapOf(0 to "Selamat ulang tahun", 4 to "Semoga bahagia"),
+            "Ulang tahun", "Momen", List(5) { 2.0 }, "heart", 0.6, mapOf(0 to "Selamat ulang tahun", 4 to "Semoga bahagia"),
             titleMotion = "SPRING",
         ) { _, clip -> clip.copy(filterName = "Pastel", animIn = "bounce", animInSec = 0.5) },
         "${PREFIX}rekaman" to Plan(
-            "Rekaman lama", List(4) { 2.5 }, "fade_black", 0.5, mapOf(0 to "Waktu itu"),
+            "Rekaman lama", "Momen", List(4) { 2.5 }, "fade_black", 0.5, mapOf(0 to "Waktu itu"),
             effects = listOf("Retro DV", "Bintik:40"), titleMotion = "TYPEWRITER",
         ) { _, clip -> clip.copy(filterName = "Kopi") },
         "${PREFIX}neon" to Plan(
-            "Malam neon", List(6) { 1.2 }, "bars", 0.3, mapOf(0 to "Malam ini"),
+            "Malam neon", "Aksi", List(6) { 1.2 }, "bars", 0.3, mapOf(0 to "Malam ini"),
             effects = listOf("Neon Glow:70"), titleMotion = "NEON",
         ) { _, clip -> clip.copy(filterName = "Neon", animIn = "zoom_out", animInSec = 0.3) },
         "${PREFIX}olahraga" to Plan(
-            "Aksi olahraga", List(8) { 0.9 }, "slide_corner", 0.2, mapOf(0 to "Tanpa batas"),
+            "Aksi olahraga", "Aksi", List(8) { 0.9 }, "slide_corner", 0.2, mapOf(0 to "Tanpa batas"),
             titleMotion = "ZOOM",
         ) { index, clip ->
             clip.copy(filterName = "Tajam", animCombo = if (index % 3 == 2) "shake" else "")
         },
         "${PREFIX}lookbook" to Plan(
-            "Lookbook", List(4) { 2.2 }, "cross", 0.5, mapOf(0 to "Koleksi baru", 3 to "Segera hadir"),
+            "Lookbook", "Jualan", List(4) { 2.2 }, "cross", 0.5, mapOf(0 to "Koleksi baru", 3 to "Segera hadir"),
             titleMotion = "FADE",
         ) { _, clip -> clip.copy(filterName = "Pudar", animCombo = "float") },
         "${PREFIX}hujan" to Plan(
-            "Sore hujan", List(4) { 3.0 }, "dissolve", 0.8, mapOf(0 to "Rindu"),
+            "Sore hujan", "Cerita", List(4) { 3.0 }, "dissolve", 0.8, mapOf(0 to "Rindu"),
             effects = listOf("Hujan:60"), titleMotion = "BLUR",
         ) { index, clip ->
             clip.copy(filterName = "Dingin", animCombo = "ken_burns_in", fadeOut = if (index == 3) 1.0 else 0.0)
@@ -97,6 +98,8 @@ internal object OwnTemplates {
     fun isOwn(id: String): Boolean = id in plans
 
     fun name(id: String): String = plans.getValue(id).name
+
+    fun category(id: String): String = plans.getValue(id).category
 
     val all: List<SavedTemplate> = plans.map { (id, plan) -> SavedTemplate(id, plan.name, plan.slots) }
 

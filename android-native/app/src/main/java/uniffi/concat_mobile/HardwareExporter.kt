@@ -113,6 +113,20 @@ internal object HardwareExporter {
             segments.getOrNull(segmentIndex(timeUs) + 1)?.sourceStartUs ?: C.TIME_UNSET
     }
 
+    /**
+     * Media3 loads no GIF as a picture. A GIF clip is a still everywhere else in the app (its
+     * first frame), so the encoder is handed that frame as a PNG. Null for any other picture.
+     */
+    internal fun pictureForEncoder(context: Context, path: String): File? {
+        if (!path.endsWith(".gif", ignoreCase = true)) return null
+        val frame = android.graphics.BitmapFactory.decodeFile(path)
+            ?: error("Gambar tidak bisa dibaca dari ${File(path).name}.")
+        val file = File.createTempFile("concat-gif-", ".png", context.cacheDir)
+        file.outputStream().use { frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        frame.recycle()
+        return file
+    }
+
     /** The frame a frozen clip holds, as a picture file. */
     private fun freezeStill(context: Context, c: ClipView): File {
         val retriever = MediaMetadataRetriever()
@@ -459,7 +473,11 @@ internal object HardwareExporter {
         val stills = ArrayList<File>()
         val items = withContext(Dispatchers.IO) {
             ordered.map { c ->
-                if (MediaKind.isPhoto(c.sourcePath)) return@map photoItem(project, c, w, h, fps)
+                if (MediaKind.isPhoto(c.sourcePath)) {
+                    val still = pictureForEncoder(context, c.sourcePath)?.also { stills.add(it) }
+                        ?: return@map photoItem(project, c, w, h, fps)
+                    return@map photoItem(project, c.copy(sourcePath = still.absolutePath), w, h, fps)
+                }
                 // A frozen clip is one picture held: taken from the video once, then like a photo.
                 if (c.frozen) {
                     val still = freezeStill(context, c).also { stills.add(it) }

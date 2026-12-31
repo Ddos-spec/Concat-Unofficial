@@ -1,0 +1,27 @@
+# Colours in the working space: linear light, 1.0 the white of an SDR
+# picture. The probe reads the middle pixel of an 8 by 8 square. Moving the
+# picture about leaves a flat field as it was; only the colour knobs change
+# it, and only where the feature is.
+
+[[probe]]
+name = "default"
+input = [0.3, 0.2, 0.12, 1]
+expect = [0.3, 0.2, 0.12, 1]
+
+[[probe]]
+name = "minimum"
+at = "min"
+input = [0.45, 0.4, 0.35, 1]
+expect = [0.45, 0.4, 0.35, 1]
+
+[[probe]]
+name = "maximum, away from the face"
+at = "max"
+input = [0.08, 0.07, 0.06, 1]
+expect = [0.08, 0.07, 0.06, 1]
+
+[[probe]]
+name = "lips"
+params = { center_x = 56, center_y = 14, spread = 40, slim = 0, eyes = 0, lips = 100 }
+input = [0.4, 0.4, 0.4, 1]
+expect = [0.46, 0.3, 0.32, 1]

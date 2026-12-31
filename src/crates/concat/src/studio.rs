@@ -9853,7 +9853,7 @@ impl Studio {
                 let mut chain = current.video_effects.clone();
                 if !apply_pose_to_body_effects(&mut chain, &skel) {
                     studio.notify(
-                        "Add a Body FX effect (Laser Eyes, Head Halo, or Shockwave Pulse) first",
+                        "Add Face Shape, Laser Eyes, Head Halo or Shockwave Pulse first",
                         true,
                     );
                     return;
@@ -14341,7 +14341,10 @@ impl Studio {
                 && clip.video_effects.iter().any(|fx| {
                     matches!(
                         fx.id.as_str(),
-                        "concat.laser-eyes" | "concat.head-halo" | "concat.shockwave-pulse"
+                        "concat.laser-eyes"
+                            | "concat.head-halo"
+                            | "concat.shockwave-pulse"
+                            | "concat.face-shape"
                     )
                 });
             if has_body_fx {
@@ -16247,8 +16250,11 @@ mod tests {
             concat_project::model::AppliedFilter::new("concat.laser-eyes"),
             concat_project::model::AppliedFilter::new("concat.head-halo"),
             concat_project::model::AppliedFilter::new("concat.shockwave-pulse"),
+            concat_project::model::AppliedFilter::new("concat.face-shape"),
         ];
         assert!(crate::studio::apply_pose_to_body_effects(&mut chain, &skel));
+        assert!((chain[3].params["center_x"] - 60.0).abs() < 1e-3);
+        assert!((chain[3].params["spread"] - 10.0).abs() < 1e-3);
         assert!((chain[0].params["center_x"] - 60.0).abs() < 1e-3);
         assert!((chain[0].params["center_y"] - 22.0).abs() < 1e-3);
         assert!((chain[0].params["spread"] - 10.0).abs() < 1e-3);
@@ -16273,6 +16279,13 @@ pub fn apply_pose_to_body_effects(
     let hip_cy = f64::from((skel.left_hip.y + skel.right_hip.y) * 50.0).clamp(0.0, 100.0);
     for fx in chain {
         match fx.id.as_str() {
+            // The eyes of an outline are a guess: a start to adjust from.
+            "concat.face-shape" => {
+                fx.params.insert("center_x".to_owned(), eye_cx);
+                fx.params.insert("center_y".to_owned(), eye_cy);
+                fx.params.insert("spread".to_owned(), eye_spread);
+                updated = true;
+            }
             "concat.laser-eyes" => {
                 fx.params.insert("center_x".to_owned(), eye_cx);
                 fx.params.insert("center_y".to_owned(), eye_cy);

@@ -1,0 +1,90 @@
+format = 2
+
+[effect]
+id = "concat.face-shape"
+name = "Face Shape"
+kind = "effect"
+category = "Retouch"
+shelves = ["Featured"]
+order = 13
+intensity = "slim"
+aliases = ["face-shape"]
+description = "Slim the lower face, enlarge the eyes and add blush and lip colour around a face you place: set where the eyes are, or anchor it to the person."
+
+[[param]]
+key = "center_x"
+label = "Eyes X"
+min = 0
+max = 100
+default = 50
+step = 0.5
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Eyes Y"
+min = 0
+max = 100
+default = 38
+step = 0.5
+unit = "%"
+
+[[param]]
+key = "spread"
+label = "Eye Distance"
+min = 2
+max = 40
+default = 12
+step = 0.5
+unit = "%"
+
+[[param]]
+key = "angle"
+label = "Head Tilt"
+min = -45
+max = 45
+default = 0
+step = 1
+unit = "°"
+
+[[param]]
+key = "slim"
+label = "Slim Face"
+min = 0
+max = 100
+default = 35
+step = 1
+unit = "%"
+
+[[param]]
+key = "eyes"
+label = "Enlarge Eyes"
+min = 0
+max = 100
+default = 25
+step = 1
+unit = "%"
+
+[[param]]
+key = "blush"
+label = "Blush"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "lips"
+label = "Lip Color"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[card]
+params = { center_x = 43, center_y = 47, spread = 9, angle = -16, slim = 80, eyes = 80, blush = 80, lips = 80 }
+
+[wgsl]
+entry = "effect.wgsl"

@@ -139,6 +139,41 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("$out/CONCAT_E2E_photo_editor.png")
     }
 
+    private fun feed(connected: Boolean, loading: Boolean, error: String?, items: List<CapCutFeedItem>) {
+        compose.setContent {
+            CapCutCleanTemplateFeedScreen(
+                categories = if (connected) listOf(
+                    CapCutFeedCategory("editors-pick", "Trending templates"),
+                    CapCutFeedCategory("social", "Social"),
+                ) else emptyList(),
+                items = items,
+                selectedTag = "editors-pick",
+                onSelectTag = {},
+                connected = connected,
+                loading = loading,
+                errorText = error,
+                hasMore = false,
+                searchQuery = "",
+                onSearchChange = {},
+                onResolveLinkOrSearch = {},
+                onConnect = {},
+                onLoadMore = {},
+                onOpenAutoCut = {},
+                onSelectItem = {},
+                onNavigateTab = {},
+            )
+        }
+    }
+
+    @Test
+    fun templateTabsOfferBothSearches() {
+        var picked = ""
+        compose.setContent { TemplateTabs(TAB_CAPCUT) { picked = it } }
+        compose.onNodeWithText("CapCut").assertExists()
+        compose.onNodeWithText("Templat CipCit").performClick()
+        assertEquals(TAB_OWN, picked)
+    }
+
     @Test
     fun templateGallery() {
         compose.setContent {
@@ -160,7 +195,24 @@ class ScreenshotTest {
     }
 
     @Test
-    fun pairingLinksAreReadAndOthersRefused() {
+    fun templateFeedDisconnected() {
+        feed(connected = false, loading = false, error = null, items = emptyList())
+        compose.onRoot().captureRoboImage("$out/CONCAT_02_template_disconnected.png")
+    }
+
+    @Test
+    fun templateFeedLoading() {
+        feed(connected = false, loading = true, error = null, items = emptyList())
+        compose.onRoot().captureRoboImage("$out/CONCAT_02_template_loading.png")
+    }
+
+    @Test
+    fun templateFeedParsesCounts() {
+        check(formatCount(1_823_550) == "1.8M")
+        check(formatCount(164_300) == "164.3K")
+        check(formatCount(908) == "908")
+        check(formatCount(2_000_000) == "2M")
+
         val validPair = "concat://pair?h=192.168.1.50&p=7421&t=0123456789abcdef012345&f=${"a".repeat(64)}"
         val parsed = DesktopPairing.parse(validPair)
         check(parsed?.host == "192.168.1.50" && parsed.port == 7421)
@@ -239,5 +291,43 @@ class ScreenshotTest {
         }
         compose.onNodeWithText("Simpan Proyek ke Download (USB)").assertExists()
         compose.onRoot().captureRoboImage("$out/CONCAT_E2E_desktop_screen.png")
+    }
+
+    @Test
+    fun templateFilterMatchesAcrossKeywordsAndSlugs() {
+        val sample = listOf(
+            CapCutFeedItem(
+                id = "1",
+                title = "Speed Velocity Jedag Jedug",
+                useCount = 1200,
+                likeCount = 50,
+                durationMs = 8000,
+                coverUrl = "https://capcut.com/c1.jpg",
+                templateUrl = "https://www.capcut.com/template-detail/1",
+                videoUrl = "",
+                clips = 3,
+                ratio = "9:16",
+            ),
+            CapCutFeedItem(
+                id = "2",
+                title = "Happy Birthday Aesthetic",
+                useCount = 900,
+                likeCount = 30,
+                durationMs = 6000,
+                coverUrl = "https://capcut.com/c2.jpg",
+                templateUrl = "https://www.capcut.com/template/birthday/2",
+                videoUrl = "",
+                clips = 2,
+                ratio = "16:9",
+            ),
+        )
+        val matchedTitle = CapCutFeedClient.filterItems("velocity", sample)
+        org.junit.Assert.assertEquals(listOf("1"), matchedTitle.map { it.id })
+
+        val matchedMulti = CapCutFeedClient.filterItems("happy aesthetic", sample)
+        org.junit.Assert.assertEquals(listOf("2"), matchedMulti.map { it.id })
+
+        val matchedSlug = CapCutFeedClient.filterItems("birthday", sample)
+        org.junit.Assert.assertEquals(listOf("2"), matchedSlug.map { it.id })
     }
 }

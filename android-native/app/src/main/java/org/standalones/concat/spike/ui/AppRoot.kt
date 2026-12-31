@@ -181,8 +181,86 @@ internal fun CapCutAppRoot(
     var selectedTemplate by remember { mutableStateOf(Engine.blankTemplate()) }
     val activeSlots = remember { mutableStateListOf<TemplateSlot>() }
     var activeSlotCursor by remember { mutableStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<CapCutFeedItem>?>(null) }
+    var searchLoading by remember { mutableStateOf(false) }
+
+    // Real CapCut feed (categories + cards come from capcut.com/template, never hardcoded)
+    val feedCategories = remember { mutableStateListOf<CapCutFeedCategory>() }
+    val feedItems = remember { mutableStateMapOf<String, List<CapCutFeedItem>>() }
+    val feedCursors = remember { mutableMapOf<String, CapCutFeedCursor>() }
+    val feedMore = remember { mutableStateMapOf<String, Boolean>() }
+    var templateTab by remember { mutableStateOf(TAB_CAPCUT) }
     var analyzingTemplateId by remember { mutableStateOf<String?>(null) }
     var applyingSlots by remember { mutableStateOf(false) }
+    var feedConnected by remember { mutableStateOf(false) }
+    var feedLoading by remember { mutableStateOf(false) }
+    var feedError by remember { mutableStateOf<String?>(null) }
+    var feedTag by remember { mutableStateOf("") }
+    val prefs = remember { context.getSharedPreferences("concat_prefs", Context.MODE_PRIVATE) }
+
+    fun connectFeed() {
+        if (feedLoading) return
+        feedLoading = true
+        feedError = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { CapCutFeedClient.fetchHome() } }
+            val home = result.getOrNull()
+            if (home != null) {
+                feedCategories.clear()
+                feedCategories.addAll(home.categories)
+                feedItems.clear()
+                feedCursors.clear()
+                feedMore.clear()
+                val roots = home.categories.map { "/template/${it.tagId}" }
+                for (cat in home.categories) {
+                    val first = home.byTag[cat.tagId].orEmpty()
+                    feedItems[cat.tagId] = first
+                    // Trending continues into every other category once its own pages run out.
+                    val extra = if (cat.tagId == "editors-pick") roots.filter { it != "/template/editors-pick" } else emptyList()
+                    feedCursors[cat.tagId] = CapCutFeedCursor("/template/${cat.tagId}", first, extra)
+                    feedMore[cat.tagId] = true
+                }
+                feedTag = home.categories.first().tagId
+                feedConnected = true
+                prefs.edit().putBoolean("capcut_connected", true).apply()
+            } else {
+                feedConnected = false
+                feedError = result.exceptionOrNull()?.message ?: "Gagal terhubung ke CapCut."
+            }
+            feedLoading = false
+        }
+    }
+
+    fun loadMoreFeed() {
+        val tag = feedTag
+        if (tag.isBlank() || feedLoading || feedMore[tag] == false) return
+        feedLoading = true
+        feedError = null
+        val cursor = feedCursors[tag] ?: run { feedLoading = false; return }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    var fresh = emptyList<CapCutFeedItem>()
+                    var rounds = 0
+                    while (fresh.isEmpty() && !cursor.exhausted && rounds < 4) {
+                        fresh = cursor.next()
+                        rounds++
+                    }
+                    fresh
+                }
+            }
+            val fresh = result.getOrNull()
+            if (fresh != null) {
+                if (fresh.isNotEmpty()) feedItems[tag] = feedItems[tag].orEmpty() + fresh
+                feedMore[tag] = !cursor.exhausted
+            } else {
+                feedError = result.exceptionOrNull()?.message ?: "Gagal memuat template."
+            }
+            feedLoading = false
+        }
+    }
+
     var pendingTool by remember { mutableStateOf<String?>(null) }
     var photoFile by remember { mutableStateOf<File?>(null) }
     var photoCoverMode by remember { mutableStateOf(false) }
@@ -336,6 +414,94 @@ internal fun CapCutAppRoot(
                     assignedName = "",
                 )
             )
+        }
+    }
+
+    fun openListedTemplate(rawInput: String) {
+        val target = rawInput.trim()
+        if (target.isBlank()) return
+        val looksLikeCapCut = target.contains("capcut.com", ignoreCase = true) ||
+            target.matches(Regex("""\d{15,22}"""))
+        if (looksLikeCapCut) {
+            Toast.makeText(context, "Membaca template CapCut...", Toast.LENGTH_SHORT).show()
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { engine.resolveCapCutUrl(target) } }
+                val meta = result.getOrNull()
+                if (meta != null) {
+                    if (templateCatalog.none { it.id == meta.id }) templateCatalog.add(0, meta)
+                    selectedTemplate = meta
+                    currentScreen = "TemplateDetail"
+                } else {
+                    val reason = result.exceptionOrNull()?.message ?: "Tautan belum dapat dibaca."
+                    Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
+        // Plain keyword search: filter loaded catalog & search CapCut listings online.
+        searchQuery = target
+        searchLoading = true
+        scope.launch {
+            if (!feedConnected) {
+                val home = withContext(Dispatchers.IO) { runCatching { CapCutFeedClient.fetchHome() }.getOrNull() }
+                if (home != null) {
+                    feedCategories.clear()
+                    feedCategories.addAll(home.categories)
+                    feedItems.clear()
+                    feedCursors.clear()
+                    feedMore.clear()
+                    val roots = home.categories.map { "/template/${it.tagId}" }
+                    for (cat in home.categories) {
+                        val first = home.byTag[cat.tagId].orEmpty()
+                        feedItems[cat.tagId] = first
+                        val extra = if (cat.tagId == "editors-pick") roots.filter { it != "/template/editors-pick" } else emptyList()
+                        feedCursors[cat.tagId] = CapCutFeedCursor("/template/${cat.tagId}", first, extra)
+                        feedMore[cat.tagId] = true
+                    }
+                    feedTag = home.categories.first().tagId
+                    feedConnected = true
+                    prefs.edit().putBoolean("capcut_connected", true).apply()
+                }
+            }
+            val cats = feedCategories.toList()
+            val loaded = feedItems.values.flatten().distinctBy { it.id }
+            val found = withContext(Dispatchers.IO) {
+                runCatching { CapCutFeedClient.searchCatalog(target, cats, loaded) }
+                    .getOrElse { CapCutFeedClient.filterItems(target, loaded) }
+            }
+            if (searchQuery.trim() == target) {
+                searchResults = found
+                searchLoading = false
+            }
+        }
+    }
+
+    fun openFeedItem(item: CapCutFeedItem) {
+        Toast.makeText(context, "Membaca template CapCut...", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val resolved = withContext(Dispatchers.IO) { runCatching { engine.resolveCapCutUrl(item.templateUrl) }.getOrNull() }
+            val merged = CapCutTemplateMeta(
+                id = resolved?.id?.ifBlank { item.id } ?: item.id,
+                title = resolved?.title?.takeIf { it.isNotBlank() && !it.startsWith("Template #") }
+                    ?: item.title.ifBlank { "Template #${item.id}" },
+                author = resolved?.author.orEmpty(),
+                usageText = resolved?.usageText?.ifBlank {
+                    if (item.useCount > 0) "${formatCount(item.useCount)} uses" else ""
+                } ?: if (item.useCount > 0) "${formatCount(item.useCount)} uses" else "",
+                ratio = EditOps.normalizeAspectRatio(resolved?.ratio?.ifBlank { item.ratio } ?: item.ratio),
+                totalDurationSec = resolved?.totalDurationSec?.takeIf { it > 0.5 }
+                    ?: (item.durationMs / 1000.0).coerceAtLeast(1.0),
+                slotDurations = resolved?.slotDurations.orEmpty(),
+                speedPreset = resolved?.speedPreset ?: "Normal",
+                beatSync = resolved?.beatSync.orEmpty(),
+                effects = resolved?.effects.orEmpty(),
+                previewVideoUrl = resolved?.previewVideoUrl?.ifBlank { item.videoUrl } ?: item.videoUrl,
+                segmentCount = resolved?.segmentCount?.takeIf { it > 0 } ?: item.clips,
+                likeCount = resolved?.likeCount?.takeIf { it >= 0 } ?: item.likeCount,
+            )
+            if (templateCatalog.none { it.id == merged.id }) templateCatalog.add(0, merged)
+            selectedTemplate = merged
+            currentScreen = "TemplateDetail"
         }
     }
 
@@ -625,6 +791,7 @@ internal fun CapCutAppRoot(
 
     LaunchedEffect(sharedCapCutUrl) {
         if (!sharedCapCutUrl.isNullOrBlank()) {
+            searchQuery = sharedCapCutUrl
             val resolved = withContext(Dispatchers.IO) {
                 runCatching { engine.resolveCapCutUrl(sharedCapCutUrl) }.getOrNull()
             }
@@ -638,6 +805,12 @@ internal fun CapCutAppRoot(
             }
             onConsumeSharedUrl()
         }
+    }
+
+    LaunchedEffect(currentScreen) {
+        if (currentScreen == "Templates" && !feedConnected && !feedLoading &&
+            prefs.getBoolean("capcut_connected", false)
+        ) connectFeed()
     }
 
     LaunchedEffect(initialImportPath) {
@@ -1024,28 +1197,77 @@ internal fun CapCutAppRoot(
                 },
             )
 
-            "Templates" -> TemplateGalleryScreen(
-                saved = remember(libraryRevision) { TemplateStore.list(context.filesDir) },
-                onUse = { id ->
-                    pendingTemplate = id
-                    templateMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                },
-                onDelete = { id ->
-                    TemplateStore.delete(context.filesDir, id)
-                    libraryRevision++
-                },
-                onOpenAutoCut = { runEditorTool("AutoCut") },
-                onTemplateFromVideo = {
-                    templateVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                },
-                onNavigateTab = { tab ->
-                    when (tab) {
-                        "Edit" -> currentScreen = "Home"
-                        "Template" -> currentScreen = "Templates"
-                        "Saya" -> currentScreen = "Profile"
+            "Templates" -> Column(Modifier.fillMaxSize()) {
+                TemplateTabs(templateTab) { templateTab = it }
+                Box(Modifier.weight(1f)) {
+                    if (templateTab == TAB_CAPCUT) {
+                        val q = searchQuery.trim()
+                        val isLink = q.contains("capcut.com", ignoreCase = true) || q.matches(Regex("""\d{15,22}"""))
+                        val searchActive = q.isNotEmpty() && !isLink
+                        val shownItems = if (searchActive) {
+                            searchResults ?: CapCutFeedClient.filterItems(q, feedItems.values.flatten())
+                        } else {
+                            feedItems[feedTag].orEmpty()
+                        }
+                        CapCutCleanTemplateFeedScreen(
+                            categories = feedCategories,
+                            items = shownItems,
+                            selectedTag = feedTag,
+                            onSelectTag = { feedTag = it },
+                            connected = feedConnected,
+                            loading = feedLoading,
+                            errorText = feedError,
+                            hasMore = feedMore[feedTag] != false,
+                            searchQuery = searchQuery,
+                            searching = searchLoading,
+                            searchActive = searchActive,
+                            onSearchChange = { next ->
+                                searchQuery = next
+                                searchResults = null
+                                if (next.isBlank()) searchLoading = false
+                            },
+                            onResolveLinkOrSearch = { openListedTemplate(it) },
+                            onConnect = { connectFeed() },
+                            onLoadMore = { loadMoreFeed() },
+                            onOpenAutoCut = { runEditorTool("AutoCut") },
+                            onTemplateFromVideo = {
+                                templateVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                            },
+                            onSelectItem = { openFeedItem(it) },
+                            onNavigateTab = { tab ->
+                                when (tab) {
+                                    "Edit" -> currentScreen = "Home"
+                                    "Template" -> currentScreen = "Templates"
+                                    "Saya" -> currentScreen = "Profile"
+                                }
+                            },
+                        )
+                    } else {
+                        TemplateGalleryScreen(
+                            saved = remember(libraryRevision) { TemplateStore.list(context.filesDir) },
+                            onUse = { id ->
+                                pendingTemplate = id
+                                templateMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                            },
+                            onDelete = { id ->
+                                TemplateStore.delete(context.filesDir, id)
+                                libraryRevision++
+                            },
+                            onOpenAutoCut = { runEditorTool("AutoCut") },
+                            onTemplateFromVideo = {
+                                templateVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                            },
+                            onNavigateTab = { tab ->
+                                when (tab) {
+                                    "Edit" -> currentScreen = "Home"
+                                    "Template" -> currentScreen = "Templates"
+                                    "Saya" -> currentScreen = "Profile"
+                                }
+                            },
+                        )
                     }
-                },
-            )
+                }
+            }
 
             "TemplateDetail" -> CapCutTemplateDetailPlayerScreen(
                 template = selectedTemplate,

@@ -186,7 +186,27 @@ private fun TemplatePicture(item: GalleryTemplate, time: () -> Double, modifier:
     }
 }
 
-/** The template tab: the app's templates and the user's, drawn here, nothing fetched. */
+internal const val TAB_CAPCUT = "CapCut"
+internal const val TAB_OWN = "Templat CipCit"
+
+/** The two halves of the template tab: the search over CapCut's catalogue, and the templates kept here. */
+@Composable
+internal fun TemplateTabs(selected: String, onSelect: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(LightBg).padding(horizontal = 14.dp)) {
+        for (name in listOf(TAB_CAPCUT, TAB_OWN)) {
+            Box(Modifier.weight(1f).height(40.dp).clickable { onSelect(name) }, contentAlignment = Alignment.Center) {
+                Text(
+                    name,
+                    color = if (name == selected) InkBlack else MutedGray,
+                    fontSize = 15.sp,
+                    fontWeight = if (name == selected) FontWeight.Bold else FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+/** The app's templates and the user's, drawn here, nothing fetched. */
 @Composable
 internal fun TemplateGalleryScreen(
     saved: List<SavedTemplate>,

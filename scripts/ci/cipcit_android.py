@@ -1099,6 +1099,12 @@ def template_gallery(package, component):
         shell(f"am start -W -n {component}", timeout=180)
         wait_for("Video baru", seconds=120)
         tap(wait_for("Template", seconds=20, lowest=BAR), 3)
+        # The tab opens on the CapCut search, which needs the network to go further than this.
+        wait_for("Cari CapCut", seconds=20)
+        wait_for("Dari videoku", seconds=10)
+        screenshot("43-template-capcut")
+        report.ok("the template tab keeps the CapCut search, link field and Dari videoku")
+        tap(wait_for("Templat CipCit", seconds=10), 3)
         wait_for("Cari templat", seconds=20)
         screenshot("43-template-gallery")
         tap(wait_for("Lihat templat Vlog harian", seconds=20), 3)

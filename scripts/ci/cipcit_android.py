@@ -455,13 +455,8 @@ def exported_files(package):
     return found
 
 
-def export(package):
-    back_to_root()
-    tap(wait_for("Ekspor", highest=0.2), 2)
-    button = wait_for("Ekspor ke Galeri", contains=True)
-    for choice in ("720P", "maks 30fps"):
-        tap(wait_for(choice, seconds=15), 1)
-    screenshot("13-export-sheet")
+def gallery_export(package):
+    """Presses the export sheet's button and waits for the finished file or files."""
     before = exported_files(package)
     button = wait_for("Ekspor ke Galeri", contains=True)
     tap(button, 1)
@@ -478,6 +473,17 @@ def export(package):
             screenshot("14-export-failed")
             raise RuntimeError("the export stopped without writing a video")
         time.sleep(5)
+    return new
+
+
+def export(package):
+    back_to_root()
+    tap(wait_for("Ekspor", highest=0.2), 2)
+    button = wait_for("Ekspor ke Galeri", contains=True)
+    for choice in ("720P", "maks 30fps"):
+        tap(wait_for(choice, seconds=15), 1)
+    screenshot("13-export-sheet")
+    new = gallery_export(package)
     screenshot("14-export-done")
     offered = any(find(dump(), "Lanjut di CapCut") for _ in range(3))
     report.check("a finished export offers to go on in CapCut", offered, "")
@@ -886,6 +892,7 @@ def features(package, component):
     new_effect()
     screen_recording()
     template_gallery(package, component)
+    hardware_retime(package, component)
 
 
 def relight():
@@ -1089,6 +1096,47 @@ def template_gallery(package, component):
         tap(wait_for(name, seconds=30, contains=True), 3)
         if not wait_for_editor(90):
             raise RuntimeError("the project did not reopen from the home screen")
+
+
+def hardware_retime(package, component):
+    """A speed curve and a held frame leave through the hardware encoder."""
+    with report.step("a new project for the retimed export"):
+        shell(f"am force-stop {package}")
+        shell(f"am start -W -n {component}", timeout=180)
+        wait_for("Video baru", seconds=120)
+        open_project(component, package)
+        time.sleep(3)
+
+    with report.step("a speed curve and a held frame export in hardware"):
+        clip_tool("Kecepatan")
+        tap(toolbar_item("Efek kecepatan", anchor="Normal"), 2)
+        tap(wait_for("Montase", seconds=15), 3)
+        saved("the curve is on the clip", lambda d: len(main_clip(d)["speedCurve"]) >= 3)
+        back_to_root()
+        scrub(0.5)
+        clip_tool("Bagi")
+        saved("the curved clip splits", lambda d: len([c for c in d["clips"] if c["lane"] == 0]) == 2)
+        clip_tool("Bekukan")
+        saved("one half holds a frame", lambda d: any(c["frozen"] for c in d["clips"]))
+        length = sum(c["duration"] for c in draft()["clips"] if c["lane"] == 0)
+        back_to_root()
+        tap(wait_for("Ekspor", highest=0.2), 2)
+        for choice in ("720P", "maks 30fps"):
+            tap(wait_for(choice, seconds=15), 1)
+        shell("logcat -c", check=False)  # only this export's warnings are of interest
+        new = gallery_export(package)
+        screenshot("45-retimed-export")
+        if find(dump(), "Lanjut di CapCut"):
+            tap(wait_for("Selesai", seconds=10), 2)
+        local = os.path.join(out, "cipcit-retimed.mp4")
+        adb("pull", max(new, key=new.get), local, timeout=600)
+        facts = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", local],
+                               capture_output=True, text=True).stdout)
+        duration = float(facts["format"]["duration"])
+        report.check("the retimed video is as long as the timeline", abs(duration - length) < 0.6,
+                     f"{duration:.2f} s for {length:.2f} s")
+        fell_back = shell("logcat -d -s CipCitExport:W", check=False)
+        report.check("it was encoded in hardware", "fell back" not in fell_back, fell_back[-300:])
 
 
 def check_logcat(path, package):

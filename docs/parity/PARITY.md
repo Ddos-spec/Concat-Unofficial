@@ -8,11 +8,11 @@ Statuses below the baseline tables were updated in [inventory.json](inventory.js
 
 | Platform | All 140 | Priority 1 | Proven by a run (verified) |
 |---|---|---|---|
-| Desktop | 79.7% | 87.0% | 46.7% |
-| Android | 74.7% | 77.7% | 38.7% |
+| Desktop | 80.8% | 87.0% | 50.4% |
+| Android | 84.1% | 84.9% | 70.1% |
 | iOS | 64.6% | 68.6% | 0.7% |
 
-"Blocked" features (server-side or licensed) are left out of these percentages: 78.0% / 73.1% / 63.2% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". Android items driven by the emulator walk of run 52860421506 (127 of 127 checks passed) count as verified. iOS has not built for the latest code: GitHub gave the job no macOS runner.
+"Blocked" features (server-side or licensed) are left out of these percentages: 79.0% / 82.3% / 63.2% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". Android items driven by the emulator walk of run 52860421506 (127 of 127 checks passed), or covered by a unit test that passed in run 52868873076, count as verified; a unit test proves the logic, not the screen. The iOS app built, launched and opened a project on the simulator in run 52868873076, but its features have not been exercised one by one there, which is why its verified share stays near zero.
 
 ## Baseline scores (65938a25)
 

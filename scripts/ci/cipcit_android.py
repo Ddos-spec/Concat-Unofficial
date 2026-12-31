@@ -885,6 +885,7 @@ def features(package, component):
     body_effect()
     new_effect()
     screen_recording()
+    template_gallery(package, component)
 
 
 def relight():
@@ -1066,6 +1067,28 @@ def compound_and_timelines():
         tap(wait_for("Linimasa 1", seconds=15, contains=True), 3)
         saved("switching back brings the clips", lambda d: d["clips"] and d.get("timelineId", "tl_1") == "tl_1")
         back_to_root()
+
+
+def template_gallery(package, component):
+    """The template tab draws the app's own templates and plays the one opened."""
+    with report.step("the template gallery"):
+        back_to_root()
+        name = draft()["name"]
+        shell(f"am force-stop {package}")
+        shell(f"am start -W -n {component}", timeout=180)
+        wait_for("Video baru", seconds=120)
+        tap(wait_for("Template", seconds=20), 3)
+        wait_for("Cari templat", seconds=20)
+        screenshot("43-template-gallery")
+        tap(wait_for("Lihat templat Vlog harian", seconds=20), 3)
+        wait_for("Pakai templat", seconds=20)
+        screenshot("44-template-detail")
+        report.ok("a template opens with its preview and the button for the media")
+        tap(wait_for("Kembali", seconds=10), 2)
+        tap(wait_for("Edit", seconds=10, lowest=BAR), 3)
+        tap(wait_for(name, seconds=30, contains=True), 3)
+        if not wait_for_editor(90):
+            raise RuntimeError("the project did not reopen from the home screen")
 
 
 def check_logcat(path, package):

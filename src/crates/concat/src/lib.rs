@@ -173,6 +173,27 @@ pub fn smoke() -> Result<(), slint::PlatformError> {
     start(None, true)
 }
 
+/// How much this launch found to offer, in one line for CI to hold a bundle
+/// to: a phone's asset pack is inside its bundle, and nothing else there
+/// says it was read.
+fn shelves_found(dirs: &concat_host::AppDirs) -> String {
+    let pack = concat_host::pack::locate(dirs);
+    let packages = concat_effects::Catalogue::builtin()
+        .packages()
+        .filter(|package| package.folder.is_some())
+        .count();
+    let stickers = pack
+        .as_deref()
+        .map_or(0, |root| concat_host::pack::stickers(root).len());
+    let sounds = pack
+        .as_deref()
+        .map_or(0, |root| concat_host::pack::sounds(root).len());
+    let titles = presets::all(dirs).len();
+    format!(
+        "shelves: {packages} packages from folders, {titles} title presets, {stickers} pack stickers, {sounds} pack sounds"
+    )
+}
+
 /// Runs one way out of the open project, in the order that keeps the work
 /// safe: `close` writes the project and lets its session go, and `leave` -
 /// hiding the window, quitting the loop, starting a replacement build - runs
@@ -2770,6 +2791,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                 log::error!("smoke: {error}");
                 leave(1);
             }
+        }
+        match concat_host::AppDirs::locate() {
+            Ok(dirs) => log::info!("smoke: {}", shelves_found(&dirs)),
+            Err(error) => log::warn!("smoke: {error}"),
         }
         log::info!("smoke: ok");
         leave(0);

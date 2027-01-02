@@ -1446,6 +1446,27 @@ def hands_on(package, component):
             saved("the spoken words are on an audio track",
                   lambda d: any("suara-" in a["sourcePath"] for a in d.get("audios", [])), 60)
 
+    # Under the unit tests' window simulation this dialog lays itself out without end; on a device
+    # that would be frames drawn for as long as it is open.
+    with report.step("the open text editor rests while nothing is typed"):
+        def frames():
+            time.sleep(3)  # whatever was opening or closing has finished
+            shell(f"dumpsys gfxinfo {PACKAGE} reset", check=False)
+            time.sleep(4)
+            stats = shell(f"dumpsys gfxinfo {PACKAGE}", check=False)
+            return int(re.search(r"Total frames rendered: (\d+)", stats)[1])
+
+        back_to_root()
+        closed = frames()
+        root_tool("Teks")
+        tap(toolbar_item("Tambahkan teks", anchor="Tambahkan teks"), 2)
+        wait_for("Isi teks", seconds=15)
+        screenshot("59-text-editor-resting")
+        opened = frames()
+        report.check("the open text editor does not draw on and on", opened < 30,
+                     f"{opened} frames in 4 s, {closed} with it closed")
+        tap(wait_for("Batal", seconds=10), 2)
+
     with report.step("an HEVC export, shared with the phone's own apps"):
         back_to_root()
         tap(wait_for("Ekspor", highest=0.2), 2)

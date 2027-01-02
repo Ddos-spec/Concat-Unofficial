@@ -1668,7 +1668,9 @@ internal fun CapCutStudioEditorScreen(
                                     }
                                 }
                                 EditorBarIconItem("Pangkas", { CapCutIcons.ScissorsNav(color = Color.White) }) { onSelectTab("Trim") }
-                                EditorBarIconItem("Kecepatan", { CapCutIcons.SpeedometerIcon() }) { onSelectTab("KecepatanMenu") }
+                                if (activeClip?.let { MediaKind.isPhoto(it.sourcePath) } != true) {
+                                    EditorBarIconItem("Kecepatan", { CapCutIcons.SpeedometerIcon() }) { onSelectTab("KecepatanMenu") }
+                                }
                                 EditorBarIconItem("Volume", { CapCutIcons.EditorActionIcon("volume") }) { onSelectTab("Volume") }
                                 EditorBarIconItem("Filter", { CapCutIcons.EditorActionIcon("filter") }) { onSelectTab("Filter") }
                                 EditorBarIconItem("Sesuaikan", { CapCutIcons.EditorActionIcon("adjust") }) { onSelectTab("Sesuaikan") }

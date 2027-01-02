@@ -166,8 +166,16 @@ internal object TimelineOps {
             require(mainClips(rest).isNotEmpty()) { "Trek utama butuh minimal satu klip." }
             val lane = (rest.maxOfOrNull { it.lane } ?: 0u) + 1u
             val end = duration(rest)
-            val lifted = clip.copy(lane = lane, start = atSec.coerceIn(0.0, max(0.0, end - MIN_CLIP_SEC)), zoom = 0.5)
-            return project.copy(clips = EditOps.repack(rest + lifted))
+            // Moved earlier as far as it takes to end with the main track, which is where the
+            // video ends; what is longer than the whole of it is trimmed to it.
+            val start = min(atSec, end - clip.duration).coerceAtLeast(0.0)
+            val lifted = project.copy(clips = EditOps.repack(rest + clip.copy(lane = lane, start = start, zoom = 0.5)))
+            if (clip.duration <= end + 0.05) return lifted
+            // A split keeps the speed curve and the keyframes of the part that stays.
+            val cut = EditOps.split(lifted, clipId, end)
+            val before = lifted.clips.mapTo(HashSet()) { it.id }
+            val (tail, head) = cut.clips.filter { it.id !in before }.partition { it.start > start + 0.025 }
+            return cut.copy(clips = cut.clips - tail.toSet() - head.toSet() + head.single().copy(id = clipId, name = clip.name))
         }
         val main = mainClips(rest)
         val index = main.indexOfFirst { it.start + it.duration / 2.0 > clip.start }.let { if (it < 0) main.size else it }

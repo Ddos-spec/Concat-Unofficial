@@ -189,6 +189,8 @@ object EditOps {
         val idx = clips.indexOfFirst { it.id == clipId }
         require(idx >= 0) { "Klip tidak ada." }
         val clip = clips[idx]
+        // A still has no speed to change.
+        if (MediaKind.isPhoto(clip.sourcePath)) return project
         val span = sourceSpan(clip)
         clips[idx] = stretchMotion(clip, span / rate / clip.duration).copy(
             duration = span / rate,
@@ -214,6 +216,7 @@ object EditOps {
         val avgCurveRate = curve?.let { integrateCurve(it, 1.0) }?.takeIf { it > 0.05 }
         val rate = avgCurveRate ?: rateForPreset(clean)
         val clips = project.clips.map { clip ->
+            if (MediaKind.isPhoto(clip.sourcePath)) return@map clip.copy()
             val span = sourceSpan(clip)
             val newDur = span / rate
             val mappedCurve = curve?.map { (u, mult) -> (u * newDur) to mult } ?: emptyList()

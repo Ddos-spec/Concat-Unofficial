@@ -98,13 +98,30 @@ class TimelineOpsTest {
         assertEquals(20.0, TimelineOps.trimEdge(before, "p", false, 17.0).clips[0].duration, 1e-9)
     }
 
+    @Test fun theLastClipMadeAnOverlayEndsWithTheMainTrack() {
+        val before = project(clip("a", 0.0, 5.0), clip("b", 5.0, 2.0))
+        val lifted = TimelineOps.setOverlay(before, "b", overlay = true, atSec = 5.0)
+        val overlay = lifted.clips.first { it.id == "b" }
+        assertEquals(3.0, overlay.start, 1e-9)
+        assertEquals(2.0, overlay.duration, 1e-9)
+    }
+
+    @Test fun anOverlayLongerThanTheMainTrackIsTrimmedToIt() {
+        val before = project(clip("a", 0.0, 2.0), clip("b", 2.0, 6.0))
+        val lifted = TimelineOps.setOverlay(before, "b", overlay = true, atSec = 2.0)
+        val overlay = lifted.clips.first { it.id == "b" }
+        assertEquals(0.0, overlay.start, 1e-9)
+        assertEquals(2.0, overlay.duration, 1e-9)
+        assertEquals(2, lifted.clips.size)
+    }
+
     @Test fun overlayRoundTripKeepsTheMainTrackContiguous() {
-        val before = project(clip("a", 0.0, 2.0), clip("b", 2.0, 2.0))
+        val before = project(clip("a", 0.0, 3.0), clip("b", 3.0, 2.0))
         val lifted = TimelineOps.setOverlay(before, "b", overlay = true, atSec = 0.5)
-        assertEquals(2.0, TimelineOps.duration(lifted.clips), 1e-9)
+        assertEquals(3.0, TimelineOps.duration(lifted.clips), 1e-9)
         assertEquals(0.5, lifted.clips.first { it.id == "b" }.start, 1e-9)
         val back = TimelineOps.setOverlay(lifted, "b", overlay = false, atSec = 0.0)
-        assertEquals(4.0, TimelineOps.duration(back.clips), 1e-9)
+        assertEquals(5.0, TimelineOps.duration(back.clips), 1e-9)
         assertTrue(back.clips.all { it.lane == 0u })
     }
 

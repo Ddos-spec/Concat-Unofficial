@@ -9,10 +9,10 @@ Statuses below the baseline tables were updated in [inventory.json](inventory.js
 | Platform | All 140 | Priority 1 | Proven by a run (verified) |
 |---|---|---|---|
 | Desktop | 89.8% | 98.2% | 78.8% |
-| Android | 90.0% | 91.8% | 85.4% |
-| iOS | 85.1% | 97.8% | 65.0% |
+| Android | 90.7% | 91.8% | 87.6% |
+| iOS | 85.4% | 97.8% | 65.7% |
 
-"Blocked" features (server-side or licensed) are left out of these percentages: 87.9% / 88.1% / 83.3% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". The latest proof is cipcit-verify run 53266508921. Android: the emulator walk passed 182 of 182 checks, and 322 of 324 unit tests (two text-editor tests failed on the simulated window size). Desktop: `cipcit --exercise` pressed the app's own actions on Linux, 90 passed, 0 failed, 1 skipped (no sound device). iOS: the same script on the Simulator passed 91 of 92; the SRT export check looked in the wrong folder, so that job is marked failed and `cc-srt` is not counted on iOS. The script calls the callbacks the buttons call and checks the project, the picture or the exported file; nothing is clicked or tapped, so it does not prove a button is reachable.
+"Blocked" features (server-side or licensed) are left out of these percentages: 87.9% / 88.7% / 83.5% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". The latest proof is cipcit-verify run 53277168652, every job green. Android: the emulator walk and the unit tests passed. Desktop: `cipcit --exercise` pressed the app's own actions on Linux with no failure (1 skipped, no sound device). iOS: the same script on the Simulator passed 92 of 92. The script calls the callbacks the buttons call and checks the project, the picture or the exported file; nothing is clicked or tapped, so it does not prove a button is reachable. Rust tests and lints passed on Linux and Windows (run 53277172281); its macOS compile check got no runner, and the macOS app itself built in the verify run.
 
 ## Baseline scores (65938a25)
 

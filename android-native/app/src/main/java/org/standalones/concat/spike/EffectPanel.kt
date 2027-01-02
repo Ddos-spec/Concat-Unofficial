@@ -58,7 +58,7 @@ internal val effectNames = listOf(
     "Glitch", "Getar", "Zoom Denyut", "Kilat", "Piksel", "Aberasi",
     "Vinyet", "Bintik", "Sepia", "Negatif", "Cermin Ganda", "Kaleidoskop",
     "Gelombang", "Hujan", "Salju", "Bocor Cahaya", "Termal", "Sketsa", "Posterisasi", "Dua Warna",
-    "Kurangi Noise",
+    "Kurangi Noise", "Mata Ikan", "Pusaran", "Halftone", "Buram Zoom", "Buram",
 )
 
 /** The project frame with one effect applied by the software renderer, at thumbnail size. */

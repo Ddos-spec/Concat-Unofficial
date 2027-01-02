@@ -38,7 +38,7 @@ internal object EffectStrength {
     )
     private val sized = setOf(
         "halo blur", "bloom pulse", "neon glow", "vinyet", "bintik", "gelombang", "hujan", "salju", "sketsa",
-        "bocor cahaya", "kurangi noise",
+        "bocor cahaya", "kurangi noise", "pusaran", "halftone", "buram",
     )
     private val tinted = setOf("neon glow", "bocor cahaya", "dua warna")
 
@@ -128,7 +128,8 @@ internal object GlShaderEffects {
         SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
         FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25), POSTER(26), THERMAL(27),
-        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33), DENOISE(34), FACE(35)
+        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33), DENOISE(34), FACE(35), FISHEYE(36), SWIRL(37),
+        HALFTONE(38), ZOOM_BLUR(39), DEFOCUS(40)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -138,7 +139,8 @@ internal object GlShaderEffects {
         "kilat" to Mode.FLASH, "zoom denyut" to Mode.ZOOM, "getar" to Mode.SHAKE, "aberasi" to Mode.ABERRATION,
         "sepia" to Mode.SEPIA, "posterisasi" to Mode.POSTER, "termal" to Mode.THERMAL, "sketsa" to Mode.SKETCH,
         "gelombang" to Mode.WAVE, "hujan" to Mode.RAIN, "salju" to Mode.SNOW, "bocor cahaya" to Mode.LEAK,
-        "dua warna" to Mode.DUOTONE, "kurangi noise" to Mode.DENOISE,
+        "dua warna" to Mode.DUOTONE, "kurangi noise" to Mode.DENOISE, "mata ikan" to Mode.FISHEYE,
+        "pusaran" to Mode.SWIRL, "halftone" to Mode.HALFTONE, "buram zoom" to Mode.ZOOM_BLUR, "buram" to Mode.DEFOCUS,
     )
 
     /**
@@ -460,6 +462,48 @@ internal object GlShaderEffects {
                         total+=w;
                     }
                     return lin(mix(c,sum/total,s));
+                }
+                if(uMode==36) {
+                    // A very wide lens: the middle magnified, the corners left where they were.
+                    vec2 shape=vec2(uSize.x/uSize.y,1.0);
+                    vec2 q=(p-0.5)*shape;
+                    float r=length(q)/length(shape*0.5);
+                    return pick(0.5+q*(1.0-0.6*s+0.6*s*r*r)/shape);
+                }
+                if(uMode==37) {
+                    vec2 q=(p-0.5)*uSize;
+                    float a=4.0*s*(1.0-smoothstep(0.0,0.7*uScale,length(q)/uSize.y));
+                    return pick(vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a))/uSize+0.5);
+                }
+                if(uMode==38) {
+                    // Black dots on white, each as large as its cell is dark.
+                    float cell=max(4.0,floor(min(uSize.x,uSize.y)/120.0*uScale));
+                    vec2 at=p*uSize;
+                    vec2 middle=(floor(at/cell)+0.5)*cell;
+                    float level=clamp(luma(srgb(pick(middle/uSize))),0.0,1.0);
+                    float radius=sqrt(1.0-level)*cell*0.7071;
+                    float ink=1.0-smoothstep(radius-0.75,radius+0.75,distance(at,middle));
+                    return lin(mix(c,vec3(1.0-ink),s));
+                }
+                if(uMode==39) {
+                    float reach=-log(1.0-0.4*s);
+                    vec3 sum=vec3(0.0);
+                    for(int i=0;i<24;i++) sum+=pick(0.5+(p-0.5)*exp(-reach*float(i)/24.0));
+                    return sum/24.0;
+                }
+                if(uMode==40) {
+                    // A disc of taps on a golden-angle spiral, heavier towards the middle.
+                    float radius=min(uSize.x,uSize.y)*0.03*s*uScale;
+                    vec3 sum=vec3(0.0);
+                    float total=0.0;
+                    for(int i=0;i<48;i++) {
+                        float k=(float(i)+0.5)/48.0;
+                        float a=float(i)*2.3999632;
+                        float w=exp(-2.0*k);
+                        sum+=pick(p+sqrt(k)*radius*vec2(cos(a),sin(a))/uSize)*w;
+                        total+=w;
+                    }
+                    return sum/total;
                 }
                 return rgb;
             }

@@ -19,7 +19,7 @@ class EffectLayerTest {
     private val looks = listOf(
         "Negatif", "Piksel", "Glitch", "Vinyet", "Bintik", "Cermin Ganda", "Kaleidoskop", "Kilat", "Zoom Denyut",
         "Getar", "Aberasi", "Sepia", "Gelombang", "Hujan", "Salju", "Bocor Cahaya", "Termal", "Sketsa",
-        "Posterisasi", "Dua Warna",
+        "Posterisasi", "Dua Warna", "Mata Ikan", "Pusaran", "Halftone", "Buram Zoom", "Buram",
     )
 
     /** A picture with no symmetry, so that every effect has something to change. */

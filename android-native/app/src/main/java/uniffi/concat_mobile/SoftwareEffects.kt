@@ -1,10 +1,13 @@
 package uniffi.concat_mobile
 
 import org.jcodec.common.model.Picture
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -113,10 +116,73 @@ internal object SoftwareEffects {
                     }
                     for (channel in 0..2) clean[channel] /= total
                 }
+                if (name == "buram zoom" || name == "buram") {
+                    // Averaged in light, as the shader does.
+                    var total = 0.0
+                    clean.fill(0.0)
+                    fun take(atU: Double, atV: Double, weight: Double) {
+                        for (channel in 0..2) clean[channel] += LINEAR[pick(atU, atV, channel)] * weight
+                        total += weight
+                    }
+                    if (name == "buram zoom") {
+                        val far = -ln(1.0 - 0.4 * s)
+                        for (i in 0 until 24) {
+                            val scale = exp(-far * i / 24.0)
+                            take(0.5 + (u - 0.5) * scale, 0.5 + (v - 0.5) * scale, 1.0)
+                        }
+                    } else {
+                        val radius = min(width, height) * 0.03 * s * size
+                        for (i in 0 until 48) {
+                            val k = (i + 0.5) / 48.0
+                            val angle = i * 2.3999632
+                            take(u + sqrt(k) * radius * cos(angle) / width, v + sqrt(k) * radius * sin(angle) / height, exp(-2.0 * k))
+                        }
+                    }
+                    for (channel in 0..2) {
+                        val light = clean[channel] / total
+                        clean[channel] = 255.0 * if (light <= 0.0031308) light * 12.92 else 1.055 * light.pow(1.0 / 2.4) - 0.055
+                    }
+                }
+                // Where a bent picture takes this pixel from.
+                var fromU = u
+                var fromV = v
+                if (name == "mata ikan") {
+                    val aspect = width.toDouble() / height
+                    val qx = (u - 0.5) * aspect
+                    val qy = v - 0.5
+                    val out = sqrt(qx * qx + qy * qy) / sqrt(aspect * aspect * 0.25 + 0.25)
+                    val pulled = 1.0 - 0.6 * s + 0.6 * s * out * out
+                    fromU = 0.5 + qx * pulled / aspect
+                    fromV = 0.5 + qy * pulled
+                } else if (name == "pusaran") {
+                    val qx = (u - 0.5) * width
+                    val qy = (v - 0.5) * height
+                    val near = (sqrt(qx * qx + qy * qy) / height / (0.7 * size)).coerceIn(0.0, 1.0)
+                    val angle = 4.0 * s * (1.0 - near * near * (3.0 - 2.0 * near))
+                    fromU = (qx * cos(angle) - qy * sin(angle)) / width + 0.5
+                    fromV = (qx * sin(angle) + qy * cos(angle)) / height + 0.5
+                }
+                var dot = 0.0
+                if (name == "halftone") {
+                    val cell = max(4.0, floor(min(width, height) / 120.0 * size))
+                    val middleX = (floor((x + 0.5) / cell) + 0.5) * cell
+                    val middleY = (floor((y + 0.5) / cell) + 0.5) * cell
+                    val level = (
+                        pick(middleX / width, middleY / height, 0) * 0.299 + pick(middleX / width, middleY / height, 1) * 0.587 +
+                            pick(middleX / width, middleY / height, 2) * 0.114
+                        ) / 255.0
+                    val radius = sqrt(1.0 - level.coerceIn(0.0, 1.0)) * cell * 0.7071
+                    val away = sqrt((x + 0.5 - middleX) * (x + 0.5 - middleX) + (y + 0.5 - middleY) * (y + 0.5 - middleY))
+                    val edge = ((away - radius + 0.75) / 1.5).coerceIn(0.0, 1.0)
+                    dot = 1.0 - edge * edge * (3.0 - 2.0 * edge)
+                }
                 for (c in 0..2) {
                     val own = if (c == 0) r else if (c == 1) g else b
                     val value: Double = when (name) {
                         "kurangi noise" -> own + (clean[c] - own) * s
+                        "mata ikan", "pusaran" -> pick(fromU, fromV, c).toDouble()
+                        "halftone" -> own + ((1.0 - dot) * 255.0 - own) * s
+                        "buram zoom", "buram" -> clean[c]
                         "negatif" -> own + (255.0 - 2.0 * own) * s
                         "piksel" -> pick(
                             (floor(u * width / block) + 0.5) * block / width,
@@ -181,6 +247,11 @@ internal object SoftwareEffects {
         }
     }
 
+    private val LINEAR = DoubleArray(256) {
+        val v = it / 255.0
+        if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
+    }
+
     // The same colours as the shader.
     private val HEAT = arrayOf(
         doubleArrayOf(0.05, 0.0, 0.3), doubleArrayOf(0.6, 0.0, 0.6),
@@ -195,7 +266,7 @@ internal object SoftwareEffects {
     private val looks = setOf(
         "negatif", "piksel", "glitch", "vinyet", "bintik", "cermin ganda", "kaleidoskop", "kilat", "zoom denyut",
         "getar", "aberasi", "sepia", "posterisasi", "termal", "sketsa", "gelombang", "hujan", "salju",
-        "bocor cahaya", "dua warna", "kurangi noise",
+        "bocor cahaya", "dua warna", "kurangi noise", "mata ikan", "pusaran", "halftone", "buram zoom", "buram",
     )
 
     private fun glows(picture: Picture, effects: List<String>, time: Double) {

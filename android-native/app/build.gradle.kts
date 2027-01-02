@@ -69,7 +69,14 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Conscrypt, installed by Robolectric, cannot read the binary curves the JDK's TLS
+            // lists at start-up, which broke the desktop link tests' far end depending on order.
+            all { it.systemProperty("robolectric.conscryptMode", "OFF") }
+        }
+    }
 
     packaging {
         jniLibs {

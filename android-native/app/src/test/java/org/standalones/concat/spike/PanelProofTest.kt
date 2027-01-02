@@ -62,6 +62,23 @@ class PanelProofTest {
     private fun pressNamed(name: String) =
         compose.onNodeWithContentDescription(name).performSemanticsAction(SemanticsActions.OnClick)
 
+    /**
+     * The text editor is a dialog holding a text field, which Compose never reports as idle under
+     * Robolectric (issuetracker 503993979), so its frames are stepped by hand.
+     */
+    private fun openTextEditor(start: TextOverlayItem, onSave: (TextOverlayItem) -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { TextEditorDialog(start, false, 9f / 16f, {}, onSave, null) }
+        frames()
+    }
+
+    private fun frames() = compose.mainClock.advanceTimeBy(100)
+
+    private fun choose(name: String) {
+        pressNamed(name)
+        frames()
+    }
+
     /** What the preview and both exporters draw for [item] alone, on a 360 by 640 canvas. */
     private fun drawn(item: TextOverlayItem): IntArray {
         val bitmap = Bitmap.createBitmap(360, 640, Bitmap.Config.ARGB_8888)
@@ -172,16 +189,16 @@ class PanelProofTest {
     fun theTextEditorStylesATitleAndThePainterDrawsIt() {
         var saved: TextOverlayItem? = null
         val start = TextOverlayItem("t", "HALO", "Putih", 0.0, 5.0, x = 0.5, y = 0.5, scale = 2.0)
-        compose.setContent {
-            TextEditorDialog(start, false, 9f / 16f, {}, { saved = it }, null)
-        }
+        openTextEditor(start) { saved = it }
         // A ready-made style first, then the properties on their own over it.
-        pressNamed("Gaya Kotak hitam")
-        pressNamed("Warna Toska")
-        pressNamed("Garis tepi Merah")
+        choose("Gaya Kotak hitam")
+        choose("Warna Toska")
+        choose("Garis tepi Merah")
         compose.onNodeWithContentDescription("Bayangan").performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
-        pressNamed("Latar Tanpa latar")
+        frames()
+        choose("Latar Tanpa latar")
         compose.onNodeWithText("Simpan").performClick()
+        frames()
         val item = requireNotNull(saved)
         assertEquals("font:poppins", item.font)
         assertEquals(0xFF00C2CB.toInt(), item.colorArgb)
@@ -203,11 +220,10 @@ class PanelProofTest {
         val face = PackArt.faces.first()
         var saved: TextOverlayItem? = null
         val start = TextOverlayItem("t", "Halo Ag", "Putih", 0.0, 5.0, x = 0.5, y = 0.5, scale = 2.0)
-        compose.setContent {
-            TextEditorDialog(start, false, 9f / 16f, {}, { saved = it }, null)
-        }
-        pressNamed("Font ${face.label}")
+        openTextEditor(start) { saved = it }
+        choose("Font ${face.label}")
         compose.onNodeWithText("Simpan").performClick()
+        frames()
         val item = requireNotNull(saved)
         assertEquals(face.key, item.font)
         assertTrue("the face changes the picture", !drawn(item).contentEquals(drawn(start)))

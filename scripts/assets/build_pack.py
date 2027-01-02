@@ -214,7 +214,7 @@ def build(out: Path, only: set[str], cache: Path, workers: int, offline: bool) -
 
 def android_subset(assets: Path, per_category: int, workers: int) -> int:
     """The sounds an APK carries, under `<assets>/pack-audio`: up to
-    `per_category` of each effect category and two tracks of each music style."""
+    `per_category` of each effect category and three tracks of each music style."""
     folder = assets / "pack-audio"
     picked: list[tuple[str, str, str]] = []
     categories: dict[str, list[str]] = {}
@@ -225,7 +225,7 @@ def android_subset(assets: Path, per_category: int, workers: int) -> int:
             ids = ids[::3]
         step = max(1, len(ids) // per_category)
         picked += [("sfx", ident, str(folder)) for ident in ids[::step][:per_category]]
-    picked += [("music", spec["id"], str(folder)) for spec in gen_music.specs() if spec["index"] < 2]
+    picked += [("music", spec["id"], str(folder)) for spec in gen_music.specs() if spec["index"] < 3]
     sounds = render_sounds(picked, workers)
     write_json(folder / "manifest.json", {"version": 1, "sounds": sounds})
     return len(sounds)

@@ -105,6 +105,7 @@ def tap(node, wait=1.5):
 def find(nodes, label, contains=False, lowest=None, highest=None):
     """The node reading `label`; lowest/highest are bounds in shares of the height."""
     height = screen_size()[1]
+    label = label if contains else plain(label)  # a node's text has its line breaks folded
     for node in nodes:
         matched = label in (node.text, node.desc) if not contains else label in node.text or label in node.desc
         if matched and (lowest is None or node.y >= height * lowest) \
@@ -219,20 +220,28 @@ def picker_items():
     width, height = screen_size()
     thumbs = [n for n in picker if re.search(r"^(Video|Media) |taken on|" + re.escape(CLIP), n.desc + " " + n.text)
               or n.rid.endswith("icon_thumbnail")]
+    thumbs = [n for n in thumbs if n.width < width * 0.6] or thumbs  # not the grid around them
     if not thumbs:
         thumbs = [n for n in picker if n.clickable and n.y > height * 0.15
                   and width / 5 < n.width < width / 2 and 0.8 < n.height / max(n.width, 1) < 1.25]
     if not thumbs:
         raise RuntimeError("no video thumbnail in the picker")
-    return sorted(thumbs, key=lambda n: (n.y, n.x))
+    # A tile and the picture inside it can both match; tapping one place twice unpicks it.
+    tiles = []
+    for node in sorted(thumbs, key=lambda n: (n.y, n.x)):
+        if all(abs(node.x - tile.x) > width / 10 or abs(node.y - tile.y) > width / 10 for tile in tiles):
+            tiles.append(node)
+    return tiles
 
 
 def confirm_picker():
+    """Presses the picker's Add button, where it has one; says whether it did."""
     height = screen_size()[1]
     for node in dump():
         if (node.text.startswith(("Add", "Done")) or node.desc in ("Add", "Done")) and node.y > height * 0.7:
             tap(node, 3)
-            break
+            return True
+    return False
 
 
 def pick_clip():
@@ -1338,7 +1347,8 @@ def hands_on(package, component):
         tap(items[0], 2)
         tap(items[1], 2)
         screenshot("52-two-picks")
-        confirm_picker()
+        if not confirm_picker():
+            raise RuntimeError(f"no Add button after tapping {[(n.x, n.y) for n in items[:2]]}")
         if not wait_for_editor(90):
             raise RuntimeError("the editor did not open after picking two items")
         saved("the draft holds both picks on the main track",
@@ -1357,6 +1367,13 @@ def hands_on(package, component):
 
     with report.step("the button on a cut opens its transitions"):
         back_to_root()
+        # There is no cut without two clips, whatever the steps before left.
+        if len([c for c in draft().get("clips", []) if c["lane"] == 0]) < 2:
+            scrub(0.15)
+            clip_tool("Bagi")
+            saved("the clip splits in two", lambda d: len([c for c in d["clips"] if c["lane"] == 0]) == 2)
+            back_to_root()
+            scrub(-0.7)
         # The cut can lie to the right of the screen while the playhead is at the start.
         for _ in range(8):
             if find(dump(), "Transisi di", contains=True):
@@ -1372,7 +1389,7 @@ def hands_on(package, component):
 
         def playhead():
             nodes = dump()
-            total = next(n for n in nodes if n.text.startswith(" / "))
+            total = next(n for n in nodes if n.text.startswith("/ "))
             return next(n.text for n in nodes if n.x < total.x and abs(n.y - total.y) < 20 and n.text)
 
         for _ in range(4):  # back to the start, so that playing has somewhere to go

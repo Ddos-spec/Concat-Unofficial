@@ -70,7 +70,8 @@ internal object HardwareExporter {
         for (c in main) {
             if (abs(c.start - cursor) > 0.03) return false // gaps/overlaps need a compositor
             cursor = c.start + c.duration
-            val plain = !c.reversed && GlShaderEffects.supportsMatte(c) && retimes(c) &&
+            // A reversed clip is turned around into a file of its own first.
+            val plain = GlShaderEffects.supportsMatte(c) && retimes(c) &&
                 c.duration > 0.0 && File(c.sourcePath).isFile
             // Removing the background reads every frame's pixels, which the software path does.
             // So does a crop window that moves (auto reframe).
@@ -111,6 +112,36 @@ internal object HardwareExporter {
         override fun getSpeed(timeUs: Long): Float = segments[segmentIndex(timeUs)].speed
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long =
             segments.getOrNull(segmentIndex(timeUs) + 1)?.sourceStartUs ?: C.TIME_UNSET
+    }
+
+    /** [c] as a forward clip of a new file that holds its footage, picture and sound, backwards. */
+    private suspend fun turnedAround(context: Context, c: ClipView, temps: MutableList<File>): ClipView {
+        val span = if (c.speedCurve.size >= 2) {
+            EditOps.audioSpeedSegments(c).last().sourceEndUs / 1_000_000.0
+        } else EditOps.sourceSpan(c)
+        fun temp(suffix: String) = File.createTempFile("concat-reverse-", suffix, context.cacheDir).also { temps.add(it) }
+        val picture = temp(".mp4")
+        var file = picture
+        val sound = withContext(Dispatchers.IO) {
+            VideoReverser.reverse(
+                File(c.sourcePath), (c.sourceOffset * 1_000_000.0).roundToLong(),
+                ((c.sourceOffset + span) * 1_000_000.0).roundToLong(), picture,
+            )
+            if (!hasAudioTrack(c.sourcePath)) null
+            else ReverseAudio.render(File(c.sourcePath), c.sourceOffset, span, temp(".wav"))
+        }
+        if (sound != null) {
+            // Put back together, so that speed, volume and voice treat it like any other clip.
+            val composition = Composition.Builder(
+                listOf(
+                    EditedMediaItemSequence.Builder(EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(picture))).build()).build(),
+                    EditedMediaItemSequence.Builder(EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sound))).build()).build(),
+                ),
+            ).build()
+            file = temp(".mp4")
+            runTransformer(context, composition, file)
+        }
+        return c.copy(sourcePath = file.absolutePath, sourceOffset = 0.0, sourceDuration = span, reversed = false)
     }
 
     /**
@@ -471,8 +502,19 @@ internal object HardwareExporter {
 
         var hasAnyAudio = false
         val stills = ArrayList<File>()
-        val items = withContext(Dispatchers.IO) {
+        // Reversed clips are turned around before the timeline is put together, and from then on
+        // are ordinary clips that start at the top of their own file.
+        val turned = try {
             ordered.map { c ->
+                if (!c.reversed || c.frozen || MediaKind.isPhoto(c.sourcePath)) c
+                else turnedAround(context, c, stills)
+            }
+        } catch (error: Throwable) {
+            stills.forEach { runCatching { it.delete() } }
+            throw error
+        }
+        val items = withContext(Dispatchers.IO) {
+            turned.map { c ->
                 if (MediaKind.isPhoto(c.sourcePath)) {
                     val still = pictureForEncoder(context, c.sourcePath)?.also { stills.add(it) }
                         ?: return@map photoItem(project, c, w, h, fps)

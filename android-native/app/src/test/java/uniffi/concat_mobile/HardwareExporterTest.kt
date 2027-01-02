@@ -76,7 +76,7 @@ class HardwareExporterTest {
         assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(animIn = "zoom_in", posX = 0.2, angle = 15.0)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(lane = 1u)))))
         assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(start = 0.1)))))
-        assertFalse(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(reversed = true)))))
+        assertTrue(HardwareExporter.supports(base.copy(clips = listOf(c1.copy(reversed = true)))))
         // A held frame and a speed curve render on the hardware path; a curve that changes the
         // pitch, or runs past what Media3 takes, does not.
         val curve = listOf(0.0 to 1.0, 2.0 to 2.0)

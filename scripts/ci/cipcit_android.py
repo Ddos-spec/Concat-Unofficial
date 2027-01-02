@@ -903,6 +903,7 @@ def features(package, component):
     camera_angles()
     photo_preview(package, component)
     gif_export(package, component)
+    reverse_export(package, component)
 
 
 def relight():
@@ -1259,6 +1260,37 @@ def gif_export(package, component):
         new, fell_back = hardware_export(package, "50-gif-export")
         report.check("the GIF clip is exported", bool(new), ", ".join(new))
         report.check("the GIF clip did not fall back to software", "fell back" not in fell_back, fell_back[:600])
+
+
+def reverse_export(package, component):
+    """A clip that is red then blue has to come out blue then red, by way of the hardware encoder."""
+    from PIL import Image
+
+    with report.step("a reversed clip is encoded in hardware"):
+        source = os.path.join(out, "cipcit-reverse.mp4")
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=640x360:r=30:d=1.5",
+             "-f", "lavfi", "-i", "color=blue:s=640x360:r=30:d=1.5", "-f", "lavfi", "-i", "sine=d=3",
+             "-filter_complex", "[0][1]concat=n=2:v=1[v]", "-map", "[v]", "-map", "2:a",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", source])
+        open_file(package, component, source)
+        clip_tool("Balik")
+        saved("the draft holds the reversed clip", lambda d: d["clips"][0]["reversed"])
+        new, fell_back = hardware_export(package, "51-reverse-export")
+        report.check("the reversed clip is exported", bool(new), ", ".join(new))
+        report.check("the reversed clip did not fall back to software", "fell back" not in fell_back, fell_back[:600])
+        local = os.path.join(out, "reversed.mp4")
+        adb("pull", sorted(new)[0], local, timeout=300)
+        colours = []
+        for at in ("0.3", "2.7"):
+            frame = os.path.join(out, f"reversed-{at}.png")
+            run(["ffmpeg", "-v", "error", "-y", "-ss", at, "-i", local, "-frames:v", "1", frame])
+            with Image.open(frame) as picture:
+                colours.append(picture.convert("RGB").getpixel((picture.width // 2, picture.height // 2)))
+        report.check("the footage runs backwards", colours[0][2] > 150 > colours[0][0]
+                     and colours[1][0] > 150 > colours[1][2], str(colours))
+        kinds = run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", local],
+                    capture_output=True, text=True).stdout.split()
+        report.check("the reversed clip keeps its sound", "audio" in kinds, str(kinds))
 
 
 def check_logcat(path, package):

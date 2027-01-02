@@ -1550,7 +1550,8 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
-            if (project.clips.none { it.frozen || it.speedCurve.size >= 2 }) throw failed
+            // Held frames, curves and reversed clips each lean on codecs a phone may do badly.
+            if (project.clips.none { it.frozen || it.reversed || it.speedCurve.size >= 2 }) throw failed
             android.util.Log.w("CipCitExport", "hardware export fell back to software", failed)
             software()
         }

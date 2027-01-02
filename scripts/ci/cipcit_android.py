@@ -928,6 +928,7 @@ def features(package, component):
     reverse_curve_export(package, component)
     dub_english(package, component)
     local_captions(package, component)
+    moving_sticker()
 
 
 def relight():
@@ -1417,6 +1418,29 @@ def local_captions(package, component):
         screenshot("59-local-captions")
         report.check("words that were said are on the timeline", done is not None,
                      " | ".join(n.text for n in dump() if n.text)[:300])
+
+
+def moving_sticker():
+    with report.step("an animated sticker is added from the sticker dialog"):
+        back_to_root()
+        tap(toolbar_item("Stiker"), 3)
+        width, height = screen_size()
+        found = None
+        for _ in range(6):
+            found = find(dump(), "Konfeti")
+            if found:
+                break
+            shell(f"input swipe {width // 2} {int(height * 0.68)} {width // 2} {int(height * 0.34)} 400")
+            time.sleep(1)
+        if not found:
+            raise RuntimeError("no confetti sticker in the dialog")
+        tap(found, 2)
+        screenshot("60-moving-sticker")
+        tap(wait_for("Tambahkan", seconds=15), 4)
+        saved("the animated sticker is on the timeline",
+              lambda d: any(t["stylePreset"].startswith("Sticker:confetti") for t in d.get("texts", [])), 30)
+        if not wait_for_editor(30):
+            raise RuntimeError("the editor did not come back after adding the sticker")
 
 
 def check_logcat(path, package):

@@ -187,8 +187,6 @@ internal fun StickerEditorDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ShapeChoices(StickerAsset.entries.filterNot { it.moving }, placement) { placement = it }
-                Text("Stiker bergerak", fontSize = 12.sp)
-                ShapeChoices(StickerAsset.entries.filter { it.moving }, placement) { placement = it }
                 if (PackArt.stickers.isNotEmpty()) {
                     Text("Emoji 3D (${PackArt.stickers.size})", fontSize = 12.sp)
                     LazyHorizontalGrid(
@@ -214,6 +212,9 @@ internal fun StickerEditorDialog(
                         }
                     }
                 }
+                // Below the emoji, which stay where they are when the dialog opens.
+                Text("Stiker bergerak", fontSize = 12.sp)
+                ShapeChoices(StickerAsset.entries.filter { it.moving }, placement) { placement = it }
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(canvasAspect.coerceIn(0.85f, 2.2f))
                         .background(Color(0xFF182533), RoundedCornerShape(10.dp)),

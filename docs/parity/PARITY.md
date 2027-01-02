@@ -2,17 +2,17 @@
 
 Audited at `cipcit` / commit `65938a25`. Another session was editing the working tree (a CipCit rename) while this ran; those uncommitted changes are not scored. Data: [inventory.json](inventory.json). Scores: `python docs/parity/score.py --areas`.
 
-## Rescored 2026-12-31
+## Rescored 2027-01-02
 
 Statuses below the baseline tables were updated in [inventory.json](inventory.json) from the code and the cipcit-verify runs; the tables and gap list further down still describe the `65938a25` audit.
 
 | Platform | All 140 | Priority 1 | Proven by a run (verified) |
 |---|---|---|---|
-| Desktop | 80.8% | 87.0% | 50.4% |
-| Android | 84.1% | 84.9% | 70.1% |
-| iOS | 64.6% | 68.6% | 0.7% |
+| Desktop | 81.7% | 88.2% | 51.8% |
+| Android | 86.5% | 87.3% | 73.7% |
+| iOS | 67.4% | 73.9% | 5.8% |
 
-"Blocked" features (server-side or licensed) are left out of these percentages: 79.0% / 82.3% / 63.2% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". Android items driven by the emulator walk of run 52860421506 (127 of 127 checks passed), or covered by a unit test that passed in run 52868873076, count as verified; a unit test proves the logic, not the screen. The iOS app built, launched and opened a project on the simulator in run 52868873076, but its features have not been exercised one by one there, which is why its verified share stays near zero.
+"Blocked" features (server-side or licensed) are left out of these percentages: 80.0% / 84.6% / 66.0% when counted as missing. A feature connected in code and built in CI, but not exercised on screen, counts as "wired" (0.7), not "verified". Runs 52910108076 (cipcit-verify, every job green) and 52912230113 (Rust tests and lints, every job green) are the latest proof. Android items driven by the emulator walk, or covered by a passing unit test, count as verified; a unit test proves the logic, not the screen. On iOS the engine tests now run on the simulator: every picture package draws and a timeline exports and reads back, but the app's screens are not clicked through there, so most iOS items stay "wired".
 
 ## Baseline scores (65938a25)
 

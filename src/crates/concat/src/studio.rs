@@ -9821,8 +9821,13 @@ impl Studio {
             return;
         };
         let speed = clip.speed.max(0.0625);
-        let source_at = clip.source_start
-            + ((f64::from(self.playhead) - clip.start).clamp(0.0, clip.duration)) * speed;
+        // Where in the clip the person is looked for, as fractions of it,
+        // and where in the file each of those is.
+        let moments = pose_moments(clip.duration);
+        let source_at: Vec<f64> = moments
+            .iter()
+            .map(|at| clip.source_start + at * clip.duration * speed)
+            .collect();
         let request = AnalyseRequest {
             project: project_dir,
             media_path: media.path.clone(),
@@ -9835,10 +9840,14 @@ impl Studio {
         let clip_id = clip.id.clone();
         self.notify("Detecting person pose for Body FX…", false);
         spawn_in_project(
-            move || concat_host::analyse::detect_person_pose(&cutouts, &request, source_at),
+            move || concat_host::analyse::detect_person_poses(&cutouts, &request, &source_at),
             move |studio, _, _, result| {
-                let skel = match result {
-                    Ok(skel) => skel,
+                let samples: Vec<_> = match result {
+                    Ok(found) => moments
+                        .into_iter()
+                        .zip(found)
+                        .filter_map(|(at, skel)| skel.map(|skel| (at, skel)))
+                        .collect(),
                     Err(error) => {
                         studio.notify(&error, true);
                         return;
@@ -9851,7 +9860,7 @@ impl Studio {
                     return;
                 }
                 let mut chain = current.video_effects.clone();
-                if !apply_pose_to_body_effects(&mut chain, &skel) {
+                if !follow_pose_with_body_effects(&mut chain, &samples) {
                     studio.notify(
                         "Add Face Shape, Laser Eyes, Head Halo or Shockwave Pulse first",
                         true,
@@ -16323,7 +16332,71 @@ mod tests {
         assert!((chain[1].params["center_y"] - 16.5).abs() < 1e-3);
         assert!((chain[2].params["center_x"] - 60.0).abs() < 1e-3);
         assert!((chain[2].params["center_y"] - 60.0).abs() < 1e-3);
+
+        // The same person a tenth of the frame further right later on.
+        let mut moved = skel;
+        moved.left_eye.x += 0.1;
+        moved.right_eye.x += 0.1;
+        assert!(crate::studio::follow_pose_with_body_effects(
+            &mut chain,
+            &[(0.0, skel), (1.0, moved)],
+        ));
+        let eyes = chain[0].keys_on("center_x");
+        assert_eq!(eyes.len(), 2);
+        assert!((eyes[0].value - 60.0).abs() < 1e-3);
+        assert!((eyes[1].value - 70.0).abs() < 1e-3);
+        // Seen once, it holds still again.
+        assert!(crate::studio::follow_pose_with_body_effects(
+            &mut chain,
+            &[(0.0, moved)],
+        ));
+        assert!(!chain[0].is_keyed("center_x"));
+        assert!((chain[0].params["center_x"] - 70.0).abs() < 1e-3);
     }
+}
+
+/// The moments a clip `seconds` long is looked at for the person in it, as
+/// fractions of it: four a second, and no more than 121 in all.
+fn pose_moments(seconds: f64) -> Vec<f64> {
+    let steps = ((seconds * 4.0).ceil() as usize).clamp(1, 120);
+    (0..=steps).map(|step| step as f64 / steps as f64).collect()
+}
+
+/// [`apply_pose_to_body_effects`] over time: each landmark knob is keyed to
+/// where the person is at each of `samples` - fractions of the clip - so that
+/// the effect follows them. One sample sets the knobs and leaves them still.
+pub fn follow_pose_with_body_effects(
+    chain: &mut [AppliedFilter],
+    samples: &[(f64, concat_vision::pose::BodySkeleton)],
+) -> bool {
+    let mut updated = false;
+    for fx in chain {
+        let mut posed = Vec::new();
+        for (at, skel) in samples {
+            let mut one = AppliedFilter::new(fx.id.clone());
+            if !apply_pose_to_body_effects(std::slice::from_mut(&mut one), skel) {
+                break;
+            }
+            posed.push((*at, one.params));
+        }
+        let Some((_, first)) = posed.first() else {
+            continue;
+        };
+        updated = true;
+        for (key, value) in first {
+            fx.params.insert(key.clone(), *value);
+            fx.keys.remove(key);
+            if posed.len() < 2 {
+                continue;
+            }
+            for (at, params) in &posed {
+                if let Some(value) = params.get(key) {
+                    fx.set_key(key, *at, *value, model::KeyEase::LINEAR);
+                }
+            }
+        }
+    }
+    updated
 }
 
 /// Applies detected pose coordinates onto landmark-anchored Body FX links.

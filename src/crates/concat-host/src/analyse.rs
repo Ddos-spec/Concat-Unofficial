@@ -244,12 +244,14 @@ fn reframe_from_store(
     ))
 }
 
-/// Estimates human pose landmarks at `at_seconds` using the cutout person mask store.
-pub fn detect_person_pose(
+/// Estimates human pose landmarks at each of `at_seconds` of one file from
+/// the cutout's person masks, analysing it once. A moment with no person to
+/// be found is `None`.
+pub fn detect_person_poses(
     cutouts: &crate::Cutouts,
     request: &crate::AnalyseRequest,
-    at_seconds: f64,
-) -> Result<concat_vision::pose::BodySkeleton, String> {
+    at_seconds: &[f64],
+) -> Result<Vec<Option<concat_vision::pose::BodySkeleton>>, String> {
     use concat_project::model::Subject;
     use concat_vision::{MaskStore, mask_dir};
     if request.still || request.subject != Subject::Person {
@@ -261,7 +263,14 @@ pub fn detect_person_pose(
         &request.media_path,
         Subject::Person,
     ));
-    detect_pose_from_store(&store, at_seconds)
+    let found: Vec<_> = at_seconds
+        .iter()
+        .map(|at| detect_pose_from_store(&store, *at).ok())
+        .collect();
+    if found.iter().all(Option::is_none) {
+        return Err("No human silhouette detected in this clip".to_owned());
+    }
+    Ok(found)
 }
 
 fn detect_pose_from_store(

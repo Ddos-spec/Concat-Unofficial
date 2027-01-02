@@ -2083,25 +2083,34 @@ fn checks() -> Vec<Check> {
         })
         .needs(Need::Project),
         check("captions to an SRT file", "cc-srt", 20, |app, vars| {
+            // A desktop asks where. An iPhone asks nothing: it keeps the
+            // file in Documents/Exports, which Files shows, and says so.
+            let ios = cfg!(target_os = "ios");
             let target = vars.file("out.srt");
-            // A phone asks nothing and writes beside the project.
-            if !cfg!(any(target_os = "android", target_os = "ios")) {
+            let kept = PathBuf::from(crate::studio::home_folder("Documents/Exports"));
+            let had = if ios { srt_files(&kept) } else { Vec::new() };
+            if !ios {
+                let _ = std::fs::remove_file(&target);
                 queue_save(&target);
             }
             app.invoke_captions_export_srt();
             expect(move |studio, _| {
-                let mut files = vec![target.clone()];
-                if let Some(session) = studio.session.as_ref()
-                    && let Ok(entries) = std::fs::read_dir(session.path())
-                {
-                    files.extend(entries.flatten().map(|entry| entry.path()));
-                }
+                let files = if ios {
+                    let mut new = srt_files(&kept);
+                    new.retain(|path| !had.contains(path));
+                    new
+                } else {
+                    vec![target.clone()]
+                };
                 let found = files
                     .iter()
-                    .filter(|path| path.extension().is_some_and(|ext| ext == "srt"))
                     .filter_map(|path| std::fs::read_to_string(path).ok())
                     .any(|text| text.contains("Hello from the script"));
-                ensure(found, || "no SRT file holds the words".to_owned())
+                ensure(found, || "no SRT file holds the words".to_owned())?;
+                let told = !studio.toast.failed && studio.toast.message.contains("Exports");
+                ensure(!ios || told, || {
+                    format!("the notice is {:?}", studio.toast.message)
+                })
             })
         })
         .needs(Need::Captions),
@@ -2284,6 +2293,18 @@ fn checks() -> Vec<Check> {
         .needs(Need::Nothing),
     ]);
     all
+}
+
+/// The subtitle files in `folder`; none when there is no such folder.
+fn srt_files(folder: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "srt"))
+        .collect()
 }
 
 /// The first of the pack's sounds in one category of the Audio page, added

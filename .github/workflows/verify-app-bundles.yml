@@ -1,5 +1,5 @@
 name: Verify application bundles
-# Last rebuilt for the CapCut parity work of 2026-12-31; a change here starts a build.
+# Last rebuilt for the CapCut parity work of 2027-01-02; a change here starts a build.
 on:
   workflow_dispatch:
   push:

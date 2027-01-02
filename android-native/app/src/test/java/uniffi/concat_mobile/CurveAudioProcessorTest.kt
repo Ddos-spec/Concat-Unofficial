@@ -29,7 +29,7 @@ class CurveAudioProcessorTest {
         processor.flush()
         val out = ByteArrayOutputStream()
         fun drain() {
-            val chunk = processor.output
+            val chunk = processor.getOutput()
             val bytes = ByteArray(chunk.remaining())
             chunk.get(bytes)
             out.write(bytes)

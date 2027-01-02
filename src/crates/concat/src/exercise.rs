@@ -729,7 +729,8 @@ fn checks() -> Vec<Check> {
                     ensure(size == (640, 360), || format!("the frame is {size:?}"))
                 })
             },
-        ).needs(Need::Nothing),
+        )
+        .needs(Need::Nothing),
         check(
             "several files from the picker at once",
             "media-import-multi media-bin",
@@ -745,17 +746,23 @@ fn checks() -> Vec<Check> {
                         .map_err(|why| format!("final: {why}"))
                 })
             },
-        ).needs(Need::Project),
-        check("files go onto the timeline", "media-bin", 10, |app, vars| {
-            two_clips(app, vars)?;
-            expect(|studio, vars| {
-                let (a, b) = (clip(studio, &vars.a)?, clip(studio, &vars.b)?);
-                ensure(
-                    count(studio)? == 2 && b.start >= a.start + a.duration - 0.05,
-                    || "the second clip does not follow the first".to_owned(),
-                )
-            })
-        }),
+        )
+        .needs(Need::Project),
+        check(
+            "files go onto the timeline",
+            "media-bin",
+            10,
+            |app, vars| {
+                two_clips(app, vars)?;
+                expect(|studio, vars| {
+                    let (a, b) = (clip(studio, &vars.a)?, clip(studio, &vars.b)?);
+                    ensure(
+                        count(studio)? == 2 && b.start >= a.start + a.duration - 0.05,
+                        || "the second clip does not follow the first".to_owned(),
+                    )
+                })
+            },
+        ),
         check(
             "the preview composites the clips",
             "pv-composite",
@@ -970,7 +977,8 @@ fn checks() -> Vec<Check> {
                 let now = project(studio)?.active().tracks.len();
                 ensure(now == vars.count + 1, || format!("{now} tracks"))
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check(
             "mute a track from its head",
             "tl-track-head",
@@ -1003,7 +1011,8 @@ fn checks() -> Vec<Check> {
                 let markers = project(studio)?.active().markers();
                 ensure(markers.len() == 1, || format!("{markers:?}"))
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("zoom the timeline", "tl-zoom", 10, |app, vars| {
             vars.number = with(|studio| f64::from(studio.lanes.seconds_per_pixel))?;
             app.global::<Editor>().invoke_zoom(2.0, 0.0);
@@ -1013,7 +1022,8 @@ fn checks() -> Vec<Check> {
                     format!("{now} seconds a pixel, as before")
                 })
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check(
             "scale shows in the picture",
             "tf-numeric",
@@ -1109,21 +1119,26 @@ fn checks() -> Vec<Check> {
                 })
             })
         }),
-        check("the project saves itself", "proj-autosave", 20, |app, vars| {
-            titled(app, vars)?;
-            expect(|studio, _| {
-                let folder = studio
-                    .session
-                    .as_ref()
-                    .map(|session| PathBuf::from(session.path()))
-                    .ok_or("no project is open")?;
-                let saved = std::fs::read_to_string(folder.join("concat.json"))
-                    .map_err(|error| error.to_string())?;
-                ensure(saved.contains("cipcit-autosave-check"), || {
-                    "the title is not in the file on disk".to_owned()
+        check(
+            "the project saves itself",
+            "proj-autosave",
+            20,
+            |app, vars| {
+                titled(app, vars)?;
+                expect(|studio, _| {
+                    let folder = studio
+                        .session
+                        .as_ref()
+                        .map(|session| PathBuf::from(session.path()))
+                        .ok_or("no project is open")?;
+                    let saved = std::fs::read_to_string(folder.join("concat.json"))
+                        .map_err(|error| error.to_string())?;
+                    ensure(saved.contains("cipcit-autosave-check"), || {
+                        "the title is not in the file on disk".to_owned()
+                    })
                 })
-            })
-        }),
+            },
+        ),
         check("curved text", "tx-curve-glow", 15, |app, vars| {
             titled(app, vars)?;
             let time = vars.seconds + 0.5;
@@ -1173,14 +1188,16 @@ fn checks() -> Vec<Check> {
                     ensure(worn, || format!("no title wears {family} in {colour}"))
                 })
             },
-        ).needs(Need::Project),
+        )
+        .needs(Need::Project),
         check("a shape sticker", "st-add", 10, |app, vars| {
             let editor = app.global::<Editor>();
             editor.invoke_shortcut("deselect".into());
             editor.invoke_seek(vars.seconds as f32);
             editor.invoke_library_add_shape("circle".into(), "Circle".into());
             expect(|studio, _| only_of(studio, ClipKind::Shape).map(|_| ()))
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("a drawing over the picture", "st-draw", 10, |app, vars| {
             vars.count = with(|studio| count(studio))??;
             let doodle = app.global::<Doodle>();
@@ -1196,7 +1213,8 @@ fn checks() -> Vec<Check> {
                     format!("{now} clips, {} before", vars.count)
                 })
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check(
             "a picture sticker from the pack",
             "as-stickers",
@@ -1222,7 +1240,8 @@ fn checks() -> Vec<Check> {
                     })
                 })
             },
-        ).needs(Need::Project),
+        )
+        .needs(Need::Project),
         check("a screenshot of the editor", "", 20, |_, _| shot("editor")).needs(Need::Nothing),
         // ── the pack's sounds, and timelines of one file each ──
         check("a new timeline", "proj-multi-timeline", 10, |app, vars| {
@@ -1234,15 +1253,18 @@ fn checks() -> Vec<Check> {
                     format!("{now} timelines")
                 })
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("a sound effect from the pack", "as-sfx", 20, |app, _| {
             // Category 1 is Whoosh.
             add_sound(app, 1)
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("music from the pack", "as-music", 20, |app, _| {
             // Category 5 is Music.
             add_sound(app, 5)
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("volume", "au-volume", 10, |app, vars| {
             let id = fresh(app, &vars.tone)?;
             pick(app, &id);
@@ -1366,7 +1388,8 @@ fn checks() -> Vec<Check> {
                     "the table was not imported".to_owned()
                 })
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("the LUT changes the picture", "cl-lut", 15, |app, vars| {
             ensure(Catalogue::builtin().get(LOOK).is_some(), || {
                 "blocked: the table was not imported".to_owned()
@@ -1610,7 +1633,8 @@ fn checks() -> Vec<Check> {
                     ensure(y > 0.1, || format!("it is at {y:.3} down"))
                 })
             },
-        ).needs(Need::Project),
+        )
+        .needs(Need::Project),
         check(
             "a title's entrance animation",
             "an-text",
@@ -1633,7 +1657,8 @@ fn checks() -> Vec<Check> {
                     ensure(changed > 0.001, || format!("only {changed:.4} changed"))
                 })
             },
-        ).needs(Need::Project),
+        )
+        .needs(Need::Project),
         check("disable a clip", "tl-deactivate", 10, |app, vars| {
             let id = fresh(app, &vars.card)?;
             menu(app, &id, "toggle-disabled");
@@ -1668,17 +1693,22 @@ fn checks() -> Vec<Check> {
                 })
             },
         ),
-        check("select all and delete", "tl-multiselect", 10, |app, vars| {
-            two_clips(app, vars)?;
-            let editor = app.global::<Editor>();
-            editor.invoke_shortcut("deselect".into());
-            editor.invoke_shortcut("select-all".into());
-            editor.invoke_delete_selected();
-            expect(|studio, _| {
-                let found = count(studio)?;
-                ensure(found == 0, || format!("{found} clips left"))
-            })
-        }),
+        check(
+            "select all and delete",
+            "tl-multiselect",
+            10,
+            |app, vars| {
+                two_clips(app, vars)?;
+                let editor = app.global::<Editor>();
+                editor.invoke_shortcut("deselect".into());
+                editor.invoke_shortcut("select-all".into());
+                editor.invoke_delete_selected();
+                expect(|studio, _| {
+                    let found = count(studio)?;
+                    ensure(found == 0, || format!("{found} clips left"))
+                })
+            },
+        ),
         check(
             "the magnetic track closes a gap",
             "tl-snap-magnet",
@@ -1804,23 +1834,29 @@ fn checks() -> Vec<Check> {
     // A phone hands a finished export to its gallery; the notice comes once
     // it is there.
     if cfg!(target_os = "ios") {
-        all.push(check("the video reaches Photos", "ex-share", 180, |app, vars| {
-            short_film(app, vars)?;
-            export(app, &vars.out, "check-photos", false, false)?;
-            expect(|studio, vars| {
-                written(studio, vars, "check-photos.mp4")?;
-                ensure(
-                    studio.toast.message == t("export.exportFinished") && !studio.toast.failed,
-                    || format!("the notice is {:?}", studio.toast.message),
-                )
-            })
-        }));
+        all.push(check(
+            "the video reaches Photos",
+            "ex-share",
+            180,
+            |app, vars| {
+                short_film(app, vars)?;
+                export(app, &vars.out, "check-photos", false, false)?;
+                expect(|studio, vars| {
+                    written(studio, vars, "check-photos.mp4")?;
+                    ensure(
+                        studio.toast.message == t("export.exportFinished") && !studio.toast.failed,
+                        || format!("the notice is {:?}", studio.toast.message),
+                    )
+                })
+            },
+        ));
     }
     all.extend([
         check("a screenshot of the export sheet", "", 20, |app, _| {
             app.invoke_export_clicked();
             shot("export")
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("export a GIF", "ex-still-audio", 180, |app, vars| {
             short_film(app, vars)?;
             export(app, &vars.out, "check-gif", false, true)?;
@@ -1872,7 +1908,10 @@ fn checks() -> Vec<Check> {
                         return Err(format!("final: {}", studio.export.message));
                     }
                     if studio.export.phase == ExportPhase::Idle && !studio.host.exporter.is_busy() {
-                        return Err(format!("final: no export started {:?}", studio.toast.message));
+                        return Err(format!(
+                            "final: no export started {:?}",
+                            studio.toast.message
+                        ));
                     }
                     ensure(studio.export.phase == ExportPhase::Done, || {
                         "the export is still running".to_owned()
@@ -1925,28 +1964,26 @@ fn checks() -> Vec<Check> {
                     )
                 })
             },
-        ).needs(Need::Video),
-        check(
-            "split at the scene change",
-            "ai-scenes",
-            90,
-            |app, vars| {
-                let id = fresh(app, &vars.video)?;
-                menu(app, &id, "scenes");
-                expect(|studio, vars| {
-                    let pictures = clips(studio)?
-                        .iter()
-                        .filter(|clip| clip.kind == ClipKind::Video && clip.media_id == vars.video)
-                        .count();
-                    ensure(pictures >= 2, || format!("{pictures} piece"))
-                })
-            },
-        ).needs(Need::Video),
+        )
+        .needs(Need::Video),
+        check("split at the scene change", "ai-scenes", 90, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            menu(app, &id, "scenes");
+            expect(|studio, vars| {
+                let pictures = clips(studio)?
+                    .iter()
+                    .filter(|clip| clip.kind == ClipKind::Video && clip.media_id == vars.video)
+                    .count();
+                ensure(pictures >= 2, || format!("{pictures} piece"))
+            })
+        })
+        .needs(Need::Video),
         check("detach the sound", "au-extract", 15, |app, vars| {
             let id = fresh(app, &vars.video)?;
             menu(app, &id, "detach");
             expect(|studio, _| only_of(studio, ClipKind::Audio).map(|_| ()))
-        }).needs(Need::Video),
+        })
+        .needs(Need::Video),
         check("freeze a frame", "sp-freeze", 30, |app, vars| {
             let id = fresh(app, &vars.video)?;
             let editor = app.global::<Editor>();
@@ -1954,7 +1991,8 @@ fn checks() -> Vec<Check> {
             pick(app, &id);
             editor.invoke_shortcut("freeze".into());
             expect(|studio, _| only_of(studio, ClipKind::Image).map(|_| ()))
-        }).needs(Need::Video),
+        })
+        .needs(Need::Video),
         check("double speed", "sp-constant", 10, |app, vars| {
             let id = fresh(app, &vars.video)?;
             vars.number = with(|studio| clip(studio, &id))??.duration;
@@ -1966,7 +2004,8 @@ fn checks() -> Vec<Check> {
                     format!("{:.2}s became {now:.2}s", vars.number)
                 })
             })
-        }).needs(Need::Video),
+        })
+        .needs(Need::Video),
         check("a speed curve", "sp-curve-preset", 10, |app, vars| {
             let id = fresh(app, &vars.video)?;
             pick(app, &id);
@@ -1977,7 +2016,8 @@ fn checks() -> Vec<Check> {
                     "the clip has no curve".to_owned()
                 })
             })
-        }).needs(Need::Video),
+        })
+        .needs(Need::Video),
         check("reverse", "sp-reverse", 120, |app, vars| {
             let id = fresh(app, &vars.video)?;
             menu(app, &id, "reverse");
@@ -1990,7 +2030,8 @@ fn checks() -> Vec<Check> {
                 let blue = render(studio, 0.4)?.share(bluish);
                 ensure(blue > 0.9, || format!("{blue:.2} blue at the start"))
             })
-        }).needs(Need::Video),
+        })
+        .needs(Need::Video),
         check("deflicker", "ai-relight", 120, |app, vars| {
             let id = fresh(app, &vars.video)?;
             menu(app, &id, "deflicker");
@@ -1999,7 +2040,8 @@ fn checks() -> Vec<Check> {
                     "the clip still plays the file as it was".to_owned()
                 })
             })
-        }).needs(Need::Video),
+        })
+        .needs(Need::Video),
         check("captions from an SRT file", "cc-srt", 20, |app, vars| {
             app.global::<Editor>().invoke_tab_added();
             queue_open(&[&vars.file("cues.srt")]);
@@ -2015,7 +2057,8 @@ fn checks() -> Vec<Check> {
                     || format!("{words:?}"),
                 )
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("captions to an SRT file", "cc-srt", 20, |app, vars| {
             let target = vars.file("out.srt");
             // A phone asks nothing and writes beside the project.
@@ -2037,7 +2080,8 @@ fn checks() -> Vec<Check> {
                     .any(|text| text.contains("Hello from the script"));
                 ensure(found, || "no SRT file holds the words".to_owned())
             })
-        }).needs(Need::Captions),
+        })
+        .needs(Need::Captions),
         check("one look on every caption", "cc-style", 10, |app, _| {
             let looks = |studio: &Studio| -> Result<String, String> {
                 Ok(clips(studio)?
@@ -2056,7 +2100,8 @@ fn checks() -> Vec<Check> {
                 }
             }
             Err("no template changed a caption".to_owned())
-        }).needs(Need::Captions),
+        })
+        .needs(Need::Captions),
         check(
             "karaoke cuts a caption into its words",
             "cc-karaoke",
@@ -2080,7 +2125,8 @@ fn checks() -> Vec<Check> {
                     })
                 })
             },
-        ).needs(Need::Captions),
+        )
+        .needs(Need::Captions),
         check("Ctrl+Z from a keyboard", "ux-shortcuts", 10, |app, vars| {
             fresh(app, &vars.red)?;
             let editor = app.global::<Editor>();
@@ -2151,7 +2197,8 @@ fn checks() -> Vec<Check> {
                     .ok_or("no new template on the shelf")?;
                 Ok(())
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("delete that template", "", 10, |app, vars| {
             ensure(!vars.template.is_empty(), || {
                 "blocked: no template was saved".to_owned()
@@ -2167,7 +2214,8 @@ fn checks() -> Vec<Check> {
                     || "it is still there".to_owned(),
                 )
             })
-        }).needs(Need::Nothing),
+        })
+        .needs(Need::Nothing),
         check("close the project", "", 20, |app, vars| {
             let (path, clips) = with(|studio| {
                 Ok::<_, String>((
@@ -2187,10 +2235,12 @@ fn checks() -> Vec<Check> {
                     "the project is still open".to_owned()
                 })
             })
-        }).needs(Need::Project),
+        })
+        .needs(Need::Project),
         check("a screenshot of the launch screen", "", 20, |_, _| {
             shot("launch")
-        }).needs(Need::Nothing),
+        })
+        .needs(Need::Nothing),
         check(
             "reopen it from the recents",
             "proj-list",
@@ -2207,7 +2257,8 @@ fn checks() -> Vec<Check> {
                     })
                 })
             },
-        ).needs(Need::Nothing),
+        )
+        .needs(Need::Nothing),
     ]);
     all
 }

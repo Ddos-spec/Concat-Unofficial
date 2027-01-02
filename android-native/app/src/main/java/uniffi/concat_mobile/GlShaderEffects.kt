@@ -521,9 +521,9 @@ internal object GlShaderEffects {
                 }
                 if(uMode==45) {
                     if(s<=0.0) return rgb;
-                    vec3 near=pick((p-0.5)/(1.0+0.08*s*uScale)+0.5);
-                    vec3 far=pick((p-0.5)/(1.0+0.16*s*uScale)+0.5);
-                    return rgb*0.5+near*0.3+far*0.2;
+                    vec3 closer=pick((p-0.5)/(1.0+0.08*s*uScale)+0.5);
+                    vec3 farther=pick((p-0.5)/(1.0+0.16*s*uScale)+0.5);
+                    return rgb*0.5+closer*0.3+farther*0.2;
                 }
                 if(uMode==46) {
                     float a=uTime*2.0+p.x*6.2831853;

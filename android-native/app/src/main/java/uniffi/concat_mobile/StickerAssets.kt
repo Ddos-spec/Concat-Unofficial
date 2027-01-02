@@ -7,13 +7,22 @@ import android.graphics.RectF
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal enum class StickerAsset(val key: String, val title: String, val fill: Int) {
+/** [moving] stickers are drawn afresh for every moment; the others are one shape. */
+internal enum class StickerAsset(val key: String, val title: String, val fill: Int, val moving: Boolean = false) {
     STAR("star", "Bintang", 0xFFFFC64A.toInt()),
     ARROW("arrow", "Panah", 0xFF40E0C4.toInt()),
     PIN("pin", "Lokasi", 0xFFFF7268.toInt()),
     HEART("heart", "Hati", 0xFFFF86AC.toInt()),
     SPARK("spark", "Kilat", 0xFFB7ABFF.toInt()),
     CHECK("check", "Centang", 0xFF93EFA6.toInt()),
+    BURST("burst", "Kembang api", 0xFFFFC64A.toInt(), true),
+    CONFETTI("confetti", "Konfeti", 0xFF40E0C4.toInt(), true),
+    BEAT("beat", "Detak hati", 0xFFFF5C85.toInt(), true),
+    RECORD("record", "Merekam", 0xFFFF4438.toInt(), true),
+    RIPPLE("ripple", "Riak air", 0xFF7FD8FF.toInt(), true),
+    SUN("sun", "Matahari", 0xFFFFB02E.toInt(), true),
+    BOUNCE("bounce", "Panah pantul", 0xFFFFE14D.toInt(), true),
+    TWINKLE("twinkle", "Kelap-kelip", 0xFFFFF3B0.toInt(), true),
 }
 
 /** Only the original vector data is bundled. Drafts keep a stable asset key and placement. */
@@ -54,7 +63,7 @@ internal val TextOverlayItem.stickerPlacement: StickerPlacement?
 
 internal object StickerAssets {
     private val paths: Map<StickerAsset, Path> by lazy {
-        StickerAsset.entries.associateWith { asset ->
+        StickerAsset.entries.filterNot { it.moving }.associateWith { asset ->
             Path().apply {
                 when (asset) {
                     StickerAsset.STAR -> {
@@ -100,16 +109,21 @@ internal object StickerAssets {
                         lineTo(48f, 12f); lineTo(58f, 22f); lineTo(27f, 53f)
                         close()
                     }
+                    else -> Unit // moving stickers are drawn by [MovingSticker]
                 }
             }
         }
     }
 
     /** The pack picture a placement names, else its built-in shape. */
-    fun draw(canvas: Canvas, placement: StickerPlacement, centerX: Float, centerY: Float, edge: Float, opacity: Float) {
+    /** The moment a moving sticker is shown at where nothing plays, as on its button. */
+    const val STILL = 0.35
+
+    fun draw(canvas: Canvas, placement: StickerPlacement, centerX: Float, centerY: Float, edge: Float, opacity: Float,
+             seconds: Double = STILL) {
         val picture = placement.pack?.let(PackArt::picture)
         if (picture == null) {
-            draw(canvas, placement.asset, centerX, centerY, edge, opacity)
+            draw(canvas, placement.asset, centerX, centerY, edge, opacity, seconds)
             return
         }
         if (edge <= 0f || opacity <= 0f) return
@@ -119,7 +133,8 @@ internal object StickerAssets {
         canvas.drawBitmap(picture, null, RectF(centerX - half, centerY - half, centerX + half, centerY + half), paint)
     }
 
-    fun draw(canvas: Canvas, asset: StickerAsset, centerX: Float, centerY: Float, edge: Float, opacity: Float) {
+    fun draw(canvas: Canvas, asset: StickerAsset, centerX: Float, centerY: Float, edge: Float, opacity: Float,
+             seconds: Double = STILL) {
         if (edge <= 0f || opacity <= 0f) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             strokeJoin = Paint.Join.ROUND
@@ -130,6 +145,12 @@ internal object StickerAssets {
         canvas.scale(edge / 64f, edge / 64f)
         val alpha = (opacity.coerceIn(0f, 1f) * 255).toInt()
         val layer = canvas.saveLayerAlpha(0f, 0f, 64f, 64f, alpha)
+        if (asset.moving) {
+            MovingSticker.draw(canvas, paint, asset, seconds)
+            canvas.restoreToCount(layer)
+            canvas.restoreToCount(save)
+            return
+        }
         paint.color = 0xFF13202D.toInt()
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 7f

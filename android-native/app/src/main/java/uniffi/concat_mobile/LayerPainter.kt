@@ -349,7 +349,7 @@ internal class LayerPainter(private val frames: FrameSource) {
         edge *= StickerMotion.scale(item.animation, since)
         val save = canvas.save()
         canvas.rotate(item.rotation.toFloat() + StickerMotion.turn(item.animation, since), cx, cy)
-        StickerAssets.draw(canvas, placement, cx, cy, edge, opacity)
+        StickerAssets.draw(canvas, placement, cx, cy, edge, opacity, since)
         canvas.restoreToCount(save)
     }
 

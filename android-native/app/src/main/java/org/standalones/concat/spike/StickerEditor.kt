@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -139,6 +140,29 @@ private fun StickerArtwork(asset: StickerAsset, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun ShapeChoices(assets: List<StickerAsset>, placement: StickerPlacement, onPick: (StickerPlacement) -> Unit) {
+    for (row in assets.chunked(3)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (asset in row) {
+                val selected = placement.pack == null && asset == placement.asset
+                val shape = RoundedCornerShape(10.dp)
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .border(1.dp, if (selected) CapCutActionTeal else Color(0xFF536171), shape)
+                        .clickable(role = Role.Button) { onPick(placement.copy(asset = asset, pack = null)) }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    StickerArtwork(asset, Modifier.size(34.dp))
+                    Text(asset.title, fontSize = 12.sp, maxLines = 1)
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
 internal fun StickerEditorDialog(
     initial: TextOverlayItem?,
     canvasAspect: Float,
@@ -162,24 +186,9 @@ internal fun StickerEditorDialog(
         title = { Text(if (initial == null) "Tambahkan stiker" else "Edit stiker") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (row in StickerAsset.entries.chunked(3)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (asset in row) {
-                            val selected = placement.pack == null && asset == placement.asset
-                            val shape = RoundedCornerShape(10.dp)
-                            Column(
-                                modifier = Modifier.weight(1f)
-                                    .border(1.dp, if (selected) CapCutActionTeal else Color(0xFF536171), shape)
-                                    .clickable(role = Role.Button) { placement = placement.copy(asset = asset, pack = null) }
-                                    .padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                StickerArtwork(asset, Modifier.size(34.dp))
-                                Text(asset.title, fontSize = 12.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                }
+                ShapeChoices(StickerAsset.entries.filterNot { it.moving }, placement) { placement = it }
+                Text("Stiker bergerak", fontSize = 12.sp)
+                ShapeChoices(StickerAsset.entries.filter { it.moving }, placement) { placement = it }
                 if (PackArt.stickers.isNotEmpty()) {
                     Text("Emoji 3D (${PackArt.stickers.size})", fontSize = 12.sp)
                     LazyHorizontalGrid(

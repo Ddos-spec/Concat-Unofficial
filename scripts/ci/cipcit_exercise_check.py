@@ -4,7 +4,9 @@
     python3 scripts/ci/cipcit_exercise_check.py results.txt
 
 Fails unless the script reached its tally, no check failed, and nothing was
-skipped but what a machine without a sound device cannot show. The checks,
+skipped but what a machine without a sound device cannot show. A check
+skipped as "blocked" lacked what another check makes: it is let through only
+beside the failure that explains it. The checks,
 and the parity items each one proves, are in
 src/crates/concat/src/exercise.rs.
 """
@@ -32,8 +34,11 @@ def main(path):
             file.write("\n".join(lines) + "\n```\n")
 
     problems = [line for line in lines if line.startswith("FAIL ")]
+    failed = bool(problems)
     for line in lines:
         if line.startswith("skip "):
+            if failed and ": blocked: " in line:
+                continue
             found = re.search(r"\[([^\]]*)\]", line)
             ids = set(found.group(1).split()) if found else set()
             if not ids or not ids <= MAY_SKIP:

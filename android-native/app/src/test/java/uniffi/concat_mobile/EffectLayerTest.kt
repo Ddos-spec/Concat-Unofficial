@@ -20,6 +20,7 @@ class EffectLayerTest {
         "Negatif", "Piksel", "Glitch", "Vinyet", "Bintik", "Cermin Ganda", "Kaleidoskop", "Kilat", "Zoom Denyut",
         "Getar", "Aberasi", "Sepia", "Gelombang", "Hujan", "Salju", "Bocor Cahaya", "Termal", "Sketsa",
         "Posterisasi", "Dua Warna", "Mata Ikan", "Pusaran", "Halftone", "Buram Zoom", "Buram",
+        "Layar Lebar", "Ubin", "Garis TV", "Malam Hijau", "Gema", "Pelangi",
     )
 
     /** A picture with no symmetry, so that every effect has something to change. */

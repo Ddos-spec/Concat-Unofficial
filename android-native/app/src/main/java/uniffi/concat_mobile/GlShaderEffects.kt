@@ -34,11 +34,11 @@ internal object EffectStrength {
 
     private val moving = setOf(
         "glitch", "getar", "zoom denyut", "kilat", "bintik", "bloom pulse", "gelombang", "hujan", "salju",
-        "bocor cahaya",
+        "bocor cahaya", "malam hijau", "pelangi",
     )
     private val sized = setOf(
         "halo blur", "bloom pulse", "neon glow", "vinyet", "bintik", "gelombang", "hujan", "salju", "sketsa",
-        "bocor cahaya", "kurangi noise", "pusaran", "halftone", "buram",
+        "bocor cahaya", "kurangi noise", "pusaran", "halftone", "buram", "ubin", "garis tv", "gema",
     )
     private val tinted = setOf("neon glow", "bocor cahaya", "dua warna")
 
@@ -129,7 +129,8 @@ internal object GlShaderEffects {
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
         FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25), POSTER(26), THERMAL(27),
         SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33), DENOISE(34), FACE(35), FISHEYE(36), SWIRL(37),
-        HALFTONE(38), ZOOM_BLUR(39), DEFOCUS(40)
+        HALFTONE(38), ZOOM_BLUR(39), DEFOCUS(40), LETTERBOX(41), TILES(42), SCANLINES(43), NIGHT(44), ECHO(45),
+        RAINBOW(46)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -141,6 +142,8 @@ internal object GlShaderEffects {
         "gelombang" to Mode.WAVE, "hujan" to Mode.RAIN, "salju" to Mode.SNOW, "bocor cahaya" to Mode.LEAK,
         "dua warna" to Mode.DUOTONE, "kurangi noise" to Mode.DENOISE, "mata ikan" to Mode.FISHEYE,
         "pusaran" to Mode.SWIRL, "halftone" to Mode.HALFTONE, "buram zoom" to Mode.ZOOM_BLUR, "buram" to Mode.DEFOCUS,
+        "layar lebar" to Mode.LETTERBOX, "ubin" to Mode.TILES, "garis tv" to Mode.SCANLINES,
+        "malam hijau" to Mode.NIGHT, "gema" to Mode.ECHO, "pelangi" to Mode.RAINBOW,
     )
 
     /**
@@ -504,6 +507,29 @@ internal object GlShaderEffects {
                         total+=w;
                     }
                     return sum/total;
+                }
+                if(uMode==41) return abs(p.y-0.5)>0.5-0.14*s ? vec3(0.0) : rgb;
+                if(uMode==42) {
+                    float n=max(2.0,floor(2.0*uScale+0.5));
+                    return mix(rgb,pick(fract(p*n)),s);
+                }
+                if(uMode==43) return lin(c*(1.0-0.45*s*step(0.5,fract(p.y*120.0/uScale))));
+                if(uMode==44) {
+                    vec2 grain=floor(p*uSize/2.0);
+                    float g=clamp(luma(c)*1.4+(rnd(grain.x+floor(uTime*24.0),grain.y)-0.5)*0.12,0.0,1.0);
+                    return lin(mix(c,vec3(g*0.2,g,g*0.25),s));
+                }
+                if(uMode==45) {
+                    if(s<=0.0) return rgb;
+                    vec3 near=pick((p-0.5)/(1.0+0.08*s*uScale)+0.5);
+                    vec3 far=pick((p-0.5)/(1.0+0.16*s*uScale)+0.5);
+                    return rgb*0.5+near*0.3+far*0.2;
+                }
+                if(uMode==46) {
+                    float a=uTime*2.0+p.x*6.2831853;
+                    vec3 k=vec3(0.57735);
+                    vec3 hued=clamp(c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.0-cos(a)),0.0,1.0);
+                    return lin(mix(c,hued,s));
                 }
                 return rgb;
             }

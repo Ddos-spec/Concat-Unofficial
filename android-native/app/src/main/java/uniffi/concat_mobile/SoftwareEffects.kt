@@ -232,6 +232,34 @@ internal object SoftwareEffects {
                         }
                         "bocor cahaya" -> 255.0 - (255.0 - own) * (1.0 - leak[c] * mark)
                         "dua warna" -> own + ((dark[c] + (pale[c] - dark[c]) * lum) * 255.0 - own) * s
+                        "layar lebar" -> if (kotlin.math.abs(v - 0.5) > 0.5 - 0.14 * s) 0.0 else own
+                        "ubin" -> {
+                            val n = max(2.0, floor(2.0 * size + 0.5))
+                            own + (pick(u * n - floor(u * n), v * n - floor(v * n), c) - own) * s
+                        }
+                        "garis tv" -> {
+                            val line = v * 120.0 / size
+                            if (line - floor(line) >= 0.5) own * (1.0 - 0.45 * s) else own
+                        }
+                        "malam hijau" -> {
+                            val speck = random(floor(x / 2.0) + floor(time * 24.0), floor(y / 2.0)) - 0.5
+                            val glow = (lum * 1.4 + speck * 0.12).coerceIn(0.0, 1.0)
+                            val tint = if (c == 0) 0.2 else if (c == 1) 1.0 else 0.25
+                            own + (glow * tint * 255.0 - own) * s
+                        }
+                        "gema" -> {
+                            val near = 1.0 + 0.08 * s * size
+                            val far = 1.0 + 0.16 * s * size
+                            own * 0.5 + pick((u - 0.5) / near + 0.5, (v - 0.5) / near + 0.5, c) * 0.3 +
+                                pick((u - 0.5) / far + 0.5, (v - 0.5) / far + 0.5, c) * 0.2
+                        }
+                        "pelangi" -> {
+                            val angle = time * 2.0 + u * 6.2831853
+                            val grey = (r + g + b) / 3.0
+                            val cross = 0.57735 * if (c == 0) b - g else if (c == 1) r - b else g - r
+                            val hued = (own * cos(angle) + cross * sin(angle) + grey * (1.0 - cos(angle))).coerceIn(0.0, 255.0)
+                            own + (hued - own) * s
+                        }
                         else -> {
                             val brown = when (c) {
                                 0 -> 0.393 * r + 0.769 * g + 0.189 * b
@@ -267,6 +295,7 @@ internal object SoftwareEffects {
         "negatif", "piksel", "glitch", "vinyet", "bintik", "cermin ganda", "kaleidoskop", "kilat", "zoom denyut",
         "getar", "aberasi", "sepia", "posterisasi", "termal", "sketsa", "gelombang", "hujan", "salju",
         "bocor cahaya", "dua warna", "kurangi noise", "mata ikan", "pusaran", "halftone", "buram zoom", "buram",
+        "layar lebar", "ubin", "garis tv", "malam hijau", "gema", "pelangi",
     )
 
     private fun glows(picture: Picture, effects: List<String>, time: Double) {

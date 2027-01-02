@@ -23,7 +23,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use concat_effects::{Catalogue, Kind};
-use concat_project::model::{Clip, ClipKind, Project};
+use concat_project::Command;
+use concat_project::model::{Background, Clip, ClipKind, Project};
 use slint::{ComponentHandle, Model};
 
 use crate::host::Shell;
@@ -566,6 +567,20 @@ fn reset(app: &App) {
         studio.close_source();
         studio.doodle_close();
         studio.confirm = None;
+        // A new timeline takes the background of the one in view: one
+        // check's colour would be behind every later picture, and show
+        // where a later one keys a colour out.
+        let coloured = project(studio)
+            .ok()
+            .map(|project| project.active())
+            .filter(|timeline| timeline.background != Background::default())
+            .map(|timeline| timeline.id.clone());
+        if let Some(timeline_id) = coloured {
+            studio.apply(Command::SetTimelineBackground {
+                timeline_id,
+                background: Background::default(),
+            });
+        }
         studio.toast.message.clear();
         studio.toast.failed = false;
     });
@@ -814,6 +829,9 @@ fn checks() -> Vec<Check> {
             two_clips(app, vars)?;
             let a = with(|studio| clip(studio, &vars.a))??;
             let editor = app.global::<Editor>();
+            // Split takes the selection when there is one, and the clip
+            // placed last is selected: not the one under the playhead here.
+            editor.invoke_shortcut("deselect".into());
             editor.invoke_seek(middle(&a) as f32);
             editor.invoke_split();
             let split = with(|studio| count(studio))??;
@@ -828,6 +846,9 @@ fn checks() -> Vec<Check> {
             two_clips(app, vars)?;
             let a = with(|studio| clip(studio, &vars.a))??;
             let editor = app.global::<Editor>();
+            // Split takes the selection when there is one, and the clip
+            // placed last is selected: not the one under the playhead here.
+            editor.invoke_shortcut("deselect".into());
             editor.invoke_seek(middle(&a) as f32);
             editor.invoke_split();
             editor.invoke_undo();
@@ -2020,7 +2041,9 @@ fn checks() -> Vec<Check> {
         .needs(Need::Video),
         check("reverse", "sp-reverse", 120, |app, vars| {
             let id = fresh(app, &vars.video)?;
-            menu(app, &id, "reverse");
+            // The tray's and the phone's button: the clip's own menu has none.
+            pick(app, &id);
+            app.global::<Editor>().invoke_shortcut("reverse".into());
             expect(move |studio, vars| {
                 let now = clip(studio, &id)?;
                 ensure(now.media_id != vars.video, || {

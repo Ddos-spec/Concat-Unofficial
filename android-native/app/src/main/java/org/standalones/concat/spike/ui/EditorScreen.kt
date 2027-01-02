@@ -793,7 +793,8 @@ internal fun CapCutStudioEditorScreen(
             Box(
                 Modifier
                     .size(36.dp)
-                    .clickable { onTogglePlay() },
+                    .clickable { onTogglePlay() }
+                    .semantics { contentDescription = if (playing) "Jeda pratinjau" else "Putar pratinjau" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (playing) {
@@ -1311,8 +1312,20 @@ internal fun CapCutStudioEditorScreen(
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Transform" -> ClipTransformPanel(
-                clip = activeClip,
+                clip = activeClip?.let { ClipMotion.posed(it, position - it.start) },
                 onTransform = onTransformClip,
+                // The same keyframe-aware values a finger on the preview writes.
+                onPlace = { values ->
+                    val id = activeClip?.id
+                    if (id != null) {
+                        val local = position - (activeClip?.start ?: 0.0)
+                        onEditProject(true) { start ->
+                            values.entries.fold(start) { project, (channel, value) ->
+                                EditOps.setMotionValue(project, id, channel, local, value)
+                            }
+                        }
+                    }
+                },
                 onDone = { onSelectTab("ClipEdit") },
             )
             "Animasi" -> ClipAnimationPanel(

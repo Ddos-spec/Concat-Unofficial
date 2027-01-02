@@ -1716,7 +1716,15 @@ internal fun CapCutAppRoot(
                                 org.standalones.concat.spike.ShareVideo.toCapCut(context, video)
                             }) { Text("Lanjut di CapCut") }
                         },
-                        dismissButton = { TextButton(onClick = { exportedVideo = null }) { Text("Selesai") } },
+                        dismissButton = {
+                            Row {
+                                TextButton(onClick = {
+                                    exportedVideo = null
+                                    org.standalones.concat.spike.ShareVideo.toApps(context, video)
+                                }) { Text("Bagikan") }
+                                TextButton(onClick = { exportedVideo = null }) { Text("Selesai") }
+                            }
+                        },
                     )
                 }
 

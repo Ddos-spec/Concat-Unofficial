@@ -20,6 +20,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -436,6 +444,7 @@ internal fun ClipAdjustPanel(
 internal fun ClipTransformPanel(
     clip: ClipView?,
     onTransform: (String, Int) -> Unit,
+    onPlace: (Map<String, Double>) -> Unit,
     onDone: () -> Unit,
 ) {
     val active = clip ?: return EmptyClipFallback("Cermin & Putar", "Pilih klip di timeline untuk memutar atau mencerminkan.", onDone)
@@ -475,7 +484,46 @@ internal fun ClipTransformPanel(
             ) { onTransform(curMirror, (curRot + 90) % 360) }
             StudioActionPill("Reset", false) { onTransform("", 0) }
         }
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 170.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            NumberRow("Posisi X (%)", (active.posX * 100).roundToInt(), -100..100) { onPlace(mapOf("x" to it / 100.0)) }
+            NumberRow("Posisi Y (%)", (active.posY * 100).roundToInt(), -100..100) { onPlace(mapOf("y" to it / 100.0)) }
+            NumberRow("Skala (%)", (active.zoom * 100).roundToInt(), 10..400) { onPlace(mapOf("scale" to it / 100.0)) }
+            NumberRow("Rotasi (°)", active.angle.roundToInt(), -360..360) { onPlace(mapOf("rotation" to it.toDouble())) }
+            StudioActionPill("Kembalikan posisi", false) {
+                onPlace(mapOf("x" to 0.0, "y" to 0.0, "scale" to 1.0, "rotation" to 0.0))
+            }
+        }
         EditorPanelHeader("Cermin & Putar", onDone)
+    }
+}
+
+/** A number that can be typed, or stepped by one. A typed value is taken on the keyboard's done. */
+@Composable
+private fun NumberRow(label: String, value: Int, range: IntRange, onSet: (Int) -> Unit) {
+    var typed by remember(value) { mutableStateOf(value.toString()) }
+    fun set(next: Int) {
+        val kept = next.coerceIn(range.first, range.last)
+        typed = kept.toString()
+        if (kept != value) onSet(kept)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), color = Color.White, fontSize = 13.sp)
+        Text("−", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { set(value - 1) }.padding(horizontal = 8.dp))
+        BasicTextField(
+            value = typed,
+            onValueChange = { typed = it.take(5) },
+            singleLine = true,
+            textStyle = TextStyle(color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center),
+            cursorBrush = SolidColor(CapCutActionTeal),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { set(typed.trim().toIntOrNull() ?: value) }),
+            modifier = Modifier.width(64.dp).background(StudioElevated).padding(vertical = 5.dp)
+                .semantics { contentDescription = label },
+        )
+        Text("+", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { set(value + 1) }.padding(horizontal = 8.dp))
     }
 }
 

@@ -20,6 +20,11 @@ internal object ShareVideo {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
+    /** The system's list of apps that take a video: the social apps installed on this phone. */
+    fun toApps(context: Context, video: Uri) {
+        context.startActivity(Intent.createChooser(intent(video), "Bagikan video"))
+    }
+
     /** CapCut when it is installed, otherwise the system's list of apps. */
     fun toCapCut(context: Context, video: Uri) {
         try {

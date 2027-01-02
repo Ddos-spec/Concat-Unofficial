@@ -1,0 +1,10 @@
+[[probe]]
+name = "inside the box is clear"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.18, 0.18, 0.18, 1]
+
+[[probe]]
+name = "a corner is drawn"
+params = { amount = 100, center_x = 76.25, center_y = 80.25 }
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.08, 1.0, 0.45, 1]

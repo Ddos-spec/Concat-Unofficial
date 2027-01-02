@@ -1,0 +1,10 @@
+[[probe]]
+name = "the middle is left alone"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.18, 0.18, 0.18, 1]
+
+[[probe]]
+name = "at nothing it draws nothing"
+params = { amount = 0, center_x = 0, center_y = 0, clear = 5 }
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.18, 0.18, 0.18, 1]

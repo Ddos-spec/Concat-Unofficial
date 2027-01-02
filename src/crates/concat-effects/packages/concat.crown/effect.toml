@@ -1,0 +1,52 @@
+format = 2
+
+[effect]
+id = "concat.crown"
+name = "Gold Crown"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 110
+version = 1
+intensity = "amount"
+aliases = ["crown"]
+description = "A jewelled crown that sits on the head. Anchor to the person and it follows."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_x"
+label = "Center X"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Base height"
+min = 0
+max = 100
+default = 20
+step = 1
+unit = "%"
+
+[[param]]
+key = "spread"
+label = "Size"
+min = 2
+max = 40
+default = 16
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

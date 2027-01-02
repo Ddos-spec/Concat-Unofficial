@@ -1,0 +1,61 @@
+format = 2
+
+[effect]
+id = "concat.shades"
+name = "Cool Shades"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 109
+version = 1
+intensity = "amount"
+aliases = ["shades"]
+description = "Dark glasses over the eyes. Anchor to the person and they follow; tilt them to the head."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_x"
+label = "Center X"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Center Y"
+min = 0
+max = 100
+default = 36
+step = 1
+unit = "%"
+
+[[param]]
+key = "spread"
+label = "Eye spread"
+min = 2
+max = 40
+default = 16
+step = 1
+unit = "%"
+
+[[param]]
+key = "tilt"
+label = "Tilt"
+min = -45
+max = 45
+default = 0
+step = 1
+unit = "°"
+
+[wgsl]
+entry = "effect.wgsl"

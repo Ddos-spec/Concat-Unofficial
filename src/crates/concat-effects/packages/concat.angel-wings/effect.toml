@@ -1,0 +1,52 @@
+format = 2
+
+[effect]
+id = "concat.angel-wings"
+name = "Angel Wings"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 111
+version = 1
+intensity = "amount"
+aliases = ["angel-wings"]
+description = "Two wings of light beside the shoulders, beating gently. Anchor to the person and they follow."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 80
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_x"
+label = "Center X"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Shoulder height"
+min = 0
+max = 100
+default = 48
+step = 1
+unit = "%"
+
+[[param]]
+key = "spread"
+label = "Shoulder width"
+min = 10
+max = 80
+default = 30
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

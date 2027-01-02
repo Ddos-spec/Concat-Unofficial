@@ -1428,6 +1428,34 @@ fn checks() -> Vec<Check> {
                 Err(format!("no effect changed the picture: {seen:?}"))
             },
         ),
+        check("the body effects draw", "as-body", 20, |app, vars| {
+            let clip_id = fresh(app, &vars.card)?;
+            let plain = with(|studio| render(studio, 1.0))??;
+            let mut bare = Vec::new();
+            for id in [
+                "concat.shades",
+                "concat.crown",
+                "concat.angel-wings",
+                "concat.heart-orbit",
+                "concat.speed-lines",
+                "concat.target-lock",
+            ] {
+                pick(app, &clip_id);
+                let editor = app.global::<Editor>();
+                editor.invoke_library_apply_effect(id.into());
+                let worn = with(|studio| clip(studio, &clip_id))??
+                    .video_effects
+                    .iter()
+                    .any(|held| held.id == id);
+                let changed = with(|studio| render(studio, 1.0))??.changed(&plain);
+                if !worn || changed <= 0.005 {
+                    bare.push(format!("{id} {changed:.3}"));
+                }
+                editor.invoke_undo();
+            }
+            ensure(bare.is_empty(), || format!("nothing drawn by {bare:?}"))?;
+            expect(|_, _| Ok(()))
+        }),
         check("brightness", "cl-basic", 15, |app, vars| {
             let id = fresh(app, &vars.card)?;
             vars.number = f64::from(with(|studio| render(studio, 1.0))??.mean());

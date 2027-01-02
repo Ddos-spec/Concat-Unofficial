@@ -1,0 +1,10 @@
+[[probe]]
+name = "the middle is clear of it"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.18, 0.18, 0.18, 1]
+
+[[probe]]
+name = "the band is gold"
+params = { amount = 100, center_x = 49.21, center_y = 59.13 }
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.8, 0.52, 0.08, 1]

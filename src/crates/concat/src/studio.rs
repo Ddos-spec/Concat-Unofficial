@@ -9792,8 +9792,8 @@ impl Studio {
         self.notify("Opened compound timeline", false);
     }
 
-    /// Detects human pose at the playhead and updates landmark parameters on Body FX
-    /// (`concat.laser-eyes`, `concat.head-halo`, `concat.shockwave-pulse`).
+    /// Detects the person through the clip and keys the landmark knobs of its
+    /// Body FX to them; see [`apply_pose_to_body_effects`] for which.
     pub fn sync_body_pose(&mut self, id: &str) {
         self.flush_commit();
         let Some(clip) = self.clip(id).cloned() else {
@@ -9862,7 +9862,7 @@ impl Studio {
                 let mut chain = current.video_effects.clone();
                 if !follow_pose_with_body_effects(&mut chain, &samples) {
                     studio.notify(
-                        "Add Face Shape, Laser Eyes, Head Halo or Shockwave Pulse first",
+                        "Add a Body effect that follows a person first",
                         true,
                     );
                     return;
@@ -14421,6 +14421,12 @@ impl Studio {
                             | "concat.head-halo"
                             | "concat.shockwave-pulse"
                             | "concat.face-shape"
+                            | "concat.shades"
+                            | "concat.crown"
+                            | "concat.angel-wings"
+                            | "concat.heart-orbit"
+                            | "concat.speed-lines"
+                            | "concat.target-lock"
                     )
                 });
             if has_body_fx {
@@ -16327,8 +16333,13 @@ mod tests {
             concat_project::model::AppliedFilter::new("concat.head-halo"),
             concat_project::model::AppliedFilter::new("concat.shockwave-pulse"),
             concat_project::model::AppliedFilter::new("concat.face-shape"),
+            concat_project::model::AppliedFilter::new("concat.shades"),
+            concat_project::model::AppliedFilter::new("concat.angel-wings"),
         ];
         assert!(crate::studio::apply_pose_to_body_effects(&mut chain, &skel));
+        assert!((chain[4].params["spread"] - 10.0).abs() < 1e-3);
+        assert!((chain[5].params["center_x"] - 60.0).abs() < 1e-3);
+        assert!((chain[5].params["spread"] - 30.0).abs() < 1e-3);
         assert!((chain[3].params["center_x"] - 60.0).abs() < 1e-3);
         assert!((chain[3].params["spread"] - 10.0).abs() < 1e-3);
         assert!((chain[0].params["center_x"] - 60.0).abs() < 1e-3);
@@ -16417,7 +16428,50 @@ pub fn apply_pose_to_body_effects(
     let halo_y = f64::from((skel.bounds[1] + skel.nose.y) * 50.0 - 3.5).clamp(0.0, 100.0);
     let hip_cx = f64::from((skel.left_hip.x + skel.right_hip.x) * 50.0).clamp(0.0, 100.0);
     let hip_cy = f64::from((skel.left_hip.y + skel.right_hip.y) * 50.0).clamp(0.0, 100.0);
+    let shoulder_cx =
+        f64::from((skel.left_shoulder.x + skel.right_shoulder.x) * 50.0).clamp(0.0, 100.0);
+    let shoulder_cy =
+        f64::from((skel.left_shoulder.y + skel.right_shoulder.y) * 50.0).clamp(0.0, 100.0);
+    let shoulders =
+        f64::from((skel.right_shoulder.x - skel.left_shoulder.x).abs() * 100.0).clamp(10.0, 80.0);
+    // What is worn on or drawn round the person, knob by knob.
+    let worn = |id: &str| -> Vec<(&'static str, f64)> {
+        match id {
+            // On or round the head: the eyes place it, and their spacing
+            // sizes it.
+            "concat.shades" | "concat.target-lock" => vec![
+                ("center_x", eye_cx),
+                ("center_y", eye_cy),
+                ("spread", eye_spread),
+            ],
+            "concat.heart-orbit" => vec![
+                ("center_x", halo_x),
+                ("center_y", eye_cy),
+                ("spread", eye_spread),
+            ],
+            // The crown's base: a little under where the halo floats.
+            "concat.crown" => vec![
+                ("center_x", halo_x),
+                ("center_y", (halo_y + 3.0).min(100.0)),
+                ("spread", eye_spread),
+            ],
+            "concat.angel-wings" => vec![
+                ("center_x", shoulder_cx),
+                ("center_y", shoulder_cy),
+                ("spread", shoulders),
+            ],
+            "concat.speed-lines" => vec![
+                ("center_x", shoulder_cx),
+                ("center_y", (shoulder_cy + hip_cy) / 2.0),
+            ],
+            _ => Vec::new(),
+        }
+    };
     for fx in chain {
+        for (key, value) in worn(&fx.id) {
+            fx.params.insert(key.to_owned(), value);
+            updated = true;
+        }
         match fx.id.as_str() {
             // The eyes of an outline are a guess: a start to adjust from.
             "concat.face-shape" => {

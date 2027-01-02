@@ -1,0 +1,52 @@
+format = 2
+
+[effect]
+id = "concat.target-lock"
+name = "Target Lock"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 114
+version = 1
+intensity = "amount"
+aliases = ["target-lock"]
+description = "Corner brackets locked on a face with a scanning line. Anchor to the person and they follow."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_x"
+label = "Center X"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Center Y"
+min = 0
+max = 100
+default = 36
+step = 1
+unit = "%"
+
+[[param]]
+key = "spread"
+label = "Size"
+min = 2
+max = 40
+default = 16
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

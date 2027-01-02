@@ -1,0 +1,52 @@
+format = 2
+
+[effect]
+id = "concat.speed-lines"
+name = "Speed Lines"
+kind = "effect"
+category = "Body"
+shelves = ["Featured", "Body"]
+order = 113
+version = 1
+intensity = "amount"
+aliases = ["speed-lines"]
+description = "Comic lines rushing in on the person, redrawn twelve times a second."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 80
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_x"
+label = "Center X"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "center_y"
+label = "Center Y"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "clear"
+label = "Clear middle"
+min = 5
+max = 80
+default = 30
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

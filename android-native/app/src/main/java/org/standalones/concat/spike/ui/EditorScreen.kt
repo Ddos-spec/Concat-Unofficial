@@ -1568,7 +1568,7 @@ private fun EditorModel.EditorPanels() {
         "Cahaya", "Tubuh", "Pendek", "Volume", "NoiseReduction", "Filter", "Sesuaikan", "Warna", "Campur", "Transform", "Animasi", "Trim", "OpacityFade", "Keyframe", "Crop" -> ClipPanels()
         "Trek", "Linimasa", "Latar", "Terjemah", "LapisanWarna", "Transisi", "Overlay", "EfekGrid", "SudutKamera", "Rasio" -> ProjectPanels()
         "PengubahSuara", "Kroma", "Topeng", "KecepatanNormal", "KecepatanKurva", "RetouchWajah" -> ClipFxPanels()
-        "TeksSuara", "SubtitleLokal", "Lirik", "SubtitleSrt", "RekamAudio", "SfxPanel", "AudioInspector" -> SoundPanels()
+        "TeksSuara", "AlihSuara", "SubtitleLokal", "Lirik", "SubtitleSrt", "RekamAudio", "SfxPanel", "AudioInspector" -> SoundPanels()
         else -> EditorToolbar()
     }
 }
@@ -1800,6 +1800,12 @@ private fun EditorModel.SoundPanels() {
         "TeksSuara" -> TtsPanel(
             engine = engine,
             position = position,
+            onChanged = onChangeTransition,
+            onDone = { onSelectTab("Audio") },
+        )
+        "AlihSuara" -> DubPanel(
+            clip = activeClip,
+            engine = engine,
             onChanged = onChangeTransition,
             onDone = { onSelectTab("Audio") },
         )
@@ -2324,6 +2330,7 @@ private fun EditorModel.AudioTools() {
     EditorBarIconItem("SFX", { CapCutIcons.MagicStar() }) { onSelectTab("SfxPanel") }
     if (LocalWhisper.available) {
         EditorBarIconItem("Lirik\notomatis", { CapCutIcons.CaptionsCc() }) { onSelectTab("Lirik") }
+        EditorBarIconItem("Alih suara\nInggris", { CapCutIcons.EditorActionIcon("record") }) { onSelectTab("AlihSuara") }
     }
 }
 

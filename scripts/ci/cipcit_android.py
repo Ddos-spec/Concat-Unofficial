@@ -926,6 +926,7 @@ def features(package, component):
     reverse_export(package, component)
     hands_on(package, component)
     reverse_curve_export(package, component)
+    dub_english(package, component)
 
 
 def relight():
@@ -1367,6 +1368,35 @@ def reverse_curve_export(package, component):
         # The middle of this curve plays about 1.8 times as fast, which would raise 440 Hz to 790.
         heard = pitch_of(local, duration / 2 - 0.15, 0.3)
         report.check("the tone keeps its pitch through the curve", 400 < heard < 480, f"{heard:.0f} Hz")
+
+
+def dub_english(package, component):
+    """Speech made by ffmpeg is heard, translated and spoken again, all on the phone."""
+    with report.step("a clip's speech is dubbed into English"):
+        source = os.path.join(out, "cipcit-speech.mp4")
+        words = "Good morning everyone. Today we are going to cook fried rice."
+        made = subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"flite=text='{words}':voice=slt",
+             "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30", "-shortest", "-map", "1:v", "-map", "0:a",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", source], capture_output=True, text=True)
+        engines = shell("cmd package query-services -a android.intent.action.TTS_SERVICE", check=False)
+        if made.returncode != 0 or "packageName=" not in engines:
+            report.note("no way to make speech or to speak it here; dubbing stays unproven")
+            return
+        open_file(package, component, source)
+        back_to_root()
+        tap(toolbar_item("Audio"), 3)
+        tap(toolbar_item("Alih suara\nInggris", anchor="Suara"), 3)
+        tap(wait_for("Alihkan suara", seconds=20), 2)
+        # Two models are fetched on first use, then the clip is heard and spoken.
+        done = wait_draft(lambda d: any("alih-suara" in a["sourcePath"] for a in d.get("audios", [])), 420)
+        screenshot("58-dubbed")
+        if done is None and find(dump(), "Suara bahasa Inggris belum terpasang", contains=True):
+            report.note("this system image has no English voice; dubbing stays unproven")
+            return
+        report.check("the English voice is on an audio track", done is not None,
+                     " | ".join(n.text for n in dump() if n.text)[:300])
+        saved("the original voice is turned down", lambda d: main_clip(d)["volume"] < 0.2)
 
 
 def check_logcat(path, package):

@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 import uniffi.concat_mobile.Engine
 
 /** Speak [text] into [out] with the phone's speech engine; false when the engine gives up. */
-private suspend fun synthesize(tts: TextToSpeech, text: String, out: File): Boolean =
+internal suspend fun synthesize(tts: TextToSpeech, text: String, out: File): Boolean =
     suspendCancellableCoroutine { waiting ->
         val id = out.name
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

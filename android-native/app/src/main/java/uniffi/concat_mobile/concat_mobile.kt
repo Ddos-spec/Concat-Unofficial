@@ -450,6 +450,15 @@ class Engine(private val storageDir: String, context: android.content.Context? =
         adopt(edited)
     }
 
+    /** The spoken translation of [clip] laid under it, as one step to undo. */
+    @Synchronized
+    internal fun addDub(clip: ClipView, path: String, duration: Double, keep: Double) {
+        check(clipList.any { it == clip }) { "Klip berubah selama pemrosesan. Alihkan suara lagi." }
+        val edited = EditOps.dubbed(snapshot(), clip.id, path, duration, keep)
+        pushUndo()
+        adopt(edited)
+    }
+
     /** Lyrics heard in [audio]; the lines' times are seconds into the part of the file it plays. */
     @Synchronized
     internal fun addLyrics(audio: AudioItem, lines: List<CaptionLine>, karaoke: Boolean): Int {

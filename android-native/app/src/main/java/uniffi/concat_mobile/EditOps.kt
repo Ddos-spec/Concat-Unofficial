@@ -94,6 +94,22 @@ object EditOps {
 
     fun sourceSpan(clip: ClipView): Double = clip.duration * clip.playbackRate
 
+    /** [project] with a spoken track under the clip [clipId], whose own sound keeps [keep] of itself. */
+    fun dubbed(project: EditProject, clipId: String, path: String, duration: Double, keep: Double): EditProject {
+        val clip = project.clips.firstOrNull { it.id == clipId } ?: error("Klip tidak ada.")
+        val voice = AudioItem(
+            id = "dub_${System.nanoTime()}", sourcePath = path, start = clip.start, duration = duration,
+            sourceOffset = 0.0, volume = 1.0, fadeIn = 0.0, fadeOut = 0.0,
+        )
+        return project.copy(
+            clips = project.clips.map { c ->
+                if (c.id != clipId) c.copy()
+                else c.copy(volume = c.volume * keep, motionVolume = c.motionVolume.map { (at, v) -> at to v * keep })
+            },
+            audios = project.audios + voice,
+        )
+    }
+
     /** Lines timed against the part of a file [audio] plays, as they fall on the timeline. */
     internal fun onTimeline(lines: List<CaptionLine>, audio: AudioItem): List<CaptionLine> =
         lines.mapNotNull { line ->

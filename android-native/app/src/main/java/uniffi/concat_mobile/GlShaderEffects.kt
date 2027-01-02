@@ -128,7 +128,7 @@ internal object GlShaderEffects {
         SKIN(1), HALO(2), BLOOM(3), NEON(4), RETRO(5), CIRCLE(6), LEFT(7), GREEN(8), BLUE(9), OPACITY(10),
         MONO(11), INVERT(12), PIXEL(13), GLITCH(14), VIGNETTE(15), GRAIN(16), MIRROR(17), KALEIDOSCOPE(18),
         FLASH(19), ZOOM(20), SHAKE(21), ABERRATION(22), SEPIA(23), KEY(24), SHAPE(25), POSTER(26), THERMAL(27),
-        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33), DENOISE(34)
+        SKETCH(28), WAVE(29), RAIN(30), SNOW(31), LEAK(32), DUOTONE(33), DENOISE(34), FACE(35)
     }
 
     /** Effects beyond the retouch and glow family, by the name the editor shows. */
@@ -148,6 +148,7 @@ internal object GlShaderEffects {
     fun named(name: String, clock: (() -> Double)? = null): Effect? {
         val full = name.trim()
         val key = EffectStrength.name(full)
+        FaceShape.parse(full)?.let { return ShaderEffect(Mode.FACE, 1f, clock = clock, face = it) }
         val mode = when {
             key.equals("SkinSmooth", true) || key.equals("Skin Smooth", true) -> Mode.SKIN
             key.equals("Halo Blur", true) -> Mode.HALO
@@ -202,6 +203,7 @@ internal object GlShaderEffects {
         val hue: Int = 0,
         val bright: Float = 0f,
         val tone: Float = 0f,
+        val face: FaceShape? = null,
     ) : GlEffect {
         override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram = try {
             Program(this, useHdr)
@@ -209,7 +211,8 @@ internal object GlShaderEffects {
             throw VideoFrameProcessingException(e)
         }
         override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
-            (mode == Mode.SKIN && strength == 0f && bright == 0f && tone == 0f) || (mode == Mode.OPACITY && strength == 1f)
+            (mode == Mode.SKIN && strength == 0f && bright == 0f && tone == 0f) || (mode == Mode.OPACITY && strength == 1f) ||
+                (mode == Mode.FACE && face?.changes != true)
     }
 
     private class Program(private val effect: ShaderEffect, useHdr: Boolean) : BaseGlShaderProgram(useHdr, 1) {
@@ -249,6 +252,21 @@ internal object GlShaderEffects {
                 program.setFloatUniform("uHue", Math.toRadians(effect.hue.toDouble()).toFloat())
                 program.setFloatsUniform("uSkin", if (on) floatArrayOf(effect.bright, effect.tone) else floatArrayOf(0f, 0f))
                 program.setFloatsUniform("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
+                val warp = effect.face?.let(FaceShape::Warp)
+                program.setFloatsUniform(
+                    "uFace",
+                    floatArrayOf(
+                        warp?.centreX?.toFloat() ?: 0f, warp?.centreY?.toFloat() ?: 0f,
+                        warp?.spread?.toFloat() ?: 0.1f, warp?.turn?.toFloat() ?: 0f,
+                    ),
+                )
+                program.setFloatsUniform(
+                    "uShaping",
+                    floatArrayOf(
+                        warp?.slim?.toFloat() ?: 0f, warp?.eyes?.toFloat() ?: 0f,
+                        warp?.blush?.toFloat() ?: 0f, warp?.lips?.toFloat() ?: 0f,
+                    ),
+                )
                 program.setFloatsUniform(
                     "uKey",
                     floatArrayOf((key shr 16 and 255) / 255f, (key shr 8 and 255) / 255f, (key and 255) / 255f),
@@ -303,6 +321,8 @@ internal object GlShaderEffects {
             uniform float uScale;
             uniform float uHue;
             uniform vec2 uSkin;
+            uniform vec4 uFace;
+            uniform vec4 uShaping;
             vec4 sampleAt(vec2 uv) { return texture2D(uTexture,clamp(uv,vec2(0.0),vec2(1.0))); }
             vec3 srgb(vec3 v) {
                 v=max(v,vec3(0.0));
@@ -321,12 +341,36 @@ internal object GlShaderEffects {
                 vec3 k=vec3(0.57735);
                 return clamp(c*cos(uHue)+cross(k,c)*sin(uHue)+k*dot(k,c)*(1.0-cos(uHue)),0.0,1.0);
             }
+            // The face retouch: the same sums as FaceShape.Warp.
+            float fall(vec2 p, vec2 r) { vec2 q=p/r; float k=max(1.0-dot(q,q),0.0); return k*k; }
+            float disc(vec2 p, vec2 r) { vec2 q=p/r; return 1.0-smoothstep(0.5,1.0,dot(q,q)); }
+            vec2 enlarge(vec2 f, float side, float d) {
+                vec2 eye=vec2(side*0.5*d,0.0);
+                vec2 p=f-eye;
+                return eye+p*(1.0-0.4*uShaping.y*fall(p,vec2(0.48*d)));
+            }
+            vec3 shapeFace(vec2 p) {
+                float aspect=uSize.x/uSize.y;
+                float d=uFace.z;
+                float co=cos(uFace.w);
+                float si=sin(uFace.w);
+                vec2 q=vec2(p.x-uFace.x,(p.y-uFace.y)/aspect);
+                vec2 f=vec2(co*q.x+si*q.y,co*q.y-si*q.x);
+                f.x+=f.x*0.22*uShaping.x*fall(f-vec2(0.0,0.9*d),vec2(1.6*d));
+                f=enlarge(enlarge(f,-1.0,d),1.0,d);
+                vec2 t=vec2(co*f.x-si*f.y,si*f.x+co*f.y);
+                vec3 rgb=pick(uFace.xy+vec2(t.x,t.y*aspect));
+                float cheeks=disc(f-vec2(-0.75*d,0.75*d),vec2(0.45*d))+disc(f-vec2(0.75*d,0.75*d),vec2(0.45*d));
+                rgb=mix(rgb,rgb*vec3(1.12,0.82,0.86),uShaping.z*min(cheeks,1.0));
+                return mix(rgb,rgb*vec3(1.15,0.75,0.8),uShaping.w*disc(f-vec2(0.0,1.05*d),vec2(0.45*d,0.2*d)));
+            }
             // Every look returns by itself. As one chain of "else if", some compilers run out of
             // memory on it, and then no effect, mask or hidden track shows at all.
             vec3 look(vec3 rgb, vec2 p) {
                 float s=uStrength;
                 vec3 c=srgb(rgb);
                 if(uMode==11) return lin(mix(c,vec3(dot(c,vec3(0.299,0.587,0.114))),s));
+                if(uMode==35) return s>0.0 ? shapeFace(p) : rgb;
                 if(uMode==12) return lin(mix(c,1.0-c,s));
                 if(uMode==13) {
                     float block=max(1.0,floor(min(uSize.x,uSize.y)*s/24.0));

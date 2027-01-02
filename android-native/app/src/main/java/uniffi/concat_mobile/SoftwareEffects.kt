@@ -14,6 +14,7 @@ internal object SoftwareEffects {
     /** [time] is the timeline second; effects limited to another part of it are left out. */
     fun apply(picture: Picture, effects: List<String>, time: Double) {
         val active = effects.filter { EffectStrength.activeAt(it, time) }
+        FaceShape.of(active)?.let { FaceShape.apply(picture.getPlaneData(0), picture.width, picture.height, it) }
         glows(picture, active, time)
         active.distinct().forEach { tag ->
             look(

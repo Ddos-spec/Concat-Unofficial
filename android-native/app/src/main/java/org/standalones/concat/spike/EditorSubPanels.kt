@@ -85,6 +85,7 @@ import uniffi.concat_mobile.ClipView
 import uniffi.concat_mobile.ConcatCatalog
 import uniffi.concat_mobile.EditOps
 import uniffi.concat_mobile.EffectStrength
+import uniffi.concat_mobile.FaceShape
 import uniffi.concat_mobile.TextOverlayItem
 
 @Composable
@@ -770,13 +771,51 @@ internal fun HonestRetouchPanel(
     onChangeFaceSmooth: (Float, Boolean) -> Unit,
     retouch: String?,
     onRetouch: (EffectStrength.Param, Int) -> Unit,
+    face: FaceShape,
+    faceNote: String,
+    onFace: (FaceShape?) -> Unit,
+    onFindFace: () -> Unit,
     onDone: () -> Unit,
 ) {
     var undoRecorded by remember { mutableStateOf(false) }
+    var shaping by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().background(StudioSurface).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StudioActionPill("Kulit", !shaping) { shaping = false }
+            StudioActionPill("Bentuk wajah", shaping) { shaping = true }
+        }
+        if (shaping) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 210.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StudioActionPill("Cari wajah", false) { onFindFace() }
+                Text(
+                    faceNote.ifBlank { "Atau atur letak mata dengan slider, lalu bentuk wajahnya." },
+                    color = Color(0xFFD0D2D8),
+                    fontSize = 11.sp,
+                )
+                for (knob in FaceShape.Knob.entries) {
+                    var moved by remember(knob, face[knob]) { mutableFloatStateOf(face[knob].toFloat()) }
+                    Text("${knob.label}: ${moved.roundToInt()}", color = Color.White, fontSize = 13.sp)
+                    Slider(
+                        value = moved,
+                        valueRange = knob.min.toFloat()..knob.max.toFloat(),
+                        onValueChange = { moved = it },
+                        onValueChangeFinished = { onFace(face.with(knob, moved.roundToInt())) },
+                        colors = SliderDefaults.colors(
+                            thumbColor = CapCutActionTeal,
+                            activeTrackColor = CapCutActionTeal,
+                            inactiveTrackColor = StudioElevated,
+                        ),
+                        modifier = Modifier.height(24.dp).semantics { contentDescription = knob.label },
+                    )
+                }
+            }
+        } else {
         Text(
             "Haluskan Kulit: ${faceRetouchStrength.roundToInt()}%",
             color = Color.White,
@@ -815,6 +854,7 @@ internal fun HonestRetouchPanel(
                 modifier = Modifier.height(24.dp).semantics { contentDescription = param.label },
             )
         }
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -825,9 +865,13 @@ internal fun HonestRetouchPanel(
                 color = Color(0xFFD0D2D8),
                 fontSize = 12.sp,
                 modifier = Modifier.clickable {
-                    onChangeFaceSmooth(0f, true)
-                    onRetouch(EffectStrength.Param.BRIGHT, 0)
-                    onRetouch(EffectStrength.Param.TONE, 0)
+                    if (shaping) {
+                        onFace(null)
+                    } else {
+                        onChangeFaceSmooth(0f, true)
+                        onRetouch(EffectStrength.Param.BRIGHT, 0)
+                        onRetouch(EffectStrength.Param.TONE, 0)
+                    }
                 }.padding(4.dp),
             )
             Text("Retouch Halus", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)

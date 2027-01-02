@@ -7,6 +7,7 @@ import uniffi.concat_mobile.SoundSync
 import uniffi.concat_mobile.MaskShape
 import androidx.core.content.FileProvider
 import uniffi.concat_mobile.OtherExport
+import uniffi.concat_mobile.FaceShape
 import uniffi.concat_mobile.TimelineExporter
 import uniffi.concat_mobile.Pose
 import uniffi.concat_mobile.MediaKind
@@ -277,6 +278,7 @@ internal fun CapCutStudioEditorScreen(
         onSeek(0.0)
     }
     val freezeScope = rememberCoroutineScope()
+    var faceNote by remember { mutableStateOf("") }
     val freezeContext = LocalContext.current.applicationContext
     // The cut whose button was tapped, so that the transition panel opens on it.
     var tappedCut by remember { mutableStateOf<Double?>(null) }
@@ -1488,6 +1490,31 @@ internal fun CapCutStudioEditorScreen(
                 onChangeFaceSmooth = onChangeFaceSmooth,
                 retouch = TimelineOps.retouchTag(activeEffects),
                 onRetouch = { param, value -> onEditProject(true) { TimelineOps.setRetouch(it, param, value) } },
+                face = FaceShape.of(activeEffects) ?: FaceShape(),
+                faceNote = faceNote,
+                onFace = { shape -> onEditProject(true) { FaceShape.set(it, shape) } },
+                onFindFace = {
+                    val at = position
+                    val shape = FaceShape.of(activeEffects) ?: FaceShape()
+                    faceNote = "Mencari wajah..."
+                    freezeScope.launch {
+                        // Looked for on the frame as it is without the retouch itself.
+                        val found = withContext(Dispatchers.Default) {
+                            runCatching {
+                                TimelineExporter.Renderer(FaceShape.set(previewProject, null), 640).use { renderer ->
+                                    val picture = renderer.frame(at)
+                                    val frame = android.graphics.Bitmap.createBitmap(
+                                        OtherExport.pixels(picture), picture.width, picture.height,
+                                        android.graphics.Bitmap.Config.ARGB_8888,
+                                    )
+                                    FaceShape.find(frame, shape)
+                                }
+                            }.getOrNull()
+                        }
+                        faceNote = if (found == null) "Wajah tidak ditemukan di bingkai ini." else ""
+                        if (found != null) onEditProject(true) { FaceShape.set(it, found) }
+                    }
+                },
                 onDone = { onSelectTab("ClipEdit") },
             )
             "RekamAudio" -> RecordAudioPanel(

@@ -80,7 +80,11 @@ internal enum class TransitionStyle(
     SLATS("slats", "Tirai datar", true, shaped = true),
     ZIGZAG("zigzag", "Gergaji", true, shaped = true),
     CORNER_CIRCLE("corner_circle", "Bulat sudut", true, shaped = true),
-    DIAMONDS("diamonds", "Wajik banyak", true, shaped = true);
+    DIAMONDS("diamonds", "Wajik banyak", true, shaped = true),
+    STAIRS("stairs", "Tangga", true, shaped = true),
+    SQUARES("squares", "Jendela", true, shaped = true),
+    FRAME("frame", "Bingkai", true, shaped = true),
+    COMB("comb", "Sisir", true, shaped = true);
 
     /**
      * Whether the incoming picture shows at ([x], [y]), both 0..1 across the canvas, when the
@@ -107,6 +111,12 @@ internal enum class TransitionStyle(
             CORNER_CIRCLE -> x * x * aspect * aspect + y * y < mix * mix * (aspect * aspect + 1f)
             DIAMONDS -> abs((x * CHECKER_COUNT) % 1f - 0.5f) + abs((y * CHECKER_COUNT) % 1f - 0.5f) < mix
             BLINDS -> (x * BLIND_COUNT) % 1f < mix
+            // Rows that set off one after another from the left.
+            STAIRS -> x < mix * 2f - (y * BLIND_COUNT).toInt().toFloat() / BLIND_COUNT
+            SQUARES -> mix > 0f && abs((x * CHECKER_COUNT) % 1f - 0.5f) <= mix / 2f &&
+                abs((y * CHECKER_COUNT) % 1f - 0.5f) <= mix / 2f
+            FRAME -> abs(x - 0.5f) >= (1f - mix) / 2f || abs(y - 0.5f) >= (1f - mix) / 2f
+            COMB -> if ((x * BLIND_COUNT).toInt() % 2 == 0) y < mix else y >= 1f - mix
             DIAGONAL -> (x + y) / 2f < mix
             CLOCK -> ((atan2(dx, -dy) / (2f * PI.toFloat()) + 1f) % 1f) < mix
             CHECKER -> {

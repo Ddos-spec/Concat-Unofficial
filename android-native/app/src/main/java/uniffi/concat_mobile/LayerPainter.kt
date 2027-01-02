@@ -722,6 +722,33 @@ internal fun transitionShape(style: TransitionStyle, mix: Float, width: Float, h
                 }
             }
         }
+        TransitionStyle.STAIRS -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
+            val step = height / TransitionStyle.BLIND_COUNT
+            val reached = (mix * 2f - i.toFloat() / TransitionStyle.BLIND_COUNT).coerceAtMost(1f)
+            rect(0f, i * step, width * reached, (i + 1) * step)
+        }
+        TransitionStyle.SQUARES -> {
+            val across = width / TransitionStyle.CHECKER_COUNT
+            val down = height / TransitionStyle.CHECKER_COUNT
+            for (row in 0 until TransitionStyle.CHECKER_COUNT) {
+                for (column in 0 until TransitionStyle.CHECKER_COUNT) {
+                    val x = (column + 0.5f) * across
+                    val y = (row + 0.5f) * down
+                    rect(x - mix * across / 2f, y - mix * down / 2f, x + mix * across / 2f, y + mix * down / 2f)
+                }
+            }
+        }
+        TransitionStyle.FRAME -> {
+            rect(0f, 0f, width * mix / 2f, height)
+            rect(width * (1f - mix / 2f), 0f, width, height)
+            rect(0f, 0f, width, height * mix / 2f)
+            rect(0f, height * (1f - mix / 2f), width, height)
+        }
+        TransitionStyle.COMB -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
+            val tooth = width / TransitionStyle.BLIND_COUNT
+            if (i % 2 == 0) rect(i * tooth, 0f, (i + 1) * tooth, height * mix)
+            else rect(i * tooth, height * (1f - mix), (i + 1) * tooth, height)
+        }
         TransitionStyle.BLINDS -> for (i in 0 until TransitionStyle.BLIND_COUNT) {
             val slat = width / TransitionStyle.BLIND_COUNT
             rect(i * slat, 0f, (i + mix) * slat, height)

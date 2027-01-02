@@ -342,12 +342,12 @@ internal object GlShaderEffects {
                 return clamp(c*cos(uHue)+cross(k,c)*sin(uHue)+k*dot(k,c)*(1.0-cos(uHue)),0.0,1.0);
             }
             // The face retouch: the same sums as FaceShape.Warp.
-            float fall(vec2 p, vec2 r) { vec2 q=p/r; float k=max(1.0-dot(q,q),0.0); return k*k; }
-            float disc(vec2 p, vec2 r) { vec2 q=p/r; return 1.0-smoothstep(0.5,1.0,dot(q,q)); }
+            float faceFall(vec2 p, vec2 r) { vec2 q=p/r; float k=max(1.0-dot(q,q),0.0); return k*k; }
+            float faceDisc(vec2 p, vec2 r) { vec2 q=p/r; return 1.0-smoothstep(0.5,1.0,dot(q,q)); }
             vec2 enlarge(vec2 f, float side, float d) {
                 vec2 eye=vec2(side*0.5*d,0.0);
                 vec2 p=f-eye;
-                return eye+p*(1.0-0.4*uShaping.y*fall(p,vec2(0.48*d)));
+                return eye+p*(1.0-0.4*uShaping.y*faceFall(p,vec2(0.48*d)));
             }
             vec3 shapeFace(vec2 p) {
                 float aspect=uSize.x/uSize.y;
@@ -356,13 +356,13 @@ internal object GlShaderEffects {
                 float si=sin(uFace.w);
                 vec2 q=vec2(p.x-uFace.x,(p.y-uFace.y)/aspect);
                 vec2 f=vec2(co*q.x+si*q.y,co*q.y-si*q.x);
-                f.x+=f.x*0.22*uShaping.x*fall(f-vec2(0.0,0.9*d),vec2(1.6*d));
+                f.x+=f.x*0.22*uShaping.x*faceFall(f-vec2(0.0,0.9*d),vec2(1.6*d));
                 f=enlarge(enlarge(f,-1.0,d),1.0,d);
                 vec2 t=vec2(co*f.x-si*f.y,si*f.x+co*f.y);
                 vec3 rgb=pick(uFace.xy+vec2(t.x,t.y*aspect));
-                float cheeks=disc(f-vec2(-0.75*d,0.75*d),vec2(0.45*d))+disc(f-vec2(0.75*d,0.75*d),vec2(0.45*d));
+                float cheeks=faceDisc(f-vec2(-0.75*d,0.75*d),vec2(0.45*d))+faceDisc(f-vec2(0.75*d,0.75*d),vec2(0.45*d));
                 rgb=mix(rgb,rgb*vec3(1.12,0.82,0.86),uShaping.z*min(cheeks,1.0));
-                return mix(rgb,rgb*vec3(1.15,0.75,0.8),uShaping.w*disc(f-vec2(0.0,1.05*d),vec2(0.45*d,0.2*d)));
+                return mix(rgb,rgb*vec3(1.15,0.75,0.8),uShaping.w*faceDisc(f-vec2(0.0,1.05*d),vec2(0.45*d,0.2*d)));
             }
             // Every look returns by itself. As one chain of "else if", some compilers run out of
             // memory on it, and then no effect, mask or hidden track shows at all.

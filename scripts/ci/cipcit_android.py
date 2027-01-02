@@ -1172,6 +1172,12 @@ def retouch_sliders():
         screenshot("46-retouch")
         tap(wait_for("Reset", seconds=10, contains=True), 3)
         saved("reset takes it off", lambda d: not any(e.startswith("SkinSmooth") for e in d["effects"]))
+        tap(wait_for("Bentuk wajah", seconds=10), 2)
+        tap(wait_for("Mata tegak", seconds=10), 3)
+        saved("the face shape is saved with the project",
+              lambda d: any(e.startswith("FaceShape:") for e in d["effects"]))
+        tap(wait_for("Reset", seconds=10, contains=True), 3)
+        saved("reset takes the face shape off", lambda d: not any(e.startswith("FaceShape") for e in d["effects"]))
         back_to_root()
 
 

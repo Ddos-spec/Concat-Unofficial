@@ -31,8 +31,8 @@ use crate::host::Shell;
 use crate::i18n::t;
 use crate::studio::{SIZES, Studio};
 use crate::ui::{
-    App, Backdrop, ClipField, ClipTextField, Doodle, Editor, ExportPhase, Keyframes, PackStickers,
-    Sounds, SourcePreview, SpeedRamp,
+    App, Backdrop, ClipField, ClipTextField, Doodle, Editor, ExportPhase, KeyEditor, Keyframes,
+    PackStickers, Scopes, Sounds, SourcePreview, SpeedRamp,
 };
 
 /// The answers the system's file dialogs get while a script runs.
@@ -86,6 +86,7 @@ struct Vars {
     card: String,
     tone: String,
     green: String,
+    clicks: String,
     video: String,
     // Clip ids.
     a: String,
@@ -445,7 +446,14 @@ fn short_film(app: &App, vars: &mut Vars) -> Result<(), String> {
 
 // ── what a check needs ──
 
-const FILES: [&str; 5] = ["red.png", "blue.png", "card.png", "green.png", "tone.wav"];
+const FILES: [&str; 6] = [
+    "red.png",
+    "blue.png",
+    "card.png",
+    "green.png",
+    "tone.wav",
+    "clicks.wav",
+];
 
 /// The export check's video, and its name in the bin.
 const VIDEO: &str = "check-video.mp4";
@@ -466,6 +474,7 @@ fn take_material(studio: &Studio, vars: &mut Vars) -> Result<(), String> {
     vars.card = media_id(studio, "card.png")?;
     vars.green = media_id(studio, "green.png")?;
     vars.tone = media_id(studio, "tone.wav")?;
+    vars.clicks = media_id(studio, "clicks.wav")?;
     Ok(())
 }
 
@@ -643,6 +652,30 @@ fn tone() -> Vec<u8> {
             }
         })
         .collect();
+    wav(&samples, RATE)
+}
+
+/// Six seconds of clicks at uneven times: beats anything can hear, and only
+/// one way for two copies to line up by sound.
+fn clicks() -> Vec<u8> {
+    const RATE: u32 = 44_100;
+    const AT: [u32; 8] = [500, 1_000, 1_700, 2_200, 3_100, 3_600, 4_500, 5_000];
+    let mut samples = vec![0i16; RATE as usize * 6];
+    for at in AT {
+        let from = (RATE * at / 1_000) as usize;
+        for (n, sample) in samples[from..from + RATE as usize * 3 / 100]
+            .iter_mut()
+            .enumerate()
+        {
+            let turn = n as f32 * 1_000.0 / RATE as f32;
+            *sample = ((turn * std::f32::consts::TAU).sin() * 28_000.0) as i16;
+        }
+    }
+    wav(&samples, RATE)
+}
+
+/// Mono 16-bit samples as a WAV file.
+fn wav(samples: &[i16], rate: u32) -> Vec<u8> {
     let bytes = samples.len() as u32 * 2;
     let mut wav = Vec::with_capacity(bytes as usize + 44);
     wav.extend_from_slice(b"RIFF");
@@ -651,8 +684,8 @@ fn tone() -> Vec<u8> {
     wav.extend_from_slice(&16u32.to_le_bytes());
     wav.extend_from_slice(&1u16.to_le_bytes());
     wav.extend_from_slice(&1u16.to_le_bytes());
-    wav.extend_from_slice(&RATE.to_le_bytes());
-    wav.extend_from_slice(&(RATE * 2).to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * 2).to_le_bytes());
     wav.extend_from_slice(&2u16.to_le_bytes());
     wav.extend_from_slice(&16u16.to_le_bytes());
     wav.extend_from_slice(b"data");
@@ -702,6 +735,7 @@ fn material(out: &Path) -> Result<(), String> {
         std::fs::write(out.join(name), bytes).map_err(|error| error.to_string())
     };
     write("tone.wav", &tone())?;
+    write("clicks.wav", &clicks())?;
     write("cipcit-check-invert.cube", inverting_cube().as_bytes())?;
     write("cues.srt", CUES.as_bytes())
 }
@@ -1121,6 +1155,104 @@ fn checks() -> Vec<Check> {
             expect(|studio, vars| {
                 ensure(!clip(studio, &vars.a)?.keys.is_empty(), || {
                     "no key was laid".to_owned()
+                })
+            })
+        }),
+        check("an easing on a keyframe", "an-ease", 10, |app, vars| {
+            let id = fresh(app, &vars.card)?;
+            pick(app, &id);
+            let editor = app.global::<Editor>();
+            let keys = app.global::<Keyframes>();
+            editor.invoke_seek(0.25);
+            keys.invoke_toggle(ClipField::Opacity);
+            editor.invoke_seek(1.25);
+            keys.invoke_toggle(ClipField::Opacity);
+            let at = with(|studio| clip(studio, &id))??
+                .keys
+                .first()
+                .map(|key| key.at)
+                .ok_or("no key was laid")?;
+            app.global::<KeyEditor>().invoke_set_ease(
+                ClipField::Opacity,
+                "".into(),
+                at as f32,
+                0.42,
+                0.0,
+                1.0,
+                1.0,
+            );
+            expect(move |studio, _| {
+                let keys = clip(studio, &id)?.keys;
+                let eased = keys.iter().any(|key| (key.ease.0[0] - 0.42).abs() < 0.01);
+                ensure(keys.len() == 2 && eased, || format!("the keys are {keys:?}"))
+            })
+        }),
+        check("auto adjust", "cl-auto", 60, |app, vars| {
+            let id = fresh(app, &vars.card)?;
+            menu(app, &id, "auto-adjust");
+            expect(move |studio, _| {
+                let chain = clip(studio, &id)?.video_effects;
+                ensure(chain.iter().any(|link| link.id == "concat.adjust"), || {
+                    "the picture was not graded".to_owned()
+                })
+            })
+        }),
+        check("the colour scopes", "cl-scopes", 30, |app, vars| {
+            fresh(app, &vars.card)?;
+            app.global::<Scopes>().invoke_toggled(true);
+            let window = app.as_weak();
+            expect(move |_, _| {
+                let app = window.upgrade().ok_or("final: the window is gone")?;
+                let scopes = app.global::<Scopes>();
+                let drawn = [
+                    scopes.get_histogram(),
+                    scopes.get_waveform(),
+                    scopes.get_vectorscope(),
+                ];
+                ensure(drawn.iter().all(|image| image.size().width > 0), || {
+                    "a scope is empty".to_owned()
+                })?;
+                scopes.invoke_toggled(false);
+                Ok(())
+            })
+        }),
+        check("lining two recordings up by sound", "tl-multicam", 60, |app, vars| {
+            let first = fresh(app, &vars.clicks)?;
+            place(app, &vars.clicks, 2.0)?;
+            let second = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.id != first)
+                .ok_or("the second recording did not arrive")?;
+            ensure(second.start > 1.0, || {
+                format!("it starts at {:.2}s", second.start)
+            })?;
+            menu(app, &second.id, "sync-sound");
+            expect(move |studio, _| {
+                let moved = clip(studio, &second.id)?.start;
+                let held = clip(studio, &first)?.start;
+                ensure((moved - held).abs() < 0.05, || {
+                    format!("{held:.2}s and {moved:.2}s")
+                })
+            })
+        }),
+        check("import a font", "tx-fonts-import", 30, |app, vars| {
+            titled(app, vars)?;
+            let font = vars.file("GermaniaOne-Regular.ttf");
+            std::fs::write(
+                &font,
+                include_bytes!("../../concat-text/fonts/GermaniaOne-Regular.ttf"),
+            )
+            .map_err(|error| error.to_string())?;
+            pick(app, &vars.d);
+            queue_open(&[&font]);
+            app.global::<Editor>().invoke_import_font();
+            expect(|studio, vars| {
+                let family = clip(studio, &vars.d)?
+                    .text
+                    .ok_or("not a title")?
+                    .font_family;
+                ensure(family.contains("Germania"), || {
+                    format!("the title is set in {family}")
                 })
             })
         }),
@@ -2122,6 +2254,113 @@ fn checks() -> Vec<Check> {
             expect(move |studio, _| {
                 ensure(clip(studio, &id)?.speed_curve.is_some(), || {
                     "the clip has no curve".to_owned()
+                })
+            })
+        })
+        .needs(Need::Video),
+        check(
+            "points on the speed curve",
+            "sp-curve-custom",
+            15,
+            |app, vars| {
+                let id = fresh(app, &vars.video)?;
+                pick(app, &id);
+                let ramp = app.global::<SpeedRamp>();
+                let editor = app.global::<Editor>();
+                ramp.invoke_curve(true);
+                editor.invoke_clip_commit();
+                // A point of its own, four times as fast, in the middle.
+                ramp.invoke_point(-1, 0.5, 0.75);
+                editor.invoke_clip_commit();
+                ramp.invoke_smoothness(false);
+                editor.invoke_clip_commit();
+                expect(move |studio, _| {
+                    let curve = clip(studio, &id)?.speed_curve.ok_or("no curve")?;
+                    ensure(
+                        curve.len() == 3
+                            && (curve[1].speed - 4.0).abs() < 0.1
+                            && curve.iter().all(|point| point.slope.is_none()),
+                        || format!("the curve is {curve:?}"),
+                    )
+                })
+            },
+        )
+        .needs(Need::Video),
+        check("a colour match", "cl-match", 60, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            let editor = app.global::<Editor>();
+            // The film is red, then blue: cut it where it turns.
+            pick(app, &id);
+            editor.invoke_seek(1.5);
+            editor.invoke_split();
+            let second = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.id != id)
+                .ok_or("the clip was not split")?
+                .id;
+            menu(app, &second, "colour-match");
+            expect(move |studio, _| {
+                let now = clip(studio, &second)?;
+                let moved = now
+                    .video_effects
+                    .iter()
+                    .find(|link| link.id == "concat.adjust")
+                    .is_some_and(|link| {
+                        let off = |key: &str, rest: f64| {
+                            link.params
+                                .get(key)
+                                .is_some_and(|value| (value - rest).abs() > 1.0)
+                        };
+                        off("temperature", 6500.0) || off("brightness", 0.0)
+                    });
+                ensure(moved, || "the clip was not graded to match".to_owned())
+            })
+        })
+        .needs(Need::Video),
+        check(
+            "beats, and a velocity edit on them",
+            "au-beats sp-velocity",
+            60,
+            |app, vars| {
+                let video = fresh(app, &vars.video)?;
+                // The clicks under the video, on their own lane.
+                place(app, &vars.clicks, 0.0)?;
+                let music = with(|studio| clips(studio))??
+                    .into_iter()
+                    .find(|clip| clip.media_id == vars.clicks)
+                    .ok_or("the clicks did not arrive")?
+                    .id;
+                menu(app, &music, "detect-beats");
+                expect(move |studio, _| {
+                    let beats = clip(studio, &music)?
+                        .beat_markers()
+                        .iter()
+                        .filter(|beat| beat.primary)
+                        .count();
+                    ensure(beats >= 6, || format!("{beats} beats heard"))?;
+                    studio.velocity_on_beats(&video);
+                    ensure(clip(studio, &video)?.speed_curve.is_some(), || {
+                        "final: no ramp to the beat".to_owned()
+                    })
+                })
+            },
+        )
+        .needs(Need::Video),
+        check("cutting to another angle", "tl-multicam", 30, |app, vars| {
+            let first = fresh(app, &vars.video)?;
+            place(app, &vars.video, 0.5)?;
+            let second = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.id != first)
+                .ok_or("the second angle did not arrive")?
+                .id;
+            app.global::<Editor>().invoke_seek(1.5);
+            menu(app, &second, "cut-to-angle");
+            expect(|studio, _| {
+                let all = clips(studio)?;
+                let off = all.iter().filter(|clip| clip.disabled).count();
+                ensure(all.len() == 4 && off > 0, || {
+                    format!("{} clips, {off} of them off", all.len())
                 })
             })
         })

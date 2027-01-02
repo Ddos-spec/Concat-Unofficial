@@ -93,6 +93,22 @@ internal object OwnTemplates {
         ) { index, clip ->
             clip.copy(filterName = "Dingin", animCombo = "ken_burns_in", fadeOut = if (index == 3) 1.0 else 0.0)
         },
+        "${PREFIX}kabar" to Plan(
+            "Kabar baru", "Cerita", List(4) { 2.5 }, "stairs", 0.4, mapOf(0 to "Kabar baru", 3 to "Ikuti terus"),
+            titleMotion = "SLIDE",
+        ) { _, clip -> clip.copy(filterName = "Tajam", animCombo = "ken_burns_in") },
+        "${PREFIX}diskon" to Plan(
+            "Diskon kilat", "Jualan", List(5) { 1.2 }, "squares", 0.25, mapOf(0 to "Diskon hari ini", 4 to "Cek sekarang"),
+            titleMotion = "POP",
+        ) { _, clip -> clip.copy(filterName = "Cerah", animIn = "zoom_in", animInSec = 0.25) },
+        "${PREFIX}layarlebar" to Plan(
+            "Layar lebar", "Momen", List(4) { 3.0 }, "frame", 0.6, mapOf(0 to "Kisah kita"),
+            effects = listOf("Layar Lebar"), titleMotion = "FADE",
+        ) { _, clip -> clip.copy(filterName = "Sinematik") },
+        "${PREFIX}pesta" to Plan(
+            "Pesta warna", "Aksi", List(6) { 1.0 }, "comb", 0.25, mapOf(0 to "Pesta!"),
+            effects = listOf("Pelangi:40"), titleMotion = "ZOOM",
+        ) { _, clip -> clip.copy(animIn = "zoom_out", animInSec = 0.25) },
     )
 
     fun isOwn(id: String): Boolean = id in plans

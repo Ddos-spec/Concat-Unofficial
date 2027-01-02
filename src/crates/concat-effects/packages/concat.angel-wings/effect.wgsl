@@ -1,5 +1,12 @@
 struct Params { amount: f32, center_x: f32, center_y: f32, spread: f32 }
 
+// `over` screened onto `base`: light added the way two projectors add it.
+// A level of `base` beyond white stays beyond it.
+fn screen(base: vec3<f32>, over: vec3<f32>) -> vec3<f32> {
+    let b = min(base, vec3<f32>(1.0));
+    return vec3<f32>(1.0) - (vec3<f32>(1.0) - b) * (vec3<f32>(1.0) - over) + (base - b);
+}
+
 fn effect(uv: vec2<f32>) -> vec4<f32> {
     let c = sample(uv);
     let aspect = frame.size.x / max(frame.size.y, 1.0);

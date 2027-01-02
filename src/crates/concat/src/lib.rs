@@ -34,6 +34,7 @@ mod ui {
 mod batch_volume;
 mod chips;
 mod dock;
+mod dub;
 mod exercise;
 mod fonts;
 mod format;
@@ -2442,6 +2443,12 @@ fn start(
     }));
     app.on_captions_translate_toggled(on_window!(|state, on: bool| {
         state.handle(Msg::Captions(CaptionsMsg::TranslateToggled(on)));
+    }));
+    app.on_captions_dub(on_window!(|state| {
+        state.handle(Msg::Captions(CaptionsMsg::Dub));
+    }));
+    app.on_captions_keep_voice_toggled(on_window!(|state, on: bool| {
+        state.handle(Msg::Captions(CaptionsMsg::KeepVoiceToggled(on)));
     }));
     app.on_captions_begin(on_window!(|state| {
         state.handle(Msg::Captions(CaptionsMsg::Begin));

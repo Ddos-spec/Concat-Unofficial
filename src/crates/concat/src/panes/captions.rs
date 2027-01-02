@@ -58,6 +58,12 @@ pub enum CaptionsMsg {
     /// Row in the list of clips with sound.
     SourceChanged(i32),
     TextEdited(String),
+    /// The "Dub to English" button.
+    Dub,
+    /// A dub reads the speaker's likeness.
+    KeepVoiceToggled(bool),
+    /// Every line of the dub read, or why not.
+    Dubbed(Result<Vec<crate::dub::Take>, String>),
     ModelChanged(i32),
     PlacementChanged(i32),
     SizeChanged(i32),
@@ -161,6 +167,12 @@ pub struct CaptionsPane {
     pub message: String,
     /// The clip under the running transcription.
     subject: Option<Subject>,
+    /// A dub reads the speaker's likeness, not a stock voice.
+    pub keep_voice: bool,
+    /// The clip the running dub is of.
+    dubbing: Option<String>,
+    /// The line the dub is reading, and how many there are.
+    speaking: Option<(usize, usize)>,
     /// How long each model took this session, for the next run's bar.
     timings: Timings,
 }
@@ -219,7 +231,10 @@ impl CaptionsPane {
                 self.placement = (index.max(0) as usize).min(2);
             }
             CaptionsMsg::SizeChanged(index) => self.size = (index.max(0) as usize).min(2),
-            CaptionsMsg::Begin if self.running => {}
+            CaptionsMsg::Begin | CaptionsMsg::Dub if self.running => {}
+            CaptionsMsg::Dub => self.run_dub(studio),
+            CaptionsMsg::KeepVoiceToggled(on) => self.keep_voice = on,
+            CaptionsMsg::Dubbed(result) => self.dubbed(studio, result),
             CaptionsMsg::Begin => {
                 if self.from_voice {
                     self.run_sound(studio);
@@ -232,6 +247,11 @@ impl CaptionsPane {
                     cancel.store(true, Ordering::SeqCst);
                 }
                 studio.host.transcriber.cancel();
+                // The voice is this sheet's to stop only while it dubs.
+                if self.dubbing.take().is_some() {
+                    studio.host.speech.cancel();
+                }
+                self.speaking = None;
                 self.running = false;
                 self.open = false;
             }
@@ -723,6 +743,203 @@ impl CaptionsPane {
         );
     }
 
+    /// The sheet's clip dubbed to English on a worker: its speech put into
+    /// English by the transcriber, then each line read by a voice model.
+    /// Laid on the timeline when all of it is read; see [`crate::dub`].
+    fn run_dub(&mut self, studio: &mut Studio) {
+        let Some(clip) = self
+            .subject_clip(studio, &sources(studio))
+            .and_then(|id| studio.clip(&id))
+            .cloned()
+        else {
+            self.message = t("captions.clipNoLongerTimeline");
+            return;
+        };
+        if clip.speed <= 0.0 || clip.extra.get("reverse").and_then(|v| v.as_bool()) == Some(true) {
+            self.message = t("captions.dubNeedsForward");
+            return;
+        }
+        let Some(media) = studio.project().media_by_id(&clip.media_id).cloned() else {
+            self.message = t("captions.clipHasNoFile");
+            return;
+        };
+        let Some((model, megabytes)) = installed(&studio.settings.transcribers)
+            .get(self.model)
+            .map(|model| (model.id.clone(), model.megabytes))
+        else {
+            self.message = t("captions.downloadTranscriberModelFirst");
+            return;
+        };
+        if !can_translate(&model) {
+            self.message = t("captions.dubNeedsMultilingual");
+            return;
+        }
+        let voices: Vec<&str> = installed(&studio.settings.voices)
+            .iter()
+            .map(|model| model.id.as_str())
+            .collect();
+        let Some((voice_model, voice, cloned)) =
+            crate::dub::voice_for(&voices, self.keep_voice, studio.prefs.tts_voice)
+        else {
+            self.message = t("speech.downloadVoiceModelFirst");
+            return;
+        };
+        let Some(project) = studio
+            .session
+            .as_ref()
+            .map(|session| session.path().to_owned())
+        else {
+            return;
+        };
+        let request = concat_speech::transcribe::TranscribeRequest {
+            path: media.path.clone(),
+            audio_stream: clip.audio_stream,
+            source_start: clip.source_start,
+            window: clip.duration * clip.speed,
+            model_id: model.clone(),
+            translate: true,
+        };
+        let windows = (request.window / 30.0).ceil().max(1.0) as f32;
+        let loaded = studio.host.transcriber.loaded_model().as_deref() == Some(model.as_str());
+        let load = if loaded {
+            0.0
+        } else {
+            0.5 + megabytes / 400.0
+        };
+        let per_window = 0.3 + megabytes * WINDOW_SECONDS_PER_MB;
+        // Half the work is hearing it, half reading it out.
+        self.pace = Pace::new(vec![
+            (Stage::Reading, 0.2 + request.window as f32 / 400.0),
+            (Stage::Loading, load),
+            (Stage::Working, windows * per_window * 2.0),
+        ]);
+        self.subject = None;
+        self.dubbing = Some(clip.id.clone());
+        self.speaking = None;
+        self.running = true;
+        self.message.clear();
+        let dirs = studio.host.dirs.clone();
+        let transcriber = Arc::clone(&studio.host.transcriber);
+        let speech = Arc::clone(&studio.host.speech);
+        let epoch = crate::host::project_epoch();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.active_cancel = Some(Arc::clone(&cancel));
+        let worker_cancel = Arc::clone(&cancel);
+        let progress_cancel = Arc::clone(&cancel);
+        let finished_cancel = Arc::clone(&cancel);
+        spawn_in_project(
+            move || {
+                let heard_cancel = Arc::clone(&progress_cancel);
+                let said = transcriber.transcribe_cancellable(
+                    &dirs,
+                    &request,
+                    Arc::clone(&worker_cancel),
+                    || Ok(()),
+                    move |stage| {
+                        let stage = match stage {
+                            JobStage::Working { done, next } => JobStage::Working {
+                                done: done / 2.0,
+                                next: next / 2.0,
+                            },
+                            stage => stage,
+                        };
+                        report(epoch, &heard_cancel, stage);
+                    },
+                )?;
+                let lines = crate::dub::lines(&said, request.source_start);
+                let Some(first) = lines.first() else {
+                    return Ok(Vec::new());
+                };
+                // The likeness is taken where the speaking starts.
+                let reference = cloned.then(|| concat_speech::tts::Reference {
+                    path: request.path.clone(),
+                    start: first.from,
+                });
+                let count = lines.len();
+                let mut takes = Vec::with_capacity(count);
+                for (index, line) in lines.into_iter().enumerate() {
+                    if worker_cancel.load(Ordering::SeqCst) {
+                        return Err("dubbing cancelled".to_owned());
+                    }
+                    let token = Arc::clone(&progress_cancel);
+                    on_ui_in_project(epoch, move |studio, _, _| {
+                        if studio.captions.accepts_callback(&token) {
+                            studio.captions.speaking = Some((index + 1, count));
+                        }
+                    });
+                    report(
+                        epoch,
+                        &progress_cancel,
+                        JobStage::Working {
+                            done: 0.5 + 0.5 * index as f32 / count as f32,
+                            next: 0.5 + 0.5 * (index + 1) as f32 / count as f32,
+                        },
+                    );
+                    let spoken = speech.speak(
+                        &dirs,
+                        &concat_speech::tts::SpeakRequest {
+                            model_id: voice_model.clone(),
+                            voice,
+                            reference: reference.clone(),
+                            text: line.text.clone(),
+                            speed: 1.0,
+                            pauses: None,
+                            steps: None,
+                            project: project.clone(),
+                        },
+                        |_| {},
+                    )?;
+                    takes.push(crate::dub::Take {
+                        line,
+                        sound: concat_host::media::probe(&spoken.path)?,
+                    });
+                }
+                Ok(takes)
+            },
+            move |studio, _, _, result| {
+                if studio.captions.accepts_callback(&finished_cancel) {
+                    studio.handle(Msg::Captions(CaptionsMsg::Dubbed(result)));
+                }
+            },
+        );
+    }
+
+    /// The dub's lines are read: laid on the timeline, and said so.
+    fn dubbed(&mut self, studio: &mut Studio, result: Result<Vec<crate::dub::Take>, String>) {
+        self.active_cancel = None;
+        self.running = false;
+        self.speaking = None;
+        let Some(clip) = self.dubbing.take() else {
+            return;
+        };
+        match result {
+            Ok(takes) if takes.is_empty() => {
+                self.open = false;
+                studio.notify(&t("captions.nothingSaidClip"), true);
+            }
+            Ok(takes) => {
+                self.open = false;
+                match studio.lay_dub(&clip, &takes) {
+                    Some(laid) if laid.ducked => {
+                        studio.notify(&tf("captions.dubbedLines", &[&laid.lines]), false);
+                    }
+                    Some(laid) => {
+                        studio.notify(&tf("captions.dubbedNotDucked", &[&laid.lines]), false);
+                    }
+                    None => studio.notify(&t("captions.clipNoLongerTimeline"), true),
+                }
+            }
+            // Asked for: the sheet is already on its way down.
+            Err(error) if error.contains("cancel") => self.open = false,
+            Err(error) => {
+                if !self.open {
+                    studio.notify(&error, true);
+                }
+                self.message = error;
+            }
+        }
+    }
+
     /// The sheet as Slint shows it.
     pub fn data(&self, studio: &Studio) -> CaptionsSheetData {
         let sources = if self.open {
@@ -761,12 +978,21 @@ impl CaptionsPane {
             ceiling: self.pace.ceiling,
             step: self.pace.step,
             left: self.pace.left,
-            stage: match self.pace.stage() {
-                Some(Stage::Loading) => t("captions.loadingTheModel"),
-                Some(Stage::Working) => t("captions.transcribing"),
-                _ => t("captions.readingTheSound"),
+            stage: match (self.speaking, self.pace.stage()) {
+                (Some((line, count)), _) => tf("captions.speakingLine", &[&line, &count]),
+                (None, Some(Stage::Loading)) => t("captions.loadingTheModel"),
+                (None, Some(Stage::Working)) => t("captions.transcribing"),
+                (None, _) => t("captions.readingTheSound"),
             }
             .into(),
+            dub_ready: !installed(&studio.settings.voices).is_empty(),
+            can_clone: crate::dub::can_clone(
+                &installed(&studio.settings.voices)
+                    .iter()
+                    .map(|model| model.id.as_str())
+                    .collect::<Vec<_>>(),
+            ),
+            keep_voice: self.keep_voice,
             ready: !installed(&studio.settings.transcribers).is_empty(),
             translate: self.translate,
             lyrics: self.lyrics,

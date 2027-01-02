@@ -1316,6 +1316,65 @@ fn checks() -> Vec<Check> {
                 })
             })
         }),
+        check("a dub over the clip", "bl-dub au-duck", 15, |app, vars| {
+            // The two halves the models make are stood in for by lines
+            // written here and the tone as their readings: what is checked
+            // is the laying of them, which needs no download.
+            let id = fresh(app, &vars.tone)?;
+            let mut takes = Vec::new();
+            for (number, (from, to)) in [(0.5, 1.0), (1.5, 2.0)].into_iter().enumerate() {
+                let path = vars.file(&format!("dub-{number}.wav"));
+                std::fs::write(&path, tone()).map_err(|error| error.to_string())?;
+                takes.push(crate::dub::Take {
+                    line: crate::dub::Line {
+                        from,
+                        to,
+                        text: format!("line {number}"),
+                    },
+                    sound: concat_host::media::probe(&path.to_string_lossy())?,
+                });
+            }
+            let lanes = with(|studio| project(studio).map(|p| p.active().tracks.len()))??;
+            let laid = with(|studio| studio.lay_dub(&id, &takes))?.ok_or("nothing was laid")?;
+            ensure(laid.lines == 2 && laid.ducked, || format!("{laid:?}"))?;
+            let original = with(|studio| clip(studio, &id))??;
+            let mut dubbed: Vec<Clip> = with(|studio| clips(studio))??
+                .into_iter()
+                .filter(|clip| clip.id != id)
+                .collect();
+            dubbed.sort_by(|a, b| a.start.total_cmp(&b.start));
+            ensure(dubbed.len() == 2, || format!("{} new clips", dubbed.len()))?;
+            let (first, second) = (&dubbed[0], &dubbed[1]);
+            ensure(
+                first.track_id != original.track_id && second.track_id == first.track_id,
+                || "the lines are not on a track of their own".to_owned(),
+            )?;
+            ensure(
+                (first.start - 0.5).abs() < 0.01
+                    && first.speed > 1.4
+                    && second.start >= first.start + first.duration - 0.001,
+                || {
+                    format!(
+                        "lines at {} x{} and {}",
+                        first.start, first.speed, second.start
+                    )
+                },
+            )?;
+            ensure(
+                original
+                    .keys_on(concat_project::model::KeyProperty::Volume)
+                    .any(|key| key.value < 0.1),
+                || "the original was not turned down".to_owned(),
+            )?;
+            app.global::<Editor>().invoke_shortcut("undo".into());
+            expect(move |studio, _| {
+                let now = project(studio)?.active().tracks.len();
+                let left = count(studio)?;
+                ensure(now == lanes && left == 1, || {
+                    format!("after one undo, {left} clips on {now} tracks")
+                })
+            })
+        }),
         check(
             "a filter from the pack",
             "as-filters fx-video",

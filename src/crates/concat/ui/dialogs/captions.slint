@@ -71,6 +71,11 @@ export struct CaptionsSheetData {
     translate: bool,
     can-translate: bool,
     lyrics: bool,
+    /// A voice model is installed to dub with, one of them can take the
+    /// speaker's likeness, and the likeness is wanted.
+    dub-ready: bool,
+    can-clone: bool,
+    keep-voice: bool,
 }
 
 export component CaptionsDialog inherits Modal {
@@ -92,6 +97,8 @@ export component CaptionsDialog inherits Modal {
     callback apply-template();
     callback translate-toggled(on: bool);
     callback lyrics-toggled(on: bool);
+    callback dub();
+    callback keep-voice-toggled(on: bool);
 
     property <bool> from-voice: root.data.from-voice;
 
@@ -262,6 +269,45 @@ export component CaptionsDialog inherits Modal {
                         toggled(on) => { root.translate-toggled(on); }
                     }
                 }
+            }
+
+            // Dubbing reads the English out, so it needs what the English
+            // line needs and a voice model besides.
+            if root.data.can-translate && root.data.can-clone: HorizontalLayout {
+                spacing: 10px;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: I18n.t("captions.keepTheirVoice");
+                    color: Theme.fg;
+                    font-size: Theme.fs;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        checked: root.data.keep-voice;
+                        toggled(on) => { root.keep-voice-toggled(on); }
+                    }
+                }
+            }
+
+            if root.data.can-translate: Button {
+                glyph: Glyph.text-mark;
+                label: I18n.t("captions.dubToEnglish");
+                enabled: root.data.dub-ready && root.data.sources.length > 0;
+                clicked => { root.dub(); }
+            }
+
+            if root.data.can-translate: Text {
+                text: root.data.dub-ready
+                    ? I18n.t("captions.dubExplained")
+                    : I18n.t("speech.downloadVoiceModelFirst");
+                color: Theme.fg-dim;
+                font-size: Theme.fs-sm;
+                wrap: word-wrap;
             }
 
             if !root.data.ready: Text {

@@ -925,6 +925,7 @@ def features(package, component):
     gif_export(package, component)
     reverse_export(package, component)
     hands_on(package, component)
+    reverse_curve_export(package, component)
 
 
 def relight():
@@ -1318,6 +1319,54 @@ def reverse_export(package, component):
         kinds = run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", local],
                     capture_output=True, text=True).stdout.split()
         report.check("the reversed clip keeps its sound", "audio" in kinds, str(kinds))
+
+
+def pitch_of(path, start, length):
+    """The frequency of a pure tone in a stretch of a file, from how often it crosses zero."""
+    raw = run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(length), "-i", path, "-vn", "-ac", "1",
+               "-ar", "48000", "-f", "s16le", "-"], capture_output=True).stdout
+    samples = [int.from_bytes(raw[i:i + 2], "little", signed=True) for i in range(0, len(raw) - 1, 2)]
+    rising = sum(1 for a, b in zip(samples, samples[1:]) if a < 0 <= b)
+    return rising / (len(samples) / 48000.0) if samples else 0.0
+
+
+def reverse_curve_export(package, component):
+    """Backwards and on a speed curve at once: hardware, the right way round, the same pitch."""
+    from PIL import Image
+
+    with report.step("a reversed clip on a speed curve is encoded in hardware"):
+        source = os.path.join(out, "cipcit-reverse-curve.mp4")
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=640x360:r=30:d=1.5",
+             "-f", "lavfi", "-i", "color=blue:s=640x360:r=30:d=1.5", "-f", "lavfi", "-i", "sine=f=440:d=3",
+             "-filter_complex", "[0][1]concat=n=2:v=1[v]", "-map", "[v]", "-map", "2:a",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", source])
+        open_file(package, component, source)
+        clip_tool("Balik")
+        saved("the clip is reversed", lambda d: d["clips"][0]["reversed"])
+        clip_tool("Kecepatan")
+        tap(toolbar_item("Efek kecepatan", anchor="Normal"), 2)
+        tap(wait_for("Montase", seconds=15), 3)
+        saved("the reversed clip has the curve", lambda d: len(main_clip(d)["speedCurve"]) >= 3)
+        length = main_clip(draft())["duration"]
+        new, fell_back = hardware_export(package, "53-reverse-curve-export")
+        report.check("it did not fall back to software", bool(new) and "fell back" not in fell_back, fell_back[:600])
+        local = os.path.join(out, "reverse-curve.mp4")
+        adb("pull", sorted(new)[0], local, timeout=300)
+        facts = json.loads(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", local],
+                               capture_output=True, text=True).stdout)
+        duration = float(facts["format"]["duration"])
+        report.check("the curve sets the length", abs(duration - length) < 0.4, f"{duration:.2f} s for {length:.2f} s")
+        colours = []
+        for at in (0.2, duration - 0.3):
+            frame = os.path.join(out, f"reverse-curve-{at:.1f}.png")
+            run(["ffmpeg", "-v", "error", "-y", "-ss", str(at), "-i", local, "-frames:v", "1", frame])
+            with Image.open(frame) as picture:
+                colours.append(picture.convert("RGB").getpixel((picture.width // 2, picture.height // 2)))
+        report.check("the curved footage runs backwards", colours[0][2] > 150 > colours[0][0]
+                     and colours[1][0] > 150 > colours[1][2], str(colours))
+        # The middle of this curve plays about 1.8 times as fast, which would raise 440 Hz to 790.
+        heard = pitch_of(local, duration / 2 - 0.15, 0.3)
+        report.check("the tone keeps its pitch through the curve", 400 < heard < 480, f"{heard:.0f} Hz")
 
 
 def check_logcat(path, package):

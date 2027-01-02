@@ -12,7 +12,6 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
-import androidx.media3.common.audio.SpeedChangingAudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
@@ -90,11 +89,11 @@ internal object HardwareExporter {
         return p.audios.all { a -> a.duration > 0.0 && File(a.sourcePath).isFile }
     }
 
-    /** Whether the hardware path can play [c] at its own speed: a held frame, a curve whose pitch
-     * is kept, or a constant rate. */
+    /** Whether the hardware path can play [c] at its own speed: a held frame, a curve, or a
+     * constant rate. */
     private fun retimes(c: ClipView): Boolean = when {
         c.frozen -> true
-        c.speedCurve.size >= 2 -> c.pitchPreserve && runCatching { EditOps.audioSpeedSegments(c) }.isSuccess
+        c.speedCurve.size >= 2 -> runCatching { EditOps.audioSpeedSegments(c) }.isSuccess
         else -> c.playbackRate in 0.25..4.0
     }
 
@@ -116,9 +115,9 @@ internal object HardwareExporter {
 
     /** [c] as a forward clip of a new file that holds its footage, picture and sound, backwards. */
     private suspend fun turnedAround(context: Context, c: ClipView, temps: MutableList<File>): ClipView {
-        val span = if (c.speedCurve.size >= 2) {
-            EditOps.audioSpeedSegments(c).last().sourceEndUs / 1_000_000.0
-        } else EditOps.sourceSpan(c)
+        // The stretch the clip covers, which a backwards clip reads from its end. A speed curve
+        // then consumes the turned file from its start, as the preview does.
+        val span = EditOps.sourceSpan(c)
         fun temp(suffix: String) = File.createTempFile("concat-reverse-", suffix, context.cacheDir).also { temps.add(it) }
         val picture = temp(".mp4")
         var file = picture
@@ -545,10 +544,7 @@ internal object HardwareExporter {
                 if (segments.isNotEmpty()) {
                     val provider = speedProvider(segments)
                     video.add(SpeedChangeEffect(provider))
-                    if (clipHasAudio) {
-                        audio.add(SpeedChangingAudioProcessor(provider))
-                        if (voicePitch != 1f) audio.add(SonicAudioProcessor().apply { setPitch(voicePitch) })
-                    }
+                    if (clipHasAudio) audio.add(CurveAudioProcessor(segments, c.pitchPreserve, voicePitch))
                 } else if (abs(c.playbackRate - 1.0) > 0.001) {
                     val rate = c.playbackRate.toFloat()
                     video.add(SpeedChangeEffect(rate))
@@ -716,10 +712,7 @@ internal object HardwareExporter {
                     .build()
                 val processors = ArrayList<AudioProcessor>()
                 if (speedSegments.isNotEmpty()) {
-                    processors.add(SpeedChangingAudioProcessor(speedProvider(speedSegments)))
-                    if (VoiceStyle.pitch(c.voice) != 1f) {
-                        processors.add(SonicAudioProcessor().apply { setPitch(VoiceStyle.pitch(c.voice)) })
-                    }
+                    processors.add(CurveAudioProcessor(speedSegments, c.pitchPreserve, VoiceStyle.pitch(c.voice)))
                 } else if (abs(c.playbackRate - 1.0) > 0.001) {
                     val rate = c.playbackRate.toFloat()
                     processors.add(

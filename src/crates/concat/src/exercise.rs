@@ -1,0 +1,1630 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
+
+//! `cipcit --exercise <DIR>`: the app works through a list of its own
+//! actions and says which of them did what they say.
+//!
+//! For CI, and above all for the iOS Simulator, where nothing else ever
+//! presses a button. Every check calls the callback the button itself calls,
+//! then reads the project, the pixels the preview draws or the file written,
+//! and fails when they are not what the action promises. It does not touch
+//! the screen: where a control sits, and whether a finger reaches it, is not
+//! proved here. Files are answered to the system picker from a queue, since
+//! nothing can tap one.
+//!
+//! It writes into this user's app data, as any run does, so it is meant for
+//! a machine that is thrown away. Each check prints one line, `exercise: ok`,
+//! `FAIL` or `skip`, with the parity items it proves; the last line is the
+//! tally, and the process exits with 1 when anything failed.
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use concat_effects::{Catalogue, Kind};
+use concat_project::model::{Clip, ClipKind, Project};
+use slint::{ComponentHandle, Model};
+
+use crate::host::Shell;
+use crate::i18n::t;
+use crate::studio::{SIZES, Studio};
+use crate::ui::{
+    App, Backdrop, ClipField, ClipTextField, Doodle, Editor, ExportPhase, Keyframes, PackStickers,
+    Sounds, SpeedRamp,
+};
+
+/// The answers the system's file dialogs get while a script runs.
+struct Script {
+    open: VecDeque<Vec<PathBuf>>,
+    save: VecDeque<PathBuf>,
+}
+
+static SCRIPT: Mutex<Option<Script>> = Mutex::new(None);
+
+/// The files to answer the next "open" dialog with; `None` when no script
+/// is running, and the dialog is shown as ever.
+pub(crate) fn scripted_open() -> Option<Vec<PathBuf>> {
+    let mut script = SCRIPT.lock().ok()?;
+    Some(script.as_mut()?.open.pop_front().unwrap_or_default())
+}
+
+/// [`scripted_open`] for a "save as" dialog: `Some(None)` is a script with
+/// no answer queued, which cancels the dialog. A phone asks no such dialog.
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
+pub(crate) fn scripted_save() -> Option<Option<PathBuf>> {
+    let mut script = SCRIPT.lock().ok()?;
+    Some(script.as_mut()?.save.pop_front())
+}
+
+fn queue_open(files: &[&Path]) {
+    if let Ok(mut script) = SCRIPT.lock()
+        && let Some(script) = script.as_mut()
+    {
+        script
+            .open
+            .push_back(files.iter().map(|path| path.to_path_buf()).collect());
+    }
+}
+
+fn queue_save(file: &Path) {
+    if let Ok(mut script) = SCRIPT.lock()
+        && let Some(script) = script.as_mut()
+    {
+        script.save.push_back(file.to_path_buf());
+    }
+}
+
+/// What the checks hand on to one another.
+#[derive(Default)]
+struct Vars {
+    out: PathBuf,
+    // Media ids in the first project.
+    red: String,
+    blue: String,
+    card: String,
+    tone: String,
+    video: String,
+    // Clip ids.
+    a: String,
+    b: String,
+    d: String,
+    seconds: f64,
+    number: f64,
+    count: usize,
+    project: String,
+    template: String,
+}
+
+impl Vars {
+    fn file(&self, name: &str) -> PathBuf {
+        self.out.join(name)
+    }
+}
+
+/// Asked again and again until it says yes or the check runs out of time.
+/// An error beginning `final:` is not asked again.
+type Expect = Box<dyn FnMut(&mut Studio, &mut Vars) -> Result<(), String>>;
+
+/// Does one thing and says what should come of it.
+type Act = fn(&App, &mut Vars) -> Result<Expect, String>;
+
+struct Check {
+    name: &'static str,
+    /// The parity items a pass proves; empty for set-up.
+    ids: &'static str,
+    seconds: u64,
+    act: Act,
+}
+
+fn check(name: &'static str, ids: &'static str, seconds: u64, act: Act) -> Check {
+    Check {
+        name,
+        ids,
+        seconds,
+        act,
+    }
+}
+
+fn expect(
+    body: impl FnMut(&mut Studio, &mut Vars) -> Result<(), String> + 'static,
+) -> Result<Expect, String> {
+    Ok(Box::new(body))
+}
+
+fn ensure(holds: bool, what: impl FnOnce() -> String) -> Result<(), String> {
+    if holds { Ok(()) } else { Err(what()) }
+}
+
+fn with<T>(body: impl FnOnce(&mut Studio) -> T) -> Result<T, String> {
+    let mut out = None;
+    Shell::with(|shell, _| out = Some(body(&mut shell.studio.borrow_mut())));
+    out.ok_or_else(|| "there is no window".to_owned())
+}
+
+// ── reading the project ──
+//
+// The session's own, not the echo a gesture in flight draws over it: an
+// action that never committed has not happened.
+
+fn project(studio: &Studio) -> Result<&Project, String> {
+    studio
+        .session
+        .as_ref()
+        .map(|session| session.project())
+        .ok_or_else(|| "no project is open".to_owned())
+}
+
+fn clips(studio: &Studio) -> Result<Vec<Clip>, String> {
+    Ok(project(studio)?
+        .active()
+        .clips
+        .iter()
+        .map(|clip| Clip::clone(clip))
+        .collect())
+}
+
+fn clip(studio: &Studio, id: &str) -> Result<Clip, String> {
+    project(studio)?
+        .active()
+        .clip(id)
+        .cloned()
+        .ok_or_else(|| "the clip is gone".to_owned())
+}
+
+fn count(studio: &Studio) -> Result<usize, String> {
+    Ok(project(studio)?.active().clips.len())
+}
+
+fn only_of(studio: &Studio, kind: ClipKind) -> Result<Clip, String> {
+    let mut found = clips(studio)?.into_iter().filter(|clip| clip.kind == kind);
+    match (found.next(), found.next()) {
+        (Some(clip), None) => Ok(clip),
+        (None, _) => Err(format!("no {kind:?} clip")),
+        _ => Err(format!("more than one {kind:?} clip")),
+    }
+}
+
+// ── reading the picture ──
+
+struct Frame {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
+
+impl Frame {
+    fn at(&self, x: f32, y: f32) -> [u8; 3] {
+        let x = ((self.width as f32 * x) as u32).min(self.width - 1);
+        let y = ((self.height as f32 * y) as u32).min(self.height - 1);
+        let at = ((y * self.width + x) * 4) as usize;
+        [self.rgba[at], self.rgba[at + 1], self.rgba[at + 2]]
+    }
+
+    fn share(&self, holds: impl Fn([u8; 3]) -> bool) -> f32 {
+        let pixels = self.rgba.chunks_exact(4);
+        let all = pixels.len().max(1);
+        pixels
+            .filter(|pixel| holds([pixel[0], pixel[1], pixel[2]]))
+            .count() as f32
+            / all as f32
+    }
+
+    /// The share of pixels that differ from `other` by more than encoding
+    /// noise would.
+    fn changed(&self, other: &Frame) -> f32 {
+        if self.rgba.len() != other.rgba.len() {
+            return 1.0;
+        }
+        let pairs = self.rgba.chunks_exact(4).zip(other.rgba.chunks_exact(4));
+        let all = pairs.len().max(1);
+        pairs
+            .filter(|(a, b)| (0..3).any(|c| a[c].abs_diff(b[c]) > 6))
+            .count() as f32
+            / all as f32
+    }
+
+    fn mean(&self) -> f32 {
+        let pixels = self.rgba.chunks_exact(4);
+        let all = pixels.len().max(1) * 3;
+        pixels
+            .map(|p| f32::from(p[0]) + f32::from(p[1]) + f32::from(p[2]))
+            .sum::<f32>()
+            / all as f32
+    }
+}
+
+fn reddish(p: [u8; 3]) -> bool {
+    p[0] > 180 && p[1] < 80 && p[2] < 80
+}
+
+fn bluish(p: [u8; 3]) -> bool {
+    p[2] > 180 && p[0] < 80 && p[1] < 80
+}
+
+/// The frame the preview draws at `time`, small.
+fn render(studio: &mut Studio, time: f64) -> Result<Frame, String> {
+    let (clips, settings) = studio.preview_clips().ok_or("nothing to draw")?;
+    let (output_width, output_height) = studio.output_size();
+    let width = 320u32;
+    let height = (width * output_height / output_width.max(1)).max(2) & !1;
+    let video = project(studio)?.active().video;
+    let spec = concat_host::preview::FrameSpec {
+        time,
+        width,
+        height,
+        moving: false,
+        proxy: false,
+        color_space: video.color_space,
+        canvas: video.canvas,
+    };
+    let rgba = studio.host.monitor.frame(clips, &settings, spec)?;
+    ensure(rgba.len() == (width * height * 4) as usize, || {
+        "the frame came back the wrong size".to_owned()
+    })?;
+    Ok(Frame {
+        width,
+        height,
+        rgba,
+    })
+}
+
+fn middle(clip: &Clip) -> f64 {
+    clip.start + clip.duration / 2.0
+}
+
+// ── acting ──
+
+fn row(studio: &Studio, media: &str) -> Result<i32, String> {
+    studio
+        .media
+        .row_of(media)
+        .ok_or_else(|| "the file has no row in the bin".to_owned())
+}
+
+/// Puts media `id` at `seconds`, the way a double press in the bin does.
+fn place(app: &App, id: &str, seconds: f64) -> Result<(), String> {
+    let row = with(|studio| row(studio, id))??;
+    let editor = app.global::<Editor>();
+    editor.invoke_seek(seconds as f32);
+    editor.invoke_media_activate(row);
+    Ok(())
+}
+
+/// A new timeline holding `id` alone; answers with its clip's id.
+fn fresh(app: &App, id: &str) -> Result<String, String> {
+    app.global::<Editor>().invoke_tab_added();
+    ensure(with(|studio| count(studio))?? == 0, || {
+        "the new timeline is not empty".to_owned()
+    })?;
+    place(app, id, 0.0)?;
+    app.global::<Editor>().invoke_seek(0.0);
+    let placed = with(|studio| clips(studio))??;
+    placed
+        .iter()
+        .find(|clip| matches!(clip.kind, ClipKind::Video | ClipKind::Image | ClipKind::Audio))
+        .map(|clip| clip.id.clone())
+        .ok_or_else(|| "the file did not reach the timeline".to_owned())
+}
+
+/// Selects `id` alone, as a long press or a right click does.
+fn pick(app: &App, id: &str) {
+    let editor = app.global::<Editor>();
+    editor.invoke_shortcut("deselect".into());
+    editor.invoke_clip_context(id.into());
+}
+
+fn menu(app: &App, id: &str, action: &str) {
+    pick(app, id);
+    app.global::<Editor>().invoke_menu_selected(action.into());
+}
+
+fn set(app: &App, field: ClipField, value: f32) {
+    let editor = app.global::<Editor>();
+    editor.invoke_clip_set(field, value);
+    editor.invoke_clip_commit();
+}
+
+/// Drags clip `id`'s tail until it lasts `seconds`.
+fn shorten(app: &App, id: &str, seconds: f64) -> Result<(), String> {
+    let length = with(|studio| clip(studio, id))??.duration;
+    let editor = app.global::<Editor>();
+    editor.invoke_shortcut("deselect".into());
+    editor.invoke_seek(0.0);
+    editor.invoke_clip_pressed(id.into(), false, 1);
+    editor.invoke_clip_dragged((seconds - length) as f32, 0.0);
+    editor.invoke_clip_released();
+    Ok(())
+}
+
+/// Opens the export sheet and starts an export called `name`.
+fn export(app: &App, out: &Path, name: &str, sound: bool, gif: bool) -> Result<(), String> {
+    let folder = out.join("exports");
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    app.invoke_export_clicked();
+    with(|studio| {
+        studio.export.folder = folder.to_string_lossy().into_owned();
+        studio.toast.message.clear();
+    })?;
+    app.invoke_export_name_edited(name.into());
+    app.invoke_export_sound_only_changed(sound);
+    app.invoke_export_gif_changed(gif);
+    app.invoke_export_start();
+    Ok(())
+}
+
+/// The file a finished export wrote.
+fn written(studio: &Studio, vars: &Vars, file: &str) -> Result<PathBuf, String> {
+    match studio.export.phase {
+        ExportPhase::Done => {}
+        ExportPhase::Failed => return Err(format!("final: {}", studio.export.message)),
+        _ => return Err("the export is still running".to_owned()),
+    }
+    let path = vars.file("exports").join(file);
+    let size = std::fs::metadata(&path)
+        .map_err(|error| format!("final: {}: {error}", path.display()))?
+        .len();
+    ensure(size > 100, || format!("final: {file} is {size} bytes"))?;
+    Ok(path)
+}
+
+// ── the material ──
+
+/// A 16-bit mono WAV: a second of tone, one of silence, a second of tone.
+fn tone() -> Vec<u8> {
+    const RATE: u32 = 44_100;
+    let samples: Vec<i16> = (0..RATE * 3)
+        .map(|n| {
+            if n / RATE == 1 {
+                0
+            } else {
+                let turn = n as f32 * 440.0 / RATE as f32;
+                ((turn * std::f32::consts::TAU).sin() * 12_000.0) as i16
+            }
+        })
+        .collect();
+    let bytes = samples.len() as u32 * 2;
+    let mut wav = Vec::with_capacity(bytes as usize + 44);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(bytes + 36).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&RATE.to_le_bytes());
+    wav.extend_from_slice(&(RATE * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&bytes.to_le_bytes());
+    for sample in samples {
+        wav.extend_from_slice(&sample.to_le_bytes());
+    }
+    wav
+}
+
+/// A `.cube` table that inverts the picture.
+fn inverting_cube() -> String {
+    let mut text = String::from("LUT_3D_SIZE 2\n");
+    for blue in 0..2 {
+        for green in 0..2 {
+            for red in 0..2 {
+                text.push_str(&format!("{} {} {}\n", 1 - red, 1 - green, 1 - blue));
+            }
+        }
+    }
+    text
+}
+
+const CUES: &str = "1\n00:00:00,000 --> 00:00:01,000\nHello from the script\n\n\
+                    2\n00:00:01,000 --> 00:00:02,000\nSecond line\n";
+
+fn material(out: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(out.join("projects")).map_err(|error| error.to_string())?;
+    let still = |name: &str, paint: &dyn Fn(u32, u32) -> [u8; 4]| {
+        image::RgbaImage::from_fn(640, 360, |x, y| image::Rgba(paint(x, y)))
+            .save(out.join(name))
+            .map_err(|error| error.to_string())
+    };
+    still("red.png", &|_, _| [255, 0, 0, 255])?;
+    still("blue.png", &|_, _| [0, 0, 255, 255])?;
+    // Colour ramps under a grid, so that a look, a blur or a warp shows.
+    still("card.png", &|x, y| {
+        if x % 80 < 8 || y % 60 < 6 {
+            [230, 230, 230, 255]
+        } else {
+            [(x * 255 / 640) as u8, (y * 255 / 360) as u8, 110, 255]
+        }
+    })?;
+    let write = |name: &str, bytes: &[u8]| {
+        std::fs::write(out.join(name), bytes).map_err(|error| error.to_string())
+    };
+    write("tone.wav", &tone())?;
+    write("cipcit-check-invert.cube", inverting_cube().as_bytes())?;
+    write("cues.srt", CUES.as_bytes())
+}
+
+/// The asset pack's packages of one kind, the first few.
+fn pack_packages(kind: Kind) -> Vec<String> {
+    Catalogue::builtin()
+        .packages()
+        .filter(|package| package.folder.is_some() && package.kind() == kind)
+        .filter(|package| !package.id().starts_with("user."))
+        .take(3)
+        .map(|package| package.id().to_owned())
+        .collect()
+}
+
+/// The id `cipcit-check-invert.cube` is imported under.
+const LOOK: &str = "user.cipcit-check-invert";
+
+// ── the script ──
+
+fn checks() -> Vec<Check> {
+    let mut all = vec![
+        check("a new project from the launch screen", "proj-list", 60, |app, vars| {
+            app.invoke_start_compose();
+            app.invoke_start_name_edited("Exercise".into());
+            let projects = vars.file("projects").to_string_lossy().into_owned();
+            app.invoke_start_location_edited(projects.into());
+            app.invoke_start_size_changed(SIZES.len() as i32);
+            app.invoke_start_custom_width_edited(640.0);
+            app.invoke_start_custom_height_edited(360.0);
+            app.invoke_start_create();
+            expect(|studio, _| {
+                project(studio)?;
+                ensure(!studio.on_start, || "still on the launch screen".to_owned())?;
+                let size = studio.output_size();
+                ensure(size == (640, 360), || format!("the frame is {size:?}"))
+            })
+        }),
+        check(
+            "several files from the picker at once",
+            "media-import-multi media-bin",
+            60,
+            |app, vars| {
+                let files = ["red.png", "blue.png", "card.png", "tone.wav"].map(|f| vars.file(f));
+                queue_open(&files.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+                app.global::<Editor>().invoke_import_media();
+                expect(|studio, vars| {
+                    let media = &project(studio)?.media;
+                    let id = |name: &str| {
+                        media
+                            .iter()
+                            .find(|item| item.name == name)
+                            .map(|item| item.id.clone())
+                            .ok_or_else(|| format!("{name} is not in the bin"))
+                    };
+                    vars.red = id("red.png")?;
+                    vars.blue = id("blue.png")?;
+                    vars.card = id("card.png")?;
+                    vars.tone = id("tone.wav")?;
+                    row(studio, &vars.tone).map(|_| ())
+                })
+            },
+        ),
+        check("files go onto the timeline", "media-bin", 20, |app, vars| {
+            place(app, &vars.red, 0.0)?;
+            let first = with(|studio| only_of(studio, ClipKind::Image))??;
+            vars.a = first.id.clone();
+            place(app, &vars.blue, first.start + first.duration)?;
+            expect(|studio, vars| {
+                let all = clips(studio)?;
+                let a = clip(studio, &vars.a)?;
+                let b = all
+                    .iter()
+                    .find(|clip| clip.id != vars.a)
+                    .ok_or("the second file did not arrive")?;
+                vars.b = b.id.clone();
+                ensure(all.len() == 2 && b.start >= a.start + a.duration - 0.05, || {
+                    "the second clip does not follow the first".to_owned()
+                })
+            })
+        }),
+        check("the preview composites the clips", "pv-composite", 30, |_, _| {
+            expect(|studio, vars| {
+                let (a, b) = (clip(studio, &vars.a)?, clip(studio, &vars.b)?);
+                let first = render(studio, middle(&a))?.share(reddish);
+                let second = render(studio, middle(&b))?.share(bluish);
+                ensure(first > 0.95 && second > 0.95, || {
+                    format!("final: {first:.2} red, then {second:.2} blue")
+                })
+            })
+        }),
+        check("play moves the playhead", "pv-play", 30, |app, _| {
+            app.global::<Editor>().invoke_seek(0.0);
+            app.global::<Editor>().invoke_play_toggled();
+            let since = Instant::now();
+            expect(move |studio, _| {
+                ensure(studio.playing, || "final: nothing is playing".to_owned())?;
+                if studio.playhead > 0.3 {
+                    studio.play_toggle();
+                    return Ok(());
+                }
+                // The clock is the sound device's own, and a machine
+                // without one cannot show this.
+                if since.elapsed() > Duration::from_secs(15) {
+                    studio.play_toggle();
+                    return Err("skip: no sound output moves the clock here".to_owned());
+                }
+                Err(format!("the playhead is at {:.2}", studio.playhead))
+            })
+        }),
+        check("split at the playhead", "tl-split", 20, |app, vars| {
+            let a = with(|studio| clip(studio, &vars.a))??;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(middle(&a) as f32);
+            editor.invoke_split();
+            expect(|studio, _| {
+                let found = count(studio)?;
+                ensure(found == 3, || format!("{found} clips"))
+            })
+        }),
+        check("undo", "proj-undo", 20, |app, _| {
+            app.global::<Editor>().invoke_undo();
+            expect(|studio, _| {
+                let found = count(studio)?;
+                ensure(found == 2, || format!("{found} clips"))
+            })
+        }),
+        check("redo", "proj-undo", 20, |app, _| {
+            app.global::<Editor>().invoke_redo();
+            expect(|studio, _| {
+                let found = count(studio)?;
+                ensure(found == 3, || format!("{found} clips"))
+            })
+        }),
+        check("delete the selected clip", "tl-delete", 20, |app, vars| {
+            let right = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.id != vars.a && clip.id != vars.b)
+                .ok_or("the split left no second half")?;
+            pick(app, &right.id);
+            app.global::<Editor>().invoke_delete_selected();
+            expect(|studio, _| {
+                let found = count(studio)?;
+                ensure(found == 2, || format!("{found} clips"))
+            })
+        }),
+        check("duplicate", "tl-copy-paste", 20, |app, vars| {
+            menu(app, &vars.b, "duplicate");
+            expect(|studio, vars| {
+                let new = clips(studio)?
+                    .into_iter()
+                    .find(|clip| clip.id != vars.a && clip.id != vars.b)
+                    .ok_or("there is no third clip")?;
+                vars.d = new.id;
+                Ok(())
+            })
+        }),
+        check("opacity shows in the picture", "tf-opacity tf-numeric", 20, |app, vars| {
+            pick(app, &vars.d);
+            set(app, ClipField::Opacity, 0.4);
+            expect(|studio, vars| {
+                let d = clip(studio, &vars.d)?;
+                ensure((d.opacity - 0.4).abs() < 0.01, || {
+                    format!("opacity is {}", d.opacity)
+                })?;
+                let blue = render(studio, middle(&d))?.at(0.5, 0.5)[2];
+                ensure((40..220).contains(&blue), || format!("final: blue is {blue}"))
+            })
+        }),
+        check("copy, then paste attributes", "tl-paste-attr tl-copy-paste", 20, |app, vars| {
+            menu(app, &vars.d, "copy");
+            menu(app, &vars.a, "paste-attributes");
+            expect(|studio, vars| {
+                let a = clip(studio, &vars.a)?;
+                ensure((a.opacity - 0.4).abs() < 0.01, || {
+                    format!("opacity is {}", a.opacity)
+                })
+            })
+        }),
+        check("put the clips back", "", 20, |app, vars| {
+            app.global::<Editor>().invoke_undo();
+            pick(app, &vars.d);
+            app.global::<Editor>().invoke_delete_selected();
+            expect(|studio, vars| {
+                let a = clip(studio, &vars.a)?;
+                ensure(count(studio)? == 2 && a.opacity > 0.99, || {
+                    "the timeline is not as it was".to_owned()
+                })
+            })
+        }),
+        check("trim by dragging the clip's edge", "tl-trim-drag", 20, |app, vars| {
+            let b = with(|studio| clip(studio, &vars.b))??;
+            vars.number = b.duration;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(0.0);
+            editor.invoke_clip_pressed(vars.b.as_str().into(), false, 1);
+            editor.invoke_clip_dragged(-2.0, 0.0);
+            editor.invoke_clip_released();
+            expect(|studio, vars| {
+                let now = clip(studio, &vars.b)?.duration;
+                ensure((vars.number - now - 2.0).abs() < 0.4, || {
+                    format!("{:.2}s became {now:.2}s", vars.number)
+                })
+            })
+        }),
+        check("move by dragging the clip", "tl-drag-move", 20, |app, vars| {
+            let b = with(|studio| clip(studio, &vars.b))??;
+            vars.number = b.start;
+            // A magnetic lane would pull the clip straight back.
+            let magnetic = with(|studio| {
+                let was = studio.prefs.magnetic();
+                studio.prefs.set_magnetic(false);
+                was
+            })?;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_clip_pressed(vars.b.as_str().into(), false, -1);
+            editor.invoke_clip_dragged(2.0, 0.0);
+            editor.invoke_clip_released();
+            with(|studio| studio.prefs.set_magnetic(magnetic))?;
+            expect(|studio, vars| {
+                let now = clip(studio, &vars.b)?.start;
+                ensure((now - vars.number - 2.0).abs() < 0.4, || {
+                    format!("it started at {:.2}s and is at {now:.2}s", vars.number)
+                })
+            })
+        }),
+        check("trim everything left of the playhead", "tl-split-lr", 20, |app, vars| {
+            let a = with(|studio| clip(studio, &vars.a))??;
+            vars.number = a.duration;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(middle(&a) as f32);
+            editor.invoke_shortcut("delete-left".into());
+            expect(|studio, vars| {
+                let red: Vec<f64> = clips(studio)?
+                    .iter()
+                    .filter(|clip| clip.media_id == vars.red)
+                    .map(|clip| clip.duration)
+                    .collect();
+                ensure(red.len() == 1 && red[0] < vars.number * 0.75, || {
+                    format!("{red:?} of {:.2}s", vars.number)
+                })
+            })
+        }),
+        check("add a track", "tl-multitrack", 20, |app, vars| {
+            vars.count = with(|studio| project(studio).map(|p| p.active().tracks.len()))??;
+            app.global::<Editor>().invoke_add_track(false);
+            expect(|studio, vars| {
+                let now = project(studio)?.active().tracks.len();
+                ensure(now == vars.count + 1, || format!("{now} tracks"))
+            })
+        }),
+        check("mute a track from its head", "tl-track-head", 20, |app, vars| {
+            let row = with(|studio| {
+                let track = clip(studio, &vars.b)?.track_id;
+                Ok::<_, String>(studio.row_of(&track))
+            })??;
+            app.global::<Editor>()
+                .invoke_track_flag_changed(row, true, true, false);
+            expect(|studio, vars| {
+                let track = clip(studio, &vars.b)?.track_id;
+                let muted = project(studio)?
+                    .active()
+                    .tracks
+                    .iter()
+                    .any(|held| held.id == track && held.muted);
+                ensure(muted, || "the track is not muted".to_owned())
+            })
+        }),
+        check("set a marker", "tl-markers", 20, |app, _| {
+            let editor = app.global::<Editor>();
+            editor.invoke_seek(1.0);
+            editor.invoke_shortcut("marker".into());
+            expect(|studio, _| {
+                let markers = project(studio)?.active().markers();
+                ensure(markers.len() == 1, || format!("{markers:?}"))
+            })
+        }),
+        check("zoom the timeline", "tl-zoom", 20, |app, vars| {
+            vars.number = with(|studio| f64::from(studio.lanes.seconds_per_pixel))?;
+            app.global::<Editor>().invoke_zoom(2.0, 0.0);
+            expect(|studio, vars| {
+                let now = f64::from(studio.lanes.seconds_per_pixel);
+                ensure((now - vars.number).abs() > vars.number * 0.2, || {
+                    format!("{now} seconds a pixel, as before")
+                })
+            })
+        }),
+        check("scale shows in the picture", "tf-numeric", 30, |app, vars| {
+            pick(app, &vars.a);
+            set(app, ClipField::Scale, 0.5);
+            expect(|studio, vars| {
+                let a = clip(studio, &vars.a)?;
+                ensure((a.scale - 0.5).abs() < 0.01, || format!("scale is {}", a.scale))?;
+                let frame = render(studio, middle(&a))?;
+                let (centre, corner) = (frame.at(0.5, 0.5), frame.at(0.05, 0.05));
+                ensure(reddish(centre) && !reddish(corner), || {
+                    format!("final: centre {centre:?}, corner {corner:?}")
+                })
+            })
+        }),
+        check("a background colour behind it", "canvas-bg", 30, |app, _| {
+            app.global::<Backdrop>()
+                .invoke_set_colour(false, slint::Color::from_rgb_u8(0, 255, 0));
+            expect(|studio, vars| {
+                let a = clip(studio, &vars.a)?;
+                let corner = render(studio, middle(&a))?.at(0.05, 0.05);
+                ensure(corner[1] > 180 && corner[0] < 80, || {
+                    format!("the corner is {corner:?}")
+                })
+            })
+        }),
+        check("another aspect ratio", "canvas-ratio", 20, |app, _| {
+            app.global::<Editor>().invoke_ratio_changed(2);
+            expect(|studio, _| {
+                let (width, height) = studio.output_size();
+                ensure(height > width, || format!("{width}x{height}"))
+            })
+        }),
+        check("and back with undo", "", 20, |app, _| {
+            app.global::<Editor>().invoke_undo();
+            expect(|studio, _| {
+                let size = studio.output_size();
+                ensure(size == (640, 360), || format!("{size:?}"))
+            })
+        }),
+        check("an entrance animation", "an-clip", 20, |app, vars| {
+            pick(app, &vars.a);
+            set(app, ClipField::AnimationIn, 0.0);
+            expect(|studio, vars| {
+                ensure(clip(studio, &vars.a)?.animation_in.is_some(), || {
+                    "the clip has no animation".to_owned()
+                })
+            })
+        }),
+        check("a keyframe", "an-keyframes", 20, |app, vars| {
+            let a = with(|studio| clip(studio, &vars.a))??;
+            pick(app, &vars.a);
+            app.global::<Editor>().invoke_seek(middle(&a) as f32);
+            app.global::<Keyframes>().invoke_toggle(ClipField::Opacity);
+            expect(|studio, vars| {
+                ensure(!clip(studio, &vars.a)?.keys.is_empty(), || {
+                    "no key was laid".to_owned()
+                })
+            })
+        }),
+        check("a title", "tx-style", 30, |app, vars| {
+            let b = with(|studio| clip(studio, &vars.b))??;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(middle(&b) as f32);
+            vars.seconds = middle(&b);
+            editor.invoke_library_add_text("default".into());
+            let title = with(|studio| only_of(studio, ClipKind::Text))??;
+            vars.d = title.id.clone();
+            pick(app, &title.id);
+            editor.invoke_clip_set_text(ClipTextField::Content, "cipcit-autosave-check".into());
+            editor.invoke_clip_commit();
+            set(app, ClipField::FontSize, 0.12);
+            expect(|studio, vars| {
+                let text = clip(studio, &vars.d)?.text.ok_or("not a title")?;
+                ensure(
+                    text.content == "cipcit-autosave-check" && (text.font_size - 0.12).abs() < 0.01,
+                    || format!("{:?} at {}", text.content, text.font_size),
+                )?;
+                // White words: neither the blue clip nor a canvas is.
+                let light = render(studio, vars.seconds + 0.5)?
+                    .share(|p| p.iter().all(|channel| *channel > 180));
+                ensure(light > 0.002, || {
+                    format!("the words are not drawn ({light:.4})")
+                })
+            })
+        }),
+        check("the project saves itself", "proj-autosave", 30, |_, _| {
+            expect(|studio, _| {
+                let folder = studio
+                    .session
+                    .as_ref()
+                    .map(|session| PathBuf::from(session.path()))
+                    .ok_or("no project is open")?;
+                let saved = std::fs::read_to_string(folder.join("concat.json"))
+                    .map_err(|error| error.to_string())?;
+                ensure(saved.contains("cipcit-autosave-check"), || {
+                    "the title is not in the file on disk".to_owned()
+                })
+            })
+        }),
+        check("curved text", "tx-curve-glow", 30, |app, vars| {
+            let time = vars.seconds + 0.5;
+            let straight = with(|studio| render(studio, time))??;
+            pick(app, &vars.d);
+            set(app, ClipField::Curve, 0.9);
+            expect(move |studio, vars| {
+                let curve = clip(studio, &vars.d)?.text.ok_or("not a title")?.curve;
+                ensure(curve > 0.8, || format!("curve is {curve}"))?;
+                let moved = render(studio, time)?.changed(&straight);
+                ensure(moved > 0.002, || format!("the picture moved {moved:.4}"))
+            })
+        }),
+        check("a title preset from the pack", "as-text-tpl", 30, |app, vars| {
+            let (preset, family, colour) = with(|studio| {
+                let own = crate::presets::builtin();
+                studio
+                    .text_presets
+                    .iter()
+                    .find(|preset| own.iter().all(|held| held.id != preset.id))
+                    .map(|preset| {
+                        (
+                            preset.id.clone(),
+                            preset.style.font_family.clone(),
+                            preset.style.color.clone(),
+                        )
+                    })
+            })?
+            .ok_or("skip: no pack presets here")?;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(vars.seconds as f32);
+            vars.count = with(|studio| count(studio))??;
+            editor.invoke_library_add_text(preset.as_str().into());
+            expect(move |studio, vars| {
+                ensure(count(studio)? == vars.count + 1, || "no new title".to_owned())?;
+                let worn = clips(studio)?.into_iter().any(|clip| {
+                    clip.text
+                        .is_some_and(|text| text.font_family == family && text.color == colour)
+                });
+                ensure(worn, || format!("no title wears {family} in {colour}"))
+            })
+        }),
+        check("a shape sticker", "st-add", 20, |app, vars| {
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(vars.seconds as f32);
+            editor.invoke_library_add_shape("circle".into(), "Circle".into());
+            expect(|studio, _| only_of(studio, ClipKind::Shape).map(|_| ()))
+        }),
+        check("a drawing over the picture", "st-draw", 30, |app, vars| {
+            vars.count = with(|studio| count(studio))??;
+            let doodle = app.global::<Doodle>();
+            doodle.invoke_open_requested();
+            doodle.invoke_pressed(0.2, 0.2);
+            doodle.invoke_moved(0.5, 0.5);
+            doodle.invoke_moved(0.8, 0.8);
+            doodle.invoke_released();
+            doodle.invoke_add();
+            expect(|studio, vars| {
+                let now = count(studio)?;
+                ensure(now == vars.count + 1, || {
+                    format!("{now} clips, {} before", vars.count)
+                })
+            })
+        }),
+        check("a picture sticker from the pack", "as-stickers", 30, |app, vars| {
+            let stickers = app.global::<PackStickers>();
+            stickers.invoke_group_picked(0);
+            let first = stickers
+                .get_items()
+                .row_data(0)
+                .ok_or("skip: no pack stickers here")?;
+            app.global::<Editor>().invoke_shortcut("deselect".into());
+            vars.count = with(|studio| count(studio))??;
+            stickers.invoke_placed(first.id, 0);
+            expect(|studio, vars| {
+                let now = count(studio)?;
+                let adopted = project(studio)?
+                    .media
+                    .iter()
+                    .any(|item| item.path.replace('\\', "/").contains("/stickers/"));
+                ensure(now == vars.count + 1 && adopted, || {
+                    format!("{now} clips, {} before", vars.count)
+                })
+            })
+        }),
+        check("a screenshot of the editor", "", 20, |_, _| shot("editor")),
+        // ── the pack's sounds, and timelines of one file each ──
+        check("a new timeline", "proj-multi-timeline", 20, |app, vars| {
+            vars.count = with(|studio| project(studio).map(|p| p.timelines.len()))??;
+            app.global::<Editor>().invoke_tab_added();
+            expect(|studio, vars| {
+                let now = project(studio)?.timelines.len();
+                ensure(now == vars.count + 1 && count(studio)? == 0, || {
+                    format!("{now} timelines")
+                })
+            })
+        }),
+        check("a sound effect from the pack", "as-sfx", 30, |app, _| {
+            // Category 1 is Whoosh.
+            add_sound(app, 1)
+        }),
+        check("music from the pack", "as-music", 30, |app, _| {
+            // Category 5 is Music.
+            add_sound(app, 5)
+        }),
+        check("volume", "au-volume", 20, |app, vars| {
+            let id = fresh(app, &vars.tone)?;
+            pick(app, &id);
+            set(app, ClipField::Volume, 0.5);
+            expect(move |studio, _| {
+                let volume = clip(studio, &id)?.volume;
+                ensure((volume - 0.5).abs() < 0.01, || format!("volume is {volume}"))
+            })
+        }),
+        check("a voice effect", "au-voicefx", 30, |app, vars| {
+            let id = fresh(app, &vars.tone)?;
+            let effect = Catalogue::builtin()
+                .packages()
+                .find(|package| package.kind() == Kind::Audio)
+                .map(|package| package.id().to_owned())
+                .ok_or("there are no audio effects")?;
+            pick(app, &id);
+            let before = with(|studio| clip(studio, &id))??;
+            let had = before.filters.len() + before.video_effects.len();
+            app.global::<Editor>()
+                .invoke_library_apply_audio(effect.as_str().into());
+            expect(move |studio, _| {
+                let now = clip(studio, &id)?;
+                ensure(now.filters.len() + now.video_effects.len() > had, || {
+                    format!("{effect} is not on the clip")
+                })
+            })
+        }),
+        check("a filter from the pack", "as-filters fx-video", 90, |app, vars| {
+            let ids = pack_packages(Kind::Filter);
+            ensure(!ids.is_empty(), || "skip: no pack filters here".to_owned())?;
+            fresh(app, &vars.card)?;
+            let plain = with(|studio| render(studio, 1.0))??;
+            let mut seen = Vec::new();
+            for id in &ids {
+                let editor = app.global::<Editor>();
+                editor.invoke_shortcut("deselect".into());
+                editor.invoke_seek(0.0);
+                editor.invoke_library_apply_filter(id.as_str().into(), "Filter".into());
+                let changed = with(|studio| render(studio, 1.0))??.changed(&plain);
+                seen.push(format!("{id} {changed:.3}"));
+                if changed > 0.01 {
+                    return expect(|studio, _| {
+                        only_of(studio, ClipKind::Layer).map(|_| ())
+                    });
+                }
+                editor.invoke_undo();
+            }
+            Err(format!("no filter changed the picture: {seen:?}"))
+        }),
+        check("an effect from the pack", "as-effects fx-video", 90, |app, vars| {
+            let ids = pack_packages(Kind::Effect);
+            ensure(!ids.is_empty(), || "skip: no pack effects here".to_owned())?;
+            let clip_id = fresh(app, &vars.card)?;
+            let plain = with(|studio| render(studio, 1.0))??;
+            let mut seen = Vec::new();
+            for id in &ids {
+                pick(app, &clip_id);
+                let editor = app.global::<Editor>();
+                editor.invoke_library_apply_effect(id.as_str().into());
+                let worn = with(|studio| clip(studio, &clip_id))??
+                    .video_effects
+                    .iter()
+                    .any(|held| &held.id == id);
+                let changed = with(|studio| render(studio, 1.0))??.changed(&plain);
+                seen.push(format!("{id} {changed:.3}"));
+                if worn && changed > 0.01 {
+                    return expect(|_, _| Ok(()));
+                }
+                editor.invoke_undo();
+            }
+            Err(format!("no effect changed the picture: {seen:?}"))
+        }),
+        check("brightness", "cl-basic", 30, |app, vars| {
+            let id = fresh(app, &vars.card)?;
+            vars.number = f64::from(with(|studio| render(studio, 1.0))??.mean());
+            pick(app, &id);
+            let editor = app.global::<Editor>();
+            editor.invoke_adjust_set("brightness".into(), 60.0);
+            editor.invoke_clip_commit();
+            expect(|studio, vars| {
+                let now = f64::from(render(studio, 1.0)?.mean());
+                ensure(now > vars.number + 8.0, || {
+                    format!("mean {:.1} became {now:.1}", vars.number)
+                })
+            })
+        }),
+        check("an adjustment layer", "cl-adj-layer", 30, |app, vars| {
+            fresh(app, &vars.card)?;
+            vars.number = f64::from(with(|studio| render(studio, 1.0))??.mean());
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_seek(0.0);
+            editor.invoke_library_add_adjustment("Adjustment".into());
+            let layer = with(|studio| only_of(studio, ClipKind::Layer))??;
+            pick(app, &layer.id);
+            editor.invoke_adjust_set("brightness".into(), 60.0);
+            editor.invoke_clip_commit();
+            expect(|studio, vars| {
+                let now = f64::from(render(studio, 1.0)?.mean());
+                ensure(now > vars.number + 8.0, || {
+                    format!("mean {:.1} became {now:.1}", vars.number)
+                })
+            })
+        }),
+        check("import a LUT", "cl-lut", 90, |app, vars| {
+            queue_open(&[&vars.file("cipcit-check-invert.cube")]);
+            app.global::<Editor>().invoke_library_import_lut();
+            expect(|_, _| {
+                ensure(Catalogue::builtin().get(LOOK).is_some(), || {
+                    "the table was not imported".to_owned()
+                })
+            })
+        }),
+        check("the LUT changes the picture", "cl-lut", 30, |app, vars| {
+            let id = fresh(app, &vars.red)?;
+            pick(app, &id);
+            app.global::<Editor>()
+                .invoke_library_apply_lut(LOOK.into(), "Inverted".into());
+            expect(|studio, _| {
+                let pixel = render(studio, 1.0)?.at(0.5, 0.5);
+                ensure(pixel[0] < 90 && pixel[1] > 160, || {
+                    format!("inverted red is {pixel:?}")
+                })
+            })
+        }),
+        check("a transition on the cut", "tr-cut-button", 30, |app, vars| {
+            let first = fresh(app, &vars.red)?;
+            let first = with(|studio| clip(studio, &first))??;
+            place(app, &vars.blue, first.start + first.duration)?;
+            let second = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.media_id == vars.blue)
+                .ok_or("the second clip did not arrive")?;
+            vars.b = second.id.clone();
+            vars.seconds = second.start + 0.12;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_clip_cut(second.id.as_str().into());
+            expect(|studio, vars| {
+                ensure(clip(studio, &vars.b)?.transition_in.is_some(), || {
+                    "the cut has no transition".to_owned()
+                })?;
+                let blue = render(studio, vars.seconds)?.share(bluish);
+                ensure(blue < 0.98, || "the cut is still a hard one".to_owned())
+            })
+        }),
+        check("a transition from the pack", "as-transitions", 90, |app, vars| {
+            let ids = pack_packages(Kind::Transition);
+            ensure(!ids.is_empty(), || "skip: no pack transitions here".to_owned())?;
+            let mut seen = Vec::new();
+            for id in &ids {
+                let editor = app.global::<Editor>();
+                pick(app, &vars.b);
+                editor.invoke_library_apply_transition(id.as_str().into());
+                let worn = with(|studio| clip(studio, &vars.b))??
+                    .transition_in
+                    .is_some_and(|held| held.id == *id);
+                let blue = with(|studio| render(studio, vars.seconds))??.share(bluish);
+                seen.push(format!("{id} worn {worn} blue {blue:.2}"));
+                if worn && blue < 0.98 {
+                    return expect(|_, _| Ok(()));
+                }
+            }
+            Err(format!("no pack transition drew: {seen:?}"))
+        }),
+        check("the transition on every cut", "tr-apply-all", 30, |app, vars| {
+            let second = with(|studio| clip(studio, &vars.b))??;
+            place(app, &vars.card, second.start + second.duration)?;
+            let editor = app.global::<Editor>();
+            editor.invoke_shortcut("deselect".into());
+            editor.invoke_clip_pressed(vars.b.as_str().into(), false, 2);
+            editor.invoke_clip_released();
+            editor.invoke_transition_apply_all();
+            expect(|studio, vars| {
+                let third = clips(studio)?
+                    .into_iter()
+                    .find(|clip| clip.media_id == vars.card)
+                    .ok_or("the third clip did not arrive")?;
+                ensure(third.transition_in.is_some(), || {
+                    "the second cut has no transition".to_owned()
+                })
+            })
+        }),
+        // ── out to files ──
+        check("set up a short film", "", 30, |app, vars| {
+            let first = fresh(app, &vars.red)?;
+            shorten(app, &first, 1.5)?;
+            let end = with(|studio| clip(studio, &first))??.duration;
+            place(app, &vars.blue, end)?;
+            let second = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.media_id == vars.blue)
+                .ok_or("the second clip did not arrive")?;
+            shorten(app, &second.id, 1.5)?;
+            let editor = app.global::<Editor>();
+            // The blue clip up against the red one, where a lane that is not
+            // magnetic left a gap.
+            let blue = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.media_id == vars.blue)
+                .ok_or("the second clip is gone")?;
+            editor.invoke_clip_pressed(blue.id.as_str().into(), false, -1);
+            editor.invoke_clip_dragged((1.5 - blue.start) as f32, 0.0);
+            editor.invoke_clip_released();
+            place(app, &vars.tone, 0.0)?;
+            vars.a = with(|studio| clips(studio))??
+                .into_iter()
+                .find(|clip| clip.media_id == vars.red)
+                .ok_or("the first clip is gone")?
+                .id;
+            expect(|studio, _| {
+                let all = clips(studio)?;
+                ensure(all.len() == 3, || format!("{} clips", all.len()))?;
+                let red = render(studio, 0.7)?.share(reddish);
+                let blue = render(studio, 2.2)?.share(bluish);
+                ensure(red > 0.9 && blue > 0.9, || {
+                    format!("{red:.2} red, then {blue:.2} blue")
+                })
+            })
+        }),
+        check("set a cover", "ex-cover", 60, |app, _| {
+            app.global::<Editor>().invoke_seek(0.7);
+            app.global::<Editor>().invoke_set_cover();
+            expect(|studio, _| {
+                let session = studio.session.as_ref().ok_or("no project is open")?;
+                let path = concat_host::media::cover_path(session.path());
+                let picture = image::open(&path)
+                    .map_err(|error| format!("{}: {error}", path.display()))?
+                    .to_rgb8();
+                let pixel = picture.get_pixel(picture.width() / 2, picture.height() / 2).0;
+                ensure(reddish(pixel), || format!("the cover is {pixel:?}"))
+            })
+        }),
+        check("export a video", "ex-codec ex-hw-all", 240, |app, vars| {
+            export(app, &vars.out, "check-video", false, false)?;
+            expect(|studio, vars| {
+                let path = written(studio, vars, "check-video.mp4")?;
+                let probed = concat_host::media::probe(&path.to_string_lossy())?;
+                let length = probed.duration.unwrap_or(0.0);
+                let size = probed.video.as_ref().map(|v| (v.width, v.height));
+                ensure(size == Some((640, 360)) && length > 2.8, || {
+                    format!("final: {size:?}, {length:.2}s")
+                })?;
+                ensure(probed.audio.is_some(), || "final: it has no sound".to_owned())
+            })
+        }),
+    ];
+    // A phone hands a finished export to its gallery; the notice comes once
+    // it is there.
+    if cfg!(target_os = "ios") {
+        all.push(check("the video reaches Photos", "ex-share", 60, |_, _| {
+            expect(|studio, _| {
+                ensure(
+                    studio.toast.message == t("export.exportFinished") && !studio.toast.failed,
+                    || format!("the notice is {:?}", studio.toast.message),
+                )
+            })
+        }));
+    }
+    all.extend([
+        check("a screenshot of the export sheet", "", 20, |_, _| shot("export")),
+        check("export a GIF", "ex-still-audio", 240, |app, vars| {
+            app.invoke_export_closed();
+            export(app, &vars.out, "check-gif", false, true)?;
+            expect(|studio, vars| {
+                let path = written(studio, vars, "check-gif.gif")?;
+                let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+                ensure(bytes.starts_with(b"GIF8"), || "final: not a GIF".to_owned())
+            })
+        }),
+        check("export the sound alone", "ex-still-audio au-extract", 120, |app, vars| {
+            app.invoke_export_closed();
+            export(app, &vars.out, "check-sound", true, false)?;
+            expect(|studio, vars| {
+                let path = written(studio, vars, "check-sound.m4a")?;
+                let probed = concat_host::media::probe(&path.to_string_lossy())?;
+                ensure(probed.audio.is_some() && probed.video.is_none(), || {
+                    "final: not a sound file".to_owned()
+                })
+            })
+        }),
+        check("a photo exports as a picture", "ux-photo ex-still-audio", 120, |app, vars| {
+            app.invoke_export_closed();
+            fresh(app, &vars.card)?;
+            let folder = vars.file("exports");
+            app.invoke_export_clicked();
+            let offered = with(|studio| {
+                studio.export.folder = folder.to_string_lossy().into_owned();
+                studio.export.still
+            })?;
+            ensure(offered, || "Picture was not switched on by itself".to_owned())?;
+            app.invoke_export_name_edited("check-still".into());
+            app.invoke_export_sound_only_changed(false);
+            app.invoke_export_gif_changed(false);
+            app.invoke_export_start();
+            expect(|studio, _| {
+                if studio.export.phase == ExportPhase::Failed {
+                    return Err(format!("final: {}", studio.export.message));
+                }
+                ensure(studio.export.phase == ExportPhase::Done, || {
+                    "the export is still running".to_owned()
+                })?;
+                let picture = image::open(&studio.export.written)
+                    .map_err(|error| format!("final: {}: {error}", studio.export.written))?;
+                let size = (picture.width(), picture.height());
+                ensure(size == (640, 360), || format!("final: {size:?}"))
+            })
+        }),
+        check("import the exported video", "", 90, |app, vars| {
+            app.invoke_export_closed();
+            let video = vars.file("exports").join("check-video.mp4");
+            queue_open(&[&video]);
+            app.global::<Editor>().invoke_import_media();
+            expect(|studio, vars| {
+                vars.video = project(studio)?
+                    .media
+                    .iter()
+                    .find(|item| item.name == "check-video.mp4")
+                    .map(|item| item.id.clone())
+                    .ok_or("the video is not in the bin")?;
+                row(studio, &vars.video).map(|_| ())
+            })
+        }),
+        check("split at the scene change", "ai-scenes", 120, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            menu(app, &id, "scenes");
+            expect(|studio, vars| {
+                let pictures = clips(studio)?
+                    .iter()
+                    .filter(|clip| clip.kind == ClipKind::Video && clip.media_id == vars.video)
+                    .count();
+                ensure(pictures >= 2, || format!("{pictures} piece"))
+            })
+        }),
+        check("detach the sound", "au-extract", 30, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            menu(app, &id, "detach");
+            expect(|studio, _| only_of(studio, ClipKind::Audio).map(|_| ()))
+        }),
+        check("freeze a frame", "sp-freeze", 60, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            let editor = app.global::<Editor>();
+            editor.invoke_seek(0.7);
+            pick(app, &id);
+            editor.invoke_shortcut("freeze".into());
+            expect(|studio, _| only_of(studio, ClipKind::Image).map(|_| ()))
+        }),
+        check("double speed", "sp-constant", 30, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            vars.number = with(|studio| clip(studio, &id))??.duration;
+            pick(app, &id);
+            set(app, ClipField::Speed, 2.0);
+            expect(move |studio, vars| {
+                let now = clip(studio, &id)?.duration;
+                ensure((now * 2.0 - vars.number).abs() < 0.2, || {
+                    format!("{:.2}s became {now:.2}s", vars.number)
+                })
+            })
+        }),
+        check("a speed curve", "sp-curve-preset", 30, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            pick(app, &id);
+            app.global::<SpeedRamp>().invoke_preset_chosen(1);
+            app.global::<Editor>().invoke_clip_commit();
+            expect(move |studio, _| {
+                ensure(clip(studio, &id)?.speed_curve.is_some(), || {
+                    "the clip has no curve".to_owned()
+                })
+            })
+        }),
+        check("reverse", "sp-reverse", 180, |app, vars| {
+            let id = fresh(app, &vars.video)?;
+            menu(app, &id, "reverse");
+            expect(move |studio, vars| {
+                let now = clip(studio, &id)?;
+                ensure(now.media_id != vars.video, || {
+                    "the clip still plays the file as it was".to_owned()
+                })?;
+                // Blue was last, so it now comes first.
+                let blue = render(studio, 0.4)?.share(bluish);
+                ensure(blue > 0.9, || format!("{blue:.2} blue at the start"))
+            })
+        }),
+        check("captions from an SRT file", "cc-srt", 60, |app, vars| {
+            app.global::<Editor>().invoke_tab_added();
+            queue_open(&[&vars.file("cues.srt")]);
+            app.invoke_captions_import_srt();
+            expect(|studio, _| {
+                let words: Vec<String> = clips(studio)?
+                    .into_iter()
+                    .filter_map(|clip| clip.text.map(|text| text.content))
+                    .collect();
+                ensure(
+                    words == ["Hello from the script", "Second line"]
+                        || words == ["Second line", "Hello from the script"],
+                    || format!("{words:?}"),
+                )
+            })
+        }),
+        check("captions to an SRT file", "cc-srt", 60, |app, vars| {
+            let target = vars.file("out.srt");
+            // A phone asks nothing and writes beside the project.
+            if !cfg!(any(target_os = "android", target_os = "ios")) {
+                queue_save(&target);
+            }
+            app.invoke_captions_export_srt();
+            expect(move |studio, _| {
+                let mut files = vec![target.clone()];
+                if let Some(session) = studio.session.as_ref()
+                    && let Ok(entries) = std::fs::read_dir(session.path())
+                {
+                    files.extend(entries.flatten().map(|entry| entry.path()));
+                }
+                let found = files
+                    .iter()
+                    .filter(|path| path.extension().is_some_and(|ext| ext == "srt"))
+                    .filter_map(|path| std::fs::read_to_string(path).ok())
+                    .any(|text| text.contains("Hello from the script"));
+                ensure(found, || "no SRT file holds the words".to_owned())
+            })
+        }),
+        check("Ctrl+Z from a keyboard", "ux-shortcuts", 20, |app, vars| {
+            vars.count = with(|studio| count(studio))??;
+            let taken = app
+                .global::<Editor>()
+                .invoke_key_chord("z".into(), false, false, true, false, false);
+            ensure(taken, || "the chord was not taken".to_owned())?;
+            expect(|studio, vars| {
+                let now = count(studio)?;
+                ensure(now < vars.count, || format!("still {now} clips"))
+            })
+        }),
+        check("a built-in template over a video", "as-templates tp-gallery", 120, |app, vars| {
+            let template = concat_effects::templates_capcut::builtin_templates()
+                .first()
+                .map(|template| template.id.clone())
+                .ok_or("there are no built-in templates")?;
+            vars.project = with(|studio| {
+                studio
+                    .session
+                    .as_ref()
+                    .map(|session| session.path().to_owned())
+            })?
+            .ok_or("no project is open")?;
+            app.global::<Editor>().invoke_shortcut("deselect".into());
+            queue_open(&[&vars.file("exports").join("check-video.mp4")]);
+            app.global::<Editor>()
+                .invoke_library_use_template(format!("builtin:{template}").into());
+            expect(|studio, vars| {
+                let path = studio
+                    .session
+                    .as_ref()
+                    .map(|session| session.path().to_owned())
+                    .ok_or("no project is open")?;
+                ensure(path != vars.project && count(studio)? > 0, || {
+                    "no new project of the template".to_owned()
+                })
+            })
+        }),
+        check("save as a template", "tp-save", 60, |app, vars| {
+            let had: Vec<String> = with(|studio| {
+                studio
+                    .templates
+                    .iter()
+                    .map(|(info, _)| info.path.clone())
+                    .collect()
+            })?;
+            vars.template.clear();
+            app.global::<Editor>().invoke_library_save_template();
+            expect(move |studio, vars| {
+                vars.template = studio
+                    .templates
+                    .iter()
+                    .map(|(info, _)| info.path.clone())
+                    .find(|path| !had.contains(path))
+                    .ok_or("no new template on the shelf")?;
+                Ok(())
+            })
+        }),
+        check("delete that template", "", 30, |app, vars| {
+            app.global::<Editor>()
+                .invoke_library_delete_template(vars.template.as_str().into());
+            expect(|studio, vars| {
+                ensure(
+                    studio.templates.iter().all(|(info, _)| info.path != vars.template),
+                    || "it is still there".to_owned(),
+                )
+            })
+        }),
+        check("close the project", "", 60, |app, vars| {
+            let (path, clips) = with(|studio| {
+                Ok::<_, String>((
+                    studio
+                        .session
+                        .as_ref()
+                        .map(|session| session.path().to_owned())
+                        .ok_or("no project is open")?,
+                    count(studio)?,
+                ))
+            })??;
+            vars.project = path;
+            vars.count = clips;
+            app.invoke_app_menu_selected("close-project".into());
+            expect(|studio, _| {
+                ensure(studio.session.is_none() && studio.on_start, || {
+                    "the project is still open".to_owned()
+                })
+            })
+        }),
+        check("a screenshot of the launch screen", "", 20, |_, _| shot("launch")),
+        check("reopen it from the recents", "proj-list", 60, |app, vars| {
+            app.invoke_start_open_recent(vars.project.as_str().into());
+            expect(|studio, vars| {
+                let now = count(studio)?;
+                ensure(now == vars.count, || {
+                    format!("{now} clips, {} before", vars.count)
+                })
+            })
+        }),
+    ]);
+    all
+}
+
+/// The first of the pack's sounds in one category of the Audio page, added
+/// as its Add button does.
+fn add_sound(app: &App, category: i32) -> Result<Expect, String> {
+    let sounds = app.global::<Sounds>();
+    sounds.invoke_concat_category_changed(category);
+    let first = sounds
+        .get_concat()
+        .row_data(0)
+        .ok_or("skip: no pack sounds here")?;
+    let had = with(|studio| count(studio))??;
+    sounds.invoke_add(first.id);
+    expect(move |studio, _| {
+        let now = count(studio)?;
+        let audio = clips(studio)?
+            .iter()
+            .filter(|clip| clip.kind == ClipKind::Audio)
+            .count();
+        ensure(now == had + 1 && audio > 0, || {
+            format!("{now} clips, {had} before")
+        })
+    })
+}
+
+/// Holds still long enough for whoever is watching the output to photograph
+/// the screen.
+fn shot(name: &'static str) -> Result<Expect, String> {
+    log::info!("exercise: shot {name}");
+    let until = Instant::now() + Duration::from_secs(5);
+    expect(move |_, _| ensure(Instant::now() >= until, || "holding".to_owned()))
+}
+
+// ── running it ──
+
+struct Running {
+    left: VecDeque<Check>,
+    now: Option<(Check, Expect, Instant)>,
+    vars: Vars,
+    lines: Vec<String>,
+    passed: usize,
+    failed: usize,
+    skipped: usize,
+}
+
+impl Running {
+    fn say(&mut self, line: String) {
+        log::info!("exercise: {line}");
+        self.lines.push(line);
+        // Written as it goes: a check that takes the app down leaves the
+        // ones before it.
+        let _ = std::fs::write(self.vars.file("results.txt"), self.lines.join("\n") + "\n");
+    }
+
+    fn settle(&mut self, check: &Check, outcome: Result<(), String>) {
+        let ids = if check.ids.is_empty() {
+            String::new()
+        } else {
+            format!(" [{}]", check.ids)
+        };
+        let Err(why) = outcome else {
+            self.passed += 1;
+            self.say(format!("ok   {}{ids}", check.name));
+            return;
+        };
+        if let Some(reason) = why.strip_prefix("skip: ") {
+            self.skipped += 1;
+            self.say(format!("skip {}{ids}: {reason}", check.name));
+            return;
+        }
+        self.failed += 1;
+        let why = why.strip_prefix("final: ").unwrap_or(&why);
+        let notice = with(|studio| {
+            if studio.toast.failed {
+                format!(" (notice: {})", studio.toast.message)
+            } else {
+                String::new()
+            }
+        })
+        .unwrap_or_default();
+        self.say(format!("FAIL {}{ids}: {why}{notice}", check.name));
+    }
+
+    /// One turn: asks the check in hand whether it is done, or starts the
+    /// next. True when there is nothing left.
+    fn turn(&mut self, app: &App) -> bool {
+        if let Some((check, mut expect, until)) = self.now.take() {
+            let vars = &mut self.vars;
+            match with(|studio| expect(studio, vars)).and_then(|outcome| outcome) {
+                Ok(()) => self.settle(&check, Ok(())),
+                Err(why)
+                    if why.starts_with("final: ")
+                        || why.starts_with("skip: ")
+                        || Instant::now() >= until =>
+                {
+                    self.settle(&check, Err(why));
+                }
+                Err(_) => self.now = Some((check, expect, until)),
+            }
+            return false;
+        }
+        let Some(check) = self.left.pop_front() else {
+            return true;
+        };
+        log::info!("exercise: .... {}", check.name);
+        // Nothing of the studio is borrowed here: the callbacks borrow it.
+        match (check.act)(app, &mut self.vars) {
+            Ok(expect) => {
+                let until = Instant::now() + Duration::from_secs(check.seconds);
+                self.now = Some((check, expect, until));
+            }
+            Err(why) => self.settle(&check, Err(why)),
+        }
+        false
+    }
+}
+
+/// Starts the script on the window `app`, writing its material and results
+/// into `out`. The timer returned has to be kept for the script to run.
+pub(crate) fn start(app: &App, out: &Path) -> slint::Timer {
+    let out = std::path::absolute(out).unwrap_or_else(|_| out.to_path_buf());
+    if let Err(error) = material(&out) {
+        log::error!("exercise: could not make its material: {error}");
+        crate::leave(1);
+    }
+    if let Ok(mut script) = SCRIPT.lock() {
+        *script = Some(Script {
+            open: VecDeque::new(),
+            save: VecDeque::new(),
+        });
+    }
+    let mut running = Running {
+        left: checks().into(),
+        now: None,
+        vars: Vars {
+            out,
+            ..Vars::default()
+        },
+        lines: Vec::new(),
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+    };
+    let app = app.as_weak();
+    let mut wait = 20;
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(100),
+        move || {
+            // Two seconds for the window to come up.
+            if wait > 0 {
+                wait -= 1;
+                return;
+            }
+            let Some(app) = app.upgrade() else {
+                return;
+            };
+            if running.turn(&app) {
+                let tally = format!(
+                    "done: {} passed, {} failed, {} skipped",
+                    running.passed, running.failed, running.skipped
+                );
+                running.say(tally);
+                crate::leave(i32::from(running.failed > 0));
+            }
+        },
+    );
+    timer
+}

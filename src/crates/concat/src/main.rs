@@ -76,6 +76,9 @@ fn main() -> Result<(), slint::PlatformError> {
         Launch::Smoke => concat::smoke().inspect_err(|error| {
             log::error!("smoke: could not start: {error}");
         }),
+        Launch::Exercise(out) => {
+            concat::run_exercise(out).inspect_err(concat::report_startup_failure)
+        }
         // Answered above, before the log was opened.
         Launch::Version | Launch::WhisperCpu | Launch::Mcp(_) => Ok(()),
     }

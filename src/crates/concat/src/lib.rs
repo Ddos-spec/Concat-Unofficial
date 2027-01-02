@@ -34,6 +34,7 @@ mod ui {
 mod batch_volume;
 mod chips;
 mod dock;
+mod exercise;
 mod fonts;
 mod format;
 mod gpu;
@@ -156,7 +157,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
 /// unreadable project leaves the launch screen open with the usual error notice.
 /// Each invocation creates its own window; this does not control another instance.
 pub fn run_with_project(project: Option<std::path::PathBuf>) -> Result<(), slint::PlatformError> {
-    start(project, false)
+    start(project, false, None)
+}
+
+/// Starts the way [`run`] does and then works through the app's actions,
+/// writing into `out`, until it exits with the tally; see exercise.rs.
+pub fn run_exercise(out: std::path::PathBuf) -> Result<(), slint::PlatformError> {
+    start(None, false, Some(out))
 }
 
 /// Starts the way [`run`] does, as far as the window's first publish, and
@@ -170,7 +177,7 @@ pub fn run_with_project(project: Option<std::path::PathBuf>) -> Result<(), slint
 /// No project is opened, so the recents list is not touched; the
 /// preferences are read, and a log file written, as on any launch.
 pub fn smoke() -> Result<(), slint::PlatformError> {
-    start(None, true)
+    start(None, true, None)
 }
 
 /// How much this launch found to offer, in one line for CI to hold a bundle
@@ -215,8 +222,13 @@ pub(crate) fn close_window(
     result
 }
 
-/// [`run_with_project`], or [`smoke`] when `smoke` is set.
-fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::PlatformError> {
+/// [`run_with_project`], [`smoke`] when `smoke` is set, or [`run_exercise`]
+/// when `exercise` names its directory.
+fn start(
+    project: Option<std::path::PathBuf>,
+    smoke: bool,
+    exercise: Option<std::path::PathBuf>,
+) -> Result<(), slint::PlatformError> {
     // What Import and a finished export reach on an iPhone. Android's own
     // crate installs its; iOS runs this crate's binary, so it is here.
     // https://github.com/jub0t/Concat/issues/332
@@ -235,7 +247,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
 
     // Not for a smoke run: it exits through `leave`, past the mark's drop,
     // and the mark it left put the next real launch in software for nothing.
-    let (startup_mark, safe) = if smoke { (None, false) } else { safe_start() };
+    // Nor for a script, which leaves the same way.
+    let (startup_mark, safe) = if smoke || exercise.is_some() {
+        (None, false)
+    } else {
+        safe_start()
+    };
 
     // The shell doesn't exist yet - it needs the window the backend is about
     // to help create - but `Shell::with` is a no-op until `Shell::install`
@@ -2835,7 +2852,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         Shell::with(|_, app| platform::apply_ui_scale(app.window()));
     });
 
+    // Held here, for the life of the loop.
+    let script = exercise.as_deref().map(|out| exercise::start(&app, out));
+
     let result = app.run();
+    drop(script);
     drop(reader_sweep);
     log::info!("close: event loop exited (ok={})", result.is_ok());
     // The loop failing is the window never having run at all - on a phone

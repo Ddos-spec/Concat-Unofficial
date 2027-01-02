@@ -405,6 +405,13 @@ pub fn pick_files_then(
     filter: Option<(String, &'static [&'static str])>,
     then: impl FnOnce(&mut Studio, &App, &Models, Vec<std::path::PathBuf>) + Send + 'static,
 ) {
+    // `--exercise` answers for the picker, which nothing there can tap.
+    if let Some(paths) = crate::exercise::scripted_open() {
+        if !paths.is_empty() {
+            on_ui(move |studio, app, models| then(studio, app, models, paths));
+        }
+        return;
+    }
     if cfg!(any(target_os = "android", target_os = "ios")) {
         let _ = slint::invoke_from_event_loop(move || {
             let filter = filter.as_ref().map(|(name, list)| (name.as_str(), *list));

@@ -1061,6 +1061,10 @@ pub fn save_file(
 ) -> Option<PathBuf> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
+        // `--exercise` answers for the dialog.
+        if let Some(answer) = crate::exercise::scripted_save() {
+            return answer;
+        }
         let (family, extensions) = filter;
         rfd::FileDialog::new()
             .set_title(title)

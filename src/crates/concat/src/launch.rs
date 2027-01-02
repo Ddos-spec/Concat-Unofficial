@@ -6,7 +6,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-const USAGE: &str = "usage: cipcit [--project <PROJECT_DIRECTORY> | --software | --mcp [auto|window|headless] | --version | --smoke | --whisper-cpu]";
+const USAGE: &str = "usage: cipcit [--project <PROJECT_DIRECTORY> | --software | --mcp [auto|window|headless] | --version | --smoke | --exercise <DIRECTORY> | --whisper-cpu]";
 
 /// What one run of the binary was asked to do.
 #[derive(Debug, PartialEq, Eq)]
@@ -32,6 +32,10 @@ pub enum Launch {
     /// the window's models, and exit instead of entering the event loop.
     /// For CI, which has no one to close a window.
     Smoke,
+    /// Run the app's own actions one after another and say which did what
+    /// they say, writing material and results into the directory; see
+    /// exercise.rs. For CI on a machine that is thrown away.
+    Exercise(PathBuf),
     /// Load whisper's CPU kernels the way the first transcription does,
     /// print the CPU they run on and exit, before logging, the GPU or a
     /// window. For CI on an emulated older CPU: where the kernels are one
@@ -52,6 +56,12 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Launch, String>
         Launch::Version
     } else if option == "--smoke" {
         Launch::Smoke
+    } else if option == "--exercise" {
+        let path = args
+            .next()
+            .filter(|path| !path.is_empty())
+            .ok_or_else(|| "--exercise requires a directory".to_string())?;
+        Launch::Exercise(PathBuf::from(path))
     } else if option == "--software" {
         Launch::Software
     } else if option == "--whisper-cpu" {
@@ -86,6 +96,16 @@ mod tests {
 
     fn parse_strs(args: &[&str]) -> Result<Launch, String> {
         parse(args.iter().map(|arg| OsString::from(*arg)))
+    }
+
+    #[test]
+    fn a_script_needs_its_directory() {
+        assert_eq!(
+            parse_strs(&["--exercise", "out"]),
+            Ok(Launch::Exercise(PathBuf::from("out")))
+        );
+        assert!(parse_strs(&["--exercise"]).is_err());
+        assert!(parse_strs(&["--exercise", "out", "more"]).is_err());
     }
 
     #[test]

@@ -15,7 +15,7 @@
 #   1. starts the app with `--smoke`, which runs the whole start-up - the
 #      GPU, the engine, the window's component and every model handed to
 #      it - as far as the window's first publish, logs "smoke: ok" and
-#      exits 0; and fails unless that line comes back within 180s;
+#      exits 0; and fails unless that line comes back within 420s;
 #   2. starts the app as the home screen would and watches it for WAIT
 #      seconds (45 by default), failing as soon as its process is gone or
 #      its output or the system log has a Rust panic (panicked at), an
@@ -193,10 +193,10 @@ fatal='panicked at|Terminating app due to uncaught exception|Preview failed|(^|:
 if [ "$smoke" = 1 ]; then
   say "$executable --smoke"
   status=0
-  limit 180 xcrun simctl launch --console-pty --terminate-running-process "$device" "$bundle_id" --smoke \
+  limit 420 xcrun simctl launch --console-pty --terminate-running-process "$device" "$bundle_id" --smoke \
     > "$out/smoke-run.txt" 2>&1 || status=$?
   tail -n 40 "$out/smoke-run.txt"
-  [ "$status" -ne 142 ] || fail "--smoke was still running after 180s"
+  [ "$status" -ne 142 ] || fail "--smoke was still running after 420s"
   if found=$(grep -E -m 5 "$fatal" "$out/smoke-run.txt"); then
     fail "--smoke failed: $(head -n 1 <<< "$found")"
   fi

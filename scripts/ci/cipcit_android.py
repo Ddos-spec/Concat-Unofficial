@@ -927,6 +927,7 @@ def features(package, component):
     hands_on(package, component)
     reverse_curve_export(package, component)
     dub_english(package, component)
+    local_captions(package, component)
 
 
 def relight():
@@ -1397,6 +1398,25 @@ def dub_english(package, component):
         report.check("the English voice is on an audio track", done is not None,
                      " | ".join(n.text for n in dump() if n.text)[:300])
         saved("the original voice is turned down", lambda d: main_clip(d)["volume"] < 0.2)
+
+
+def local_captions(package, component):
+    """Subtitles written by the phone's own recognition, from the speech the dubbing step made."""
+    with report.step("subtitles are written from a clip's speech"):
+        source = os.path.join(out, "cipcit-speech.mp4")
+        if not os.path.exists(source):
+            report.note("no way to make speech here; local captions stay unproven")
+            return
+        open_file(package, component, source)
+        back_to_root()
+        root_tool("Teks")
+        tap(toolbar_item("Subtitle otomatis", anchor="Tambahkan teks"), 3)
+        tap(wait_for("Buat subtitle", seconds=20, contains=True), 2)
+        heard = ("morning", "today", "cook", "rice", "everyone")
+        done = wait_draft(lambda d: any(w in t["text"].lower() for t in d.get("texts", []) for w in heard), 300)
+        screenshot("59-local-captions")
+        report.check("words that were said are on the timeline", done is not None,
+                     " | ".join(n.text for n in dump() if n.text)[:300])
 
 
 def check_logcat(path, package):

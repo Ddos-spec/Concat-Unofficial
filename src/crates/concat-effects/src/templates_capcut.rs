@@ -240,6 +240,146 @@ pub fn builtin_templates() -> Vec<ViralTemplate> {
             false,
             false,
         ),
+        ViralTemplate::new(
+            "template.vhs-memories",
+            "VHS Memories",
+            "Retro",
+            AspectPreset::Portrait4x5,
+            SpeedRampPreset::Normal,
+            &["concat.vhs", "concat.vignette"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.matcha-cafe",
+            "Matcha Cafe",
+            "Aesthetic",
+            AspectPreset::Portrait4x5,
+            SpeedRampPreset::Montage,
+            &["concat.matcha", "concat.soft-light"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.rainy-window",
+            "Rainy Window",
+            "Aesthetic",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Normal,
+            &["concat.rain", "concat.moody"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.midnight-drive",
+            "Midnight Drive",
+            "Travel",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Hero,
+            &["concat.midnight", "concat.halation"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.island-days",
+            "Island Days",
+            "Travel",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Montage,
+            &["concat.tropical", "concat.vibrance"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.food-close-up",
+            "Food Close-up",
+            "Food",
+            AspectPreset::Square1x1,
+            SpeedRampPreset::Montage,
+            &["concat.delicious", "concat.sharpen"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.comic-chase",
+            "Comic Chase",
+            "Trending",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::JumpCut,
+            &["concat.speed-lines", "concat.contrast-pop"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.neon-arcade",
+            "Neon Arcade",
+            "Trending",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::JumpCut,
+            &["concat.vaporwave", "concat.bloom-pulse"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.spooky-night",
+            "Spooky Night",
+            "Seasonal",
+            AspectPreset::Vertical9x16,
+            SpeedRampPreset::Normal,
+            &["concat.spooky", "concat.vignette"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.autumn-walk",
+            "Autumn Walk",
+            "Seasonal",
+            AspectPreset::Portrait4x5,
+            SpeedRampPreset::Montage,
+            &["concat.autumn", "concat.film-grain"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.cold-morning",
+            "Cold Morning",
+            "Seasonal",
+            AspectPreset::Landscape16x9,
+            SpeedRampPreset::Normal,
+            &["concat.winter-cool", "concat.glow"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.blockbuster-teal",
+            "Blockbuster Teal",
+            "Cinematic",
+            AspectPreset::Landscape16x9,
+            SpeedRampPreset::Bullet,
+            &["concat.teal-orange", "concat.vignette"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.noir-story",
+            "Noir Story",
+            "Cinematic",
+            AspectPreset::Landscape16x9,
+            SpeedRampPreset::Normal,
+            &["concat.noir", "concat.film-grain"],
+            false,
+            false,
+        ),
+        ViralTemplate::new(
+            "template.saturday-cartoon",
+            "Saturday Cartoon",
+            "Trending",
+            AspectPreset::Square1x1,
+            SpeedRampPreset::JumpCut,
+            &["concat.retro-cartoon", "concat.contrast-pop"],
+            false,
+            false,
+        ),
     ]
 }
 
@@ -282,5 +422,14 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), templates.len(), "two templates share an id");
+        // The shelf names them and nothing else, and `find_template` takes
+        // a name too.
+        let mut names: Vec<String> = templates
+            .iter()
+            .map(|tpl| tpl.name.to_lowercase())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), templates.len(), "two templates share a name");
     }
 }

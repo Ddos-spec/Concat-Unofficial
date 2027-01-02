@@ -10967,6 +10967,11 @@ impl Studio {
                 let mut pane = std::mem::take(&mut self.media);
                 pane.update(msg, self);
                 self.media = pane;
+                // A message that adds files - an import - ran while the
+                // pane was out, so the rows `after_change` gave out went
+                // to the blank standing in for it. Without one a new card
+                // names nothing: the first press on it did nothing.
+                self.assign_media_rows();
             }
             crate::panes::Msg::Monitor(msg) => {
                 let mut pane = std::mem::take(&mut self.monitor);

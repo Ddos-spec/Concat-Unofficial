@@ -9861,10 +9861,7 @@ impl Studio {
                 }
                 let mut chain = current.video_effects.clone();
                 if !follow_pose_with_body_effects(&mut chain, &samples) {
-                    studio.notify(
-                        "Add a Body effect that follows a person first",
-                        true,
-                    );
+                    studio.notify("Add a Body effect that follows a person first", true);
                     return;
                 }
                 studio.apply(Command::UpdateClip {

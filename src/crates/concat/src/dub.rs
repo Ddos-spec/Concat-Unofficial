@@ -16,9 +16,7 @@ use concat_host::playback::ducking_keys;
 use concat_project::Command;
 use concat_project::model::{KeyEase, KeyProperty, MediaOrigin};
 use concat_speech::transcribe::Segment;
-use concat_speech::tts::{
-    CHATTERBOX_CLONE, Family, POCKET_CLONE, family_of, voice_family,
-};
+use concat_speech::tts::{CHATTERBOX_CLONE, Family, POCKET_CLONE, family_of, voice_family};
 
 use crate::studio::Studio;
 

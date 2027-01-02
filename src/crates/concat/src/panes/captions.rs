@@ -801,11 +801,7 @@ impl CaptionsPane {
         };
         let windows = (request.window / 30.0).ceil().max(1.0) as f32;
         let loaded = studio.host.transcriber.loaded_model().as_deref() == Some(model.as_str());
-        let load = if loaded {
-            0.0
-        } else {
-            0.5 + megabytes / 400.0
-        };
+        let load = if loaded { 0.0 } else { 0.5 + megabytes / 400.0 };
         let per_window = 0.3 + megabytes * WINDOW_SECONDS_PER_MB;
         // Half the work is hearing it, half reading it out.
         self.pace = Pace::new(vec![

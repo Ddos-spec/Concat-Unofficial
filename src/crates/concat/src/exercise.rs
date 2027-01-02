@@ -1184,7 +1184,9 @@ fn checks() -> Vec<Check> {
             expect(move |studio, _| {
                 let keys = clip(studio, &id)?.keys;
                 let eased = keys.iter().any(|key| (key.ease.0[0] - 0.42).abs() < 0.01);
-                ensure(keys.len() == 2 && eased, || format!("the keys are {keys:?}"))
+                ensure(keys.len() == 2 && eased, || {
+                    format!("the keys are {keys:?}")
+                })
             })
         }),
         check("auto adjust", "cl-auto", 60, |app, vars| {
@@ -1216,25 +1218,30 @@ fn checks() -> Vec<Check> {
                 Ok(())
             })
         }),
-        check("lining two recordings up by sound", "tl-multicam", 60, |app, vars| {
-            let first = fresh(app, &vars.clicks)?;
-            place(app, &vars.clicks, 2.0)?;
-            let second = with(|studio| clips(studio))??
-                .into_iter()
-                .find(|clip| clip.id != first)
-                .ok_or("the second recording did not arrive")?;
-            ensure(second.start > 1.0, || {
-                format!("it starts at {:.2}s", second.start)
-            })?;
-            menu(app, &second.id, "sync-sound");
-            expect(move |studio, _| {
-                let moved = clip(studio, &second.id)?.start;
-                let held = clip(studio, &first)?.start;
-                ensure((moved - held).abs() < 0.05, || {
-                    format!("{held:.2}s and {moved:.2}s")
+        check(
+            "lining two recordings up by sound",
+            "tl-multicam",
+            60,
+            |app, vars| {
+                let first = fresh(app, &vars.clicks)?;
+                place(app, &vars.clicks, 2.0)?;
+                let second = with(|studio| clips(studio))??
+                    .into_iter()
+                    .find(|clip| clip.id != first)
+                    .ok_or("the second recording did not arrive")?;
+                ensure(second.start > 1.0, || {
+                    format!("it starts at {:.2}s", second.start)
+                })?;
+                menu(app, &second.id, "sync-sound");
+                expect(move |studio, _| {
+                    let moved = clip(studio, &second.id)?.start;
+                    let held = clip(studio, &first)?.start;
+                    ensure((moved - held).abs() < 0.05, || {
+                        format!("{held:.2}s and {moved:.2}s")
+                    })
                 })
-            })
-        }),
+            },
+        ),
         check("import a font", "tx-fonts-import", 30, |app, vars| {
             titled(app, vars)?;
             let font = vars.file("GermaniaOne-Regular.ttf");
@@ -2346,24 +2353,29 @@ fn checks() -> Vec<Check> {
             },
         )
         .needs(Need::Video),
-        check("cutting to another angle", "tl-multicam", 30, |app, vars| {
-            let first = fresh(app, &vars.video)?;
-            place(app, &vars.video, 0.5)?;
-            let second = with(|studio| clips(studio))??
-                .into_iter()
-                .find(|clip| clip.id != first)
-                .ok_or("the second angle did not arrive")?
-                .id;
-            app.global::<Editor>().invoke_seek(1.5);
-            menu(app, &second, "cut-to-angle");
-            expect(|studio, _| {
-                let all = clips(studio)?;
-                let off = all.iter().filter(|clip| clip.disabled).count();
-                ensure(all.len() == 4 && off > 0, || {
-                    format!("{} clips, {off} of them off", all.len())
+        check(
+            "cutting to another angle",
+            "tl-multicam",
+            30,
+            |app, vars| {
+                let first = fresh(app, &vars.video)?;
+                place(app, &vars.video, 0.5)?;
+                let second = with(|studio| clips(studio))??
+                    .into_iter()
+                    .find(|clip| clip.id != first)
+                    .ok_or("the second angle did not arrive")?
+                    .id;
+                app.global::<Editor>().invoke_seek(1.5);
+                menu(app, &second, "cut-to-angle");
+                expect(|studio, _| {
+                    let all = clips(studio)?;
+                    let off = all.iter().filter(|clip| clip.disabled).count();
+                    ensure(all.len() == 4 && off > 0, || {
+                        format!("{} clips, {off} of them off", all.len())
+                    })
                 })
-            })
-        })
+            },
+        )
         .needs(Need::Video),
         check("reverse", "sp-reverse", 120, |app, vars| {
             let id = fresh(app, &vars.video)?;

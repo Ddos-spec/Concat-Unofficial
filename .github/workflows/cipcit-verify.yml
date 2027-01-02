@@ -189,6 +189,20 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 2880x1620x24" \
             python3 scripts/ci/cipcit_linux_ui.py "$PWD/stage/cipcit" "$PWD/out/demo" "$PWD/shots"
+      # The app presses its own buttons and each must do what it says
+      # (src/crates/concat/src/exercise.rs); the iOS job does the same.
+      - name: Every action does what it says
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: |
+          set -uo pipefail
+          home=$(mktemp -d)
+          HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share XDG_CACHE_HOME=$home/.cache \
+            xvfb-run -a -s "-screen 0 2880x1620x24" timeout 900 stage/cipcit --exercise "$PWD/exercise" \
+            || echo "the script's run ended with $?"
+          mkdir -p shots
+          cp exercise/results.txt shots/exercise-results.txt 2>/dev/null || true
+          python3 scripts/ci/cipcit_exercise_check.py shots/exercise-results.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -563,7 +577,9 @@ jobs:
           [ "$id" = app.cipcit.editor ] || { echo "::error::bundle id is $id, not app.cipcit.editor"; exit 1; }
           project=()
           [ -d demo-project/demo ] && project=(--project "$PWD/demo-project/demo")
-          scripts/ci/smoke-ios.sh --out shots --wait 45 ${project[@]+"${project[@]}"} "$app"
+          # --exercise: the app presses its own buttons and each must do
+          # what it says (src/crates/concat/src/exercise.rs).
+          scripts/ci/smoke-ios.sh --out shots --wait 45 --exercise ${project[@]+"${project[@]}"} "$app"
       - name: The editor shows the project's picture
         run: |
           python3 -m pip install --quiet --break-system-packages pillow

@@ -4,7 +4,7 @@
 # phone build ever runs what it packages.
 #
 #   smoke-ios.sh [--out DIR] [--wait SECS] [--device UDID] [--no-smoke]
-#                [--project DIR] CipCit.app
+#                [--project DIR] [--exercise] CipCit.app
 #
 # CipCit.app is the bundle scripts/ios-app.sh lays out for
 # aarch64-apple-ios-sim; a device build cannot run on a simulator, and the
@@ -30,6 +30,11 @@
 # in DIR/..) is copied into the app's Documents, the app is started again with
 # --project on it, and editor.png is the screen after WAIT seconds.
 #
+# --exercise adds a last part: the app is started with --exercise, works
+# through its own actions (src/crates/concat/src/exercise.rs), and fails the
+# run unless each did what it says (cipcit_exercise_check.py). It leaves
+# exercise-results.txt, and a screenshot each time the script asks for one.
+#
 # --no-smoke leaves out the first part. Whatever the outcome it leaves in
 # DIR (smoke-ios by default): the app's own output from both runs, the
 # system log of its process, a screenshot at the end, and any crash report
@@ -42,9 +47,10 @@ wait_secs=45
 device=""
 smoke=1
 project=""
+exercise=0
 
 usage() {
-  echo "usage: $0 [--out DIR] [--wait SECS] [--device UDID] [--no-smoke] [--project DIR] CipCit.app" >&2
+  echo "usage: $0 [--out DIR] [--wait SECS] [--device UDID] [--no-smoke] [--project DIR] [--exercise] CipCit.app" >&2
   exit 2
 }
 
@@ -55,6 +61,7 @@ while [ $# -gt 0 ]; do
     --device) device=${2:?}; shift 2 ;;
     --no-smoke) smoke=0; shift ;;
     --project) project=${2:?}; shift 2 ;;
+    --exercise) exercise=1; shift ;;
     -h|--help) usage ;;
     --*) usage ;;
     *) break ;;
@@ -107,7 +114,7 @@ cleanup() {
 trap cleanup EXIT
 
 fail() {
-  for f in "$out/smoke-run.txt" "$out/console.txt"; do
+  for f in "$out/smoke-run.txt" "$out/console.txt" "$out/exercise-console.txt"; do
     if [ -s "$f" ]; then
       echo "-- the last lines of $(basename "$f") --"
       tail -n 60 "$f"
@@ -271,6 +278,49 @@ PY
   kill "$launch_pid" 2>/dev/null || true
   wait "$launch_pid" 2>/dev/null || true
   launch_pid=""
+  xcrun simctl launch "$device" "$bundle_id" > /dev/null 2>&1 || true
+  sleep 10
+fi
+
+if [ "$exercise" = 1 ]; then
+  say "the app's own actions"
+  kill "$launch_pid" 2>/dev/null || true
+  wait "$launch_pid" 2>/dev/null || true
+  launch_pid=""
+  xcrun simctl terminate "$device" "$bundle_id" > /dev/null 2>&1 || true
+  home=$(xcrun simctl get_app_container "$device" "$bundle_id" data) || fail "no data container"
+  work=$home/Documents/exercise
+  rm -rf "$work"
+  mkdir -p "$work"
+  # A finished export goes to Photos, and nothing here can answer the
+  # system's question about it.
+  xcrun simctl privacy "$device" grant photos-add "$bundle_id" || fail "Photos could not be allowed"
+  xcrun simctl launch --console-pty --terminate-running-process "$device" "$bundle_id" \
+    --exercise "$work" > "$out/exercise-console.txt" 2>&1 &
+  launch_pid=$!
+  deadline=$((SECONDS + 900))
+  taken=" "
+  # simctl lasts as long as the app, which exits after its tally.
+  while kill -0 "$launch_pid" 2>/dev/null; do
+    for name in $(grep -oE 'exercise: shot [a-z0-9-]+' "$out/exercise-console.txt" | awk '{ print $3 }'); do
+      case "$taken" in
+        *" $name "*) ;;
+        *)
+          xcrun simctl io "$device" screenshot "$out/exercise-$name.png" > /dev/null || true
+          taken="$taken$name "
+          ;;
+      esac
+    done
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 1
+  done
+  cp "$work/results.txt" "$out/exercise-results.txt" 2>/dev/null || true
+  python3 -I "$(dirname "$0")/cipcit_exercise_check.py" "$out/exercise-results.txt" \
+    || fail "the app's own actions did not all do what they say"
+  kill "$launch_pid" 2>/dev/null || true
+  wait "$launch_pid" 2>/dev/null || true
+  launch_pid=""
+  # Back to the launch screen for the picture the caller has always had.
   xcrun simctl launch "$device" "$bundle_id" > /dev/null 2>&1 || true
   sleep 10
 fi

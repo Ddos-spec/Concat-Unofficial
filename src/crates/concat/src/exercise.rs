@@ -1448,7 +1448,7 @@ fn checks() -> Vec<Check> {
                 })
             })
         }),
-        check("a dub over the clip", "bl-dub au-duck", 15, |app, vars| {
+        check("a dub over the clip", "bl-dub", 15, |app, vars| {
             // The two halves the models make are stood in for by lines
             // written here and the tone as their readings: what is checked
             // is the laying of them, which needs no download.

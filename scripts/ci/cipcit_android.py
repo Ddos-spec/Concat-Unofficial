@@ -204,8 +204,8 @@ def wait_for_editor(seconds):
     return False
 
 
-def pick_clip():
-    """Chooses the only video in Android's photo picker."""
+def picker_items():
+    """The media tiles of Android's photo picker, once it is open, top left first."""
     deadline = time.time() + 40
     while True:
         nodes = dump()
@@ -216,7 +216,6 @@ def pick_clip():
         if time.time() > deadline:
             raise RuntimeError("no system picker opened")
         time.sleep(2)
-    screenshot("02-photo-picker")
     width, height = screen_size()
     thumbs = [n for n in picker if re.search(r"^(Video|Media) |taken on|" + re.escape(CLIP), n.desc + " " + n.text)
               or n.rid.endswith("icon_thumbnail")]
@@ -225,11 +224,23 @@ def pick_clip():
                   and width / 5 < n.width < width / 2 and 0.8 < n.height / max(n.width, 1) < 1.25]
     if not thumbs:
         raise RuntimeError("no video thumbnail in the picker")
-    tap(min(thumbs, key=lambda n: (n.y, n.x)), 3)
+    return sorted(thumbs, key=lambda n: (n.y, n.x))
+
+
+def confirm_picker():
+    height = screen_size()[1]
     for node in dump():
         if (node.text.startswith(("Add", "Done")) or node.desc in ("Add", "Done")) and node.y > height * 0.7:
             tap(node, 3)
             break
+
+
+def pick_clip():
+    """Chooses the only video in Android's photo picker."""
+    items = picker_items()
+    screenshot("02-photo-picker")
+    tap(items[0], 3)
+    confirm_picker()
 
 
 def open_project(component, package):
@@ -904,6 +915,7 @@ def features(package, component):
     photo_preview(package, component)
     gif_export(package, component)
     reverse_export(package, component)
+    hands_on(package, component)
 
 
 def relight():
@@ -1309,6 +1321,142 @@ def check_logcat(path, package):
         elif f"ANR in {package}" in line or f">>> {package} <<<" in line:
             crashes.append(line)
     report.check("no crash and no ANR in logcat", not crashes, crashes[0][:600] if crashes else "")
+
+
+def hands_on(package, component):
+    """The controls the editor shows, used as a person would: several picks, the cover, the cut
+    button, play, typed transform, the microphone, the speech engine, and the export's codec."""
+    with report.step("two picks from the photo picker make two clips"):
+        back_to_root()
+        shell(f"am force-stop {package}")
+        shell(f"am start -W -n {component}", timeout=180)
+        tap(wait_for("Video baru", seconds=120), 3)
+        items = picker_items()
+        if len(items) < 2:
+            raise RuntimeError("the picker shows one item only")
+        # Tiles of one size in a grid: two different places, so two different files.
+        tap(items[0], 2)
+        tap(items[1], 2)
+        screenshot("52-two-picks")
+        confirm_picker()
+        if not wait_for_editor(90):
+            raise RuntimeError("the editor did not open after picking two items")
+        saved("the draft holds both picks on the main track",
+              lambda d: len([c for c in d["clips"] if c["lane"] == 0]) == 2, 60)
+
+    with report.step("the cover is set from a frame of the video"):
+        back_to_root()
+        tap(wait_for("Sampul", seconds=20), 3)
+        wait_for("Pembuat Sampul", seconds=60)
+        time.sleep(3)  # the preview is drawn before it can be saved
+        screenshot("53-cover")
+        tap(wait_for("Simpan", seconds=20, highest=0.2), 4)
+        saved("the project has its cover", lambda d: d.get("coverImagePath"), 60)
+        if not wait_for_editor(30):
+            raise RuntimeError("the editor did not come back after the cover")
+
+    with report.step("the button on a cut opens its transitions"):
+        back_to_root()
+        # The cut can lie to the right of the screen while the playhead is at the start.
+        for _ in range(8):
+            if find(dump(), "Transisi di", contains=True):
+                break
+            scrub(0.4)
+        tap(wait_for("Transisi di", seconds=20, contains=True), 3)
+        wait_for("Larut silang", seconds=20, contains=True)
+        screenshot("54-cut-button")
+        report.ok("the button on the cut opens the transition panel")
+
+    with report.step("play moves the playhead and pause stops it"):
+        back_to_root()
+
+        def playhead():
+            nodes = dump()
+            total = next(n for n in nodes if n.text.startswith(" / "))
+            return next(n.text for n in nodes if n.x < total.x and abs(n.y - total.y) < 20 and n.text)
+
+        for _ in range(4):  # back to the start, so that playing has somewhere to go
+            scrub(-0.7)
+        before = playhead()
+        button = wait_for("Putar pratinjau", seconds=10)
+        tap(button, 1.5)
+        tap(button, 2)
+        after = playhead()
+        report.check("playing moved the playhead", after != before, f"{before} to {after}")
+        time.sleep(2)
+        report.check("pausing holds it", find(dump(), "Putar pratinjau") is not None and playhead() == after, after)
+
+    with report.step("a scale stepped by one is written to the clip"):
+        clip_tool("Putar/Cermin")
+        label = wait_for("Skala (%)", seconds=20)
+        plus = min((n for n in dump() if n.text == "+"), key=lambda n: abs(n.y - label.y))
+        before = main_clip(draft())["zoom"]
+        tap(plus, 2)
+        screenshot("55-transform-numbers")
+        saved("the clip is one percent larger",
+              lambda d: any(abs(c["zoom"] - before - 0.01) < 1e-6 for c in d["clips"] if c["lane"] == 0))
+
+    with report.step("a voice recording lands on the timeline"):
+        back_to_root()
+        tap(toolbar_item("Audio"), 3)
+        tap(toolbar_item("Rekam", anchor="Suara"), 3)
+        tap(wait_for("Mulai Rekam Suara", seconds=20), 4)
+        tap(wait_for("Berhenti & Pasang", seconds=20, contains=True), 3)
+        screenshot("56-recording")
+        saved("the recording is on an audio track",
+              lambda d: any("rec_" in a["sourcePath"] for a in d.get("audios", [])), 30)
+
+    with report.step("typed words become a voice clip"):
+        engines = shell("cmd package query-services -a android.intent.action.TTS_SERVICE", check=False)
+        if "packageName=" not in engines:
+            report.note("this system image has no speech engine; text to speech stays unproven")
+        else:
+            back_to_root()
+            tap(toolbar_item("Audio"), 3)
+            tap(toolbar_item("Teks ke\nsuara", anchor="Suara"), 5)
+            button = wait_for("Buat suara", seconds=20)
+            # The field sits right above the button, and its hint is not in the window dump.
+            density = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
+            shell(f"input tap {screen_size()[0] // 2} {int(button.y - 56 * density)}")
+            time.sleep(2)
+            shell("input text halo%sdunia")
+            time.sleep(2)
+            if "mInputShown=true" in shell("dumpsys input_method", check=False):
+                shell("input keyevent 4")
+                time.sleep(2)
+            tap(wait_for("Buat suara", seconds=10), 3)
+            screenshot("57-speech")
+            saved("the spoken words are on an audio track",
+                  lambda d: any("suara-" in a["sourcePath"] for a in d.get("audios", [])), 60)
+
+    with report.step("an HEVC export, shared with the phone's own apps"):
+        back_to_root()
+        tap(wait_for("Ekspor", highest=0.2), 2)
+        for choice in ("720P", "maks 30fps", "HEVC (lebih kecil)"):
+            tap(wait_for(choice, seconds=15), 1)
+        new = gallery_export(package)
+        tap(wait_for("Bagikan", seconds=20), 4)
+        top = shell("dumpsys activity activities", check=False)
+        screenshot("58-share")
+        report.check("sharing opens the system's list of apps",
+                     "ChooserActivity" in top or "intentresolver" in top, "")
+        shell("input keyevent 4")
+        time.sleep(2)
+        codecs = shell("cat /apex/com.android.media.swcodec/etc/media_codecs.xml "
+                       "/vendor/etc/media_codecs*.xml 2>/dev/null", check=False)
+        local = os.path.join(out, "hevc.mp4")
+        adb("pull", max(new, key=new.get), local, timeout=300)
+        codec = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
+                     "-of", "csv=p=0", local], capture_output=True, text=True).stdout.strip()
+        if "hevc.encoder" in codecs:
+            report.check("the file is HEVC, as chosen", codec == "hevc", codec)
+        else:
+            report.note(f"this system image lists no HEVC encoder; the export came out as {codec}")
+        # The next export of this session is H.264 again.
+        back_to_root()
+        tap(wait_for("Ekspor", highest=0.2), 2)
+        tap(wait_for("H.264", seconds=15), 1)
+        tap(wait_for("✕", seconds=10), 2)
 
 
 def main():
